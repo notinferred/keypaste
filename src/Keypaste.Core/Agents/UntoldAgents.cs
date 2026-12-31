@@ -21,7 +21,7 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
         return new UntoldAgents(
             [.. earlier.Agents, .. rules.Agents.ExceptBy(without.Agents.Select(agent => agent.Name), agent => agent.Name, StringComparer.Ordinal)],
             [.. earlier.Access, .. all.Access.ExceptBy(left.Access.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)],
-            [.. earlier.Seen, .. all.Seen.ExceptBy(left.Seen.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)],
+            [.. earlier.Seen, .. all.Seen.Except(left.Seen)],
             [.. earlier.Together, .. all.Together.ExceptBy(left.Together.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)],
             [.. earlier.Reading, .. all.Reading.ExceptBy(left.Reading.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)]);
     }
@@ -48,6 +48,7 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
         }
 
         var sentences = rules.Sentences;
+        var shown = Seen.Where(sentence => IsKept(sentence.Who)).ToList();
         whole = rules with
         {
             Untold = null,
@@ -55,7 +56,7 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
             Sentences = sentences with
             {
                 Access = [.. sentences.Access, .. Access.Where(sentence => IsKept(sentence.Who))],
-                Seen = [.. sentences.Seen, .. Seen.Where(sentence => IsKept(sentence.Who))],
+                Seen = [.. sentences.Seen.ExceptBy(shown.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal), .. shown],
                 Together = [.. sentences.Together, .. Together.Where(sentence => IsKept(sentence.Who))],
                 Reading = [.. sentences.Reading, .. Reading.Where(sentence => IsKept(sentence.Who))],
             },

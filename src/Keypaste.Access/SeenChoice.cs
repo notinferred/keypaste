@@ -92,11 +92,11 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
 
     /// <summary>What a wide yes given now is for.</summary>
     /// <param name="vault">The vault's <see cref="LinkedAccess.Vault"/>.</param>
-    /// <param name="shown">The original places where a file already lists them, in the order they were written.</param>
+    /// <param name="shown">The exact places from an earlier file, each in the vault it names.</param>
     internal ScopeKept Kept(string? vault, IEnumerable<AccessPlace>? shown = null)
     {
         var places = shown ?? PlacesIn(new AccessPlace { Vault = vault });
-        return new ScopeKept([.. places.Where(place => place.IsPartOfAVault && place.Outside is null)], [.. Outside.Order().SelectMany(OutsideKinds.TypesOf).Where(type => type != ItemKind.SshKey)], Outside.Contains(OutsideKind.PrivateKeys));
+        return new ScopeKept([.. places.Where(place => place.IsPartOfAVault && place.Outside is null).Select(place => place.ById())], [.. Outside.Order().SelectMany(OutsideKinds.TypesOf).Where(type => type != ItemKind.SshKey)], Outside.Contains(OutsideKind.PrivateKeys));
     }
 
     /// <summary>What is left of what a wide yes was given for once this is all that is seen, so what was turned off asks again when it is turned on.</summary>
@@ -107,9 +107,9 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
             return kept;
         }
 
-        var otherPlaces = Others.Select(ById).ToHashSet();
+        var otherPlaces = Others.Select(place => place.ById()).ToHashSet();
         return new ScopeKept(
-            [.. kept.Places.SelectMany(Left).DistinctBy(ById)],
+            [.. kept.Places.SelectMany(Left).DistinctBy(place => place.ById())],
             [.. kept.Kinds.Where(type => Outside.Contains(OutsideKinds.Of(type)))],
             kept.HasPrivateKeys && Outside.Contains(OutsideKind.PrivateKeys));
 
@@ -119,10 +119,8 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
             _ when IsProject(place) => AllProjects || Projects.Contains(place.Project!) ? [place] : [],
             _ when IsPickedFolder(place) => Folders.Contains(place.Folder!) ? [place] : [],
             _ when IsPickedItem(place) => Items.Contains(place.Item!) ? [place] : [],
-            _ => otherPlaces.Contains(ById(place)) ? [place] : [],
+            _ => otherPlaces.Contains(place.ById()) ? [place] : [],
         };
-
-        static AccessPlace ById(AccessPlace place) => place with { Names = place.Project is null ? place.Names : null, FolderName = null };
     }
 
     /// <summary>Whether something set for an agent, or for all, hides from it what a newly connected one sees.</summary>
@@ -160,19 +158,12 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         var whole = new SightSentence(AccessStatement.NewId(), who, vault, Kind == SeenKind.All ? Sight.Shown : Sight.Unlisted)
         {
             ProjectsOf = ProjectsStillOn(access, who),
+            Choices = [.. PlacesIn(vault).Where(place => place.IsPartOfAVault && (Kind != SeenKind.All || !IsAllProjects(place)))
+                .Select(place => place.Project is { } project && place.Names is null ? place with { Names = names.GetValueOrDefault(project) } : place)],
         };
-        var shown = PlacesIn(vault).Where(place => place.IsPartOfAVault && (Kind != SeenKind.All || !IsAllProjects(place)))
-            .Select(place => place.Project is { } project && place.Names is null ? place with { Names = names.GetValueOrDefault(project) } : place).ToList();
-        var chosen = shown.Where(InAProject).ToList();
-        var settings = shown.Where(place => !InAProject(place)).Select(place => new SightSentence(AccessStatement.NewId(), who, place, Sight.Shown));
 
-        return Narrowing(read(rest with
-        {
-            Seen = [.. rest.Seen, whole, .. chosen.Count > 0 ? [SightSentence.Choosing(whole.PartId("projects"), who, access.Vault, chosen)] : (IEnumerable<SightSentence>)[], .. settings],
-        }), who);
+        return Narrowing(read(rest with { Seen = [.. rest.Seen, whole] }), who);
     }
-
-    private static bool InAProject(AccessPlace place) => place.Project is not null || place.Names is not null || place.Stages is not (null or StageKind.None);
 
     private static bool IsAllProjects(AccessPlace place) => place is { Stages: StageKind.Any, Folder: null, Item: null, Pattern: null, Project: null, Names: null };
 

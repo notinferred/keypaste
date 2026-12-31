@@ -204,6 +204,33 @@ public sealed class AccessSentencesFileTests : IDisposable
         static IEnumerable<object> Keeps(IEnumerable<AccessSentence> held) => Order(held).Select(sentence => sentence.Kept).OfType<ScopeKept>().SelectMany(each => (IEnumerable<object>)[each.HasPrivateKeys, .. each.Places, .. each.Kinds.Cast<object>()]);
     }
 
+    [Fact]
+    public void A_choice_continues_under_its_own_id_when_two_names_cannot_share_a_line()
+    {
+        var vault = new AccessPlace { Vault = "v" };
+        AccessPlace[] projects = [vault with { Project = new string('a', 4200) }, vault with { Project = new string('b', 4200) }];
+        var scope = new SightSentence("scope", Who.AllAgents, vault, Sight.Unlisted) { Choices = projects };
+        var yes = _yes with { Place = vault, Kept = new ScopeKept(projects, [], HasPrivateKeys: false) };
+        var rules = AgentRules.Defaults with { Sentences = AccessSentences.Defaults with { Access = [yes], Seen = [scope] } };
+
+        Assert.True(_file.TryWrite(rules, null, out var problem), problem);
+        Assert.True(_file.TryRead(out var read, out problem), problem);
+        Assert.Equal(projects, Assert.Single(read.Sentences.Seen).Shown);
+        Assert.Equal(projects, Assert.Single(read.Sentences.Access).Kept!.Places);
+    }
+
+    [Fact]
+    public void One_line_over_the_limit_refuses_the_whole_file()
+    {
+        const string rules = "[[rules]]\nformat = 3\n";
+        File.WriteAllText(_file.Path, rules + new string('\n', AgentRulesFile.MaximumLines - 3));
+        Assert.True(_file.TryRead(out _, out var problem), problem);
+
+        File.AppendAllText(_file.Path, "\n");
+        Assert.False(_file.TryRead(out _, out problem));
+        Assert.Contains("lines", problem, StringComparison.Ordinal);
+    }
+
     private const string _shown = "[[sight]]\nid = \"s\"\nwho = \"all\"\nsight = \"shown\"\nstages = \"any\"\n";
     private const string _choice = "[[access]]\nid = \"a\"\nwho = \"all\"\nallow = [\"read\"]\nkept = \"a\"\n[[kept]]\nid = \"a\"\nkinds = []\n[[kept]]\nid = \"a\"\n";
 
@@ -221,6 +248,10 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[aside]]\nid = \"none\"\nids = [\"a\"]\n")]
     [InlineData("[[held]]\nid = \"none\"\nmay = [\"read\"]\nagents = [\"codex\"]\n")]
     [InlineData("[[kept]]\nid = \"a\"\nkinds = []\n")]
+    [InlineData("[[kept]]\nid = \"none\"\nitems = [\"item\"]\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"allow\"\nkinds = [\"unknown\"]\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nvault = \"v\"\n[[kept]]\nid = \"a\"\nprojects = [\"one\"]\n")]
+    [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"unlisted\"\nvault = \"v\"\n[[kept]]\nid = \"b\"\nitems = [\"item\"]\n")]
     [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"unlisted\"\nprojects = \"none\"\n")]
     [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nallow = [\"read\"]\nkept = \"none\"\n")]
     [InlineData(_shown + _choice + "shown = \"s\"\nplaces = 0\n")]
@@ -279,7 +310,7 @@ public sealed class AccessSentencesFileTests : IDisposable
     {
         Change(rules => rules with { Sentences = AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, _never] } });
 
-        Assert.False(_rules.TryChange(rules => rules with { Sentences = rules.Sentences with { Access = [.. Enumerable.Range(0, 1100).Select(at => _never with { Id = $"n{at}" })] } }, out var problem));
+        Assert.False(_rules.TryChange(rules => rules with { Sentences = rules.Sentences with { Access = [.. Enumerable.Range(0, AccessSentenceSections.Maximum + 1).Select(at => _never with { Id = $"n{at}" })] } }, out var problem));
 
         Assert.Contains("at most", problem, StringComparison.Ordinal);
         Assert.Contains(_never, Read(ignored: null).Sentences.Access);

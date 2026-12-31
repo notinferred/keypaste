@@ -221,16 +221,14 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         return sentences with
         {
             Access = [.. sentences.Access, .. Held(sentences.Access).Cast<AccessSentence>()],
-            Seen = [.. sentences.Seen, .. Held(sentences.Seen).Cast<SightSentence>()],
+            Seen = [.. sentences.Seen, .. Held(sentences.Seen.Select(sentence => sentence.WithoutChoices())).Cast<SightSentence>()],
             Vaults = [.. sentences.Vaults, copy],
         };
 
         IEnumerable<AccessStatement> Held(IEnumerable<AccessStatement> held) => held
             .Where(sentence => sentence.Place.Vault is { } vault && copied.Contains(vault) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow)
-            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = Unnamed(sentence.Place) with { Vault = copy.Id } })
+            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = sentence.Place.ById() with { Vault = copy.Id } })
             .Select(same => same.First() with { Id = AccessStatement.NewId(), Place = same.First().Place with { Vault = copy.Id }, OtherFields = [.. same.Select(sentence => sentence.OtherFields.AsEnumerable()).Aggregate((one, other) => one.Intersect(other))] });
-
-        static AccessPlace Unnamed(AccessPlace place) => place with { FolderName = null, Names = place.Project is null ? place.Names : null };
     }
 
     /// <summary>The asks and nevers about a folder or one inside it, which its deletion leaves about nothing, the innermost first.</summary>
@@ -305,17 +303,34 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         return [.. placed.Select(each => each with { Pattern = pattern })];
     }
 
-    /// <summary>A wide yes with what it was given for as it is in this vault now: a project carried over by its name goes by its ID from here on, and one that was deleted is no longer covered, also once restored.</summary>
+    /// <summary>The choices on a scope or wide yes as they are in this vault now. A deleted project leaves the choice for good.</summary>
     private PlacedSentence Keeping(PlacedSentence placed, VaultInUse vault)
     {
-        if (placed is not { IsElsewhere: false, Answer: AccessRule.Allow, Sentence: { Kept: { } kept } yes })
+        var sentence = placed.Sentence;
+        var choices = sentence switch
+        {
+            AccessSentence { Answer: AccessRule.Allow, Kept: { } kept } => kept.Places,
+            SightSentence scope => scope.Choices,
+            _ => [],
+        };
+        if (placed.IsElsewhere || choices.Count == 0)
         {
             return placed;
         }
 
-        List<PlacedSentence> keeps = [.. kept.Places.SelectMany(place => Place(new SightSentence(yes.Id, yes.Who, place, Sight.Shown), vault)).Where(each => !each.Sentence.HasEnded)];
-        List<AccessPlace> places = [.. keeps.Select(each => each.Place)];
-        return placed with { Keeps = new PlacedSentences(keeps), Sentence = places.SequenceEqual(kept.Places) ? yes : yes with { Kept = kept with { Places = places } } };
+        List<PlacedSentence> keeps = [.. choices.SelectMany(place => Place(new SightSentence(sentence.Id, sentence.Who, place, Sight.Shown), vault)).Where(each => !each.Sentence.HasEnded)];
+        List<AccessPlace> places = [.. keeps.Select(each => sentence is AccessSentence && !each.IsElsewhere ? each.Place.ById() : each.Place)];
+        if (!places.SequenceEqual(choices))
+        {
+            sentence = sentence switch
+            {
+                AccessSentence { Kept: { } kept } yes => yes with { Kept = kept with { Places = places } },
+                SightSentence scope => scope with { Choices = places },
+                _ => sentence,
+            };
+        }
+
+        return placed with { Keeps = new PlacedSentences(keeps), Sentence = sentence };
     }
 
     /// <summary>What became of a place that names no project. A folder that is gone says nothing of what was in it, so its ask or never can't be placed.</summary>

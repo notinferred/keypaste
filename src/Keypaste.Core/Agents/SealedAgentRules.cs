@@ -786,7 +786,7 @@ public sealed class SealedAgentRules(
             Sentences = known is null ? linked.Separate() : linked.Moved(known.Id),
         }));
 
-        if (!AccessSentenceSections.Fits(fresh.Sentences))
+        if (fresh.Sentences.Count > AccessSentenceSections.Maximum)
         {
             problem = "this vault's earlier agent rules block more than one file holds; remove one of its copies' rules, then try again";
             return false;

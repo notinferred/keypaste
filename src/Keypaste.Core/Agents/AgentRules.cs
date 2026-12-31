@@ -428,7 +428,8 @@ public sealed record AgentRules
             Sentences = Sentences with
             {
                 Access = [.. Sentences.Access.Where(sentence => sentence.Answer != AccessRule.Allow || !IsIts(sentence.Who))],
-                Seen = [.. Sentences.Seen.Where(sentence => sentence.IsDefault || sentence.Sight != Sight.Shown || !IsIts(sentence.Who))],
+                Seen = [.. Sentences.Seen.Where(sentence => sentence.IsDefault || sentence.Sight != Sight.Shown || !IsIts(sentence.Who))
+                    .Select(sentence => IsIts(sentence.Who) ? sentence.WithoutChoices() : sentence)],
                 Together = [.. Sentences.Together.Where(sentence => sentence.Most <= most || !IsIts(sentence.Who))],
                 Reading = [.. Sentences.Reading.Where(sentence => !sentence.IsOn || !IsIts(sentence.Who))],
             },

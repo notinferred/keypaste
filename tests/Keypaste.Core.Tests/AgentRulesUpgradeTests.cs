@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -18,12 +19,14 @@ public sealed class AgentRulesUpgradeTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-rules-upgrade-").FullName;
     private readonly byte[] _earlier = File.ReadAllBytes(Path.Combine(_written, "agents.toml"));
+    private readonly ITestOutputHelper _output;
     private string _path;
     private Vault _vault;
     private SealedAgentRules _rules;
 
-    public AgentRulesUpgradeTests()
+    public AgentRulesUpgradeTests(ITestOutputHelper output)
     {
+        _output = output;
         _path = Path.Combine(_directory, "vault.kdbx");
         File.Copy(Path.Combine(_written, "vault.kdbx"), _path);
         _vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
@@ -554,7 +557,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
 
     /// <summary>The whole encoded file must fit, including its seal, and every section must read back before the vault counts it.</summary>
     [Theory]
-    [InlineData(68, 7800, "KiB")]
+    [InlineData((AgentRulesFile.MaximumBytes / (2 * 7800)) + 1, 7800, "KiB")]
     [InlineData(1, 8001, "written")]
     public void Unreadable_rules_are_never_counted(int settings, int length, string reason)
     {
@@ -565,6 +568,120 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.Equal(_earlier, File.ReadAllBytes(RulesFile.Path));
         Assert.False(File.Exists(RulesFile.Path + ".next"));
         AnswersAsBefore(Read());
+    }
+
+    /// <summary>A full file can give each connected agent its own copy of every shared refusal over an ask.</summary>
+    [Fact]
+    public void Every_setting_in_a_full_file_can_be_written_and_read_on_its_own()
+    {
+        var original = EarlierRules();
+        var vault = Assert.Single(original.Sentences.Vaults).Id;
+        var place = new AccessPlace { Vault = vault };
+        var label = new string('例', AgentNames.MaximumLength - 2);
+        var agents = Enumerable.Range(0, AgentRules.MaximumAgents).Select(at => new AccessSentence($"{at:x16}", Who.Agent($"{label}{at:x2}"), AccessActions.Read, place, null, AccessRule.Allow));
+        var ask = new AccessSentence("ask", Who.AllAgents, AccessActions.Read, place with { Item = "186461124f493e44b4aa071c0d5c9aae" }, null, AccessRule.Ask);
+        var count = 1024 - AccessSentences.Defaults.Count - AgentRules.MaximumAgents - 1;
+        AgentRules WithNevers(int length, int extra = 0)
+        {
+            var path = new string('例', length);
+            var first = path + new string('a', extra);
+            var nevers = Enumerable.Range(0, count).Select(at => new AccessSentence($"{at + 1024:x16}", Who.AllAgents, AccessActions.Read,
+                place with { Folder = $"{at:x32}", FolderName = $"{(at == 0 ? first : path)}/{at}" }, null, AccessRule.Block));
+            return original with
+            {
+                Agents = [.. agents.Select(yes => new KnownAgent(yes.Who.Name!))],
+                Sentences = AccessSentences.Defaults with
+                {
+                    Vaults = original.Sentences.Vaults,
+                    Access = [.. AccessSentences.Defaults.Access, .. nevers, ask, .. agents],
+                },
+            };
+        }
+
+        const int bytes = 1024 * 1024;
+        WriteEarlier(WithNevers(0));
+        var available = bytes - (int)new FileInfo(RulesFile.Path).Length;
+        WriteEarlier(WithNevers(available / (3 * count), available % (3 * count)));
+        Assert.Equal(bytes, new FileInfo(RulesFile.Path).Length);
+        Assert.True(RulesFile.TryRead(out var converted, out var problem), problem);
+        var settings = count * (AgentRules.MaximumAgents + 1) + 1;
+        Assert.Equal(settings, converted.Sentences.Access.Count(sentence => !sentence.IsDefault));
+
+        AgentRulesFile file = new(Path.Combine(_directory, "converted.toml"), RulesFile.HomeIdPath);
+        var timer = Stopwatch.StartNew();
+        Assert.True(file.TryWrite(converted, null, out problem), problem);
+        var write = timer.Elapsed;
+        timer.Restart();
+        Assert.True(file.TryRead(out var read, out problem), problem);
+        timer.Stop();
+        _output.WriteLine($"{settings} settings, {new FileInfo(file.Path).Length} bytes, write with read-back {write.TotalMilliseconds:F0} ms, read {timer.Elapsed.TotalMilliseconds:F0} ms");
+        Assert.Equal(settings, File.ReadLines(file.Path).Count(line => line == "[[access]]"));
+        Assert.Equal(settings, read.Sentences.Access.Count(sentence => !sentence.IsDefault));
+    }
+
+    [Fact]
+    public void A_scope_and_each_wide_yes_list_their_own_projects_folders_and_items()
+    {
+        var rules = AgentRules.Defaults;
+        var access = Here(rules);
+        var who = Who.Agent("tool");
+        SeenChoice choice = new(SeenKind.Picked, false, new HashSet<string> { "one", "two" },
+            Enumerable.Range(0, 61).Select(at => $"{at:x32}").ToHashSet(), new HashSet<string> { "186461124f493e44b4aa071c0d5c9aae" });
+        var seen = choice.Keep(access, who, [], sentences => Here(rules with { Sentences = sentences }));
+        var place = new AccessPlace { Vault = access.Vault, InSight = true };
+        var yes = new AccessSentence("first", who, AccessActions.Commands, place, null, AccessRule.Allow) { Kept = choice.Kept(access.Vault) };
+        var written = rules with { Sentences = seen with { Access = [.. seen.Access, yes, yes with { Id = "second", Actions = AccessActions.Save }] } };
+
+        Assert.True(RulesFile.TryWrite(written, null, out var problem), problem);
+        var lines = File.ReadAllLines(RulesFile.Path);
+        Assert.Single(lines, line => line == "[[sight]]");
+        Assert.Equal(2, lines.Count(line => line == "[[access]]"));
+        Assert.Equal(3, lines.Count(line => line == "projects = [\"one\", \"two\"]"));
+        Assert.Equal(3, lines.Count(line => line.StartsWith("items = [", StringComparison.Ordinal)));
+        Assert.Equal(9, lines.Count(line => line.StartsWith("folders = [", StringComparison.Ordinal)));
+        Assert.True(RulesFile.TryRead(out var read, out problem), problem);
+        Assert.True(choice.IsSame(SeenChoice.Of(Here(read), who)));
+        Assert.All(read.Sentences.Access.Where(sentence => !sentence.IsDefault), sentence => Assert.Equal(yes.Kept.Places, sentence.Kept!.Places));
+        var connected = read.Connecting("tool");
+        var without = connected.Disconnecting("tool");
+        var hidden = SeenChoice.Of(Here(without), who);
+        Assert.False(hidden.AllProjects);
+        Assert.Empty(hidden.Folders);
+        Assert.Empty(SeenChoice.Of(Here(read with { Sentences = AccessSentences.OnlyRefusing([read.Sentences]) }), who).Items);
+        Assert.True(UntoldAgents.Of(connected, without).TryAddTo(without, out var restored, out problem), problem);
+        Assert.Single(restored.Sentences.Seen, sentence => sentence.Who == who);
+        Assert.True(choice.IsSame(SeenChoice.Of(Here(restored), who)));
+    }
+
+    /// <summary>Each wide yes needs the folder's ID and restriction. Repeating a long display path on every answer can overflow the converted file.</summary>
+    [Fact]
+    public void Wide_answers_keep_the_folder_and_its_restriction_by_id()
+    {
+        var rules = EarlierRules();
+        var place = new AccessPlace { Vault = Assert.Single(rules.Sentences.Vaults).Id };
+        var folder = VaultContents.Read(_vault).Folders[0];
+        var who = Who.Agent("tool");
+        var written = rules with
+        {
+            Sentences = rules.Sentences with
+            {
+                Seen = [.. AccessSentences.Defaults.Seen,
+                    new SightSentence("none", Who.AllAgents, place, Sight.Unlisted),
+                    new SightSentence("folder", Who.AllAgents, place with { Folder = folder.Id, FolderName = folder.Name }, Sight.Shown),
+                    new SightSentence("agent", who, place with { Stages = StageKind.None }, Sight.Unlisted)],
+                Access = [.. AccessSentences.Defaults.Access, new AccessSentence("yes", who, AccessActions.Commands, place with { InSight = true }, null, AccessRule.Allow)],
+            },
+        };
+
+        WriteEarlier(written);
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [], out _, out var problem), problem);
+        Reopen();
+        var linked = Here(Read());
+        var scope = Assert.Single(linked.Sentences.Seen, sentence => sentence.Who == who);
+        Assert.Equal(folder.Name, Assert.Single(scope.Shown).FolderName);
+        var yes = Assert.Single(linked.Sentences.Access, sentence => sentence.Id == "yes");
+        Assert.Equal(place with { Folder = folder.Id, Stages = StageKind.Any }, Assert.Single(yes.Kept!.Places));
+        Assert.Contains($"folders_in_projects = [\"{folder.Id}\"]", File.ReadAllText(RulesFile.Path), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -707,7 +824,27 @@ public sealed class AgentRulesUpgradeTests : IDisposable
     }
 
     [Fact]
-    public void A_scope_kept_for_many_wide_answers_is_saved_once()
+    public void A_wide_answer_keeps_each_choice_in_the_vault_where_it_was_made()
+    {
+        var first = new AccessPlace { Vault = "one", Project = "first" };
+        var second = new AccessPlace { Vault = "two", Project = "second" };
+        var yes = new AccessSentence("yes", Who.AllAgents, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Allow);
+        WriteEarlier(AgentRules.Defaults with
+        {
+            Sentences = AccessSentences.Defaults with
+            {
+                Access = [.. AccessSentences.Defaults.Access, yes],
+                Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("first", Who.AllAgents, first, Sight.Shown),
+                    new SightSentence("second", Who.AllAgents, second, Sight.Shown)],
+            },
+        });
+
+        Assert.True(RulesFile.TryRead(out var read, out var problem), problem);
+        Assert.Equal([first, second], Assert.Single(read.Sentences.Access, sentence => sentence.Id == yes.Id).Kept!.Places);
+    }
+
+    [Fact]
+    public void Every_wide_answer_keeps_the_whole_scope_after_conversion()
     {
         var original = EarlierRules();
         var vault = Assert.Single(original.Sentences.Vaults).Id;
@@ -726,6 +863,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Reopen();
         Assert.False(Upgrade(out _));
         var read = Read();
+        Assert.Single(read.Sentences.Seen, sentence => sentence.Id == "none" && sentence.Shown.Count() == 300);
         Assert.All(agents, yes => Assert.Equal(300, read.Sentences.Access.Single(sentence => sentence.Id == yes.Id).Kept!.Places.Count));
     }
 
@@ -763,7 +901,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.False(Read().RecordsFull);
 
         var item = _vault.EntryUuid(new EntryName("env/shop/dev", "API_KEY"))!;
-        for (var at = 0; at < 800; at++)
+        for (var at = 0; at < AgentRules.MaximumRecords; at++)
         {
             _vault.Types.Effective(item, $"new{at}", FieldType.Secret);
         }

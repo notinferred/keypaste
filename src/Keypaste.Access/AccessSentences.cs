@@ -69,7 +69,7 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     internal static AccessSentences OnlyRefusing(IReadOnlyList<AccessSentences> several) => Defaults with
     {
         Access = [.. Defaults.Access, .. CombiningRefusals(several.SelectMany(each => each.Access).Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }))],
-        Seen = [.. Defaults.Seen, .. several.SelectMany(each => each.Seen).Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Shown }).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Seen = [.. Defaults.Seen, .. several.SelectMany(each => each.Seen).Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Shown }).Select(sentence => sentence.WithoutChoices()).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Reading = [.. several.SelectMany(each => each.Reading).Where(sentence => !sentence.IsOn).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Together = [.. several.SelectMany(each => each.Together).Where(sentence => sentence.Most < SetRequestRules.DefaultFields).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Stages = [.. several.SelectMany(each => each.Stages).GroupBy(stage => stage.Id, StringComparer.Ordinal).Select(same => new KnownStage(same.Key, same.Any(stage => stage.IsProduction)))],

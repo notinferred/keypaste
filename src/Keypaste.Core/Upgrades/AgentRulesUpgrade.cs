@@ -43,8 +43,7 @@ internal static class AgentRulesUpgrade
         refused |= (refused & AccessActions.Use) != 0 ? AccessActions.Make : AccessActions.None;
         var asks = AccessSentences.Defaults.Access.All(access.Contains) ? _asksAtMost & ~refused : AccessActions.None;
 
-        var seen = written.Sentences.Seen;
-        IReadOnlyList<SightSentence> scopes = [.. seen.Where(sentence => !HidesTheRest(sentence)), .. seen.Where(HidesTheRest).SelectMany(sentence => ProjectsAlone(sentence, seen))];
+        var scopes = Scopes(written.Sentences.Seen);
 
         return written with
         {
@@ -56,26 +55,47 @@ internal static class AgentRulesUpgrade
         };
     }
 
+    // A choice was a whole-vault restriction followed by a separate setting for each tick.
+    private static List<SightSentence> Scopes(IReadOnlyList<SightSentence> seen)
+    {
+        var choices = seen.Where(sentence => sentence is { IsDefault: false, HasEnded: false, End: null, Sight: Sight.Shown, Place.IsPartOfAVault: true, OtherFields.Count: 0 })
+            .GroupBy(sentence => (sentence.Who, sentence.Place.Vault)).ToDictionary(group => group.Key);
+        List<SightSentence> scopes = [];
+        HashSet<string> included = new(StringComparer.Ordinal);
+        foreach (var sentence in seen)
+        {
+            if (sentence is { IsDefault: false, HasEnded: false, End: null, Sight: Sight.Unlisted, Place.IsPartOfAVault: false }
+                && choices.Remove((sentence.Who, sentence.Place.Vault), out var shown))
+            {
+                included.UnionWith(shown.Select(choice => choice.Id));
+                scopes.Add(sentence with { Choices = [.. shown.Select(choice => choice.Place)] });
+            }
+            else
+            {
+                scopes.Add(HidesTheRest(sentence) ? ProjectsAlone(sentence, seen) : sentence);
+            }
+        }
+
+        scopes.RemoveAll(sentence => included.Contains(sentence.Id));
+        return scopes;
+    }
+
     // What the form had for an agent connected to ask each time: nothing outside projects, and of projects what all agents see.
     private static bool HidesTheRest(SightSentence sentence) =>
         sentence is { IsDefault: false, Who.Kind: AskerKind.Agent, Sight: Sight.Unlisted, Place: { Stages: StageKind.None, Project: null, Names: null, Folder: null, Item: null, Pattern: null } };
 
     /// <summary>That as a scope of the agent's own: each project all agents see, and of a folder, an item or a pattern they see what is in one.</summary>
-    private static IEnumerable<SightSentence> ProjectsAlone(SightSentence own, IReadOnlyList<SightSentence> seen)
+    private static SightSentence ProjectsAlone(SightSentence own, IReadOnlyList<SightSentence> seen)
     {
         var vault = own.Place.Vault;
         var all = seen.Where(sentence => sentence is { IsDefault: false, HasEnded: false, Sight: not Sight.Never } && sentence.Who == Who.AllAgents
             && (sentence.Place.Vault is null || sentence.Place.Vault == vault)).ToList();
-        var hidden = own with { Place = new AccessPlace { Vault = vault } };
-        yield return hidden;
-
-        // What was already a narrower choice stays narrow when the rest of the vault is hidden.
-        List<AccessPlace> shown = all.Count == 0 ? [new AccessPlace { Vault = vault, Stages = StageKind.Any }] :
-            [.. SeenChoice.InProjects(all.SelectMany(sentence => sentence.Shown))];
-        if (shown.Count > 0)
+        return own with
         {
-            yield return SightSentence.Choosing(own.PartId("projects"), own.Who, vault, shown);
-        }
+            Place = new AccessPlace { Vault = vault },
+            Choices = all.Count == 0 ? [new AccessPlace { Vault = vault, Stages = StageKind.Any }]
+                : [.. SeenChoice.InProjects(all.SelectMany(sentence => sentence.Shown))],
+        };
     }
 
     /// <summary>A wide yes with what its asker sees by the sentences there are, by its own where it has any.</summary>
@@ -92,8 +112,6 @@ internal static class AgentRulesUpgrade
         var scope = own.Count > 0 ? own : [.. said.Where(each => each.Who == Who.AllAgents)];
         var choice = SeenChoice.Of(scope);
         var here = vault ?? said.Select(each => each.Place.Vault).FirstOrDefault(id => id is not null);
-
-        // Keep the order and names a person chose, so the file can refer to a whole selection once.
         var shown = scope.Count == 0 || choice.Kind == SeenKind.All ? null : scope.SelectMany(each => each.Shown);
         return sentence with { Kept = choice.Kept(here, shown) };
     }
@@ -114,7 +132,7 @@ internal static class AgentRulesUpgrade
                from never in said.Where(sentence => sentence.Who == Who.AllAgents && sentence.Answer == AccessRule.Block)
                let actions = SpokenOf([never]) & held & asked
                where actions != AccessActions.None
-               select never.HeldFor(yeses.Key, actions);
+               select never with { Id = IdOf($"{never.Id}\n{yeses.Key.Name}"), Who = yeses.Key, Actions = actions };
 
         static AccessActions SpokenOf(IEnumerable<AccessSentence> sentences) =>
             sentences.Aggregate(AccessActions.None, (all, one) => all | one.Actions | ((one.Actions & AccessActions.WebRequests) != 0 ? AccessActions.Make : AccessActions.None));
@@ -138,8 +156,9 @@ internal static class AgentRulesUpgrade
 
         if (asks != AccessActions.None)
         {
-            var ask = yes.AskingFor(asks);
-            yield return kept == AccessActions.None ? ask with { Id = yes.Id } : ask;
+            yield return yes with { Id = kept == AccessActions.None ? yes.Id : IdOf($"{yes.Id}\nask"), Actions = asks, Answer = AccessRule.Ask, Picks = [] };
         }
     }
+
+    private static string IdOf(string from) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(from)))[..16];
 }

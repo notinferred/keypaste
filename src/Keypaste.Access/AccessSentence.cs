@@ -228,6 +228,10 @@ public sealed record AccessPlace
     /// <summary>Whether it is as wide as everything, all projects, production everywhere or one kind outside them, so a yes for it covers only what could be found when it was given (<see cref="ScopeKept"/>).</summary>
     internal bool IsWide => Project is null && Names is null && Folder is null && Item is null && Pattern is null;
 
+    /// <summary>The place without display names, keeping a name that still identifies the project.</summary>
+    internal AccessPlace ById() => FolderName is null && (Project is null || Names is null) ? this
+        : this with { FolderName = null, Names = Project is null ? Names : null };
+
     /// <summary>Whether the parts fit together: a stage a project's, a field an item's, what is in sight or in a folder going by that alone, and whatever has an ID in one vault.</summary>
     internal bool IsWhole =>
         (Stage is null || Project is not null) && (Field is null || Item is not null)
@@ -244,29 +248,6 @@ public sealed record AccessPlace
 /// <param name="HasPrivateKeys">Whether private keys and passkeys outside projects.</param>
 public sealed record ScopeKept(IReadOnlyList<AccessPlace> Places, IReadOnlyList<ItemKind> Kinds, bool HasPrivateKeys)
 {
-    /// <summary>Whether both keep the same places and kinds, so a file need only name them once.</summary>
-    /// <param name="other">The other choice.</param>
-    /// <returns>Whether they are alike.</returns>
-    public bool Equals(ScopeKept? other) => ReferenceEquals(this, other) || (other is not null && HasPrivateKeys == other.HasPrivateKeys && Kinds.SequenceEqual(other.Kinds) && Places.SequenceEqual(other.Places));
-
-    /// <inheritdoc/>
-    public override int GetHashCode()
-    {
-        HashCode hash = new();
-        hash.Add(HasPrivateKeys);
-        foreach (var kind in Kinds)
-        {
-            hash.Add(kind);
-        }
-
-        foreach (var place in Places)
-        {
-            hash.Add(place);
-        }
-
-        return hash.ToHashCode();
-    }
-
     /// <summary>Whether nothing is left of it, so a yes with it covers nothing.</summary>
     internal bool IsEmpty => Places.Count == 0 && Kinds.Count == 0 && !HasPrivateKeys;
 }
@@ -277,9 +258,6 @@ public sealed record ScopeKept(IReadOnlyList<AccessPlace> Places, IReadOnlyList<
 /// <param name="Place">Where.</param>
 public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
 {
-    /// <summary>What a wide yes covers, or the places shown together by one choice of projects. An agent's wide yes without it covers nothing.</summary>
-    public ScopeKept? Kept { get; init; }
-
     /// <summary>Whether keypaste supplied it, so anything the person wrote beats it.</summary>
     public bool IsDefault { get; init; }
 
@@ -291,9 +269,6 @@ public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
 
     /// <summary>Whether a yes was read in its vault once the project or stage it was given for was deleted, so it holds no more even where that is undone.</summary>
     public bool HasEnded { get; init; }
-
-    /// <summary>The stable ID of one part of this setting.</summary>
-    internal string PartId(string part) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{Id}\n{part}")))[..16];
 
     /// <summary>A new random ID.</summary>
     /// <returns>Sixteen lower-case hex characters.</returns>
@@ -310,20 +285,8 @@ public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
 public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, AccessPlace Place, RuledType? Kind, AccessRule Answer)
     : AccessStatement(Id, Who, Place)
 {
-    /// <summary>The actions that ask beside this yes. Each part keeps its own ID when either is changed.</summary>
-    internal AccessSentence AskingFor(AccessActions actions) => this with
-    {
-        Id = PartId("ask"),
-        Actions = actions,
-        Answer = AccessRule.Ask,
-        Picks = [],
-        Kept = null,
-        SetsAside = [],
-        EndsWithRunOf = null,
-    };
-
-    /// <summary>The same refusal for one agent, with an ID of its own so either answer can change independently.</summary>
-    internal AccessSentence HeldFor(Who who, AccessActions actions) => this with { Id = PartId(who.Name!), Who = who, Actions = actions };
+    /// <summary>What a wide yes covers. An agent's wide yes without it covers nothing.</summary>
+    public ScopeKept? Kept { get; init; }
 
     /// <summary>For a yes given while picking one of several items that share a name, each name and its items (<see cref="PickOf"/>) it goes on settling.</summary>
     public IReadOnlyList<string> Picks { get; init; } = [];
@@ -361,12 +324,14 @@ public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, A
 /// <param name="Sight">How much it knows there.</param>
 public sealed record SightSentence(string Id, Who Who, AccessPlace Place, Sight Sight) : AccessStatement(Id, Who, Place)
 {
-    /// <summary>The places this setting shows, including the parts of a project selection.</summary>
-    internal IEnumerable<AccessPlace> Shown => Sight != Sight.Shown ? [] : Kept?.Places ?? [Place];
+    /// <summary>What this scope shows individually, including picks kept while everything is on.</summary>
+    internal IReadOnlyList<AccessPlace> Choices { get; init; } = [];
 
-    /// <summary>The projects chosen together, each one, folder, item or pattern still deciding by its own place.</summary>
-    internal static SightSentence Choosing(string id, Who who, string? vault, IReadOnlyList<AccessPlace> places) =>
-        new(id, who, new AccessPlace { Vault = vault, Stages = StageKind.Any }, Sight.Shown) { Kept = new ScopeKept(places, [], HasPrivateKeys: false) };
+    /// <summary>All the places this setting shows.</summary>
+    internal IEnumerable<AccessPlace> Shown => Sight == Sight.Shown ? Choices.Prepend(Place) : Choices;
+
+    /// <summary>The restriction alone, where a copy or disconnection leaves nothing shown.</summary>
+    internal SightSentence WithoutChoices() => Choices.Count == 0 ? this : this with { Choices = [] };
 
     /// <summary>Which projects still get each shared yes by ID, kept with the agent's own scope until it follows all agents again.</summary>
     internal IReadOnlyDictionary<string, IReadOnlySet<string>> ProjectsOf { get; init; } = System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlySet<string>>.Empty;

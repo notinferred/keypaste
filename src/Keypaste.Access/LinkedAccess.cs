@@ -38,7 +38,7 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
     /// <summary>The place's pattern, read.</summary>
     internal EntryExposure? Pattern { get; init; }
 
-    /// <summary>For a wide yes, each place it was given for, as it is now.</summary>
+    /// <summary>Each place in the scope or covered by the wide yes, as it is now.</summary>
     internal PlacedSentences Keeps { get; init; } = PlacedSentences.None;
 
     /// <summary>What every ID of its project and stage leads to, the first its own and the rest, for an ask or never, what they became.</summary>
@@ -191,8 +191,8 @@ public sealed class LinkedAccess : IAccessReader
         _seen = seen;
         _ownScopes = seen.Where(each => IsScopeOf(each, each.Sentence.Who)).Select(each => each.Sentence.Who).ToHashSet();
 
-        // A project selection is one setting on disk. Each place competes with a Never at its own width.
-        _scope = new PlacedSentences(seen.Any(each => each.Sentence.Kept is not null) ? [.. seen.SelectMany(each => each.Sentence.Kept is null ? [each] : each.Keeps.All)] : seen);
+        // Each place in a selection competes with a Never at its own width.
+        _scope = new PlacedSentences([.. seen.SelectMany(each => each.Keeps.All.Prepend(each))]);
         _vault = vault;
         _production = production;
         _projectsOf = seen.Where(each => !each.IsElsewhere).Select(each => (SightSentence)each.Sentence)
