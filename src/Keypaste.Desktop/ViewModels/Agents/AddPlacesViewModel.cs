@@ -15,7 +15,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     private readonly Dictionary<SeenRow, AccessPlace> _places = [];
     private readonly List<SeenRow> _all = [];
     private readonly DateTimeOffset _now;
-    private readonly AllowTerms _allow;
+    private AllowTerms _allow;
     private AccessRule _answer;
     private AccessEnd? _end;
 
@@ -65,6 +65,21 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     internal bool CanAdd => _ticked.Count > 0;
 
     partial void OnFindChanged(string value) => List();
+
+    /// <summary>Goes by what holds of the agent now. Without asking was chosen for the run there was, so it goes back to Asks once another would get it or none.</summary>
+    /// <param name="allow">What Without asking comes to now.</param>
+    internal void Follow(AllowTerms allow)
+    {
+        var isForAnother = allow.Standing?.NextRun != _allow.Standing?.NextRun;
+        _allow = allow;
+
+        if (_answer == AccessRule.Allow && (isForAnother || allow.WhyNot is not null))
+        {
+            (_answer, _end, Problem) = (AccessRule.Ask, null, Strings.BackToAsksToolStartedAgain);
+        }
+
+        Answer.Words = Said();
+    }
 
     /// <summary>Saves the answer for what is ticked.</summary>
     [RelayCommand(CanExecute = nameof(CanAdd))]
@@ -159,7 +174,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
 
     private void Say(AccessRule answer, AccessEnd? end)
     {
-        (_answer, _end) = (answer, end);
+        (_answer, _end, Problem) = (answer, end, string.Empty);
         Answer.Words = Said();
     }
 }

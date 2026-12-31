@@ -22,7 +22,8 @@ internal sealed partial class ChoiceTile(string icon, string name, Action take) 
     internal string Group { get; init; } = "tiles";
 
     /// <summary>Whether it can be taken.</summary>
-    internal bool CanTake { get; init; } = true;
+    [ObservableProperty]
+    internal partial bool CanTake { get; set; } = true;
 
     /// <summary>What it says.</summary>
     internal string Name => name;

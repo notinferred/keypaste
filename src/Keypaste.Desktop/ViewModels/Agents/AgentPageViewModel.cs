@@ -25,6 +25,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
     private AgentAccessPage _page = null!;
     private AllowTerms _allow = AllowTerms.OfAllAgents;
+    private AddPlacesViewModel? _adding;
     private bool _showsReading;
     private bool _showsChanges;
     private ToolQuestion? _question;
@@ -151,6 +152,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf() : [];
         _allow = agent is null ? AllowTerms.OfAllAgents : new AllowTerms(agent.Standing, agent.Title);
+        _adding?.Follow(_allow);
         List<AgentPageFact> facts = [.. Unproven(agent), .. FactsOf(agent?.Standing)];
 
         if (!facts.SequenceEqual(Facts))
@@ -213,10 +215,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         string.Empty,
         [new AgentSettingChoice(Strings.ConnectAgainEllipsis, false, new RelayCommand(() => _owner.ConnectAgain(Agent!)))]);
 
-    // A tool that replaced its own file while open can't be checked until it is started again, and what runs under its name could be anything.
+    // A tool that replaced its own file while open can't be checked until it is started again, one that runs on Node.js can't be at all, and what runs under its name could be anything.
     private IEnumerable<AgentPageFact> Unproven(ConnectedAgent? agent) =>
-        agent is { Presence: AgentPresence.InSession, Maker.Check: MakerCheck.Unknown, Standing.IsAnyProgram: false } && _access.CanCheckMaker(agent.Name)
-            ? [new AgentPageFact(UseText.CantTellWhoMadeTheRunning(Title), IsWarning: true)]
+        agent is { Presence: AgentPresence.InSession, Maker.Check: MakerCheck.Unknown, Standing: { IsChecked: true, IsAnyProgram: false } standing }
+            ? [new AgentPageFact(UseText.CantTellWhoMadeTheRunning(Title) + (standing is { CanBeAnyProgram: true, Confirmed: not AgentConfirmation.No } ? $" {Strings.OrLetAnyProgram}" : string.Empty), IsWarning: true)]
             : [];
 
     private IEnumerable<AgentPageFact> FactsOf(AgentStanding? standing) => standing switch
@@ -225,7 +227,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         { IsAnyProgram: true } => [new AgentPageFact(UseText.AnyProgramGets(Title), IsWarning: true)],
         _ =>
         [
-            .. standing is { Maker: null, CanBeAnyProgram: true } ? [new AgentPageFact(UseText.NobodyCanCheck(Title))] : (IEnumerable<AgentPageFact>)[],
+            .. standing is { Maker: null, IsChecked: false } ? [new AgentPageFact(UseText.NobodyCanCheck(Title))] : (IEnumerable<AgentPageFact>)[],
             .. standing.Confirmed == AgentConfirmation.NotAsked ? [new AgentPageFact(UseText.AsksIfStillYours(Title))] : (IEnumerable<AgentPageFact>)[],
         ],
     };
@@ -276,12 +278,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     /// <summary>Opens the sheet that gives a project or an item an answer of its own.</summary>
     [RelayCommand]
-    private void AddPlace() => _owner.Show(new AddPlacesViewModel(
+    private void AddPlace() => _owner.Show(_adding = new AddPlacesViewModel(
         Strings.AddAProjectOrItem,
         _access,
         Now,
         _allow,
-        (places, answer, end) => _owner.SaveAsync(access => Added(access, places, answer, end)),
+        (places, answer, end) => _owner.SaveAsync(access => Added(access, places, answer, end), _allow.Standing),
         () => _owner.Show(null)));
 
     // All of the places or none, so what the sheet said holds for each.
@@ -306,7 +308,18 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     /// <summary>Opens the sheet that chooses when it asks.</summary>
     [RelayCommand]
-    private void ChangeWhen() => _owner.Show(new WhenSheetViewModel(_page.When(), StillAsk(), when => _owner.SaveAsync(_page.Ask(when)), () => _owner.Show(null)));
+    private void ChangeWhen()
+    {
+        var shown = _allow.Standing;
+        _owner.Show(new WhenSheetViewModel(_page.When(), StillAsk(), SaveAsync, () => _owner.Show(null)));
+
+        // Told once that the tool started again, the person's next press is for the run there is then.
+        Task<string?> SaveAsync(WhenItAsks when)
+        {
+            (var before, shown) = (shown, _allow.Standing);
+            return _owner.SaveAsync(_page.Ask(when), before);
+        }
+    }
 
     /// <summary>Why a change that fits nowhere changed nothing, naming what stands in its way where that is one setting.</summary>
     /// <param name="change">The change.</param>
@@ -406,13 +419,17 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         { Mark = Mark, Icon = Icon });
     }
 
-    private AgentSettingChoice Choice(string label, bool chosen, Func<LinkedAccess, AccessSentences> change) => new(label, chosen, new AsyncRelayCommand(async () =>
+    private AgentSettingChoice Choice(string label, bool chosen, Func<LinkedAccess, AccessSentences> change)
     {
-        if (!chosen)
+        var shown = _allow.Standing;
+        return new(label, chosen, new AsyncRelayCommand(async () =>
         {
-            await _owner.SaveAsync(change);
-        }
-    }));
+            if (!chosen)
+            {
+                await _owner.SaveAsync(change, shown);
+            }
+        }));
+    }
 
     // Beside All agents, what is its own can go by them again.
     private IEnumerable<AgentSettingChoice> Following(Func<LinkedAccess, AccessSentences> change) =>
@@ -438,12 +455,20 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         };
     }
 
+    // A tool whose Allows count for no program yet gets the default at most, whatever is set.
+    private string? WhyNoMore => _allow.Standing is not { HasItsAllows: false } standing ? null
+        : standing.Confirmed == AgentConfirmation.Yes ? UseText.UpToUntilAllowed(SetRequestRules.DefaultFields)
+        : _allow.WhyNot;
+
     private AgentSettingWords Together() => new("together", [new Word(Strings.ValuesInOneRequest)], UseText.ValuesAtOnce(_page.MostTogether))
     {
         Choices =
         [
             AgentSettingChoice.Heading(Strings.SeveralAtOnceAlwaysAsk),
-            .. Enumerable.Range(1, SetRequestRules.MaximumFields).Select(most => Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
+            .. Enumerable.Range(1, SetRequestRules.MaximumFields).Select(most => WhyNoMore is { } why && most > SetRequestRules.DefaultFields
+                ? new AgentSettingChoice(UseText.ValuesAtOnce(most), most == _page.MostTogether, null) { Off = why }
+                : Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
+            .. WhyNoMore is { } said ? [AgentSettingChoice.Why(said)] : (IEnumerable<AgentSettingChoice>)[],
             .. Following(_page.FollowTogether()),
         ],
     };

@@ -43,8 +43,9 @@ internal interface IAgentAccess : IAccessReader
 
     /// <summary>Changes the sentences and keeps them.</summary>
     /// <param name="change">Makes the new sentences from those that decide at that moment, so one saved meanwhile isn't lost.</param>
+    /// <param name="shown">What the person was told of the agent it is about, or null for all agents. An Allow that would now hold for another run than that said isn't kept.</param>
     /// <returns>Null once they are kept, or why they aren't, in words for the person.</returns>
-    ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
+    ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null);
 
     /// <summary>Keeps what the person said of <see cref="Moved"/>.</summary>
     /// <param name="isMoved">Whether it moved, which keeps all that was set for it; a copy keeps what it refuses.</param>

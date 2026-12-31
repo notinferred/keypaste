@@ -180,6 +180,18 @@ public sealed class AgentScreensExport
             Page("any-program", new AgentsSample().WithHelper(AllowHolds.ForAnyProgram).Keep(Who.AllAgents, "dev", AccessRule.Allow), _ => { });
             Page("not-theirs", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.OpenMenu("Development"));
             Page("not-theirs-connect", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.Screen.ConnectAgain(on.Screen.Page!.Agent!));
+            Page("values-at-once", Unbound(), on =>
+            {
+                on.ScrollTo(260);
+                on.OpenMenu("Values in one request");
+            });
+            var quits = new AgentsSample().WithHelper();
+            Page("add-after-it-quit", quits, on =>
+            {
+                on.Screen.Page!.AddPlaceCommand.Execute(null);
+                quits.WithHelper(AllowHolds.NotConnected);
+            });
+            Page("unproven-on-node", UnprovenOnNode(), _ => { });
             Page("signed", Signed(AgentConfirmation.Yes), on => on.OpenMenu("keypaste-services dev"));
             Page("unproven", Signed(AgentConfirmation.Yes, isProven: false), _ => { });
             Page("signed-not-asked", Signed(AgentConfirmation.NotAsked), _ => { });
@@ -215,6 +227,26 @@ public sealed class AgentScreensExport
                 height);
         }
 
+        // Connected, and allowed nothing yet.
+        static AgentsSample Unbound()
+        {
+            var on = new AgentsSample().WithHelper();
+            on.Set(on.Agents[0] with { Standing = on.Agents[0].Standing! with { Run = null } });
+            return on;
+        }
+
+        static AgentsSample UnprovenOnNode()
+        {
+            AgentsSample on = new();
+            on.Set(new ConnectedAgent("cursor", "cursor", AgentPresence.InSession)
+            {
+                Folder = "~/code/keypaste-services",
+                Maker = AgentMaker.Unknown,
+                Standing = new AgentStanding("cursor", AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anysphere", IsChecked = true, CanBeAnyProgram = true, Connected = 1 },
+            });
+            return on;
+        }
+
         static AgentsSample Signed(AgentConfirmation confirmed, bool isProven = true)
         {
             AgentsSample on = new();
@@ -222,7 +254,7 @@ public sealed class AgentScreensExport
             {
                 Folder = "~/code/keypaste-services",
                 Maker = isProven ? new AgentMaker(MakerCheck.Matches, "Anthropic") : AgentMaker.Unknown,
-                Standing = new AgentStanding(AgentsSample.Claude, confirmed, confirmed == AgentConfirmation.Yes ? AllowHolds.ForItsMaker : AllowHolds.NotConfirmed) { Maker = confirmed == AgentConfirmation.Yes ? "Anthropic" : null, Connected = 1 },
+                Standing = new AgentStanding(AgentsSample.Claude, confirmed, confirmed == AgentConfirmation.Yes ? AllowHolds.ForItsMaker : AllowHolds.NotConfirmed) { Maker = confirmed == AgentConfirmation.Yes ? "Anthropic" : null, IsChecked = true, Connected = 1 },
             });
             return on.Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
         }

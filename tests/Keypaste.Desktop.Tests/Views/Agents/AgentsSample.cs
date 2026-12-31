@@ -5,6 +5,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Local;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Agents;
@@ -117,8 +118,10 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public IReadOnlyList<AgentDeed> Today(string? agent) => _deeds;
 
-    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change)
+    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null)
     {
+        Shown = shown;
+
         if (SaveProblem is { } problem)
         {
             return new(problem);
@@ -128,6 +131,9 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
         return new((string?)null);
     }
+
+    /// <summary>What the last change said the person was told of its agent.</summary>
+    internal AgentStanding? Shown { get; private set; }
 
     /// <summary>The tools whose maker the made-up computer can check.</summary>
     internal HashSet<string> CheckedMakers { get; } = [Claude, "codex"];
@@ -295,7 +301,7 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         {
             Folder = "~/code/keypaste-services",
             Maker = AgentMaker.Unknown,
-            Standing = new AgentStanding(name, confirmed, allows) { CanBeAnyProgram = true, IsAnyProgram = allows == AllowHolds.ForAnyProgram, Connected = runs, Run = allows == AllowHolds.ForThisRun ? 4001 : null },
+            Standing = new AgentStanding(name, confirmed, allows) { CanBeAnyProgram = true, IsAnyProgram = allows == AllowHolds.ForAnyProgram, Connected = runs, Run = allows == AllowHolds.ForThisRun ? 4001 : null, NextRun = allows == AllowHolds.ForThisRun ? new InputPeer(4001, 1, null) : null },
         });
         return this;
     }

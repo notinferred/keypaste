@@ -11,6 +11,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Local;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 using Xunit;
@@ -62,7 +63,6 @@ public sealed class VaultAgentsTests
     [InlineData(true)]
     public Task A_second_tool_reads_without_asking_only_where_the_person_picks_the_same(bool isTheSame) => HeadlessSession.On(async () =>
     {
-        // The person can let any program use this one's name, as the test's own does.
         const string tool = _unchecked;
         await using var app = await PromptedApp.StartAsync();
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
@@ -80,6 +80,7 @@ public sealed class VaultAgentsTests
         Assert.True(sheet.ConnectsHere);
         Assert.Equal(["Read values without asking: Everything it can see, until Gemini CLI quits", "Can see: All items"], sheet.More);
         Assert.True(sheet.MoreTiles[0].IsTaken);
+        Assert.Contains("asks each time until you allow it something while it is open", sheet.UncheckedWarning, StringComparison.Ordinal);
         await using var bridge = await app.ConnectAsync(tool);
         Assert.Equal((AuditMethod.NotConnected, null), Said(await AskAsync(bridge)));
 
@@ -91,8 +92,11 @@ public sealed class VaultAgentsTests
         await sheet.ConnectHereCommand.ExecuteAsync(null);
         Assert.Null(screen.Sheet);
         Assert.Contains(agents.Agents, agent => agent.Name == tool);
-        Assert.True(app.Authority.ChangeRules(tool, rules => rules.LettingAnyProgram(tool, isAny: true)).Changed);
-        await ReadsAsync(bridge, 1);
+
+        // Nobody can check it, so it asks whatever was picked, as the sheet said, until the person says which program they mean.
+        await AsksAsync(bridge);
+        Assert.Null(await agents.LetAnyProgramAsync(tool, isAny: true));
+        await ReadsAsync(bridge);
 
         // The first tool keeps what it had, and an unlock changes neither.
         Assert.NotNull((await app.Ask())!.Value);
@@ -101,31 +105,59 @@ public sealed class VaultAgentsTests
         agents.Refresh();
         Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
         await using var again = await app.ConnectAsync(tool);
-        await ReadsAsync(again, 2);
+        await ReadsAsync(again);
         Assert.NotNull((await app.Ask())!.Value);
 
-        async Task ReadsAsync(ApproverClient from, int cards)
+        async Task ReadsAsync(ApproverClient from)
         {
+            if (!isTheSame)
+            {
+                await AsksAsync(from);
+                return;
+            }
+
+            var cards = app.Windows.Count;
+            Assert.NotNull((await AskAsync(from))!.Value);
+            Assert.Equal(cards, app.Windows.Count);
+        }
+
+        async Task AsksAsync(ApproverClient from)
+        {
+            var cards = app.Windows.Count;
             var asked = AskAsync(from);
+            Click(await app.PromptAsync(cards + 1), "Deny");
+            Assert.Null((await asked)!.Value);
 
-            if (isTheSame)
-            {
-                Assert.NotNull((await asked)!.Value);
-                Assert.Empty(app.Windows);
-            }
-            else
-            {
-                Click(await app.PromptAsync(cards), "Deny");
-                Assert.Null((await asked)!.Value);
-
-                // A refusal holds the same value back from everyone for a minute.
-                await PromptedApp.AdvanceAsync(app.Clock, ApprovalLimits.Default.DenialCooldown);
-            }
+            // A refusal holds the same value back from everyone for a minute.
+            await PromptedApp.AdvanceAsync(app.Clock, ApprovalLimits.Default.DenialCooldown);
         }
 
         Task<CredentialReply?> AskAsync(ApproverClient from) => from.RequestAsync(app.Credential() with { ClientLabel = tool }, Token).AsTask();
 
         static (AuditMethod, string?) Said(CredentialReply? reply) => (reply!.Method, reply.Value?.ToString());
+    });
+
+    /// <summary>Without asking chosen for the run a page showed is kept for no other, though the page hasn't heard of the other yet; what refuses is for any.</summary>
+    [Fact]
+    public Task What_was_chosen_for_one_run_is_kept_for_no_other() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Null(await agents.ConnectAsync(_unchecked, access => access.Sentences));
+
+        // An Allow could be kept now, only not for the run the page showed.
+        Assert.Null(await agents.LetAnyProgramAsync(_unchecked, isAny: true));
+        var now = agents.Agents.Single(agent => agent.Name == _unchecked).Standing!;
+        var earlier = now with { Allows = AllowHolds.ForThisRun, IsAnyProgram = false, NextRun = new InputPeer(4001, 1, null) };
+
+        Assert.Equal(Strings.NotChangedToolStartedAgain, await agents.SaveAsync(Saying(AccessRule.Allow), earlier));
+        Assert.DoesNotContain(agents.Current.Sentences.Access, sentence => sentence is { IsDefault: false, Answer: AccessRule.Allow } && sentence.Who == Who.Agent(_unchecked));
+        Assert.Null(await agents.SaveAsync(Saying(AccessRule.Block), earlier));
+        Assert.Null(await agents.SaveAsync(Saying(AccessRule.Allow), now));
+        Assert.Contains(agents.Current.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && sentence.Who == Who.Agent(_unchecked));
+
+        static Func<LinkedAccess, AccessSentences> Saying(AccessRule answer) =>
+            access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_unchecked), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, answer));
     });
 
     /// <summary>A tool set up without a name needs no connecting, and is asked about where all agents aren't.</summary>
@@ -296,21 +328,24 @@ public sealed class VaultAgentsTests
     {
         await using var app = await PromptedApp.StartAsync();
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
-        var who = Who.Agent(_codex);
-        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        var who = Who.Agent(_unchecked);
+        Assert.Null(await agents.ConnectAsync(_unchecked, access => access.Sentences));
+
+        // No run of it is connected, which no system lets a tool nobody can check be allowed something for.
+        Assert.Null(await agents.LetAnyProgramAsync(_unchecked, isAny: true));
         Assert.Null(await agents.SaveAsync(access => access.With(Answer(access, AccessActions.Use, AccessRule.Allow))));
         Assert.Null(await agents.SaveAsync(access => access.With(Answer(access, AccessActions.Read, AccessRule.Block))));
 
         var connections = Path.Combine(Path.GetDirectoryName(KeypasteHome.HomeIdPath(app.Home))!, "agent-connections.json");
         var connected = await File.ReadAllTextAsync(connections, Token);
 
-        Assert.Null(await agents.DisconnectAsync(_codex));
+        Assert.Null(await agents.DisconnectAsync(_unchecked));
         Assert.NotEqual(connected, await File.ReadAllTextAsync(connections, Token));
 
         var left = agents.Current.Sentences.Access.Where(sentence => sentence.Who == who).ToList();
         Assert.Equal([AccessRule.Block], left.Select(sentence => sentence.Answer));
 
-        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        Assert.Null(await agents.ConnectAsync(_unchecked, access => access.Sentences));
         Assert.DoesNotContain(agents.Current.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault);
 
         AccessSentence Answer(LinkedAccess access, AccessActions actions, AccessRule answer) =>
@@ -659,7 +694,9 @@ public sealed class VaultAgentsTests
         using (var first = Agents())
         {
             Assert.Null(first.Moved);
-            Assert.Null(await first.ConnectAsync(_codex, access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+            Assert.Null(await first.ConnectAsync(_unchecked, access => access.Sentences));
+            Assert.Null(await first.LetAnyProgramAsync(_unchecked, isAny: true));
+            Assert.Null(await first.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_unchecked), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
         }
 
         await authority.Session.LockAsync(VaultLockReason.Manual);

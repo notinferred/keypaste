@@ -1272,6 +1272,9 @@ internal static class UseText
     /// <summary>How many values an agent may ask for in one request: <c>One at a time</c>, <c>Up to 4</c>.</summary>
     internal static string ValuesAtOnce(int most) => Plural(most, Strings.OneAtATime, Strings.UpToValue);
 
+    /// <summary>Why a tool can't be let ask for more values at once yet, and what to do first.</summary>
+    internal static string UpToUntilAllowed(int most) => string.Format(CultureInfo.CurrentCulture, Strings.UpToValueUntilYouAllowSomething, Count(most));
+
     /// <summary>How many values a card is about, where not all of them are in view.</summary>
     internal static string ValuesAskedFor(int asked) => Plural(asked, Strings.ValueAskedForScroll, Strings.ValuesAskedForScroll);
 

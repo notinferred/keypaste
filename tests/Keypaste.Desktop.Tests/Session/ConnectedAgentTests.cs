@@ -31,6 +31,16 @@ public sealed class ConnectedAgentTests
         Assert.Equal(("my-agent", null, "my-agent"), (own.Name, own.Tool, own.Title));
     }
 
+    /// <summary>What is said of who made it and the folder beside it are of one session, though another one came first.</summary>
+    [Fact]
+    public void Its_folder_is_of_the_session_whose_maker_is_told()
+    {
+        AgentMaker signed = new(MakerCheck.Matches, "Anthropic");
+        AgentMaker other = new(MakerCheck.Differs, "Anthropic");
+        var agent = ConnectedAgent.From(Card(McpClient.ClaudeCodeId, 2, true) with { Maker = other, Sessions = [new McpClientSession("~/mine", _seen, true) { Maker = signed }, new McpClientSession("~/other", _seen, true) { Maker = other }] })!;
+        Assert.Equal((other, "~/other"), (agent.Maker, agent.Folder));
+    }
+
     [Fact]
     public void One_that_gives_no_name_of_its_own_has_no_settings_to_show() => Assert.Null(ConnectedAgent.From(Card(null, 1, true)));
 

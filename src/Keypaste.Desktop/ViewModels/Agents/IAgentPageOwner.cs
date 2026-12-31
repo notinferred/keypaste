@@ -7,7 +7,9 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 internal interface IAgentPageOwner
 {
     /// <summary>Saves a change of the settings, and says so where it can't.</summary>
-    Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
+    /// <param name="change">Makes the new sentences.</param>
+    /// <param name="shown">What the page said of its agent as the change was chosen, or null for all agents.</param>
+    Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null);
 
     /// <summary>Keeps whether the vault moved or is a copy, and says so where it can't.</summary>
     Task SettleMoveAsync(bool isMoved);

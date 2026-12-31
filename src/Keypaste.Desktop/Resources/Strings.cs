@@ -164,7 +164,6 @@ public static class Strings
     public static string Any => Manager.GetString("Any", CultureInfo.CurrentUICulture)!;
     public static string AnyItem => Manager.GetString("AnyItem", CultureInfo.CurrentUICulture)!;
     public static string AnyProgramCanUseTheNameEndsValue => Manager.GetString("AnyProgramCanUseTheNameEndsValue", CultureInfo.CurrentUICulture)!;
-    public static string AnyProgramGetsWhatYouAllowHere => Manager.GetString("AnyProgramGetsWhatYouAllowHere", CultureInfo.CurrentUICulture)!;
     public static string AnyProgramGetsWhatYouSetValue => Manager.GetString("AnyProgramGetsWhatYouSetValue", CultureInfo.CurrentUICulture)!;
     public static string AnyProgramThenGetsWhatYouSet => Manager.GetString("AnyProgramThenGetsWhatYouSet", CultureInfo.CurrentUICulture)!;
     public static string AnyProgramUsingThisName => Manager.GetString("AnyProgramUsingThisName", CultureInfo.CurrentUICulture)!;
@@ -188,9 +187,11 @@ public static class Strings
     public static string AsksIfStillYoursValue => Manager.GetString("AsksIfStillYoursValue", CultureInfo.CurrentUICulture)!;
     public static string AsksOnce => Manager.GetString("AsksOnce", CultureInfo.CurrentUICulture)!;
     public static string AsksTo => Manager.GetString("AsksTo", CultureInfo.CurrentUICulture)!;
+    public static string AsksUntilYouAllowSomething => Manager.GetString("AsksUntilYouAllowSomething", CultureInfo.CurrentUICulture)!;
     public static string Attachment => Manager.GetString("Attachment", CultureInfo.CurrentUICulture)!;
     public static string AvoidLookalikes => Manager.GetString("AvoidLookalikes", CultureInfo.CurrentUICulture)!;
     public static string Back => Manager.GetString("Back", CultureInfo.CurrentUICulture)!;
+    public static string BackToAsksToolStartedAgain => Manager.GetString("BackToAsksToolStartedAgain", CultureInfo.CurrentUICulture)!;
     public static string BackToFields => Manager.GetString("BackToFields", CultureInfo.CurrentUICulture)!;
     public static string BackToValue => Manager.GetString("BackToValue", CultureInfo.CurrentUICulture)!;
     public static string Backups => Manager.GetString("Backups", CultureInfo.CurrentUICulture)!;
@@ -1178,6 +1179,7 @@ public static class Strings
     public static string NotAKeyKeypasteCanRead => Manager.GetString("NotAKeyKeypasteCanRead", CultureInfo.CurrentUICulture)!;
     public static string NotAnEnvFileValue => Manager.GetString("NotAnEnvFileValue", CultureInfo.CurrentUICulture)!;
     public static string NotAnsweredDeed => Manager.GetString("NotAnsweredDeed", CultureInfo.CurrentUICulture)!;
+    public static string NotChangedToolStartedAgain => Manager.GetString("NotChangedToolStartedAgain", CultureInfo.CurrentUICulture)!;
     public static string NotCheckedYet => Manager.GetString("NotCheckedYet", CultureInfo.CurrentUICulture)!;
     public static string NotConfirmed => Manager.GetString("NotConfirmed", CultureInfo.CurrentUICulture)!;
     public static string NotInItValue => Manager.GetString("NotInItValue", CultureInfo.CurrentUICulture)!;
@@ -1916,6 +1918,7 @@ public static class Strings
     public static string UntilValue => Manager.GetString("UntilValue", CultureInfo.CurrentUICulture)!;
     public static string UpToDate => Manager.GetString("UpToDate", CultureInfo.CurrentUICulture)!;
     public static string UpToValue => Manager.GetString("UpToValue", CultureInfo.CurrentUICulture)!;
+    public static string UpToValueUntilYouAllowSomething => Manager.GetString("UpToValueUntilYouAllowSomething", CultureInfo.CurrentUICulture)!;
     public static string UpdateCheckFailed => Manager.GetString("UpdateCheckFailed", CultureInfo.CurrentUICulture)!;
     public static string UpdateEllipsis => Manager.GetString("UpdateEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UpdateExtensionAtValue => Manager.GetString("UpdateExtensionAtValue", CultureInfo.CurrentUICulture)!;

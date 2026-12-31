@@ -42,7 +42,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         [
             .. tools.Tools.Select(tool =>
             {
-                var connected = access.Agents.Any(agent => string.Equals(agent.Name, tool.Id, StringComparison.Ordinal));
+                var connected = IsKnown(tool.Id);
                 return new ChoiceTile("cpu", tool.Name, () => Take(tool)) { Mark = Marks.OfTool(tool.Id), IsTool = true, Group = _tileGroup, CanTake = !connected, Small = connected ? Strings.Connected : string.Empty };
             }),
             new ChoiceTile("plus", Strings.Another, () => Take(null)) { IsTool = true, Group = _tileGroup },
@@ -99,7 +99,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>Where the sheet is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(NamesIt), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt), nameof(ConnectsHere), nameof(HereWords), nameof(SetsUpNext), nameof(Runs), nameof(WarnsOfAnyProgram), nameof(AnyProgramWarning))]
+    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(NamesIt), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt), nameof(ConnectsHere), nameof(HereWords), nameof(SetsUpNext), nameof(Runs), nameof(WarnsUnchecked), nameof(UncheckedWarning))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     internal partial ConnectStep Step { get; private set; }
 
@@ -116,16 +116,16 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     internal bool ConnectsHere => _isAgain || (ChoosesTool && _tool is { } tool && _access.NotConnectedHere.Contains(tool.Id, StringComparer.Ordinal));
 
     /// <summary>Whether the tool taken has still to be set up.</summary>
-    internal bool SetsUpNext => ChoosesTool && !ConnectsHere;
+    internal bool SetsUpNext => ChoosesTool && !ConnectsHere && !IsConnected;
 
     /// <summary>What the vault does with a tool that is set up and not connected in it.</summary>
     internal string HereWords => _isAgain ? Strings.ConnectAgainIfItsYours : ConnectsHere ? UseText.IsSetUpNotHere(ShownAs) : string.Empty;
 
-    /// <summary>Whether the sheet warns that any program using the tool's name gets what is allowed here, since nobody can check it.</summary>
-    internal bool WarnsOfAnyProgram => _repaired is null && (ConnectsHere || ShowsChanges) && !_access.CanCheckMaker(AgentName);
+    /// <summary>Whether the sheet warns that nobody can check the tool, so nothing goes unasked before the person allows a run of it something. One connected already keeps what it has.</summary>
+    internal bool WarnsUnchecked => _repaired is null && !IsConnected && (ConnectsHere || ShowsChanges) && !_access.CanCheckMaker(AgentName);
 
     /// <summary>That warning, or empty.</summary>
-    internal string AnyProgramWarning => WarnsOfAnyProgram ? Strings.AnyProgramGetsWhatYouAllowHere : string.Empty;
+    internal string UncheckedWarning => WarnsUnchecked ? Strings.AsksUntilYouAllowSomething : string.Empty;
 
     /// <summary>Whether keypaste can run what is shown; the lines of a tool it doesn't know are its person's to add.</summary>
     internal bool Runs => ShowsChanges && _tool is not null;
@@ -152,7 +152,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>The name its settings are kept under.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(WarnsOfAnyProgram), nameof(AnyProgramWarning))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(WarnsUnchecked), nameof(UncheckedWarning))]
     internal partial string Name { get; set; } = string.Empty;
 
     /// <summary>Why it can't have that name, or empty.</summary>
@@ -254,15 +254,31 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
             tile.IsTaken = tile.IsTaken && tile.Name == (tool?.Name ?? Strings.Another);
         }
 
+        TellWhatConnects();
+    }
+
+    private void TellWhatConnects()
+    {
         OnPropertyChanged(nameof(ConnectsHere));
         OnPropertyChanged(nameof(SetsUpNext));
         OnPropertyChanged(nameof(HereWords));
-        OnPropertyChanged(nameof(WarnsOfAnyProgram));
-        OnPropertyChanged(nameof(AnyProgramWarning));
+        OnPropertyChanged(nameof(WarnsUnchecked));
+        OnPropertyChanged(nameof(UncheckedWarning));
         Weigh();
     }
 
-    private void OnAccessChanged(object? sender, EventArgs e) => Weigh();
+    private void OnAccessChanged(object? sender, EventArgs e)
+    {
+        foreach (var (tool, tile) in _tools.Tools.Zip(Tiles))
+        {
+            tile.CanTake = !IsKnown(tool.Id);
+            tile.Small = tile.CanTake ? string.Empty : Strings.Connected;
+        }
+
+        TellWhatConnects();
+    }
+
+    private bool IsKnown(string agent) => _access.Agents.Any(each => string.Equals(each.Name, agent, StringComparison.Ordinal));
 
     // What it would get can change while the sheet is open, and the same was picked for what was shown, so it then asks each time again.
     private void Weigh()
@@ -294,7 +310,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     }
 
     // A name typed for another tool can be that of one connected already, which keeps what it has.
-    private bool IsConnected => !_isAgain && _access.Agents.Any(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
+    private bool IsConnected => !_isAgain && IsKnown(AgentName);
 
     // Whether any other tool gets just what all agents get, so the same as they do is true of one.
     private bool FollowsOthers => _access.Agents.Any(agent => AgentNames.IsNamed(agent.Name)

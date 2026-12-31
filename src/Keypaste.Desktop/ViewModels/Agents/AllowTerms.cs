@@ -23,8 +23,10 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
     internal static AllowTerms OfNew(string agent, string title, bool isChecked) =>
         new(isChecked ? null : new AgentStanding(agent, AgentConfirmation.Yes, AllowHolds.NotConnected), title);
 
-    // One the person wasn't asked about is tied to a run by their yes where nobody can check it.
-    private bool EndsWithItsRun => standing is { Maker: null, IsAnyProgram: false } && (standing.CanBeAnyProgram || standing.Confirmed == AgentConfirmation.Yes);
+    /// <summary>Which program the agent's settings are for, or null for all agents.</summary>
+    internal AgentStanding? Standing => standing;
+
+    private bool EndsWithItsRun => standing?.EndsWithItsRun == true;
 
     private string? RunOf => EndsWithItsRun ? _tool : null;
 

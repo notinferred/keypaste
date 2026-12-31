@@ -36,8 +36,11 @@ internal sealed record ConnectedAgent(string Name, string? Tool, AgentPresence P
             _ => AgentPresence.NotLoaded,
         };
 
+        // The folder is of the session whose maker is told, so what is said together is of one program.
+        var told = card.Sessions.FirstOrDefault(session => session.Maker == card.Maker);
+
         return (card.Label ?? card.Tool?.Id) is { } name
-            ? new ConnectedAgent(name, card.Tool?.Id ?? McpClientCatalog.Find(name)?.Id, presence) { Folder = card.Sessions.Count > 0 ? card.Sessions[0].Folder : null, Maker = card.Maker }
+            ? new ConnectedAgent(name, card.Tool?.Id ?? McpClientCatalog.Find(name)?.Id, presence) { Folder = told?.Folder, Maker = card.Maker }
             : null;
     }
 }

@@ -130,7 +130,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     }
 
     /// <inheritdoc/>
-    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change) => new(Save(AgentNames.Any, change, connects: false));
+    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null) => new(Save(AgentNames.Any, change, connects: false, shown));
 
     /// <inheritdoc/>
     public ValueTask<string?> LetAnyProgramAsync(string agent, bool isAny)
@@ -187,7 +187,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private void OnRulesChanged(object? sender, EventArgs e) => _post(Refresh);
 
-    private string? Save(string agent, Func<LinkedAccess, AccessSentences?> change, bool connects)
+    private string? Save(string agent, Func<LinkedAccess, AccessSentences?> change, bool connects, AgentStanding? shown = null)
     {
         string? refusal = null;
         var reply = _authority.ChangeRules(agent, rules =>
@@ -207,6 +207,14 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
             if (change(linked) is not { } sentences)
             {
                 refusal = Strings.WhatItWouldGetHasChanged;
+                return rules;
+            }
+
+            // Read as it is saved, since a tool can start again after the page last looked.
+            if (shown is not null && _authority.StandingOf(shown.Agent)?.NextRun != shown.NextRun
+                && sentences.Access.Any(sentence => sentence.Answer == AccessRule.Allow && !linked.Sentences.Access.Any(kept => kept.Id == sentence.Id)))
+            {
+                refusal = Strings.NotChangedToolStartedAgain;
                 return rules;
             }
 

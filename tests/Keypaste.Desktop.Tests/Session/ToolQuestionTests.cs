@@ -177,7 +177,7 @@ public sealed class ToolQuestionTests
         Assert.Equal("You said this isn’t your my-helper", note.Title);
         Assert.DoesNotContain(screen.Page.Own, row => row.Words.Key == "any-program");
         note.Answers[0].Command!.Execute(null);
-        Assert.Equal(("Connect my-helper again", true, true), (screen.Connect!.Title, screen.Connect.ConnectsHere, screen.Connect.WarnsOfAnyProgram));
+        Assert.Equal(("Connect my-helper again", true, true), (screen.Connect!.Title, screen.Connect.ConnectsHere, screen.Connect.WarnsUnchecked));
 
         await screen.Connect.ConnectHereCommand.ExecuteAsync(null);
         Assert.Null(screen.Sheet);

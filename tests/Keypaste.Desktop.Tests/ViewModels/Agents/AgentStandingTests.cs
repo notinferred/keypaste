@@ -3,6 +3,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Local;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Agents;
@@ -71,7 +72,7 @@ public sealed class AgentStandingTests
         on.Set(new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, isRunning ? AgentPresence.InSession : AgentPresence.Seen)
         {
             Maker = new AgentMaker(check, "Anthropic"),
-            Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic" },
+            Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic", IsChecked = true },
         });
         using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
 
@@ -126,7 +127,7 @@ public sealed class AgentStandingTests
         on.Set(new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.Seen)
         {
             Maker = new AgentMaker(MakerCheck.Matches, "Anthropic"),
-            Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic" },
+            Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic", IsChecked = true },
         });
         using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
 
@@ -144,19 +145,120 @@ public sealed class AgentStandingTests
         using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
         screen.OpenConnect(null);
         var sheet = screen.Connect!;
-        Assert.False(sheet.WarnsOfAnyProgram);
+        Assert.False(sheet.WarnsUnchecked);
 
         sheet.Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true;
-        Assert.Equal("Any program using this name gets what you allow here.", sheet.AnyProgramWarning);
+        Assert.Equal("keypaste can’t check who made this. It asks each time until you allow it something while it is open. Without asking then ends when it quits.", sheet.UncheckedWarning);
 
         sheet.Tiles.Single(tile => tile.Name == "Claude Code").IsTaken = true;
         sheet.ContinueCommand.Execute(null);
-        Assert.False(sheet.WarnsOfAnyProgram);
+        Assert.False(sheet.WarnsUnchecked);
 
         screen.OpenConnect(null);
         screen.Connect!.Tiles[^1].IsTaken = true;
         screen.Connect.ContinueCommand.Execute(null);
-        Assert.True(screen.Connect.WarnsOfAnyProgram);
+        Assert.True(screen.Connect.WarnsUnchecked);
+    }
+
+    /// <summary>Whether a tool can be checked is what its standing says, not whether a maker is kept for it yet: Cursor's editor can be on Windows, and its command line, which runs on Node.js, can't.</summary>
+    [Theory]
+    [InlineData(AgentConfirmation.NotAsked)]
+    [InlineData(AgentConfirmation.Yes)]
+    public void A_tool_only_some_of_whose_runs_can_be_checked_is_told_so(AgentConfirmation confirmed)
+    {
+        using AgentsSample on = new();
+        var isConfirmed = confirmed == AgentConfirmation.Yes;
+        ConnectedAgent cursor = new("cursor", "cursor", AgentPresence.Seen)
+        {
+            Maker = AgentMaker.Unknown,
+            Standing = new AgentStanding("cursor", confirmed, isConfirmed ? AllowHolds.ForItsMaker : AllowHolds.NotConfirmed) { Maker = isConfirmed ? "Anysphere" : null, IsChecked = true, CanBeAnyProgram = true },
+        };
+        on.Set(cursor);
+        on.Keep(Who.AllAgents, "dev", AccessRule.Allow);
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        Assert.DoesNotContain(screen.Page!.Facts, fact => fact.Words.Contains("can’t check", StringComparison.Ordinal));
+        Assert.DoesNotContain("quits", screen.Page.Uses[0].Until, StringComparison.Ordinal);
+
+        on.Set(cursor with { Presence = AgentPresence.InSession });
+        Assert.Equal("keypaste can’t tell who made the Cursor that is running, so it shows it no names. Restart Cursor. Or set Any program using this name to Gets what you set.", screen.Page.Facts[0].Words);
+    }
+
+    /// <summary>A tool whose Allows count for no run yet gets four values at most, so more isn't offered and the menu says why.</summary>
+    [Fact]
+    public void More_values_at_once_are_offered_only_where_the_tool_gets_them()
+    {
+        using var on = new AgentsSample().WithHelper();
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        Assert.Equal(6, Most().Count(choice => choice.IsChoice));
+
+        on.Set(on.Agents[0] with { Standing = on.Agents[0].Standing! with { Run = null } });
+        const string why = "Up to 4 until you let it do something without asking.";
+        Assert.Equal(["One at a time", "Up to 2", "Up to 3", "Up to 4"], Most().Where(choice => choice.IsChoice).Select(choice => choice.Label));
+        Assert.Equal(["Up to 5", "Up to 6"], Most().Where(choice => choice.Off == why).Select(choice => choice.Label));
+        Assert.Contains(Most(), choice => choice.Label == why && !choice.IsRow);
+
+        IReadOnlyList<AgentSettingChoice> Most() => screen.Page!.Others.Single(row => row.Words.Key == "together").Choices;
+    }
+
+    /// <summary>The open sheet that adds a place follows the tool: it offers Without asking once the tool runs, and takes the choice back once another run would get it.</summary>
+    [Fact]
+    public async Task The_sheet_that_adds_a_place_follows_the_tool()
+    {
+        using var on = new AgentsSample().WithHelper(AllowHolds.NotConnected);
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        screen.Page!.AddPlaceCommand.Execute(null);
+        var sheet = screen.AddPlaces!;
+        Assert.False(Allow(sheet.Answer).IsChoice);
+
+        on.WithHelper();
+        Assert.Equal(("Asks", string.Empty), (sheet.Answer.Value, sheet.Problem));
+        Allow(sheet.Answer).Command!.Execute(null);
+
+        Restart(4002);
+        Assert.Equal(("Asks", "This tool quit or was started again, so your choice is back to Asks."), (sheet.Answer.Value, sheet.Problem));
+        Allow(sheet.Answer).Command!.Execute(null);
+        Assert.False(sheet.HasProblem);
+
+        on.WithHelper(AllowHolds.NotConnected);
+        Assert.Equal("Asks", sheet.Answer.Value);
+        Assert.False(Allow(sheet.Answer).IsChoice);
+
+        Restart(4003);
+        Allow(sheet.Answer).Command!.Execute(null);
+        sheet.Rows.First(row => !row.IsHeading).Toggle();
+        await sheet.AddCommand.ExecuteAsync(null);
+        Assert.Null(screen.Sheet);
+        Assert.Equal(4003, on.Shown!.NextRun!.Pid);
+
+        void Restart(int pid) => on.Set(on.Agents[0] with { Standing = on.WithHelper().Agents[0].Standing! with { NextRun = new InputPeer(pid, 1, null) } });
+    }
+
+    /// <summary>The sheet that connects a tool follows one that is connected or let go meanwhile, so it offers only what is left to do.</summary>
+    [Fact]
+    public void The_sheet_that_connects_a_tool_follows_what_is_connected()
+    {
+        using AgentsSample on = new();
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        screen.OpenConnect(null);
+        var sheet = screen.Connect!;
+        var tile = sheet.Tiles.Single(each => each.Name == "Gemini CLI");
+        tile.IsTaken = true;
+        List<string?> told = [];
+        sheet.PropertyChanged += (_, changed) => told.Add(changed.PropertyName);
+        Assert.Equal((false, true), (sheet.ConnectsHere, sheet.SetsUpNext));
+
+        on.NotConnectedHere = ["gemini-cli"];
+        on.WithClaude();
+        Assert.Equal((true, false), (sheet.ConnectsHere, sheet.SetsUpNext));
+        Assert.Contains(nameof(sheet.ConnectsHere), told);
+        Assert.Contains(nameof(sheet.SetsUpNext), told);
+
+        on.NotConnectedHere = [];
+        on.WithHelper(name: "gemini-cli");
+        Assert.Equal((false, false, false, "Connected"), (sheet.ConnectsHere, sheet.SetsUpNext, tile.CanTake, tile.Small));
+
+        on.Drop("gemini-cli");
+        Assert.Equal((true, true, string.Empty), (sheet.SetsUpNext, tile.CanTake, tile.Small));
     }
 
     private static AgentSettingChoice Allow(AgentSettingRow row) => row.Choices.Single(choice => choice.Label == "Without asking");

@@ -67,10 +67,10 @@
     </StackPanel>
     </ScrollViewer>
     <!-- Beside the buttons rather than in what scrolls, so nobody connects a tool without it in sight. -->
-    <ctl:Note Grid.Row="1" Name="AnyProgramNote" Classes="warn sheets-warning" IsVisible="{Binding WarnsOfAnyProgram}">
+    <ctl:Note Grid.Row="1" Name="UncheckedNote" Classes="warn sheets-warning" IsVisible="{Binding WarnsUnchecked}">
       <Grid ColumnDefinitions="Auto,*">
         <ctl:KpIcon Icon="alert-triangle" />
-        <TextBlock Grid.Column="1" Text="{Binding AnyProgramWarning}" ctl:Announcer.Says="{Binding AnyProgramWarning}" />
+        <TextBlock Grid.Column="1" Text="{Binding UncheckedWarning}" ctl:Announcer.Says="{Binding UncheckedWarning}" />
       </Grid>
     </ctl:Note>
     <Grid Grid.Row="2" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
