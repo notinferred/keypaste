@@ -123,7 +123,7 @@ public sealed class RulesWrite
 
     /// <summary>The rules a reader gets while a change is under way.</summary>
     /// <param name="Path">The rules file.</param>
-    /// <param name="Rules">The rules that held as the change started.</param>
+    /// <param name="Rules">The rules that held as the change started, or null if requests were refused because they could not be read.</param>
     /// <param name="Ignored">Why the file was ignored then, or null.</param>
-    internal sealed record Kept(string Path, AgentRules Rules, string? Ignored);
+    internal sealed record Kept(string Path, AgentRules? Rules, string? Ignored);
 }

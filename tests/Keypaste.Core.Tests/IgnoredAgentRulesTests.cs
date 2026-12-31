@@ -178,6 +178,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Null(writing.KeptAccessId(earlier.VaultKey));
         Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory))));
         var copy = Assert.IsType<string>(writing.KeptAccessId(earlier.VaultKey));
         Assert.NotEqual(original, copy);
         Assert.Equal(copy, Linked().Vault);
@@ -262,8 +263,10 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     }
 
     /// <summary>The earlier path can still be open in the same app, even in the unlock that first kept the ID.</summary>
-    [Fact]
-    public void The_original_still_open_when_a_move_is_confirmed_becomes_a_copy()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_original_still_open_when_a_move_is_confirmed_becomes_a_copy(bool alsoWaiting)
     {
         var writing = new RulesWrite();
         var earlier = RulesOf(_first);
@@ -277,6 +280,11 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         var there = Over(moved, second);
 
         Assert.True(there.TryMove(out var problem), problem);
+        if (alsoWaiting)
+        {
+            File.Copy(earlier.Path, earlier.Path + ".next");
+        }
+
         Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
         Assert.Null(writing.KeptAccessId(earlier.VaultKey));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
@@ -309,6 +317,33 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal(saved ? null : id, Linked().Vault);
         Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
         Assert.False(File.Exists(RulesOf(second).Path + ".next"));
+    }
+
+    /// <summary>A stop before counting a move still leaves a different vault's file at the destination for its copies to follow.</summary>
+    [Fact]
+    public void A_stopped_move_leaves_the_destinations_refusals_in_place()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var second = PathIn("second", "vault.kdbx");
+        var backup = PathIn("backup", "vault.kdbx");
+        var file = RulesOf(second);
+        using (var previous = ClaimedVault.Create(second, EnvStoreTests.MasterPassword))
+        {
+            Assert.True(Over(file, previous).TryChange(rules => rules.Saying(FieldType.Url, AccessRule.Block), out var problem), problem);
+        }
+
+        var kept = File.ReadAllBytes(file.Path);
+        Reopen(second, () =>
+        {
+            File.Move(second, backup);
+            File.Copy(_first, second);
+        });
+        StopMove(_vault, saved: false);
+        Reopen(backup, () => { });
+
+        Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
+        Assert.Equal(kept, File.ReadAllBytes(file.Path));
+        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory))));
     }
 
     /// <summary>A second move can find the first one's counted rules beside their file.</summary>
@@ -1335,19 +1370,270 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     }
 
     /// <summary>A stop between keeping the old file and saving the new rules leaves nothing allowed and lets the person start over again.</summary>
-    [Fact]
-    public void A_stop_part_way_through_starting_over_can_be_started_over_again()
+    [Theory]
+    [InlineData(true, AccessRule.Block, SealedAgentRules.NewerText)]
+    [InlineData(false, AccessRule.Ask, SealedAgentRules.IgnoredText)]
+    public void A_stop_part_way_through_starting_over_can_be_started_over_again(bool sealedFile, AccessRule note, string reason)
     {
         var file = RulesOf(_first);
-        Edit(file);
-        var stops = new SealedAgentRules(file, () => _vault, new RulesWrite(), _ => throw new InvalidOperationException("stopped"));
-        Assert.Throws<InvalidOperationException>(() => stops.TryStartOver(SealedAgentRules.IgnoredText, out _));
+        if (sealedFile)
+        {
+            var older = File.ReadAllBytes(_first);
+            Change(rules => rules.Connecting("cursor"));
+            Reopen(_first, () => File.WriteAllBytes(_first, older));
+        }
+        else
+        {
+            Edit(file);
+        }
 
-        var held = Held();
-        Assert.Equal((AccessRule.Ask, SealedAgentRules.MissingText), (held.Secret, held.Ignored));
-        Assert.Single(Directory.GetFiles(OldDirectory));
-        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
+        var kept = File.ReadAllBytes(file.Path);
+        Assert.Equal((AccessRule.Ask, note, reason), Held());
+        var stops = new SealedAgentRules(file, () => _vault, new RulesWrite(), _ => throw new InvalidOperationException("stopped"));
+        Assert.Throws<InvalidOperationException>(() => stops.TryStartOver(reason, out _));
+
+        Assert.Equal((AccessRule.Ask, note, reason), Held());
+        Assert.Equal(kept, File.ReadAllBytes(file.Path));
+        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory))));
+        Assert.True(_rules.TryStartOver(reason, out var problem), problem);
+        Assert.Equal((AccessRule.Ask, note, null), Held());
+    }
+
+    /// <summary>A new home identity takes only refusals from all the files this vault sealed, even an older one at another path.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("broken")]
+    public void Starting_over_from_a_damaged_home_identity_keeps_every_paths_refusals(string damage)
+    {
+        var first = RulesOf(_first);
+        var home = first.HomeId();
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Change(rules => rules.Saying(FieldType.Note, null).Saying(FieldType.Url, AccessRule.Block));
+        File.WriteAllText(first.HomeIdPath, damage);
+
+        Assert.False(_rules.TryRead(out _, out _));
+        Assert.False(_rules.TryChange(rules => rules, out _));
+        Assert.True(_rules.TryStartOver(null, out problem), problem);
+
+        Assert.NotNull(first.HomeId());
+        Assert.NotEqual(home, first.HomeId());
+        Assert.Contains(Directory.GetFiles(OldDirectory), path => File.ReadAllText(path) == damage);
+        Reopen(second, () => { });
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
+        Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
+        Change(rules => rules.Connecting("cursor"));
+    }
+
+    /// <summary>Repairing the shared identity in one vault leaves every other vault a way to recover its own Nevers.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Starting_over_after_another_vault_repaired_the_home_keeps_this_vaults_nevers(bool pending)
+    {
+        var second = PathIn("second", "other.kdbx");
+        var file = RulesOf(second);
+        using (var other = ClaimedVault.Create(second, EnvStoreTests.MasterPassword))
+        {
+            Assert.True(Over(file, other).TryChange(rules => rules.Saying(FieldType.Url, AccessRule.Block).Letting(FieldType.Secret), out var why), why);
+        }
+
+        if (pending)
+        {
+            File.Move(file.Path, file.Path + ".next");
+        }
+
+        File.WriteAllText(file.HomeIdPath, "broken");
+        Assert.True(_rules.TryStartOver(null, out var problem), problem);
+        var home = file.HomeId();
+        Assert.Equal(AccessRule.Block, Held().Note);
+        Reopen(second, () => { });
+
+        var original = pending ? file.Path + ".next" : file.Path;
+        var before = File.ReadAllBytes(original);
+        var refused = new SealedAgentRules(file, () => _vault, new RulesWrite(), _ => new AgentSave(AgentSaveOutcome.Refused, "busy"));
+        Assert.False(refused.TryStartOver(Held().Ignored, out problem));
+        Assert.Contains("busy", problem, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(original));
+        Assert.True(_rules.TryStartOver(Held().Ignored, out problem), problem);
+
+        Assert.Equal(home, file.HomeId());
+        Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask, null), Held());
+        Reopen(_first, () => { });
+        Assert.Equal(AccessRule.Block, Held().Note);
+    }
+
+    /// <summary>What was refused for an earlier copy's ID still applies to the vault recovering its settings.</summary>
+    [Fact]
+    public void Starting_over_without_the_identity_keeps_a_never_for_an_earlier_copys_id()
+    {
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "copy.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
+        Say(AccessActions.DeleteForever, AccessRule.Allow);
+        Assert.Equal(AccessRule.Allow, Answers().Delete);
+        File.WriteAllText(RulesOf(second).HomeIdPath, "broken");
+
+        Assert.True(_rules.TryStartOver(null, out problem), problem);
+        Reopen(second, () => { });
+
+        Assert.Equal(AccessRule.Block, Answers().Delete);
+    }
+
+    /// <summary>A stopped repair of the home leaves the counted change available, even if it is the only file holding a Never.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_stopped_repair_keeps_the_only_waiting_refusal(bool counted)
+    {
+        var file = RulesOf(_first);
+        File.Move(file.Path, file.Path + ".next");
+        File.WriteAllText(file.HomeIdPath, "broken");
+        var stops = new SealedAgentRules(file, () => _vault, new RulesWrite(), edit =>
+        {
+            if (counted)
+            {
+                Saved(_vault, edit);
+            }
+
+            throw new InvalidOperationException("stopped");
+        });
+
+        Assert.Throws<InvalidOperationException>(() => stops.TryStartOver(null, out _));
+        Reopen(_first, () => { });
+        if (!_rules.TryRead(out _, out _) || _rules.Ignored is not null)
+        {
+            Assert.True(_rules.TryStartOver(_rules.Ignored, out var problem), problem);
+        }
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
+    }
+
+    /// <summary>If the identity was restored during the save, the repair cannot replace it.</summary>
+    [Fact]
+    public void An_identity_restored_during_repair_still_holds()
+    {
+        var file = RulesOf(_first);
+        var original = File.ReadAllBytes(file.HomeIdPath);
+        File.WriteAllText(file.HomeIdPath, "broken");
+        var reset = new SealedAgentRules(file, () => _vault, new RulesWrite(), edit =>
+        {
+            File.WriteAllBytes(file.HomeIdPath, original);
+            return Saved(_vault, edit);
+        });
+
+        Assert.False(reset.TryStartOver(null, out var problem));
+
+        Assert.Contains("try again", problem, StringComparison.Ordinal);
+        Assert.Equal(original, File.ReadAllBytes(file.HomeIdPath));
+        Assert.Equal((AccessRule.Allow, AccessRule.Block, null), Held());
+    }
+
+    /// <summary>A counted change that can't be opened refuses requests and stays put until it can be opened.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void Starting_over_waits_for_a_counted_file_or_identity_that_cannot_be_opened(bool identity, bool targetMissing)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a file's mode is set on Unix alone");
+            return;
+        }
+
+        var file = RulesOf(_first);
+        var pending = file.Path + ".next";
+        File.Move(file.Path, pending);
+        var path = identity ? file.HomeIdPath : pending;
+        var bytes = File.ReadAllBytes(path);
+        var target = PathIn("elsewhere", "original");
+        if (targetMissing)
+        {
+            File.Delete(path);
+            File.CreateSymbolicLink(path, target);
+        }
+        else
+        {
+            File.SetUnixFileMode(path, UnixFileMode.None);
+        }
+
+        Assert.False(_rules.TryRead(out _, out _));
+        Assert.False(_rules.TryStartOver(null, out var problem));
+        Assert.Contains(path, problem, StringComparison.Ordinal);
+        Assert.Contains("try again", problem, StringComparison.Ordinal);
+        if (targetMissing)
+        {
+            File.WriteAllBytes(target, bytes);
+        }
+        else
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal((AccessRule.Allow, AccessRule.Block, null), Held());
+    }
+
+    /// <summary>Damage to the only file the vault counted cannot make a request ask instead of being refused.</summary>
+    [Theory]
+    [InlineData("damaged change")]
+    [InlineData("")]
+    public void Damaged_waiting_rules_refuse_requests_and_are_kept_on_start_over(string damage)
+    {
+        var file = RulesOf(_first);
+        var pending = file.Path + ".next";
+        File.Move(file.Path, pending);
+        File.WriteAllText(pending, damage);
+
+        Assert.False(_rules.TryRead(out _, out var problem));
+        Assert.Contains(pending, problem, StringComparison.Ordinal);
+        Assert.True(_rules.TryStartOver(null, out problem), problem);
+        Assert.False(File.Exists(pending));
+        Assert.Equal(damage, File.ReadAllText(Assert.Single(Directory.GetFiles(OldDirectory))));
         Assert.Null(Held().Ignored);
+    }
+
+    /// <summary>Until the new rules are saved, a reader in the same unlock still refuses requests.</summary>
+    [Fact]
+    public void A_damaged_change_still_refuses_while_starting_over()
+    {
+        var file = RulesOf(_first);
+        File.Delete(file.Path);
+        File.WriteAllText(file.Path + ".next", "damaged change");
+        var writing = new RulesWrite();
+        var reader = new SealedAgentRules(file, () => _vault, writing, edit => Saved(_vault, edit));
+        var reset = new SealedAgentRules(file, () => _vault, writing, edit =>
+        {
+            Assert.False(reader.TryRead(out _, out _));
+            return Saved(_vault, edit);
+        });
+
+        Assert.True(reset.TryStartOver(null, out var problem), problem);
+        Assert.True(reader.TryRead(out _, out problem), problem);
+    }
+
+    /// <summary>If the counted change is damaged, the last main file can still vouch for a Never.</summary>
+    [Fact]
+    public void Starting_over_from_a_damaged_change_keeps_the_last_files_never()
+    {
+        var file = RulesOf(_first);
+        var previous = File.ReadAllBytes(file.Path);
+        Change(rules => rules.Connecting("cursor"));
+        File.WriteAllText(file.Path + ".next", "damaged change");
+        File.WriteAllBytes(file.Path, previous);
+
+        Assert.False(_rules.TryRead(out _, out _));
+        Assert.True(_rules.TryStartOver(null, out var problem), problem);
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
+        var copies = Directory.GetFiles(OldDirectory);
+        Assert.Contains(copies, path => File.ReadAllBytes(path).SequenceEqual(previous));
+        Assert.Contains(copies, path => File.ReadAllText(path) == "damaged change");
     }
 
     /// <summary>A file that can't be read for a moment is read again once it can, so its blocks hold.</summary>
@@ -1397,6 +1683,49 @@ public sealed class IgnoredAgentRulesTests : IDisposable
             Assert.True(_rules.TryRead(out var held, out var problem), problem);
             return held.Answers(held.ConfirmedFor(item, "PEM") ?? FieldType.Text, _agent);
         }
+    }
+
+    /// <summary>A move back takes the stricter field type from either file, so a Never on that type still refuses the value.</summary>
+    [Fact]
+    public void Moving_back_keeps_the_type_that_makes_a_never_hold()
+    {
+        var item = new string('f', 32);
+        Say(AccessActions.Use, AccessRule.Allow);
+        Change(rules => rules.Confirming(new ConfirmedType(item, "memo", FieldType.Text)).Confirming(new ConfirmedType(item, "key", FieldType.PrivateKey)));
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Change(rules => rules.Confirming(new ConfirmedType(item, "memo", FieldType.Note)).Confirming(new ConfirmedType(item, "key", FieldType.Text)));
+        Reopen(_first, () => { });
+        Assert.Equal(AccessRule.Block, Memo());
+
+        Assert.True(_rules.TryMove(out problem), problem);
+        Reopen(_first, () => { });
+
+        Assert.Equal(AccessRule.Block, Memo());
+        Assert.Equal(FieldType.PrivateKey, Read().ConfirmedFor(item, "key"));
+        Assert.Equal(AccessRule.Allow, Answers().Use);
+
+        AccessRule Memo()
+        {
+            var rules = Read();
+            return rules.Answers(rules.ConfirmedFor(item, "memo") ?? FieldType.Text, _agent);
+        }
+    }
+
+    /// <summary>A full file treats only an unrecorded field as a Secret, including after a move.</summary>
+    [Fact]
+    public void Moving_a_full_file_keeps_an_explicitly_confirmed_type()
+    {
+        var item = new string('d', 32);
+        Change(rules => rules.WithRecordsFull().Confirming(new ConfirmedType(item, "label", FieldType.Text)));
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+
+        Assert.True(_rules.TryMove(out var problem), problem);
+
+        Assert.Equal(FieldType.Text, Read().ConfirmedFor(item, "label"));
+        Assert.Equal(FieldType.Secret, Read().ConfirmedFor(item, "unseen"));
     }
 
     /// <summary>Where files record different types for one field, the strictest holds, and of two as strict the one that is blocked; a type looser than a Secret is not kept.</summary>

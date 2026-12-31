@@ -423,14 +423,20 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>Starting the rules over shows an agent that saw less nothing until the person says what, and leaves the others as newly connected.</summary>
-    [Fact]
-    public void Starting_over_shows_an_agent_that_saw_less_nothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Starting_over_shows_an_agent_that_saw_less_nothing(bool damagedChange)
     {
         Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Connecting("cursor").Seeing(new SightSentence("hidden", Who.Agent(_agent), AccessPlace.Everywhere, Sight.Unlisted)), out var problem), problem);
         File.Delete(_file.Path);
-        Assert.True(_rules.TryRead(out _, out _));
+        if (damagedChange)
+        {
+            File.WriteAllText(_file.Path + ".next", "damaged change");
+        }
 
-        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out problem), problem);
+        Assert.Equal(!damagedChange, _rules.TryRead(out _, out _));
+        Assert.True(_rules.TryStartOver(damagedChange ? null : SealedAgentRules.MissingText, out problem), problem);
 
         Assert.True(_rules.TryRead(out var held, out problem), problem);
         Assert.Null(_rules.Ignored);
@@ -664,6 +670,64 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(reply.Value);
         Assert.False(change.Changed);
         Assert.DoesNotContain(_password, _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A damaged change that the vault counted stops the request before anyone can be asked.</summary>
+    [Fact]
+    public async Task A_request_is_refused_while_the_counted_change_is_damaged()
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        File.Move(_file.Path, _file.Path + ".next");
+        File.WriteAllText(_file.Path + ".next", "damaged change");
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var reply = await RequestAsync();
+
+        Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>The confirmation says whether the vault has any record with which to recover a Never.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Starting_over_warns_before_replacing_the_home_identity(bool known)
+    {
+        if (known)
+        {
+            Assert.True(_rules.TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Block), out var problem), problem);
+        }
+
+        File.WriteAllText(_file.HomeIdPath, "broken");
+        _channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        _channel.WhileEditing = () => Assert.Equal("broken", File.ReadAllText(_file.HomeIdPath));
+
+        var reply = await StartOverAsync();
+
+        var confirmation = string.Join(' ', _channel.LastEditPrompt!.Changes);
+        Assert.Contains("agents.id", confirmation, StringComparison.Ordinal);
+        Assert.Equal(!known, confirmation.Contains("can't recover any Nevers", StringComparison.Ordinal));
+        Assert.True(reply.Changed, reply.Reason);
+        Assert.NotNull(_file.HomeId());
+        Assert.True(_rules.TryRead(out var held, out _));
+        Assert.Equal(known ? AccessRule.Block : AccessRule.Ask, held.Answers(FieldType.Note));
+    }
+
+    /// <summary>Permission to replace a damaged rules file does not cover an identity damaged while the question is open.</summary>
+    [Fact]
+    public async Task An_answer_about_one_vault_cannot_replace_the_homes_identity()
+    {
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
+        File.WriteAllText(_file.Path, "broken rules");
+        _channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        _channel.WhileEditing = () => File.WriteAllText(_file.HomeIdPath, "broken identity");
+
+        var reply = await StartOverAsync();
+
+        Assert.False(reply.Changed);
+        Assert.Contains("try again", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal("broken identity", File.ReadAllText(_file.HomeIdPath));
+        Assert.Equal("broken rules", File.ReadAllText(_file.Path));
     }
 
     /// <summary>Rules that are ignored start over only once the person here agrees, so an owner with nobody to ask leaves them, and rules in use are not asked about.</summary>
@@ -1053,6 +1117,16 @@ public sealed class SealedAgentRulesTests : IDisposable
         vault.Save();
         return AgentSave.Saved;
     });
+
+    private async ValueTask<RulesChangeReply> StartOverAsync()
+    {
+        var handler = new ApproverHandler(new VaultCredentialSource(() => _vault, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules);
+        var editor = new SessionEditor(_gate, _ => _vault, (_, _) => throw new InvalidOperationException(), _clock, null, null);
+        var authority = new SessionAuthority(VaultIdentity.Of(_directory, VaultPath), () => _lifetime, handler, () => _log.Log, clock: _clock, editor: editor);
+        var attached = await authority.AttachAsync(new AttachRequest(VaultPath), "terminal", Token);
+        Assert.True(attached.Attached, attached.Reason);
+        return await authority.StartOverAsync(new StartOverRequest(VaultPath, "session-one"), "terminal", Token);
+    }
 
     private async ValueTask<string> AttachAsync(string agent = _agent)
     {

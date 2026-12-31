@@ -256,16 +256,30 @@ public sealed record AgentRules
             })
             .Take(MaximumAgents);
 
-        // Of two as strict, the one a never names; a Secret is what an unrecorded field counts as.
-        var records = several.SelectMany(each => each.Records)
-            .Where(record => record.Value != FieldType.Secret && FieldTypes.Strictness(record.Value) >= FieldTypes.Strictness(FieldType.Secret))
-            .GroupBy(record => record.Key, record => record.Value, StringComparer.Ordinal)
-            .Select(same => (same.Key, Type: same.OrderByDescending(type => FieldTypes.Strictness(type)).ThenByDescending(type => refused.Access.Any(sentence => sentence.Answer == AccessRule.Block && sentence.Kind == new RuledType(type))).First()))
-            .OrderByDescending(record => FieldTypes.Strictness(record.Type))
-            .Take(MaximumRecords)
-            .ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal);
+        return (Defaults with { Agents = [.. agents], Sentences = refused }).WithStrictestTypes(several, onlyBlocks: true);
+    }
 
-        return Defaults.WithRecordsFull() with { Agents = [.. agents], Records = records, Sentences = refused };
+    /// <summary>Of two types as strict, keep the one a Never names. An unrecorded field in a full file already counts as a Secret.</summary>
+    internal AgentRules WithStrictestTypes(IReadOnlyList<AgentRules> several, bool onlyBlocks = false)
+    {
+        if (!onlyBlocks && several.Count == 1)
+        {
+            return this;
+        }
+
+        var full = several.Where(each => each.RecordsFull).ToList();
+        var blocked = Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Block).Select(sentence => sentence.Kind).ToHashSet();
+        var records = several.SelectMany(each => each.Records)
+            .GroupBy(record => record.Key, record => record.Value, StringComparer.Ordinal)
+            .Select(same => (same.Key, Type: same.OrderByDescending(type => FieldTypes.Strictness(type)).ThenByDescending(type => blocked.Contains(new RuledType(type))).First()))
+            .Where(record => FieldTypes.Strictness(record.Type) >= FieldTypes.Strictness(FieldType.Secret)
+                ? !onlyBlocks || record.Type != FieldType.Secret
+                : !onlyBlocks && full.All(rules => rules.Records.ContainsKey(record.Key)))
+            .OrderByDescending(record => FieldTypes.Strictness(record.Type))
+            .Take(MaximumRecords + 1)
+            .ToList();
+
+        return Read(records.Take(MaximumRecords).ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal), onlyBlocks || full.Count > 0 || records.Count > MaximumRecords);
     }
 
     /// <summary>These rules with other agents connected as well.</summary>

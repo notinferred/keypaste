@@ -14,6 +14,9 @@ namespace Keypaste.Core.Internal;
 [UnsupportedOSPlatform("windows")]
 internal static class UnixFileFacts
 {
+    /// <summary>Why an opened pipe or device is refused even when it is readable.</summary>
+    internal const string NotRegular = "is not a regular file, so keypaste does not read it";
+
     private const int _readOnly = 0;
     private const int _noSuchFile = 2;
 
@@ -64,7 +67,7 @@ internal static class UnixFileFacts
 
             if (!opened.CanSeek)
             {
-                problem = "is not a regular file, so keypaste does not read it";
+                problem = NotRegular;
                 return false;
             }
 

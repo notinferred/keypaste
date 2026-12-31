@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
@@ -73,6 +74,27 @@ internal static class HomeFiles
     /// <param name="path">The file.</param>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     internal static void MakeOwnerOnly(string path) => File.SetUnixFileMode(path, _ownerOnlyFile);
+
+    /// <summary>Keeps a pipe without opening it, or an oversized file without reading it into memory.</summary>
+    /// <param name="source">The file whose name will be replaced by a rename.</param>
+    /// <param name="destination">The additional name to keep.</param>
+    internal static void KeepLink(string source, string destination)
+    {
+        var kept = OperatingSystem.IsWindows()
+            ? CreateHardLinkW(destination, source, IntPtr.Zero)
+            : Link(Encoding.UTF8.GetBytes(source + '\0'), Encoding.UTF8.GetBytes(destination + '\0')) == 0;
+        if (!kept)
+        {
+            throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+        }
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkW(string destination, string source, IntPtr securityAttributes);
+
+    [DllImport("libc", EntryPoint = "link", ExactSpelling = true, SetLastError = true)]
+    private static extern int Link(byte[] source, byte[] destination);
 
     /// <summary>Moves a file to where none is yet, after creating that folder.</summary>
     /// <param name="source">The file.</param>

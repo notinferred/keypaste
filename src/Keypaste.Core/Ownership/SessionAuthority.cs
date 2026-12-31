@@ -653,8 +653,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             return new RulesChangeReply(false, refusal.Reason);
         }
 
-        var readable = _inner.TryRules(out _, out _);
-        var ignored = readable ? _inner.RulesIgnored : null;
+        var readable = _inner.TryRules(out _, out var problem);
+        var ignored = readable ? _inner.RulesIgnored : problem;
 
         if (readable && ignored is null)
         {
@@ -673,10 +673,18 @@ public sealed partial class SessionAuthority : IApproverHandler
                     "what its earlier rules block stays blocked; everything else starts at its default",
                     "a rules file already in their place is kept in keypaste's folder and isn't used",
                 ],
+                SealedAgentRules.LostIdentityText or SealedAgentRules.UnknownIdentityText =>
+                [
+                    "keypaste replaces the missing or damaged agents.id shared by the vaults in this keypaste folder",
+                    ignored == SealedAgentRules.UnknownIdentityText
+                        ? "this vault has no record of the old identity, so keypaste can't recover any Nevers. Set them again"
+                        : "only the Nevers this vault can verify stay in force. Set any others again",
+                    "the old files are kept in keypaste's folder",
+                ],
                 SealedAgentRules.MissingText =>
                 [
                     "this vault's agent rules start over, since the ones it had are missing",
-                    "nothing you allowed or blocked in them holds; set again what you want blocked",
+                    "only the Nevers this vault can verify stay in force. Set any others again",
                 ],
                 SealedAgentRules.NewerText =>
                 [
@@ -688,7 +696,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 _ =>
                 [
                     "this vault's agent rules start over, since keypaste can't use the ones it has",
-                    "nothing you allowed or blocked in them holds; set again what you want blocked",
+                    "only the Nevers this vault can verify stay in force. Set any others again",
                     "the old rules file is kept in keypaste's folder and isn't used",
                 ],
             },

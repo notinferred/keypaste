@@ -82,9 +82,11 @@ Disconnect… on an agent's page shows the command or lines that take keypaste o
 
 ## Where they are kept
 
-Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. An unreadable file stops requests. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. For older settings files, keypaste looks up to 200 changes ahead of the vault's record. Review connected tools and restrictions before approving anything.
+Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. Requests stop if keypaste can't read the settings the vault counted, including a change waiting in `.next`. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. For older settings files, keypaste looks up to 200 changes ahead of the vault's record. Review connected tools and restrictions before approving anything.
 
-While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New settings begin as a new vault's do, but whatever saw less sees nothing until you choose what. The old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
+While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. The Nevers the vault can verify stay in force. Whatever saw less sees nothing until you choose what. Before a fresh start or a move replaces a file, keypaste keeps a copy in [`~/.keypaste/agents/old/`](files.md#keypastes-home).
+
+If `~/.keypaste/agents.id` is damaged, or missing while a change waits, starting over creates a new identity for this keypaste folder. Each vault may need its own fresh start. Without a record of the earlier identity, keypaste can't recover its Nevers. If a file can't be opened, try again or fix the file first.
 
 After you move, rename or copy a vault, its agents' pages ask whether it moved. A move keeps the permissions and leaves the earlier settings file in place. A copy gets its own ID, keeps the restrictions and makes agents ask again.
 
@@ -96,11 +98,11 @@ Saved permissions can work again when you unlock a read-only vault. A tool can't
 
 ## From 1.0.2
 
-The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. An agent that got something from the vault before, by this computer's audit log, is connected in it already. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
+The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. An agent that got something from the vault before, by this computer's audit log, is connected in it already. The first such file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
 
 ## From 1.1.0, 1.1.1 or 1.1.2
 
-The first time this keypaste opens a vault it can write to, it writes the agents' settings again in a new form. Every Never and Asks, what each agent sees, how many values it may ask for and which agents are connected stay as they were. What an agent uses without asking stays too, for running commands alone, once you say that it [is still your tool](#which-program-a-setting-is-for). In a read-only vault nothing can be kept, so an agent there asks each time until the vault can be written. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. An earlier keypaste refuses the new form, and doesn't follow that copy if you put it back: to go back, start the settings over there.
+The first time this keypaste opens a vault it can write to, it writes the agents' settings again in a new form. Every Never and Asks, what each agent sees, how many values it may ask for and which agents are connected stay as they were. What an agent uses without asking stays too, for running commands alone, once you say that it [is still your tool](#which-program-a-setting-is-for). In a read-only vault nothing can be kept, so an agent there asks each time until the vault can be written. The first such file is kept as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. An earlier keypaste refuses the new form, and doesn't follow that copy if you put it back: to go back, start the settings over there.
 
 ## Limits
 

@@ -67,6 +67,27 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.Equal(vault, File.ReadAllBytes(_path));
     }
 
+    /// <summary>The first original stays, alongside the last three distinct files upgraded at the same path.</summary>
+    [Fact]
+    public void Each_distinct_112_original_is_kept_without_replacing_the_first()
+    {
+        var vault = File.ReadAllBytes(_path);
+        Assert.True(Upgrade(out _));
+
+        foreach (var number in new[] { 1, 2, 3, 4, 3 })
+        {
+            _vault.Dispose();
+            File.WriteAllBytes(_path, vault);
+            File.WriteAllText(RulesFile.Path, $"# original {number}\n" + System.Text.Encoding.UTF8.GetString(_earlier));
+            Reopen();
+            Assert.True(Upgrade(out _));
+        }
+
+        Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
+        var others = Directory.GetFiles(Path.GetDirectoryName(KeptPath)!).Where(path => path != KeptPath);
+        Assert.Equal(["# original 2", "# original 3", "# original 4"], others.Select(path => File.ReadLines(path).First()).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>The first unlock writes the rules and says so on one line of the log, and the next finds nothing to do.</summary>
     [Theory]
     [InlineData(false)]
@@ -304,10 +325,14 @@ public sealed class AgentRulesUpgradeTests : IDisposable
 
         Assert.False(_rules.TryRead(out _, out var problem));
         Assert.Contains("agents.id", problem, StringComparison.Ordinal);
-        Assert.False(_rules.TryStartOver(null, out _));
         Assert.Equal(_earlier, File.ReadAllBytes(RulesFile.Path + ".next"));
-        File.Move(home + ".away", home, overwrite: true);
-        AnswersAsBefore(Read());
+        Assert.True(_rules.TryStartOver(null, out problem), problem);
+        Assert.NotNull(RulesFile.HomeId());
+        Assert.NotEqual(File.ReadAllText(home + ".away").Trim(), RulesFile.HomeId());
+        Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
+        var held = Read();
+        Assert.Contains(held.Sentences.Access, sentence => !sentence.IsDefault && sentence.Answer == AccessRule.Block);
+        Assert.DoesNotContain(held.Sentences.Access, sentence => !sentence.IsDefault && sentence.Answer == AccessRule.Allow);
     }
 
     /// <summary>Nothing is written where the earlier file can't be kept or the vault can't be saved, and what it says holds all the same.</summary>
