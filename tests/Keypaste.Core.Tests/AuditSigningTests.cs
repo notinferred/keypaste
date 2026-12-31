@@ -93,6 +93,29 @@ public sealed class AuditSigningTests : IDisposable
         AgentRules Keep(AgentRules held) => held with { Sentences = proposed.Sentences };
     }
 
+    /// <summary>A line between a change to the local rules file and the next read cannot name the vault by the old ID.</summary>
+    [Fact]
+    public async Task A_line_checks_the_local_rules_file_before_using_the_id()
+    {
+        var file = AgentRulesFile.For(_directory, Identity);
+        var rules = new SealedAgentRules(file, () => _vault, _lifetime.RulesWrite, edit => OwnersWrite.To(_vault, edit));
+        Assert.True(rules.TryChange(held => held with { Sentences = LinkedAccess.Read(_vault, Identity, held.Sentences).Sentences }, out var problem), problem);
+        var kept = File.ReadAllBytes(file.Path);
+        var signing = Signing();
+        await signing.Checked;
+        File.WriteAllText(file.Path, "[unfinished");
+        Append(signing, 1);
+        Assert.False(_log.Lines().Last().TryGetProperty("vault_id", out _));
+        Assert.Equal(_vault.NewAccessId, _lifetime.RulesWrite.KeptAccessId(Identity.Key));
+
+        File.WriteAllBytes(file.Path, kept);
+        Assert.True(rules.TryRead(out _, out problem), problem);
+        Append(signing, 1);
+        signing.Seal();
+        Assert.All(_log.Lines().TakeLast(2), line => Assert.Equal(_vault.NewAccessId, line.GetProperty("vault_id").GetString()));
+        Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(_log.Path, checkpoints: Key()).Verdict);
+    }
+
     /// <summary>Two homes keep independent IDs for the same file. A command in each reads only its home's, even after reopening.</summary>
     [Fact]
     public void A_command_names_the_vault_by_the_id_its_own_home_kept()

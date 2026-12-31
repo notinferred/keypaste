@@ -497,6 +497,51 @@ public sealed class VaultAgentsTests
         }
     });
 
+    /// <summary>The agents page can settle the earlier vault even if only the settings remain at the new path.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Both_answers_are_available_when_only_the_original_vault_is_left(bool movedBack) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var session = app.Authority.Session;
+        var second = Path.Combine(app.Home, "second.kdbx");
+        string id;
+        using (var first = Agents())
+        {
+            Assert.Null(await first.SaveAsync(access => access.Sentences));
+            id = Assert.IsType<string>(first.Current.Vault);
+        }
+
+        await session.LockAsync(VaultLockReason.Manual);
+        File.Copy(app.Vault, second);
+        Unlock(second);
+        using (var there = Agents())
+        {
+            Assert.Null(await there.SettleMoveAsync(true));
+            Assert.Equal(id, there.Current.Vault);
+        }
+
+        await session.LockAsync(VaultLockReason.Manual);
+        File.Delete(second);
+        Unlock(app.Vault);
+        using var original = Agents();
+        Assert.NotNull(original.Moved);
+        Assert.Null(original.Current.Vault);
+        Assert.Null(await original.SettleMoveAsync(movedBack));
+        Assert.Null(original.Moved);
+        Assert.Equal(movedBack, id == Assert.IsType<string>(original.Current.Vault));
+        Assert.Null(await original.SaveAsync(access => access.Sentences));
+
+        VaultAgents Agents() => new(app.Authority, KeypasteHome.AuditPath(app.Home), app.Clock, action => action());
+
+        void Unlock(string path)
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+        }
+    });
+
     /// <summary>A screen can finish reading the previous unlock after a new one has kept its ID.</summary>
     [Fact]
     public Task A_read_borrowed_before_lock_cannot_change_the_next_unlocks_id() => HeadlessSession.On(async () =>

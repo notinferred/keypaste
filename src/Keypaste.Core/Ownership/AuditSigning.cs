@@ -245,7 +245,7 @@ internal sealed class AuditSigning
         if (!string.Equals(_registeredAt, path, StringComparison.Ordinal))
         {
             _registration?.Dispose();
-            _registration = AuditSigners.Register(path, _identity.Key, Signer, () => _lifetime.RulesWrite.KeptAccessId(_identity.Key));
+            _registration = AuditSigners.Register(path, _identity.Key, Signer, () => _lifetime.RulesWrite.IdForLine(_identity.Key));
             _registeredAt = path;
         }
     }

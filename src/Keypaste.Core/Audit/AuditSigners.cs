@@ -79,7 +79,7 @@ public static class VaultAuditSigning
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(identity);
 
-        string? Id() => writing?.KeptAccessId(identity.Key);
+        string? Id() => writing?.IdForLine(identity.Key);
 
         if (AuditCheckpoint.SavedKeyOf(vault) is not { } saved)
         {

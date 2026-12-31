@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Keypaste.Core.Agents;
 
 /// <summary>
@@ -8,43 +6,12 @@ namespace Keypaste.Core.Agents;
 /// </summary>
 public sealed class RulesWrite
 {
-    // A move can be confirmed while the old path is still open. Nothing here keeps an unlock alive.
-    private static readonly ConditionalWeakTable<RulesWrite, Lock> _unlocks = new();
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, string?> _ids = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, KeptId> _ids = new(StringComparer.Ordinal);
     private WeakReference<Vault>? _reopened;
     private string? _root;
     private volatile Kept? _kept;
     private int _ended;
-
-    /// <summary>A move can overtake even the first read, before it has found an ID.</summary>
-    internal int Reading(string key)
-    {
-        lock (_gate)
-        {
-            if (_ids.TryAdd(key, null))
-            {
-                _unlocks.TryAdd(this, _gate);
-            }
-
-            return Ended;
-        }
-    }
-
-    /// <summary>Withdraws the earlier path's ID before another vault can write a line with it.</summary>
-    internal static void MovedFrom(string key)
-    {
-        foreach (var (unlock, gate) in _unlocks)
-        {
-            lock (gate)
-            {
-                if (unlock._ids.Remove(key))
-                {
-                    Interlocked.Increment(ref unlock._ended);
-                }
-            }
-        }
-    }
 
     /// <summary>The ID the rules keep for the current file, available through the last line written at lock.</summary>
     /// <param name="vaultKey">The path key in the home that keeps the rules.</param>
@@ -53,9 +20,20 @@ public sealed class RulesWrite
     {
         lock (_gate)
         {
-            return _ids.GetValueOrDefault(vaultKey);
+            return _ids.GetValueOrDefault(vaultKey)?.Id;
         }
     }
+
+    /// <summary>A changed file can belong to a different vault. Leave the ID off the line until the rules are read again.</summary>
+    internal string? IdForLine(string vaultKey)
+    {
+        lock (_gate)
+        {
+            return _ids.GetValueOrDefault(vaultKey) is { Stamp.IsCurrent: true } kept ? kept.Id : null;
+        }
+    }
+
+    private sealed record KeptId(string Id, AgentRulesFile.FileStamp? Stamp);
 
     /// <summary>A reload can put a different file at the same path. Only the copy the owner accepts counts.</summary>
     /// <param name="vault">The file now open under this unlock.</param>
@@ -76,17 +54,24 @@ public sealed class RulesWrite
         }
     }
 
-    /// <summary>Remembers what a sealed write kept, or what a read found if no write superseded it.</summary>
-    internal void Remember(Vault vault, string key, AccessSentences? kept, int? readAt = null)
+    /// <summary>The root the rules know this file by, unless a reload or lock closed it while a reader held it.</summary>
+    internal static string? RootOf(Vault vault)
     {
-        string root;
         try
         {
-            root = vault.RootGroupHex;
+            return vault.RootGroupHex;
         }
         catch (ObjectDisposedException)
         {
-            // A read left behind by a reload or a lock cannot speak for the current file.
+            return null;
+        }
+    }
+
+    /// <summary>Remembers what a sealed write kept, or what a read found if no write superseded it.</summary>
+    internal void Remember(Vault vault, string key, AccessSentences? kept, AgentRulesFile.FileStamp? stamp, int? readAt = null)
+    {
+        if (RootOf(vault) is not { } root)
+        {
             return;
         }
 
@@ -106,7 +91,14 @@ public sealed class RulesWrite
             _root ??= root;
             if (string.Equals(_root, root, StringComparison.Ordinal))
             {
-                _ids[key] = id;
+                if (id is null)
+                {
+                    _ids.Remove(key);
+                }
+                else
+                {
+                    _ids[key] = new KeptId(id, stamp);
+                }
             }
         }
     }

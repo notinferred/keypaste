@@ -34,12 +34,13 @@ public sealed class AgentRulesFileTests : IDisposable
             .Connecting("claude-code")
             .Connecting("cursor");
 
-        Assert.True(File.TryWrite(written, "0123abcd", out var problem), problem);
+        var seal = new RulesSeal("0123abcd", 4_294_967_296);
+        Assert.True(File.TryWrite(written, seal, out var problem), problem);
         Assert.True(File.TryReadFile(out var file, out problem), problem);
         var read = file.Rules;
 
         Assert.Equal(written, read);
-        Assert.Equal(("0123abcd", true), (file.Seal, file.Present));
+        Assert.Equal((seal, true), (file.Seal, file.Present));
         Assert.Equal(["claude-code", "cursor"], read.Agents.Select(agent => agent.Name));
         Assert.Equal(AccessRule.Allow, read.Answers(FieldType.Secret));
     }

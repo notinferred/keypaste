@@ -6,7 +6,7 @@ A search or listing records one answer for each vault asked. A search of several
 
 `KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 
-When you confirm that a vault moved, the lines with its `vault_id` follow it. A vault at the old path doesn't inherit those lines, even if you restored a backup there or left the original in place. A copy gets its own ID when you confirm it's a copy. A line with only the path key stays with that path. Confirming a move never changes an earlier line.
+When you confirm that a vault moved, the lines with its `vault_id` follow it. [Agent settings](policy.md#where-they-are-kept) decide which path uses that ID. If their counts tie, neither path uses it. A copy gets its own ID when you confirm it's a copy. A line with only the path key stays with that path. Confirming a move never changes an earlier line.
 
 If you [start the agent settings over](policy.md#where-they-are-kept) after losing their file, the vault gets a new ID and its activity no longer includes lines with the old ID.
 

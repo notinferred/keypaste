@@ -1,5 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
+using Keypaste.Core.Upgrades;
+using Keypaste.Infrastructure;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -152,8 +154,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
         Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
         Assert.Null(writing.KeptAccessId(earlier.VaultKey));
-        Assert.False(File.Exists(earlier.Path));
-        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory, $"{earlier.VaultKey}-*.toml"))));
+        Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
         var copy = Assert.IsType<string>(writing.KeptAccessId(earlier.VaultKey));
         Assert.NotEqual(original, copy);
@@ -162,6 +163,37 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Reopen(second, () => { });
         Assert.Equal(original, Linked().Vault);
         Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+    }
+
+    /// <summary>A path can also be known for a different root group. That entry cannot hide the ID in use here.</summary>
+    [Fact]
+    public void A_previous_vault_at_the_same_path_cannot_hide_a_move()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        var otherRoot = Guid.NewGuid().ToString("N");
+        Change(rules => rules with
+        {
+            Sentences = rules.Sentences with
+            {
+                Vaults =
+                [
+                    new KnownVault(AccessStatement.NewId(), RulesOf(_first).VaultKey, otherRoot, _first),
+                    new KnownVault(AccessStatement.NewId(), RulesOf(second).VaultKey, otherRoot, second),
+                    .. rules.Sentences.Vaults,
+                ],
+            },
+        });
+        Assert.Equal(id, Linked().Vault);
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Assert.Equal(id, Linked().Vault);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Reopen(_first, () => { });
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(Linked().Vault);
     }
 
     /// <summary>A copy settled before the move may still name the original by its earlier path.</summary>
@@ -183,13 +215,17 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.True(_rules.TryMove(out problem), problem);
         Assert.Equal(id, Linked().Vault);
 
-        Reopen(_first, () =>
+        Reopen(_first, () => { });
+        if (!movedRulesPresent)
         {
-            if (!movedRulesPresent)
-            {
-                File.Move(RulesOf(moved).Path, PathIn("away", "rules.toml"));
-            }
-        });
+            var away = PathIn("away", "rules.toml");
+            File.Move(RulesOf(moved).Path, away);
+            Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+            Assert.Null(_rules.Ignored);
+            Assert.Equal(id, Linked().Vault);
+            File.Move(away, RulesOf(moved).Path);
+        }
+
         Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
         Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
         Assert.Null(Linked().Vault);
@@ -198,6 +234,9 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.NotEqual(id, restored);
         Assert.NotEqual(other, restored);
         Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
+        Reopen(moved, () => { });
+        Assert.Equal(id, Linked().Vault);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
     }
 
     /// <summary>The earlier path can still be open in the same app, even in the unlock that first kept the ID.</summary>
@@ -216,8 +255,8 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         var there = Over(moved, second);
 
         Assert.True(there.TryMove(out var problem), problem);
-        Assert.Null(writing.KeptAccessId(earlier.VaultKey));
         Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(writing.KeptAccessId(earlier.VaultKey));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
         var copy = Assert.IsType<string>(writing.KeptAccessId(earlier.VaultKey));
         Assert.NotEqual(id, copy);
@@ -246,16 +285,13 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Reopen(_first, () => { });
         Assert.Equal((saved ? AccessRule.Ask : AccessRule.Allow, AccessRule.Block), Answers());
         Assert.Equal(saved ? null : id, Linked().Vault);
-        Assert.Equal(!saved, File.Exists(earlier.Path));
-        if (saved)
-        {
-            Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory, $"{earlier.VaultKey}-*.toml"))));
-        }
+        Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
+        Assert.False(File.Exists(RulesOf(second).Path + ".next"));
     }
 
     /// <summary>A second move can find the first one's counted rules beside their file.</summary>
     [Fact]
-    public void Moving_again_after_a_stop_finishes_the_first_move_too()
+    public void Moving_again_after_a_stop_can_use_the_counted_rules_at_the_intermediate_path()
     {
         Say(AccessActions.Use, AccessRule.Allow);
         Say(AccessActions.DeleteForever, AccessRule.Block);
@@ -269,58 +305,93 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.True(_rules.TryMove(out var problem), problem);
         Assert.Equal(id, Linked().Vault);
         Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
-        Assert.False(File.Exists(RulesOf(second).Path));
-        Assert.False(File.Exists(RulesOf(_first).Path));
+        Assert.True(File.Exists(RulesOf(second).Path + ".next"));
+        Assert.True(File.Exists(RulesOf(_first).Path));
         Reopen(_first, () => { });
         Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
     }
 
-    /// <summary>While a move was stopped the original may have counted more changes of its own.</summary>
+    /// <summary>Only the vault being saved has a change to finish, whatever happened at its earlier path.</summary>
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    public void Recovery_cannot_take_a_changed_file_or_give_its_id_to_both_vaults(bool sealedChange, bool pending)
+    [InlineData("edited")]
+    [InlineData("damaged")]
+    [InlineData("replaced")]
+    [InlineData("saved")]
+    [InlineData("saved-first")]
+    public void A_stopped_move_recovers_even_when_the_earlier_file_changed(string change)
     {
         Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
         var second = PathIn("second", "vault.kdbx");
         File.Copy(_first, second);
-        using var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword);
-        var destination = RulesOf(second);
-        StopMove(moved, saved: true);
         var earlier = RulesOf(_first);
-        var before = File.ReadAllBytes(earlier.Path);
-        if (sealedChange)
+        using (var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword))
         {
-            Say(AccessActions.DeleteForever, AccessRule.Block);
-        }
-        else
-        {
-            Edit(earlier);
+            if (change == "saved")
+            {
+                Change(rules =>
+                {
+                    StopMove(moved, saved: true);
+                    return rules.Saying(FieldType.Url, AccessRule.Block);
+                });
+            }
+            else if (change == "saved-first")
+            {
+                StopMove(moved, saved: true, () =>
+                {
+                    var pending = RulesOf(second).Path + ".next";
+                    var away = PathIn("away", "rules.toml");
+                    File.Move(pending, away);
+                    Change(rules => rules.Saying(FieldType.Url, AccessRule.Block));
+                    File.Move(away, pending);
+                });
+            }
+            else
+            {
+                StopMove(moved, saved: true);
+                switch (change)
+                {
+                    case "edited":
+                        Edit(earlier);
+                        break;
+                    case "damaged":
+                        File.WriteAllText(earlier.Path, "[unfinished");
+                        break;
+                    case "replaced":
+                        var other = PathIn("other", "vault.kdbx");
+                        using (var replacement = ClaimedVault.Create(other, EnvStoreTests.MasterPassword))
+                        {
+                            replacement.Save();
+                            Assert.True(Over(replacement, other).TryChange(rules => rules.Connecting("cursor"), out var why), why);
+                        }
+
+                        Reopen(_first, () =>
+                        {
+                            File.Move(other, _first, overwrite: true);
+                            File.Move(RulesOf(other).Path, earlier.Path, overwrite: true);
+                        });
+                        break;
+                }
+            }
         }
 
         var changed = File.ReadAllBytes(earlier.Path);
-        if (pending)
+        Reopen(second, () => { });
+        if (change is "saved" or "saved-first")
         {
-            File.Move(earlier.Path, earlier.Path + ".next");
-            File.WriteAllBytes(earlier.Path, before);
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+            Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+            Assert.True(_rules.TryMove(out var problem), problem);
+            Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
         }
 
-        var writing = new RulesWrite();
-        var resumed = new SealedAgentRules(destination, () => moved, writing, edit => Saved(moved, edit));
-
-        Assert.False(resumed.TryRead(out _, out _));
-        Assert.Null(writing.KeptAccessId(destination.VaultKey));
-        Assert.Equal(changed, File.ReadAllBytes(pending ? earlier.Path + ".next" : earlier.Path));
-        if (sealedChange)
-        {
-            Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
-        }
-        else
-        {
-            Assert.Equal(SealedAgentRules.MayBeCopyText, Held().Ignored);
-            Assert.Equal(AccessRule.Ask, Answers().Use);
-        }
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Assert.Equal(id, Linked().Vault);
+        Assert.Null(_rules.Ignored);
+        Change(rules => rules.Connecting("cursor"));
+        Assert.Equal(changed, File.ReadAllBytes(earlier.Path));
+        Assert.False(File.Exists(RulesOf(second).Path + ".next"));
     }
 
     /// <summary>The old path can have settings of its own by the time an interrupted move finishes.</summary>
@@ -373,55 +444,516 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal(fresh, Linked().Vault);
     }
 
-    /// <summary>The old settings cannot be in use at both paths while the move waits for somewhere to keep them.</summary>
+    /// <summary>No earlier file, lock or folder of kept files is needed to write a move at its destination.</summary>
     [Fact]
-    public void A_move_waits_to_use_the_id_until_the_previous_rules_are_aside()
+    public void Moving_writes_only_at_the_new_path()
     {
         Say(AccessActions.Use, AccessRule.Allow);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var earlier = RulesOf(_first);
+        var before = File.ReadAllBytes(earlier.Path);
+        File.WriteAllText(OldDirectory, "a file where the folder goes");
+        using var held = earlier.HoldIfFree();
+        Assert.NotNull(held);
+
+        Assert.True(_rules.TryMove(out var problem), problem);
+
+        Assert.Equal(AccessRule.Allow, Answers().Use);
+        Assert.Equal(before, File.ReadAllBytes(earlier.Path));
+    }
+
+    /// <summary>Each path can count the same change number independently while the other file is unreadable.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Equal_counts_with_the_same_id_hold_both_refusals_until_either_answer_at_either_path(bool atFirst, bool isMoved)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Assert.IsType<string>(Linked().Vault);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Change(rules => rules.Saying(FieldType.File, AccessRule.Block));
+        var file = RulesOf(second).Path;
+        var kept = File.ReadAllBytes(file);
+        Reopen(_first, () => File.WriteAllText(file, "[unfinished"));
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Change(rules => rules.Saying(FieldType.Url, AccessRule.Block));
+        Change(rules => rules);
+        File.WriteAllBytes(file, kept);
+
+        var chosen = atFirst ? _first : second;
+        var other = atFirst ? second : _first;
+        Unsettled();
+        Reopen(second, () => { });
+        Unsettled();
+        Reopen(chosen, () => { });
+        var earlier = File.ReadAllBytes(RulesOf(other).Path);
+        Assert.True(isMoved ? _rules.TryMove(out problem) : _rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        Assert.Equal(earlier, File.ReadAllBytes(RulesOf(other).Path));
+        Assert.Equal((isMoved ? AccessRule.Allow : AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(_rules.Ignored);
+        Assert.Equal(isMoved, id == Assert.IsType<string>(Linked().Vault));
+        BothRefusals();
+        Change(rules => rules.Connecting("cursor"));
+        Reopen(other, () => { });
+        if (isMoved)
+        {
+            Unsettled();
+        }
+        else
+        {
+            Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+            Assert.Null(_rules.Ignored);
+            Assert.Equal(id, Linked().Vault);
+        }
+
+        void Unsettled()
+        {
+            var writing = new RulesWrite();
+            var here = RulesOf(_vault.Path);
+            _rules = new SealedAgentRules(here, () => _vault, writing, edit => Saved(_vault, edit));
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+            Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+            Assert.Null(Linked().Vault);
+            Assert.Null(writing.KeptAccessId(here.VaultKey));
+            BothRefusals();
+        }
+
+        void BothRefusals()
+        {
+            var rules = Read();
+            Assert.Equal((AccessRule.Block, AccessRule.Block), (rules.Answers(FieldType.Url), rules.Answers(FieldType.File)));
+        }
+    }
+
+    /// <summary>A temporarily unreadable peer does not hold here. Its return decides by both counts, in either read order.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Returning_rules_decide_by_the_counts_even_after_saves_while_unreadable(int changes)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a file's mode is set on Unix alone");
+            return;
+        }
+
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        using var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword);
+        var there = Over(moved, second);
+        Assert.True(there.TryMove(out var problem), problem);
+        Assert.True(there.TryChange(rules => rules.Saying(FieldType.Url, AccessRule.Block), out problem), problem);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(Linked().Vault);
+        CheckThere(holds: true);
+
+        var path = RulesOf(second).Path;
+        var mode = File.GetUnixFileMode(path);
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        try
+        {
+            Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+            Assert.Equal(id, Linked().Vault);
+            for (var i = 0; i < changes; i++)
+            {
+                Change(rules => rules.Saying(FieldType.File, AccessRule.Block));
+            }
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, mode);
+        }
+
+        CheckThere(holds: changes < 2);
+        Assert.Equal((changes > 2 ? AccessRule.Allow : AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(changes > 2 ? id : null, Linked().Vault);
+        if (changes <= 2)
+        {
+            Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
+        }
+
+        CheckThere(holds: changes < 2);
+
+        void CheckThere(bool holds)
+        {
+            Assert.True(there.TryRead(out var rules, out var problem), problem);
+            Assert.Equal(holds ? null : SealedAgentRules.MayBeCopyText, there.Ignored);
+            var linked = LinkedAccess.Read(moved, VaultIdentity.Of(_directory, second), rules.Sentences);
+            Assert.Equal(holds ? id : null, linked.Vault);
+            if (!holds)
+            {
+                Assert.DoesNotContain(rules.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
+                Assert.Equal(AccessRule.Block, rules.Answers(FieldType.File));
+            }
+        }
+    }
+
+    /// <summary>A merge can change the rules key without changing this home's count or the files in its folder.</summary>
+    [Fact]
+    public void A_cached_file_must_still_be_sealed_by_the_open_vaults_key()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.Equal(SealedAgentRules.MayBeCopyText, Held().Ignored);
+
+        var record = new EntryName(ReservedGroups.Keys, SealedAgentRules.KeyTitle);
+        Assert.True(_vault.WriteRecord(record, AcafIds.Agent, SealedAgentRules.KeyField, Convert.ToBase64String(new byte[32])));
+        _vault.Save();
+
+        Assert.Equal(SealedAgentRules.MissingText, Held().Ignored);
+        Assert.False(_rules.TryMove(out _));
+        Assert.Equal(AccessRule.Ask, Answers().Use);
+    }
+
+    /// <summary>The count is part of the seal, even when changing only it would make the file appear newer.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Changing_the_count_breaks_the_seal_here_and_elsewhere(bool linked)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        var file = RulesOf(second).Path;
+        if (linked)
+        {
+            var target = PathIn("linked", "rules.toml");
+            File.Move(file, target);
+            VaultSaveTests.Link(file, target);
+        }
+
+        var text = File.ReadAllText(file);
+        Assert.Contains("[[seal]]", text, StringComparison.Ordinal);
+        Assert.Contains("count = \"3\"", text, StringComparison.Ordinal);
+        File.WriteAllText(file, text.Replace("count = \"3\"", "count = \"999\"", StringComparison.Ordinal));
+
+        Assert.Equal(AccessRule.Ask, Answers().Use);
+        Assert.NotNull(_rules.Ignored);
+        Reopen(_first, () => { });
+        Assert.Equal(AccessRule.Allow, Answers().Use);
+        File.WriteAllText(file, text);
+        Assert.Equal(AccessRule.Ask, Answers().Use);
+    }
+
+    /// <summary>The format 3 seal has one more field than the released readers accept.</summary>
+    [Fact]
+    public void An_earlier_keypaste_refuses_a_file_with_the_count()
+    {
+        var file = RulesOf(_first);
+        var text = File.ReadAllText(file.Path);
+        Assert.True(Toml.TryParse(text, out var document, out var error), error);
+        var seal = Assert.Single(document.Tables, table => table.Name == "seal");
+
+        Assert.Equal(["count", "mac"], seal.Pairs.Select(pair => pair.Key).Order(StringComparer.Ordinal));
+        Assert.False(EarlierRulesFile.TryParse(document, TomlLimits.Policy, out _, out _, out _));
+        File.WriteAllText(file.Path, text.Replace("format = 3", "format = 2", StringComparison.Ordinal));
+        Assert.False(file.TryReadFile(out _, out var problem));
+        Assert.Contains("[[seal]] holds one mac", problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>A more recent copy can have changed the rules since the last backup, however many times.</summary>
+    [Fact]
+    public void A_backup_keeps_both_files_refusals_past_two_hundred_changes()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        using var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword);
+        var there = Over(moved, second);
+        Assert.True(there.TryMove(out var problem), problem);
+
+        for (var i = 1; i <= 206; i++)
+        {
+            Assert.True(there.TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Ask).Saying(FieldType.Url, AccessRule.Block), out problem), problem);
+            if (i is 200 or 206)
+            {
+                Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+                Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+                var rules = Read();
+                Assert.Equal((AccessRule.Block, AccessRule.Block), (rules.Answers(FieldType.Note), rules.Answers(FieldType.Url)));
+                Assert.Null(Linked().Vault);
+            }
+        }
+    }
+
+    /// <summary>What the person can do at the earlier path does not depend on still having the other vault.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_backup_can_be_settled_after_the_moved_vault_was_deleted(bool isMoved)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Assert.IsType<string>(Linked().Vault);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Change(rules => rules.Saying(FieldType.Url, AccessRule.Block));
+        var elsewhere = File.ReadAllBytes(RulesOf(second).Path);
+        Reopen(_first, () => File.Delete(second));
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+        Assert.True(isMoved ? _rules.TryMove(out problem) : _rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        Reopen(_first, () => { });
+        Assert.Equal(AccessRule.Block, Answers().Delete);
+        Assert.Null(_rules.Ignored);
+        Assert.Equal(isMoved, id == Assert.IsType<string>(Linked().Vault));
+        Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
+        Assert.Equal(elsewhere, File.ReadAllBytes(RulesOf(second).Path));
+        Change(rules => rules.Connecting("cursor"));
+    }
+
+    /// <summary>Moving a restored backup to a third path must count past every path that still names that ID.</summary>
+    [Fact]
+    public void A_move_from_a_backup_counts_past_the_latest_rules_for_that_id()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
         var id = Linked().Vault;
         var second = PathIn("second", "vault.kdbx");
         Reopen(second, () => File.Copy(_first, second));
-        var earlier = RulesOf(_first);
-        var kept = File.ReadAllBytes(earlier.Path);
-        var writing = new RulesWrite();
-        var file = RulesOf(second);
-        _rules = new SealedAgentRules(file, () => _vault, writing, edit => Saved(_vault, edit));
-        File.WriteAllText(OldDirectory, "a file where the folder goes");
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Change(rules => rules.Saying(FieldType.Url, AccessRule.Block));
+        var third = PathIn("third", "vault.kdbx");
+        Reopen(third, () => File.Copy(_first, third));
 
-        Assert.False(_rules.TryMove(out var problem));
-        Assert.Contains("could not be kept", problem, StringComparison.Ordinal);
-        Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
-        Assert.False(_rules.TryRead(out _, out _));
-        Assert.Null(writing.KeptAccessId(file.VaultKey));
-        Assert.False(_rules.TryChange(rules => rules.Connecting("cursor"), out _));
-
-        File.Delete(OldDirectory);
-        Assert.Equal(AccessRule.Allow, Answers().Use);
-        Assert.Equal(id, writing.KeptAccessId(file.VaultKey));
-        Assert.False(File.Exists(earlier.Path));
-        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory))));
+        Assert.True(_rules.TryMove(out problem), problem);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Assert.Equal(id, Linked().Vault);
+        Assert.Equal(AccessRule.Block, Read().Answers(FieldType.Url));
+        foreach (var old in new[] { _first, second })
+        {
+            Reopen(old, () => { });
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+            Assert.Null(Linked().Vault);
+        }
     }
 
-    /// <summary>While the previous rules are changing, a move can neither take them nor save the new rules.</summary>
+    /// <summary>Other files in the folder cannot hide a move by coming first in the listing.</summary>
     [Fact]
-    public void A_move_cannot_take_the_previous_rules_from_another_write()
+    public void The_latest_rules_still_count_after_many_unrelated_files()
     {
         Say(AccessActions.Use, AccessRule.Allow);
-        var second = PathIn("second", "vault.kdbx");
-        Reopen(second, () => File.Copy(_first, second));
-        var before = File.ReadAllBytes(second);
-        var earlier = RulesOf(_first);
-        using (var held = earlier.HoldIfFree())
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var paths = Enumerable.Range(0, 260).Select(index => Path.Combine(_directory, $"vault-{index}.kdbx"))
+            .ToDictionary(path => RulesOf(path).Path, StringComparer.Ordinal);
+        foreach (var path in paths.Keys)
         {
-            Assert.NotNull(held);
-            Assert.False(_rules.TryMove(out _));
-            Assert.True(File.Exists(earlier.Path));
-            Assert.False(File.Exists(RulesOf(second).Path));
-            Assert.Equal(before, File.ReadAllBytes(second));
+            File.WriteAllText(path, string.Empty);
         }
 
+        var folder = Path.GetDirectoryName(RulesOf(_first).Path)!;
+        var second = paths[Directory.EnumerateFiles(folder, "*.toml").Last(paths.ContainsKey)];
+        Reopen(second, () => File.Copy(_first, second));
         Assert.True(_rules.TryMove(out var problem), problem);
-        Assert.Equal(AccessRule.Allow, Answers().Use);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Reopen(_first, () => { });
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(Linked().Vault);
+    }
+
+    /// <summary>One Never can cover several actions. A change at one path can leave it covering fewer, with the same ID.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void Settling_a_copy_keeps_every_action_refused_at_either_path(bool isMoved, bool changeBoth)
+    {
+        Say(AccessActions.Use | AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Say(AccessActions.Use, AccessRule.Allow);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+
+        Reopen(_first, () => { });
+        if (changeBoth)
+        {
+            var path = RulesOf(second).Path;
+            var away = PathIn("away", "rules.toml");
+            File.Move(path, away);
+            Say(AccessActions.DeleteForever, AccessRule.Allow);
+            Change(rules => rules);
+            Assert.Equal((AccessRule.Block, AccessRule.Allow), Answers());
+            File.Move(away, path);
+        }
+
+        Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
+        Assert.True(isMoved ? _rules.TryMove(out problem) : _rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
+    }
+
+    /// <summary>Two settings files that hold can be settled even while an unrelated file in the folder can't be opened.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_unreadable_file_cannot_prevent_settling_two_sealed_files(bool isMoved)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a file's mode is set on Unix alone");
+            return;
+        }
+
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Reopen(_first, () => { });
+        var third = RulesOf(PathIn("third", "vault.kdbx")).Path;
+        File.WriteAllText(third, string.Empty);
+        File.SetUnixFileMode(third, UnixFileMode.None);
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.True(isMoved ? _rules.TryMove(out problem) : _rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        Assert.Equal((isMoved ? AccessRule.Allow : AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(_rules.Ignored);
+    }
+
+    /// <summary>A move back has the same ID and outranks what was left at either path.</summary>
+    [Fact]
+    public void Moving_back_and_forth_six_times_never_gives_the_id_to_both_paths()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Assert.IsType<string>(Linked().Vault);
+        var from = _first;
+        var to = PathIn("second", "vault.kdbx");
+        for (var move = 0; move < 6; move++)
+        {
+            var earlier = File.ReadAllBytes(RulesOf(from).Path);
+            Reopen(to, () => File.Copy(from, to, overwrite: true));
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+            Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+            Assert.True(_rules.TryMove(out var problem), problem);
+            Assert.Equal(id, Linked().Vault);
+            Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+            Assert.Equal(earlier, File.ReadAllBytes(RulesOf(from).Path));
+            Reopen(from, () => { });
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+            Assert.Null(Linked().Vault);
+            (from, to) = (to, from);
+        }
+    }
+
+    /// <summary>A read crossing the rename of the next file into place must still see the refusal.</summary>
+    [Fact]
+    public async Task Reading_at_the_first_path_during_forty_moves_never_misses_a_refusal()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        using var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword);
+        var there = Over(moved, second);
+        var token = TestContext.Current.CancellationToken;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var reader = Task.Run(() =>
+        {
+            do
+            {
+                Assert.Equal(AccessRule.Block, Answers().Delete);
+                started.TrySetResult();
+                Thread.Yield();
+            }
+            while (!reading.IsCancellationRequested);
+        }, token);
+
+        try
+        {
+            await Task.WhenAny(started.Task, reader);
+            for (var move = 0; move < 40; move++)
+            {
+                var destination = move % 2 == 0 ? there : _rules;
+                Assert.True(destination.TryMove(out var problem), problem);
+            }
+        }
+        finally
+        {
+            await reading.CancelAsync();
+            await reader;
+        }
+
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+    }
+
+    /// <summary>A merge can take the other copy's count and seal. The restrictions from both paths must survive.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Merging_the_moved_vault_into_the_original_keeps_the_refusals_and_a_way_out(int changes)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        using (var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword, new ManualClock(DateTimeOffset.UtcNow.AddHours(1))))
+        {
+            var there = Over(moved, second);
+            Assert.True(there.TryMove(out var failure), failure);
+            Assert.True(there.TryChange(rules => rules.Saying(FieldType.Url, AccessRule.Block), out failure), failure);
+        }
+
+        var path = RulesOf(second).Path;
+        var away = PathIn("away", "rules.toml");
+        File.Move(path, away);
+        for (var i = 0; i < changes; i++)
+        {
+            Change(rules => rules.Saying(FieldType.File, AccessRule.Block));
+        }
+
+        File.Move(away, path);
+        var copy = PathIn("merge", "vault.kdbx");
+        Reopen(_first, () => File.Copy(second, copy));
+        CheckRefusals();
+        var merged = _vault.MergeConflictedCopy(copy, save: true);
+        Assert.True(merged.Outcome == VaultMergeSaveOutcome.Saved, merged.Reason);
+        Reopen(_first, () => { });
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        CheckRefusals();
+        Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+        StopMove(_vault, saved: false);
+        Reopen(_first, () => { });
+        CheckRefusals();
+        Assert.False(File.Exists(RulesOf(_first).Path + ".next"));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Assert.Equal(id, Linked().Vault);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        CheckRefusals();
+        Reopen(second, () => { });
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Null(Linked().Vault);
+        CheckRefusals();
+
+        void CheckRefusals()
+        {
+            var rules = Read();
+            Assert.Equal(AccessRule.Block, rules.Answers(FieldType.Url));
+            if (changes > 0)
+            {
+                Assert.Equal(AccessRule.Block, rules.Answers(FieldType.File));
+            }
+        }
     }
 
     /// <summary>An Always allow until keypaste locks ended when the vault locked, so saying afterwards that the vault moved gives nothing of it.</summary>
@@ -929,13 +1461,14 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Ask, AccessRule.Block), (Held().Secret, Held().Note));
     }
 
-    private void StopMove(Vault vault, bool saved)
+    private void StopMove(Vault vault, bool saved, Action? beforeSave = null)
     {
         var earlier = RulesOf(_first);
         var kept = File.ReadAllBytes(earlier.Path);
         var rules = new SealedAgentRules(RulesOf(vault.Path), () => vault, new RulesWrite(), edit =>
         {
             Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
+            beforeSave?.Invoke();
             if (saved)
             {
                 Saved(vault, edit);
@@ -946,11 +1479,13 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => rules.TryMove(out _));
     }
 
-    private LinkedAccess Linked()
+    private AgentRules Read()
     {
         Assert.True(_rules.TryRead(out var held, out var problem), problem);
-        return LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _vault.Path), held.Sentences);
+        return held;
     }
+
+    private LinkedAccess Linked() => LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _vault.Path), Read().Sentences);
 
     private void Say(AccessActions action, AccessRule answer)
     {

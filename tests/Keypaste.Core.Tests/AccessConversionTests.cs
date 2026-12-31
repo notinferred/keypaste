@@ -151,7 +151,7 @@ public sealed class AccessConversionTests
             var written = Path.Combine(AppContext.BaseDirectory, "UpgradeVaults", "v1.0.2", "rules");
             var path = Path.Combine(directory, "vault.kdbx");
             File.Copy(Path.Combine(written, "vault.kdbx"), path);
-            Assert.True(AgentRulesFile.TryReadFile(Path.Combine(written, "agents.toml"), out var read, out var problem), problem);
+            Assert.True(AgentRulesFile.TryReadFile(Path.Combine(written, "agents.toml"), out var read, out _, out var problem), problem);
 
             using var vault = ClaimedVault.Open(path, UpgradeFixture.Password);
             Dictionary<string, string> items = new(StringComparer.Ordinal);

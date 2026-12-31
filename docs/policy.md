@@ -82,11 +82,13 @@ Disconnect… on an agent's page shows the command or lines that take keypaste o
 
 ## Where they are kept
 
-Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. An unreadable file stops requests. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. It checks up to 200 changes ahead of the vault's record. Review connected tools and restrictions before approving anything.
+Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. An unreadable file stops requests. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. For older settings files, keypaste looks up to 200 changes ahead of the vault's record. Review connected tools and restrictions before approving anything.
 
 While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New settings begin as a new vault's do, but whatever saw less sees nothing until you choose what. The old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
 
-After you move, rename or copy a vault, its agents' pages ask whether it is the same vault, moved. Until you answer, only restrictions keypaste can recover carry over. If you confirm a move, the saved permissions follow the vault. Once the new settings hold, keypaste keeps the earlier file in `~/.keypaste/agents/old/`. If you restore a backup at the old path or leave the original there, keypaste asks about that file as a possible copy. A copy keeps the restrictions and agents have to ask again.
+After you move, rename or copy a vault, its agents' pages ask whether it moved. A move keeps the permissions and leaves the earlier settings file in place. A copy gets its own ID, keeps the restrictions and makes agents ask again.
+
+When two settings files name the same vault ID, only the one with the higher sealed count can allow anything. The other path keeps both files' restrictions and asks whether the vault moved. If the counts tie, both paths do so. If the moved vault's settings file is missing or unreadable, the earlier settings hold again and the first read after it returns follows the counts.
 
 Saved permissions can work again when you unlock a read-only vault. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
 
