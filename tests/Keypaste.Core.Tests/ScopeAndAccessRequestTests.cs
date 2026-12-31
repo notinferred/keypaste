@@ -111,12 +111,13 @@ public sealed class ScopeAndAccessRequestTests : IDisposable
         Ask,
         WithoutAsking,
         Never,
+        ReadingOff,
     }
 
     [Theory]
     [InlineData(1, Setting.LoginsOnly, Request.FindQuartz, Answer.Items, "Quartz portal", "Quartz spare")]
     [InlineData(2, Setting.Defaults, Request.FindQuartz, Answer.Items, "Quartz build")]
-    [InlineData(2, Setting.Everything, Request.ReadPassword, Answer.AsMissing)]
+    [InlineData(2, Setting.Everything, Request.ReadPassword, Answer.ReadingOff)]
     [InlineData(3, Setting.PickedFolder, Request.FindPortal, Answer.Fields, "password", "url", "username")]
     [InlineData(3, Setting.PickedItem, Request.FindPortal, Answer.Fields, "Device", "Signing", "password", "url", "username")]
     [InlineData(4, Setting.Everything, Request.Overview, Answer.Items, "Quartz build")]
@@ -126,14 +127,14 @@ public sealed class ScopeAndAccessRequestTests : IDisposable
     [InlineData(4, Setting.Everything, Request.FindSite, Answer.Items, "Quartz build", "Quartz portal")]
     [InlineData(5, Setting.NeverPortal, Request.FindPortal, Answer.NoMatches)]
     [InlineData(5, Setting.PortalPasswordAllowedButLoginsOff, Request.ReadPassword, Answer.AsMissing)]
-    [InlineData(6, Setting.Defaults, Request.ReadMarkedValue, Answer.AsMissing)]
+    [InlineData(6, Setting.Defaults, Request.ReadMarkedValue, Answer.ReadingOff)]
     [InlineData(6, Setting.Defaults, Request.RunInDevelopment, Answer.Ask)]
     [InlineData(7, Setting.AllToolsLoginsOnlyThisToolNotesOnly, Request.FindQuartz, Answer.Items, "Quartz memo")]
     [InlineData(7, Setting.AllToolsPickPortalThisToolPicksMemo, Request.FindQuartz, Answer.Items, "Quartz build", "Quartz memo")]
     [InlineData(8, Setting.AllToolsReadPortalPasswordWithoutAsking, Request.RunWithPassword, Answer.Ask)]
-    [InlineData(9, Setting.NeverInProductionAllowShopCommands, Request.RunInProduction, Answer.Never)]
+    [InlineData(9, Setting.NeverInProductionAllowShopCommands, Request.RunInProduction, Answer.AsMissing)]
     [InlineData(9, Setting.NeverInProductionAllowShopCommands, Request.RunInDevelopment, Answer.WithoutAsking)]
-    [InlineData(10, Setting.NeverPortalButToolAllowsAllCommands, Request.RunWithPassword, Answer.Never)]
+    [InlineData(10, Setting.NeverPortalButToolAllowsAllCommands, Request.RunWithPassword, Answer.AsMissing)]
     [InlineData(10, Setting.NeverPortalButToolAllowsPortalCommands, Request.RunWithPassword, Answer.WithoutAsking)]
     [InlineData(11, Setting.AllProjectCommands, Request.RunInAddedProject, Answer.WithoutAsking)]
     [InlineData(11, Setting.AllowCommandsWithShopChosenThenChooseBlog, Request.RunInNewlyChosenProject, Answer.Ask)]
@@ -193,7 +194,7 @@ public sealed class ScopeAndAccessRequestTests : IDisposable
         Answer.AsMissing => AuditMethod.OutOfScope,
         Answer.Ask => AuditMethod.Prompt,
         Answer.WithoutAsking => AuditMethod.Allowed,
-        Answer.Never => AuditMethod.Blocked,
+        Answer.Never or Answer.ReadingOff => AuditMethod.Blocked,
         _ => throw new ArgumentOutOfRangeException(nameof(answer)),
     };
 
@@ -330,9 +331,9 @@ public sealed class ScopeAndAccessRequestTests : IDisposable
             Vault = _vault.Path,
             Session = attached.Session!,
         }, "connection", Token);
-        Assert.Equal((expected, expected == AuditMethod.Prompt ? 1 : 0, expected == AuditMethod.Blocked ? 0 : 1),
+        Assert.Equal((expected, expected == AuditMethod.Prompt ? 1 : 0, expected is AuditMethod.Blocked or AuditMethod.OutOfScope ? 0 : 1),
             (reply.Method, _fixture.Channel.Asked, reply.Set.Variables.Count));
-        if (expected == AuditMethod.Blocked)
+        if (expected is AuditMethod.Blocked or AuditMethod.OutOfScope)
         {
             Assert.NotEqual(EnvOutcome.Resolved, reply.Set.Outcome);
             Assert.Empty(reply.Set.Variables);
@@ -368,17 +369,25 @@ public sealed class ScopeAndAccessRequestTests : IDisposable
             .Saying(AccessActions.Read, AccessRule.Allow, password with { Item = _vault.EntryUuid(_shortcut) })
             .Saying(AccessActions.Read, middle, password with { Item = _vault.EntryUuid(_middle) });
 
+        Func<LinkedAccess, AccessSentences>[] loginsOnly =
+        [
+            access => Scope(access).Turn(ScopeKind.Projects, isOn: false)(access),
+            access => Scope(access).Turn(ScopeKind.Logins, isOn: true)(access),
+        ];
+
         return setting switch
         {
             Setting.Defaults => defaults,
             Setting.Everything => all,
             Setting.PickedFolder => defaults.Seeing(new SightSentence("folder", Who.AllAgents, folder, Sight.Shown)),
-            Setting.PickedItem => defaults.Seeing(new SightSentence("item", Who.AllAgents, portal, Sight.Shown)),
+            Setting.PickedItem => Pressed(defaults, access => Scope(access).Pick([], [portal.Item!])(access)),
             Setting.PortalUsernameVisible => all.Saying(AccessActions.Read, AccessRule.Allow, portal with { Field = RequestSubject.OfField("username") }),
             Setting.NeverPortal => all.Saying(allUses, AccessRule.Block, portal),
             Setting.PortalPasswordAllowedButLoginsOff => defaults.Saying(AccessActions.Read, AccessRule.Allow, password),
-            Setting.AllToolsPickPortalThisToolPicksMemo => defaults.Seeing(new SightSentence("portal", Who.AllAgents, portal, Sight.Shown))
-                .Seeing(new SightSentence("memo", Who.Agent(_tool), new AccessPlace { Vault = vault, Item = _vault.EntryUuid(_memo) }, Sight.Shown)),
+            Setting.AllToolsPickPortalThisToolPicksMemo => Pressed(defaults,
+                access => Scope(access).Pick([], [portal.Item!])(access),
+                access => Scope(access, Who.Agent(_tool)).Pick([], [_vault.EntryUuid(_memo)!])(access),
+                access => Scope(access, Who.Agent(_tool)) is var own ? own.Remove(own.Picks.Single(pick => pick.Id == portal.Item))(access) : access.Sentences),
             Setting.AllToolsReadPortalPasswordWithoutAsking => all.Saying(AccessActions.Read, AccessRule.Allow, password),
             Setting.NeverInProductionAllowShopCommands => defaults.Saying(AccessActions.Commands, AccessRule.Block, new AccessPlace { Stages = StageKind.Production })
                 .Saying(AccessActions.Commands, AccessRule.Allow, AccessMaps.PlaceIn(_vault, vault, "shop")),
@@ -397,9 +406,34 @@ public sealed class ScopeAndAccessRequestTests : IDisposable
             Setting.RelayOutsideScope => Links(AccessRule.Allow).Viewing("services/**"),
             Setting.NeverRelay => Links(AccessRule.Block),
             Setting.AllowEachLink => Links(AccessRule.Allow),
-            Setting.LoginsOnly or Setting.AllToolsLoginsOnlyThisToolNotesOnly or Setting.AllowCommandsWithShopChosenThenChooseBlog
-                or Setting.AllowAllCommandsThenTurnLoginsOffAndOn => throw new NotImplementedException($"Rule {rule} needs {setting}"),
+            Setting.LoginsOnly => Pressed(defaults, loginsOnly),
+            Setting.AllToolsLoginsOnlyThisToolNotesOnly => Pressed(defaults, [.. loginsOnly,
+                access => Scope(access, Who.Agent(_tool)).Turn(ScopeKind.Logins, isOn: false)(access),
+                access => Scope(access, Who.Agent(_tool)).Turn(ScopeKind.Notes, isOn: true)(access)]),
+            Setting.AllowCommandsWithShopChosenThenChooseBlog => Pressed(defaults,
+                access => Scope(access).Choose([IdOf(access, "shop")])(access),
+                access => Allowed(access, AccessNodeKind.Projects),
+                access => Scope(access).Choose([IdOf(access, "shop"), IdOf(access, "blog")])(access)),
+            Setting.AllowAllCommandsThenTurnLoginsOffAndOn => Pressed(defaults,
+                access => Scope(access).Turn(ScopeKind.Logins, isOn: true)(access),
+                access => Allowed(access, AccessNodeKind.Everything),
+                access => Scope(access).Turn(ScopeKind.Logins, isOn: false)(access),
+                access => Scope(access).Turn(ScopeKind.Logins, isOn: true)(access)),
             _ => throw new ArgumentOutOfRangeException(nameof(setting)),
         };
     }
+
+    // What the person presses on the two pages, one press after another.
+    private AgentRules Pressed(AgentRules rules, params Func<LinkedAccess, AccessSentences>[] presses) =>
+        presses.Aggregate(rules, (held, press) => held with { Sentences = press(LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _vault.Path), held.Sentences)) });
+
+    private AgentScopePage Scope(LinkedAccess access, Who? who = null) => new(access, who ?? Who.AllAgents, VaultContents.Read(_vault));
+
+    private AccessSentences Allowed(LinkedAccess access, AccessNodeKind row)
+    {
+        AgentAccessTree tree = new(access, Who.AllAgents, VaultContents.Read(_vault), _fixture.Clock.GetUtcNow());
+        return tree.Change(tree.Top().Single(node => node.Kind == row), AccessRule.Allow).Write(access);
+    }
+
+    private static string IdOf(LinkedAccess access, string project) => access.Places.First(place => place.Project == project).ProjectId;
 }
