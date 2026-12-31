@@ -85,7 +85,7 @@ A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env
 
 ## Running commands
 
-Every connected agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says, and is refused where one of them is Never or can't be found. An agent whose tool was set up without a name runs nothing.
+Every connected agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says. A key that is Never, or that the agent can't find, refuses a command that names it and is left out of one that takes the whole environment. An agent whose tool was set up without a name runs nothing.
 
 ## Disconnecting
 

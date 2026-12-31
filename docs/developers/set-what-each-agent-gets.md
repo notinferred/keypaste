@@ -18,7 +18,7 @@ On **Scope**, leave **Projects** on. Press **All** beside it to choose only some
 ## 3. Let it use development keys
 
 1. On **Access**, open the project.
-2. Press **dev** and choose **Without asking**. The menu says what that covers and offers an end.
+2. Press **dev** and choose **Without asking**. The menu says what that covers. Press the row again to choose when it ends.
 
 Each use is in the [audit log](../audit-log.md). A key linked to another item still asks until that item is on **Without asking** as well.
 
