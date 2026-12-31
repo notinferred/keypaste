@@ -87,6 +87,30 @@ public sealed class AgentCardTests
         Assert.True(card.IsAnswered || card.IsChoosing);
     });
 
+    /// <summary>Return held from before the card could be answered allows nothing, and neither does the one that opened the second step.</summary>
+    [Fact]
+    public Task A_held_key_allows_nothing_on_either_step() => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        Named<Button>(window, "AllowOnce").Focus(NavigationMethod.Tab);
+        Hold(window, PhysicalKey.Enter);
+        card.Arm();
+        Hold(window, PhysicalKey.Enter);
+        Assert.False(card.IsAnswered);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+
+        Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
+        Hold(window, PhysicalKey.Enter);
+        Assert.True(card.IsChoosing);
+        Arm(clock);
+        Named<Button>(window, "Keep").Focus(NavigationMethod.Tab);
+        Hold(window, PhysicalKey.Enter);
+        Assert.False(card.IsAnswered);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Tap(window, PhysicalKey.Enter);
+        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
+    });
+
     [Fact]
     public Task Always_allow_opens_the_second_step_and_gives_nothing() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {

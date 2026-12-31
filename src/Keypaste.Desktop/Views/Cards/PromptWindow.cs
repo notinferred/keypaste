@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -21,7 +22,8 @@ namespace Keypaste.Desktop.Views.Cards;
 /// for another window answers nothing; Tab's first stop is its value field when one shows, else Deny. Any other window
 /// with a Deny starts on it. A claim card answers Escape with Deny wherever focus is; Return and Space press only the focused
 /// button, and Return in the value field presses Allow once (<see cref="PromptViewModel.ReturnInField"/>), so with nothing
-/// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A click or a screen reader's invoke
+/// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A key that is down before then, or was
+/// pressed in another window or on another control, answers nothing until it is let go and pressed again. A click or a screen reader's invoke
 /// presses an allow only once the window has had focus for <see cref="FrontDelay"/> (<see cref="HasBeenInFront"/>); one sooner
 /// only brings it forward. A card that leaves the keyboard in the app in use (<see cref="LeavesKeyboard"/>) opens without it, a click
 /// counts once the card has stood still for <see cref="StillDelay"/>, and no key but Escape does until the person gave it the keyboard (<see cref="TakesKeys"/>).
@@ -69,6 +71,15 @@ internal abstract class PromptWindow : Window
 
     // Arms the card again after StartOver or once it is given the keyboard.
     private ITimer? _rearming;
+
+    // The keys that answer and are down, each with what it was pressed on, or null for one that does nothing until it is let go.
+    private readonly Dictionary<Key, object?> _down = [];
+
+    // The keys that were down as the card came, and when it did.
+    private HashSet<Key> _before = [];
+    private long _cameAt;
+
+    static PromptWindow() => HeldKeys.Track();
 
     protected PromptWindow()
     {
@@ -131,12 +142,15 @@ internal abstract class PromptWindow : Window
             Classes.Set(_inactive, true);
             _frontSince = null;
             _isGiven = false;
+
+            // A key let go in another window sends its release there.
+            _down.Clear();
             SetInFront(false);
         };
 
         // Before any focused control sees the key, so a focused allow never sees Return or Space before the prompt is armed.
         AddHandler(KeyDownEvent, OnClaimKey, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) => e.Handled |= IgnoresKey(e) || PressesUnarmedAllow(e), RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => e.Handled |= EndsPressElsewhere(e) || IgnoresKey(e) || PressesUnarmedAllow(e), RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, (_, e) => e.Handled |= !IsAnswerable, RoutingStrategies.Tunnel);
 
         // Before the button sees the press, so a press on an allow too soon after the window got focus never presses it, and
@@ -244,7 +258,7 @@ internal abstract class PromptWindow : Window
 
     private void OnClaimKey(object? sender, KeyEventArgs e)
     {
-        if (IgnoresKey(e) || PressesUnarmedAllow(e))
+        if (IsStillDown(e) || IgnoresKey(e) || PressesUnarmedAllow(e))
         {
             e.Handled = true;
             return;
@@ -320,6 +334,46 @@ internal abstract class PromptWindow : Window
         }
     }
 
+    /// <summary>Notes the keys that are down as the card takes the keyboard, which were pressed for something else.</summary>
+    /// <param name="keys">The keys.</param>
+    internal void ComeUnder(IEnumerable<Key> keys) => (_before, _cameAt) = ([.. keys], Clock.GetTimestamp());
+
+    // Whether a key pressed for something else goes on here. Its release may have gone to a window that closed, so a second without it, or another key, which ends any repeat, shows that it was let go.
+    private bool ComesFromBefore(Key key)
+    {
+        var goesOn = _before.Contains(key) && Clock.GetElapsedTime(_cameAt) < PromptViewModel.ArmingDelay;
+        _before.Clear();
+        return goesOn || MacMenuKeys.IsRepeat();
+    }
+
+    // Whether a key that answers repeats, or notes what it was pressed on. A space held in a field still types.
+    private bool IsStillDown(KeyEventArgs e)
+    {
+        var goesOn = ComesFromBefore(e.Key);
+
+        if (e.Key is not (Key.Enter or Key.Space or Key.Escape))
+        {
+            return false;
+        }
+
+        if (goesOn)
+        {
+            _down.TryAdd(e.Key, null);
+        }
+
+        if (_down.ContainsKey(e.Key))
+        {
+            return e.Key != Key.Space || ButtonOf(e.Source) is not null;
+        }
+
+        _down.Add(e.Key, IgnoresKey(e) || PressesUnarmedAllow(e) ? null : e.Source);
+        return false;
+    }
+
+    // Space presses a button as it is let go, wherever it was pressed.
+    private bool EndsPressElsewhere(KeyEventArgs e) =>
+        (!_down.Remove(e.Key, out var pressed) || pressed != e.Source) && e.Key == Key.Space && ButtonOf(e.Source) is not null;
+
     private bool IgnoresKey(KeyEventArgs e) => !IsAnswerable && e.Key != Key.Escape;
 
     /// <summary>Whether a key would press the focused allow, Return or Space on it, before the prompt is armed.</summary>
@@ -336,10 +390,9 @@ internal abstract class PromptWindow : Window
 
     /// <summary>Whether <paramref name="source"/> is an allow button or inside one.</summary>
     private bool IsOnAllow(object? source) =>
-        DataContext is PromptViewModel prompt
-        && source is Visual visual
-        && visual.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault() is { } button
-        && prompt.IsAllow(button.Command);
+        DataContext is PromptViewModel prompt && ButtonOf(source) is { } button && prompt.IsAllow(button.Command);
+
+    private static Button? ButtonOf(object? source) => (source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
 
     /// <summary>The working area the prompt must fit: the screen it opens on, as the platform centers it.</summary>
     internal Func<ScreenArea?> OpensOn { get; set; }
@@ -388,6 +441,7 @@ internal abstract class PromptWindow : Window
             WindowState = WindowState.Normal;
         }
 
+        ComeUnder(HeldKeys.Now());
         GiveKeyboard();
         TakeKeyboard();
         StartFocus();
@@ -423,6 +477,12 @@ internal abstract class PromptWindow : Window
 
         _frontSince = IsActive ? Clock.GetTimestamp() : null;
         _frontNeeded = PromptViewModel.ArmingDelay;
+
+        foreach (var key in _down.Keys.ToList())
+        {
+            _down[key] = null;
+        }
+
         StandStill();
         ArmAgain(prompt);
     }

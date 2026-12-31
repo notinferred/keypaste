@@ -1,3 +1,6 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
@@ -90,7 +93,9 @@ public sealed class ToolQuestionTests
         Assert.Single(app.Windows);
         await hangUp.CancelAsync();
         await bridge.DisposeAsync();
-        await Assert.ThrowsAnyAsync<Exception>(() => asked);
+
+        // The call that hung up ends with an exception or with nothing, whichever its closed pipe comes to first.
+        Assert.True(await Record.ExceptionAsync(() => asked) is not null || (await asked)?.Value is null);
 
         Click(card, "Deny");
         await first;
@@ -98,6 +103,57 @@ public sealed class ToolQuestionTests
         app.Clock.Advance(PromptWindow.FrontDelay);
         Click(question, "Yes");
         await PromptedApp.UntilAsync(() => app.Authority.StandingOf(_helper)!.Confirmed == AgentConfirmation.Yes);
+    });
+
+    /// <summary>The key that answered one card is still down as the next one comes, and answers it only once it was let go and pressed again.</summary>
+    [Theory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Escape)]
+    public Task A_key_held_from_another_card_does_not_answer_the_next(PhysicalKey key) => HeadlessSession.On(async () =>
+    {
+        await using var app = await StartAsync();
+        var first = app.Ask();
+        var card = await app.PromptAsync();
+        await using var bridge = await app.ConnectAsync(_helper);
+        var asked = AskAsync(app, bridge);
+        await PromptedApp.UntilAsync(() => ((PromptViewModel)card.DataContext!).HasPlace);
+        await app.ArmAsync();
+        card.FindControl<Button>("Deny")!.Focus(NavigationMethod.Tab);
+        Hold(card, key);
+        await first;
+
+        var question = Assert.IsType<ToolQuestionWindow>(await app.PromptAsync(2));
+        Hold(question, key);
+        Assert.False(IsAnswered(question));
+        await app.ArmAsync();
+        question.FindControl<Button>("No")!.Focus(NavigationMethod.Tab);
+        Hold(question, key);
+        Assert.False(IsAnswered(question));
+        question.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Hold(question, key);
+        Assert.True(IsAnswered(question));
+        await asked;
+    });
+
+    /// <summary>A card that closes under a key takes that key's release with it, so the person's next Return, after Tab, answers the next card at once.</summary>
+    [Fact]
+    public Task A_key_let_go_as_its_card_closed_answers_the_next_card() => HeadlessSession.On(async () =>
+    {
+        await using var app = await StartAsync();
+        var first = app.Ask();
+        var card = await app.PromptAsync();
+        await using var bridge = await app.ConnectAsync(_helper);
+        var asked = AskAsync(app, bridge);
+        await PromptedApp.UntilAsync(() => ((PromptViewModel)card.DataContext!).HasPlace);
+        await app.ArmAsync();
+        Hold(card, PhysicalKey.Escape);
+        await first;
+
+        var question = await app.PromptAsync(2);
+        Tap(question, PhysicalKey.Tab);
+        Hold(question, PhysicalKey.Escape);
+        Assert.True(IsAnswered(question));
+        await asked;
     });
 
     /// <summary>A No is on the tool's page and is undone there by connecting the tool again, which gives back nothing it was allowed.</summary>

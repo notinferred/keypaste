@@ -3,10 +3,12 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
@@ -55,6 +57,73 @@ public sealed class ToolQuestionCardTests
         card.Arm();
         Tap(window, PhysicalKey.Enter);
         Assert.Equal(said, Said(card));
+    });
+
+    /// <summary>A key that went down before the card could be answered, on the answer or anywhere else in it, answers nothing as it repeats or is let go, and does once it is pressed again.</summary>
+    [Theory]
+    [InlineData("No", PhysicalKey.Enter, true)]
+    [InlineData("Yes", PhysicalKey.Enter, true)]
+    [InlineData("Yes", PhysicalKey.Enter, false)]
+    [InlineData("Yes", PhysicalKey.Space, true)]
+    [InlineData("No", PhysicalKey.Space, false)]
+    public Task A_key_held_since_before_the_card_was_armed_answers_only_once_pressed_again(string name, PhysicalKey key, bool isOnIt) => Shown(ToolQuestionSample.Signed, (card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        var button = window.FindControl<Button>(name)!;
+
+        if (isOnIt)
+        {
+            button.Focus(NavigationMethod.Tab);
+        }
+
+        Hold(window, key);
+        card.Arm();
+        button.Focus(NavigationMethod.Tab);
+        Hold(window, key);
+        Assert.False(card.IsAnswered);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        WindowInput.Drain();
+        Assert.False(card.IsAnswered);
+
+        Tap(window, key);
+        Assert.True(card.IsAnswered);
+    });
+
+    /// <summary>macOS says that a key pressed in another app only repeats here, however long its first repeat took.</summary>
+    [Fact]
+    public Task A_key_the_system_says_repeats_answers_nothing() => Shown(ToolQuestionSample.Signed, (card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        card.Arm();
+        window.FindControl<Button>("Yes")!.Focus(NavigationMethod.Tab);
+
+        try
+        {
+            MacMenuKeys.IsRepeat = () => true;
+            Hold(window, PhysicalKey.Enter);
+            Hold(window, PhysicalKey.Escape);
+        }
+        finally
+        {
+            MacMenuKeys.IsRepeat = MacMenuKeys.ReadIsRepeat;
+        }
+
+        Assert.False(card.IsAnswered);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Tap(window, PhysicalKey.Enter);
+        Assert.Equal(ToolAnswer.Yes, Said(card));
+    });
+
+    /// <summary>The release of a key that was pressed in another app is no press here.</summary>
+    [Fact]
+    public Task A_key_let_go_that_was_never_pressed_on_the_card_answers_nothing() => Shown(ToolQuestionSample.Signed, (card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        card.Arm();
+        window.FindControl<Button>("Yes")!.Focus(NavigationMethod.Tab);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        WindowInput.Drain();
+        Assert.False(card.IsAnswered);
     });
 
     [Theory]

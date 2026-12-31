@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Input;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -33,6 +35,10 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
     // When the card in front last closed without the person, under a press they may have begun.
     private long? _closedByItselfAt;
+
+    // The keys down when a card last came or went, read before it goes, since its window then forgets them.
+    private IReadOnlyCollection<Key> _down = [];
+    private long _downAt;
 
     // The app a card that left it the keyboard took it from, and the request the person stepped to from a card that has it.
     private nint _earlier;
@@ -134,6 +140,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
         if (ReferenceEquals(Showing, card))
         {
+            NoteKeysDown();
             Remember(card);
             NoteItsEnd(card);
             Showing = null;
@@ -189,6 +196,14 @@ internal sealed class SharedPromptScreen : IPromptScreen
         });
     }
 
+    private void NoteKeysDown()
+    {
+        if (HeldKeys.Now() is { Count: > 0 } down)
+        {
+            (_down, _downAt) = (down, _clock.GetTimestamp());
+        }
+    }
+
     private void NoteItsEnd(WindowApprovalChannel.Showing card)
     {
         // One that stayed up saying it ended goes at the person's own press.
@@ -201,6 +216,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
     // Shows the line's current card and hides the rest, each saying its place; a card with no place in a line shows as it comes.
     private void Sync()
     {
+        NoteKeysDown();
         var current = Turns?.Current;
         var front = _cards.Find(card => card.Entry is null || ReferenceEquals(card.Entry, current))
             ?? (current is null ? _cards.FirstOrDefault() : null);
@@ -265,6 +281,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         // Its time in front is counted by the clock that arms it, so an allow and a key answer by one time.
         front.Window.Clock = _clock;
         Place(front);
+        front.Window.ComeUnder(_clock.GetElapsedTime(_downAt) < PromptViewModel.ArmingDelay ? _down : []);
 
         // What the person asked for themselves has the keyboard, once: a card from the list, or the one they stepped to.
         var isAskedFor = front.IsAskedFor || (front.Entry is { } shownEntry && ReferenceEquals(shownEntry, _steppedTo));

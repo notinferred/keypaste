@@ -1179,7 +1179,16 @@ public sealed class DesktopApprovalTests
         string.Concat(window.FindControl<TextBlock>(name)!.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
 
     /// <summary>A key press alone: the release would reach a window the press may already have closed.</summary>
+    /// <summary>A key pressed and let go, whose press may have closed the window.</summary>
     internal static void Key(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        WindowInput.ReleaseUnlessClosed(window, key);
+        WindowInput.Drain();
+    }
+
+    /// <summary>A key pressed and not let go, or one press more as it repeats.</summary>
+    internal static void Hold(Window window, PhysicalKey key)
     {
         window.KeyPressQwerty(key, RawInputModifiers.None);
         WindowInput.Drain();
