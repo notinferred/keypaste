@@ -48,12 +48,4 @@ printf '%s\n%s\n' $P "kp:///env/shop/.env#API_KEY" | keypaste set ops/Deploy --f
 | `agents.id` | The ID of the keypaste folder they were sealed in |
 | `answers.tsv` | What 1.0.2 answered each agent for each field; an empty agent is one with no rules of its own |
 
-`v1.1.2/rules/` holds a vault and the rules 1.1.2 sealed for it. It was made on 2026-12-30 on macOS arm64 by a small program built against the `Keypaste.Core` of the commit released as 1.1.2 (`24a243ce5`), through the calls that app made: a card's Always allow (`AgentYes`, `YesTerms`), an agent's page (`AgentAccessPage`) and `SealedAgentRules.TryChange`. The vault was sealed at another path, so its rules know it as one that moved. The same program refuses the file this keypaste writes in its place (`a newer keypaste wrote this file`), leaves it as it is, and doesn't follow its own file put back after that.
-
-| File | What it is |
-|---|---|
-| `vault.kdbx` | The projects `shop` (`dev`, `production`) and `blog` (`dev`), and two logins in no project |
-| `agents.toml` | The rules, which 1.1.2 kept as `agents/<vault key>.toml` |
-| `agents.id` | The ID of the keypaste folder they were sealed in |
-| `agent-connections.json` | The ID of each connected agent there, one of them disconnected since |
-| `answers.tsv` | What 1.1.2 answered each agent for each action on each key on 2027-01-01; an empty agent is one without a name |
+`v1.1.2/rules/` holds a vault, the rules 1.1.2 sealed for it and `answers.tsv`, what 1.1.2 answered each agent for each action on each key. It was made on 2026-12-30 with the `Keypaste.Core` of the commit released as 1.1.2 (`24a243ce5`). Its rules know the vault as one that moved.

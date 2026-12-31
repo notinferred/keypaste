@@ -38,21 +38,17 @@ Settings follow the name an agent's tool was set up with, never the name the age
 
 ## Which program a setting is for
 
-Any program can start keypaste's bridge under a tool's name. What refuses or limits a tool holds for every program that uses its name. What it may do without asking, its own and All agents', holds only for the tool you mean:
+Any program can use a tool's name. Never and every other limit hold for all of them. What a tool may do without asking holds only for the one you mean:
 
 | The tool | Without asking holds for |
 |---|---|
-| keypaste can check its maker here: Claude Code and Codex on a Mac and Windows, Cursor's editor on Windows. Also one of them connected under another name, once you said that it is still yours | The program its maker signed, whenever it runs |
-| Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again. What you gave All agents until a tool quits ends for every tool as it quits |
-| A tool of the second kind, or Cursor, whose command line runs on Node.js, whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
+| Claude Code and Codex on a Mac and Windows, and Cursor's editor on Windows, whose maker keypaste can check | The program its maker signed |
+| Any other tool, and every tool on Linux | The run you confirmed or allowed something in, until it or keypaste quits |
+| One of those, or Cursor, with **Any program using this name** turned on | Any program, unless another maker signed it |
 
-Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks at its first request for more than names, until you answer: is this still your tool? Where keypaste can check the maker, only the program that maker signed raises that question. Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
+A tool connected before keypaste 1.2.0 asks once whether it is still yours. Yes keeps its settings. No ends what it did without asking.
 
-You can allow a tool of the second kind something on its page only while exactly one run of it is connected and no other that holds its Allows is still open, since nothing else tells keypaste which one you mean. A request offers Always allow by the same rule, and always to the run that holds them.
-
-Where keypaste can check the maker, a program it can't tell is that maker's is told no names and asks each time. That can be Claude Code or Codex itself after an update, so restart it. On Windows it is also Cursor's command line, which runs on Node.js, so let any program use Cursor's name on its page under Agents.
-
-A tool's page says which of these it is. For a tool of the second kind, and for Cursor, it has **Any program using this name**: Gets what you set gives those settings to every program that uses the name, and Asks ends that. After a No, **Connect again** there says the tool is yours after all. What it was allowed before doesn't come back.
+A program that uses Claude Code's, Codex's or Cursor's name and that keypaste can't match to its maker sees no names and asks each time. After an update that can be the tool itself, so restart it. Cursor's command line on Windows never matches, so turn on **Any program using this name** for it.
 
 ## Until you set anything
 
@@ -82,27 +78,23 @@ Disconnect… on an agent's page shows the command or lines that take keypaste o
 
 ## Where they are kept
 
-Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. Requests stop if keypaste can't read the settings the vault counted, including a change waiting in `.next`. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. For older settings files, keypaste looks up to 200 changes ahead of the vault's record. Review connected tools and restrictions before approving anything.
+Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. An unreadable file stops requests. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. Review connected tools and restrictions before approving anything.
 
-While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. The Nevers the vault can verify stay in force. Whatever saw less sees nothing until you choose what. Before a fresh start or a move replaces a file, keypaste keeps a copy in [`~/.keypaste/agents/old/`](files.md#keypastes-home).
+While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New settings begin as a new vault's do, but whatever saw less sees nothing until you choose what. The old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
 
-If `~/.keypaste/agents.id` is damaged, or missing while a change waits, starting over creates a new identity for this keypaste folder. Each vault may need its own fresh start. Without a record of the earlier identity, keypaste can't recover its Nevers. If a file can't be opened, try again or fix the file first.
-
-After you move, rename or copy a vault, its agents' pages ask whether it moved. A move keeps the permissions and leaves the earlier settings file in place. A copy gets its own ID, keeps the restrictions and makes agents ask again.
-
-When two settings files name the same vault ID, only the one with the higher sealed count can allow anything. The other path keeps both files' restrictions and asks whether the vault moved. If the counts tie, both paths do so. If the moved vault's settings file is missing or unreadable, the earlier settings hold again and the first read after it returns follows the counts.
+After you move, rename or copy a vault, its agents' pages ask whether it is the same vault, moved. Until you answer, agents ask every time. If it moved, what you allowed stays. If it's a copy, agents ask again. A backup put back at the old path is a copy. Only restrictions keypaste can recover carry over.
 
 Saved permissions can work again when you unlock a read-only vault. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
 
-`~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only lets the tool ask while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. While the file is missing or can't be read, no tool is connected, and what each had stays in the vault's settings until the file is back, you connect the tool again or you disconnect it. In a vault without a fingerprint, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
+`~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only lets the tool ask while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. While the file is missing or can't be read, no tool is connected, but their settings are kept. In a vault without one, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
 
 ## From 1.0.2
 
-The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. An agent that got something from the vault before, by this computer's audit log, is connected in it already. The first such file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
+The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. An agent that got something from the vault before, by this computer's audit log, is connected in it already. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
 
 ## From 1.1.0, 1.1.1 or 1.1.2
 
-The first time this keypaste opens a vault it can write to, it writes the agents' settings again in a new form. Every Never and Asks, what each agent sees, how many values it may ask for and which agents are connected stay as they were. What an agent uses without asking stays too, for running commands alone, once you say that it [is still your tool](#which-program-a-setting-is-for). In a read-only vault nothing can be kept, so an agent there asks each time until the vault can be written. The first such file is kept as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. An earlier keypaste refuses the new form, and doesn't follow that copy if you put it back: to go back, start the settings over there.
+The first time this keypaste can write to a vault, it converts the agents' settings and keeps the earlier file as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. Every Never, Asks and limit stays. What a tool uses without asking stays for running commands, once you say it [is still yours](#which-program-a-setting-is-for). An earlier keypaste refuses the new file, also with the old one put back. To go back, start the settings over there.
 
 ## Limits
 
