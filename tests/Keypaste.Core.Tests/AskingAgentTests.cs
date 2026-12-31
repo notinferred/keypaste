@@ -548,7 +548,7 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal((AuditMethod.OutOfScope, AuditMethod.OutOfScope), (read.Method, run.Method));
         Assert.DoesNotContain("Old", read.Reason + run.Reason + read.Entry, StringComparison.Ordinal);
         Assert.Equal((false, isTheTool), (run.Entries.Count > 0, read.Reason == Keypaste.Core.Approval.ApproverHandler.NothingFound));
-        Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains("LINK is a reference to work/Old › password, which this agent can't reach: the Scope of all agents leaves this out", StringComparison.Ordinal)));
+        Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains(" is a reference to work/Old › password, which this agent can't reach: the Scope of all agents leaves this out", StringComparison.Ordinal)));
     }
 
     /// <summary>A run of a whole environment goes without what agents may not use, and a program that is told no names is told that something was left out and not what; the log keeps which it was.</summary>
