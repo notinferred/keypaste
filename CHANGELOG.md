@@ -1,14 +1,13 @@
 # Updating keypaste
 
-## 1.2.0
-
-Not released yet.
+## Next
 
 - **Who made an AI tool.** On a Mac and Windows, a request, the Agents page and the activity log say who signed Claude Code or Codex, and on Windows Cursor's editor. They warn you when a program that uses one of those names has another signature or none. Any other tool, and every tool on Linux, is shown as a name any program can use. Restart your AI tools after updating.
+- **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
 
 ## 1.1.2
 
-Released December 30, 2026.
+Released December 31, 2026.
 
 - **Locking while a key is on its way.** Locking now also stops several values at once, a command not yet cleared to start, and a browser's login or code. Restart your AI tools after updating, or they can't read several values at once or run commands.
 - **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
