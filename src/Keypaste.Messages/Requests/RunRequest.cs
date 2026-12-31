@@ -103,6 +103,9 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
     /// <summary>What refused the run where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
     internal AuditDecider? Decided { get; init; }
 
+    /// <summary>What the person's log says in place of <see cref="Reason"/>, where that tells the program less; never sent.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>Each entry released or asked about, as <see cref="EntryName.Shown"/> writes it.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 

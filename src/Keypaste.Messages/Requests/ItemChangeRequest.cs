@@ -50,6 +50,9 @@ public sealed record ItemChangeReply(AuditDecision Decision, AuditMethod Method,
     /// <remarks>A frame without it reads as not recorded, the fail-closed reading.</remarks>
     public bool Recorded { get; init; }
 
+    /// <summary>What the person's log says in place of <see cref="Reason"/>, where that tells the program less; never sent.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>The item changed, by the path it had, or null when nothing was changed.</summary>
     public string? Item { get; init; }
 

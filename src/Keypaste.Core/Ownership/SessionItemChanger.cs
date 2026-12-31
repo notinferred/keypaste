@@ -112,9 +112,9 @@ public sealed class SessionItemChanger
                 return failure switch
                 {
                     CredentialFailure.Ambiguous when seen.Count > 0 => Refused(AuditMethod.InvalidRequest, "more than one item answers to that path; name the item by the id find gives it"),
-                    CredentialFailure.Ambiguous => Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound),
+                    CredentialFailure.Ambiguous => new(Unfound.ItemChange(Unfound.Missing("more than one item answers to that path, and the agent finds none of them"))),
                     CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
-                    CredentialFailure.NotFound => Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound),
+                    CredentialFailure.NotFound => new(Unfound.ItemChange(Unfound.Missing("no item answers to that handle or path"))),
                     _ => Refused(AuditMethod.VaultChanged, "the vault could not be read as its file holds it"),
                 };
             }
@@ -124,10 +124,8 @@ public sealed class SessionItemChanger
         // shows only an item's project variables, which is not the item, so it changes nothing.
         switch (access.Reach(name, vault.Tags(name) ?? []))
         {
-            case ExposureReach.None:
-                return Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound);
-            case ExposureReach.ProjectFields or ExposureReach.SomeFields:
-                return Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound);
+            case ExposureReach.None or ExposureReach.ProjectFields or ExposureReach.SomeFields:
+                return new(Unfound.ItemChange(access.WhyUnseen(name, vault.Tags(name) ?? [], SaveRequestRules.Password)));
         }
 
         var zone = _clock.LocalTimeZone;
@@ -155,7 +153,7 @@ public sealed class SessionItemChanger
         // A change to the whole item is a change to what of it the agent can't find.
         if (decided.IsOutOfSight)
         {
-            return Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound);
+            return new(Unfound.ItemChange(access.WhyUnseen(name, vault.Tags(name) ?? [], decided.Asked!)));
         }
 
         if (decided.Rule == AccessRule.Block)

@@ -33,14 +33,17 @@ public sealed partial class SessionAuthority
         var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
         var asked = AuditRequest.CurrentOrNew;
 
-        AuditRecord LineOf(ValueReply reply, string? origin, string? seen = null) =>
-            NamingItem(
+        AuditRecord LineOf(ValueReply told, string? origin, string? seen = null)
+        {
+            var reply = Unfound.AsLogged(told);
+            return NamingItem(
                 RequestRecords.Value(client, request.Where, request.Named, seen ?? request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault)),
                 reply.Item) with
             {
                 Request = asked,
                 Decided = reply.Decided,
             };
+        }
 
         ValueReply Answer(ValueReply reply, string? seen = null) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null, seen));
 
@@ -142,7 +145,7 @@ public sealed partial class SessionAuthority
             // Only the item the agent named itself, where it can see that path, may be told more than one answers to it (T-4).
             return !request.ForProject && access.Permits(EntryName.Parse(request.Item), [], request.Field)
                 ? Refused(AuditMethod.InvalidRequest, failure.Message)
-                : Refused(AuditMethod.OutOfScope, failure.Message);
+                : Unfound.Value(Unfound.Missing(failure.Message));
         }
         catch (ObjectDisposedException)
         {
@@ -151,7 +154,7 @@ public sealed partial class SessionAuthority
 
         if (survey.Refusal is { } refused)
         {
-            return Refused(survey.RefusalMethod, refused);
+            return Refused(survey.RefusalMethod, refused) with { Logged = survey.Logged };
         }
 
         if (survey.Holder is { } holder)

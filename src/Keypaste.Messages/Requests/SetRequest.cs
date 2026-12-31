@@ -128,6 +128,9 @@ public sealed record SetReply
     /// <summary>What refused the set where <see cref="Method"/> doesn't say which rule or default did, for its line; never sent.</summary>
     internal AuditDecider? Decided { get; init; }
 
+    /// <summary>What the person's log says in place of <see cref="Reason"/>, where that tells the program less; never sent.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>The session that answered, or null when none did.</summary>
     public string? Session { get; init; }
 

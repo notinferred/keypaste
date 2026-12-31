@@ -58,7 +58,7 @@ public sealed partial class ApproverHandler
             {
                 if (failure != CredentialFailure.Ambiguous)
                 {
-                    return ForSet(Unresolved(failure), shown);
+                    return ForSet(failure == CredentialFailure.NotFound && WhyNoHolder(item.Entry, sight) is { } why ? Unfound.Credential(why) : Unresolved(failure), shown);
                 }
 
                 switch (_source.Seen(item.Entry, sight))
@@ -67,7 +67,7 @@ public sealed partial class ApproverHandler
                         name = only;
                         break;
                     case []:
-                        return SetRefused(AuditMethod.OutOfScope, NothingFound, shown);
+                        return ForSet(Unresolved(failure), shown);
                     default:
                         return SetRefused(
                             AuditMethod.InvalidRequest,
@@ -79,7 +79,7 @@ public sealed partial class ApproverHandler
             // Before it is named in a reply, so one it can't see leaves no name there.
             if (sight.Reach(name, _source.Tags(name)) == ExposureReach.None)
             {
-                return SetRefused(AuditMethod.OutOfScope, NothingFound, shown);
+                return ForSet(Unfound.Credential(sight.WhyUnseen(name, _source.Tags(name), item.Field)), shown);
             }
 
             shown.Add(EntryName.Shown(name));
@@ -91,7 +91,7 @@ public sealed partial class ApproverHandler
 
             if (!sight.Permits(name, _source.Tags(name), item.Field))
             {
-                return ForSet(NoSuchField(sight, name), shown);
+                return ForSet(NoSuchField(sight, name, item.Field), shown);
             }
 
             asked.Add((name, item.Field));
@@ -160,11 +160,18 @@ public sealed partial class ApproverHandler
     }
 
     // A bridge that was told no names, or not all, can't say which item holds a project's key, and names the key itself.
-    private string HolderOf(string entry, AgentAccess sight) =>
+    private string HolderOf(string entry, AgentAccess sight) => Holders(entry, sight) is [var only] ? EntryHandle.For(only.Name) : entry;
+
+    // Why a project's key has no holder the agent sees, for the person's log alone; null where nothing holds it.
+    private LoggedAs? WhyNoHolder(string entry, AgentAccess sight) =>
+        Holders(entry, _all).FirstOrDefault() is { } hidden && KpReferences.TryParse(entry, out var parsed, out _) && parsed is EnvReference key ? sight.WhyUnseen(hidden.Name, hidden.Tags, key.Key) : null;
+
+    private List<ListedEntry> Holders(string entry, IAgentSight sight) =>
         KpReferences.TryParse(entry, out var parsed, out _) && parsed is EnvReference key && _lister.TryList(sight, out var names, out _)
-        && names.Select(listed => AccessIndex.Shown(listed, sight)).OfType<ListedEntry>()
-            .Where(each => AccessIndex.KeysOf(each).Any(held => (held.Project, held.Profile, held.Key) == (key.Project, key.Profile, key.Key)))
-            .ToList() is [var only] ? EntryHandle.For(only.Name) : entry;
+            ? [.. names.Where(each => AccessIndex.KeysOf(each).Any(held => (held.Project, held.Profile, held.Key) == (key.Project, key.Profile, key.Key)))]
+            : [];
+
+    private static readonly EntryExposure _all = EntryExposure.TryCreate(["**"], out var all, out var error) ? all : throw new InvalidOperationException(error);
 
     /// <summary>An item's reference with its name where a bridge that wasn't told it gives the item's handle, for the vault to resolve; any other as it is.</summary>
     /// <param name="reference">The reference.</param>
@@ -191,7 +198,7 @@ public sealed partial class ApproverHandler
 
         if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {
-            return SetRefused(AuditMethod.OutOfScope, NothingFound, shown);
+            return ForSet(Unfound.Credential(sight.WhyUnseen(anchor, _source.Tags(anchor), asked[0].Field)), shown);
         }
 
         var links = AccessIndex.LinksOf(indexed, admitted);
@@ -280,7 +287,7 @@ public sealed partial class ApproverHandler
     }
 
     private static SetReply ForSet(CredentialReply refused, IReadOnlyList<string> shown) =>
-        SetRefused(refused.Method, refused.Reason, shown);
+        SetRefused(refused.Method, refused.Reason, shown) with { Logged = refused.Logged };
 
     private static SetReply SetRefused(AuditMethod method, string reason, IReadOnlyList<string> shown) => new()
     {

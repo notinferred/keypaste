@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
 using Keypaste.Messages.Requests;
@@ -165,12 +166,50 @@ public sealed class AgentAccess : IAgentSight
     private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) => items.All(item => item.KindOf(field) is var kind && IsInScope(item, field, kind) && !IsNever(item, field, kind));
 
     // Where the person said nothing for all agents, what they show the agent alone is not refused to a program held to both.
-    private bool IsInScope(MappedItem item, RequestSubject field, RuledType kind) => _heldTo.All(who =>
-        Linked.RequestFor(who, AccessActions.Commands, item, field, kind).Sees(Now) is var seen && (seen.Sight == Sight.Shown || (who != Who && seen.By is null)));
+    private bool IsInScope(MappedItem item, RequestSubject field, RuledType kind) => LeftOut(item, field, kind) is null;
+
+    private (Who Who, string? By)? LeftOut(MappedItem item, RequestSubject field, RuledType kind) =>
+        (from who in _heldTo
+         let seen = Linked.RequestFor(who, AccessActions.Commands, item, field, kind).Sees(Now)
+         where seen.Sight != Sight.Shown && (who == Who || seen.By is not null)
+         select ((Who, string?)?)(who, seen.By)).FirstOrDefault();
 
     // What it may never use it isn't told of either.
-    private bool IsNever(MappedItem item, RequestSubject field, RuledType kind) => _heldTo.Any(who => new[] { Linked, _withYeses }.Any(access =>
-        access.IsRefused(access.RequestFor(who, AccessActions.Commands, item, field, kind), Now)));
+    private bool IsNever(MappedItem item, RequestSubject field, RuledType kind) => NeverOn(item, field, kind) is not null;
+
+    private AccessDecision? NeverOn(MappedItem item, RequestSubject field, RuledType kind) =>
+        (from who in _heldTo
+         from access in new[] { Linked, _withYeses }
+         select access.RefusalOf(access.RequestFor(who, AccessActions.Commands, item, field, kind), Now)).FirstOrDefault(refusal => refusal is not null);
+
+    /// <summary>Why it finds nothing of a field it can't see, for the person's log alone: what they set to Never, or whose scope leaves it out.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    internal LoggedAs WhyUnseen(EntryName name, IEnumerable<string> tags, RequestSubject field)
+    {
+        var items = Linked.Named(name, tags);
+        var hidden = items.FirstOrDefault(item => !IsShown([item], field)) ?? items[0];
+        var kind = hidden.KindOf(field);
+
+        return (!IsInLimit(name, tags, field.Name) ? new LoggedAs(AuditMethod.OutOfScope, "what the agent's setup line shows it leaves this out") { Decided = AuditDecider.Exposure } : Why()) with
+        {
+            Entries = [EntryName.Shown(name)],
+            Items = hidden.Id.Length > 0 ? [hidden.Id] : [],
+        };
+
+        LoggedAs Why()
+        {
+            var leftOut = LeftOut(hidden, field, kind);
+            var by = leftOut is { } scope ? scope.By : NeverOn(hidden, field, kind)?.By;
+            var said = Linked.Sentence(by) ?? _withYeses.Sentence(by);
+            var decided = new DecidedRule(AccessRule.Block, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, kind, kind.Release) { Said = said, Asked = field };
+
+            return leftOut is { Who: var who } && said is not SightSentence { Sight: Sight.Never }
+                ? new LoggedAs(AuditMethod.OutOfScope, $"{(Linked.HasOwnScope(who) ? "this agent's own Scope" : "the Scope of all agents")} leaves this out") { Decided = AuditDeciders.Of(decided) }
+                : new LoggedAs(AuditMethod.Blocked, ApproverHandler.Blocked(decided)) { Decided = AuditDeciders.Of(decided) };
+        }
+    }
 
     /// <summary>Whether a field it could find is hidden since the person set using it to Never.</summary>
     /// <param name="name">The item.</param>

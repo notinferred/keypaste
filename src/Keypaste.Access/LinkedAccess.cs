@@ -522,9 +522,9 @@ public sealed class LinkedAccess : IAccessReader
         return (most.Answer switch { AccessRule.Allow => Sight.Shown, AccessRule.Block => Sight.Never, _ => Sight.Unlisted }, most.By);
     }
 
-    /// <summary>Whether a request is refused in every stage it is judged in, which hides what it is about.</summary>
-    internal bool IsRefused(AccessRequest request, DateTimeOffset now) =>
-        request.JudgedIn.All(judged => DecideIn(new Case(request, request.Kind, judged, now)).Answer == AccessRule.Block);
+    /// <summary>What refuses a request in every stage it is judged in, which hides what it is about; null where nothing does.</summary>
+    internal AccessDecision? RefusalOf(AccessRequest request, DateTimeOffset now) =>
+        request.JudgedIn.Select(judged => DecideIn(new Case(request, request.Kind, judged, now))).ToList() is var each && each.TrueForAll(decision => decision.Answer == AccessRule.Block) ? Strictest(each) : null;
 
     internal static AccessDecision Strictest(IEnumerable<AccessDecision> decisions) =>
         decisions.OrderByDescending(decision => DecidedRule.Strictness(decision.Answer)).ThenBy(decision => decision.By, StringComparer.Ordinal).FirstOrDefault()

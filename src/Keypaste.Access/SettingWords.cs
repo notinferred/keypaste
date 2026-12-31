@@ -46,7 +46,7 @@ public static class SettingWords
         {
             AccessSentence { Kind: { NamedOnly: true } } => PrivateKeys,
             AccessSentence { Actions: var actions } => Rows(actions),
-            _ => "Can see",
+            _ => "Scope",
         };
 
         return $"set {row} to {Answer(PlacedSentence.AnswerOf(said))} for {(said.Who.Kind == AskerKind.AllAgents ? "all agents" : "this agent")}, for {About(said.Place, decided.Asked)}";

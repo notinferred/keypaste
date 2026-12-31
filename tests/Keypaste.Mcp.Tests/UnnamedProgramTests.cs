@@ -111,7 +111,7 @@ public sealed class UnnamedProgramTests : IDisposable
         Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
     }
 
-    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out and what is set to Never are one reply, and nobody is asked.</summary>
+    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out and what is set to Never are one reply, and nobody is asked. The person's own log says which it was, in words the bridge never has.</summary>
     [Theory]
     [MemberData(nameof(EachWayAChosenToolAsks))]
     public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_and_missing(string way)
@@ -120,6 +120,7 @@ public sealed class UnnamedProgramTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = _label };
         var client = await harness.StartAsync("--expose", "**");
         List<(string Text, bool? IsError, int Cards)> replies = [];
+        List<(string? Method, string Reason, string? By)> lines = [];
 
         foreach (var place in new[] { "missing", "hidden", "never" })
         {
@@ -127,8 +128,25 @@ public sealed class UnnamedProgramTests : IDisposable
             var reply = await CallAsync(client, owner, way, place);
             var id = place == "missing" ? $"k2_{new string('0', EntryHandle.DigestLength)}" : EntryHandle.For(owner.NameOf(place));
             replies.Add((TextOf(reply).Replace(id, "an id", StringComparison.Ordinal).Replace(place, "a place", StringComparison.Ordinal), reply.IsError, owner.Cards));
+            lines.Add(owner.LastLine());
             owner.Clock.Advance(TimeSpan.FromMinutes(10));
         }
+
+        Assert.Equal(("out-of-scope", "rule"), (lines[1].Method, lines[1].By));
+        Assert.Contains("this agent's own Scope leaves this out", lines[1].Reason, StringComparison.Ordinal);
+        Assert.Equal(("blocked", "rule"), (lines[2].Method, lines[2].By));
+        Assert.Contains("the person set ", lines[2].Reason, StringComparison.Ordinal);
+        Assert.Contains(" to Never for this agent, for this item", lines[2].Reason, StringComparison.Ordinal);
+
+        if (way is not ("ask a key" or "save"))
+        {
+            Assert.Equal((way == "ask through a link" ? "unfillable" : "out-of-scope", null), (lines[0].Method, lines[0].By));
+            Assert.DoesNotContain("Scope", lines[0].Reason, StringComparison.Ordinal);
+        }
+
+        Assert.All(lines.Skip(way is "ask a key" or "save" ? 1 : 0), line => Assert.DoesNotContain(line.Reason, harness.Transcript + harness.AuditText, StringComparison.Ordinal));
+        Assert.DoesNotContain("own Scope leaves", harness.Transcript + harness.AuditText, StringComparison.Ordinal);
+        Assert.DoesNotContain("the person set ", harness.Transcript + harness.AuditText, StringComparison.Ordinal);
 
         // A key or field nothing has is one the person may add, so only that is put to them.
         Assert.Equal(way is "ask a key" or "save" ? replies[2] : replies[0], replies[1]);
@@ -321,6 +339,11 @@ public sealed class UnnamedProgramTests : IDisposable
         internal int Cards { get; set; }
 
         internal EntryName NameOf(string place) => new EntryName(place, "Login") is var name ? name with { Uuid = _vault.EntryUuid(name) } : name;
+
+        /// <summary>What the person's log says last: how it was decided, why, and what settled it.</summary>
+        internal (string? Method, string Reason, string? By) LastLine() =>
+            _log.Lines().Last(written => written.GetProperty("decision").GetString() == "denied") is var line && line.TryGetProperty("decided", out var decided) ? (line.GetProperty("method").GetString(), line.GetProperty("reason").GetString()!, decided.GetProperty("by").GetString())
+                : (line.GetProperty("method").GetString(), line.GetProperty("reason").GetString()!, null);
 
         internal string LinkTo(string place) => EntryHandle.For(new EntryName("links", $"to {place}") { Uuid = _vault.EntryUuid(new EntryName("links", $"to {place}")) });
 

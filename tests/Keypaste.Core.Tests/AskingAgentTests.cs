@@ -450,7 +450,7 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), await AnswerAsync(ReadOnAsync(stranger, "work/GitHub", _agent)));
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), await AnswerAsync(ReadOnAsync(stranger, "home/Bank", _agent)));
-        Assert.Equal("out-of-scope", LoggedMethod());
+        Assert.Equal("blocked", LoggedMethod());
         Assert.Equal((1, 0), (Cards, _channel.ToolQuestions.Count));
         Assert.Equal(rules, File.ReadAllText(RulesPath));
 
@@ -547,8 +547,8 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal((AuditMethod.OutOfScope, AuditMethod.OutOfScope), (read.Method, run.Method));
         Assert.DoesNotContain("Old", read.Reason + run.Reason + read.Entry, StringComparison.Ordinal);
-        Assert.Equal((isTheTool, isTheTool), (run.Entries.Count > 0, read.Reason == Keypaste.Core.Approval.ApproverHandler.NothingFound));
-        Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString() == Keypaste.Core.Approval.ApproverHandler.NothingFound));
+        Assert.Equal((false, isTheTool), (run.Entries.Count > 0, read.Reason == Keypaste.Core.Approval.ApproverHandler.NothingFound));
+        Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains("LINK is a reference to work/Old › password, which this agent can't reach: the Scope of all agents leaves this out", StringComparison.Ordinal)));
     }
 
     /// <summary>A run of a whole environment goes without what agents may not use, and a program that is told no names is told that something was left out and not what; the log keeps which it was.</summary>
@@ -1307,7 +1307,7 @@ public sealed class AskingAgentTests : IDisposable
         await ChangeAsync(on, agent, ProjectItem, ItemChangeRules.MoveToRecycleBin);
         got.Add(LoggedMethod());
 
-        Assert.All(got, method => Assert.Equal("out-of-scope", method));
+        Assert.All(got, method => Assert.Equal("blocked", method));
         Assert.Equal((0, 0), (Cards, _channel.ToolQuestions.Count));
     }
 

@@ -1,6 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Messages.Requests;
 using Xunit;
@@ -161,7 +162,6 @@ public sealed class SaveRequestRulesTests : IDisposable
     public async Task A_supplied_text_another_KeePass_app_would_act_on_is_refused_unasked_wherever_it_would_go(string text, string why)
     {
         _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        Assert.True(EntryExposure.TryCreate(["**"], out var exposure, out _));
 
         var variable = await _owner.SaveAsync(new SaveRequest { Project = "acme-api", Environment = "dev", Key = "API_KEY", Reason = "why", Exposure = ["**"], Value = text });
         var field = await _owner.SaveAsync(Request("work/stripe") with { Value = text });
@@ -173,10 +173,16 @@ public sealed class SaveRequestRulesTests : IDisposable
             Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (reply.Decision, reply.Method));
             Assert.Contains(why, reply.Reason, StringComparison.Ordinal);
         });
-        Assert.Equal("the new item's title " + why, SessionValues.SurveyField(_owner.Vault, "work/" + text, "STRIPE_KEY", exposure).Refusal);
-        Assert.Equal("the new item's folder " + why, SessionValues.SurveyField(_owner.Vault, text + "/stripe", "STRIPE_KEY", exposure).Refusal);
+        Assert.Equal("the new item's title " + why, SessionValues.SurveyField(_owner.Vault, "work/" + text, "STRIPE_KEY", SeesAll()).Refusal);
+        Assert.Equal("the new item's folder " + why, SessionValues.SurveyField(_owner.Vault, text + "/stripe", "STRIPE_KEY", SeesAll()).Refusal);
         Assert.Equal(0, _owner.Channel.Asked);
         Assert.Empty(_owner.Channel.Questions);
+    }
+
+    private AgentAccess SeesAll()
+    {
+        var rules = AgentRules.Defaults with { Sentences = AccessSentences.Defaults.Shown() };
+        return AgentAccess.AsItIsSet(LinkedAccess.Read(_owner.Vault, VaultIdentity.Of(Path.GetDirectoryName(_owner.Vault.Path)!, _owner.Vault.Path), rules.Sentences), rules, agent: null, DateTimeOffset.UnixEpoch);
     }
 
     [Theory]
@@ -203,8 +209,7 @@ public sealed class SaveRequestRulesTests : IDisposable
 
         var supplied = await _owner.SaveAsync(Request("work/" + title));
         var typed = await _owner.SaveAsync(Request("work/" + title) with { Value = null });
-        Assert.True(EntryExposure.TryCreate(["**"], out var exposure, out _));
-        var survey = SessionValues.SurveyField(_owner.Vault, "work/" + title, "STRIPE_KEY", exposure);
+        var survey = SessionValues.SurveyField(_owner.Vault, "work/" + title, "STRIPE_KEY", SeesAll());
 
         Assert.All([supplied, typed], reply => Assert.Equal((AuditMethod.InvalidRequest, SaveRequestRules.NameStandsForAnother), (reply.Method, reply.Reason)));
         Assert.Equal(SaveRequestRules.NameStandsForAnother, survey.Refusal);
