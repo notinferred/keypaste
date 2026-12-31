@@ -85,5 +85,5 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     /// <returns>The change.</returns>
     public Func<LinkedAccess, AccessSentences> FollowAll() => throw Pending;
 
-    private NotImplementedException Pending => new($"{reader.Current.Vault} {contents.Items.Count} {now}");
+    private NotImplementedException Pending => new(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{reader.Current.Vault} {contents.Items.Count} {now:O}"));
 }

@@ -176,5 +176,5 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     /// <returns>The change.</returns>
     public Func<LinkedAccess, AccessSentences> Clear(AccessNode row) => throw Pending;
 
-    private NotImplementedException Pending => new($"{reader.Current.Vault} {contents.Items.Count} {now}");
+    private NotImplementedException Pending => new(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{reader.Current.Vault} {contents.Items.Count} {now:O}"));
 }
