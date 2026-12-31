@@ -474,11 +474,13 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains("is a reference to work/Old", StringComparison.Ordinal)));
     }
 
-    /// <summary>Requests that wait for a reload are counted by the program that asks, so another one under a tool's name takes none of the tool's places.</summary>
-    [Fact]
-    public async Task Another_program_takes_none_of_a_tools_places_in_the_reload_line()
+    /// <summary>Requests that wait for a reload are counted by the program that asks, so another one under a tool's name takes none of the tool's places. One that is told names reads why, and one that isn't doesn't.</summary>
+    [Theory]
+    [InlineData(_agent, _anthropic, "anthropic")]
+    [InlineData(_uncheckable, null, null)]
+    public async Task Another_program_takes_none_of_a_tools_places_in_the_reload_line(string agent, string? signer, string? maker)
     {
-        Set(Settings(new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }));
+        Set(Settings(new KnownAgent(agent) { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? _run : null }));
         var changed = Path.Combine(_directory, "elsewhere.kdbx");
         File.Copy(VaultPath, changed);
 
@@ -493,12 +495,15 @@ public sealed class AskingAgentTests : IDisposable
 
         for (var i = 0; i <= WaitingToUnlock.MostPerRequester; i++)
         {
-            asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid).AsTask());
+            asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid, agent).AsTask());
         }
 
-        Assert.Equal(UnnamedRefusal.Reason, (await await Task.WhenAny(asked)).Reason);
+        Assert.StartsWith(
+            ToolMaker.CheckedHere(agent) is null ? "this requester already has as many requests waiting" : UnnamedRefusal.Reason,
+            (await await Task.WhenAny(asked)).Reason,
+            StringComparison.Ordinal);
         Assert.Equal("busy", LoggedMethod());
-        asked.Add(ReadAsync(_run, _anthropic).AsTask());
+        asked.Add(ReadAsync(_run, signer, agent: agent).AsTask());
         await WaitForAsync(() => _server.Authority.Line.WaitingForReload.Count == WaitingToUnlock.MostPerRequester + 1);
 
         _lifetime.End();

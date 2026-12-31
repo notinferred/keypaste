@@ -123,7 +123,25 @@ public sealed class AskingToolTests
         {
             child.Kill();
             await child.WaitForExitAsync(CancellationToken.None);
-            Directory.Delete(directory, recursive: true);
+            child.Dispose();
+            await DeleteAsync(directory);
+        }
+    }
+
+    // Windows can hold a program's file for a moment after its process has ended.
+    private static async Task DeleteAsync(string directory)
+    {
+        for (var tries = 0; ; tries++)
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && tries < 100)
+            {
+                await Task.Delay(50, CancellationToken.None);
+            }
         }
     }
 
