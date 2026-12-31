@@ -100,7 +100,10 @@ public sealed class AgentRulesUpgradeTests : IDisposable
     [InlineData(true)]
     public void Everything_but_a_yes_is_carried_over_as_it_was(bool isWritten)
     {
-        Assert.Equal(isWritten, isWritten && Upgrade(out _));
+        if (isWritten)
+        {
+            Assert.True(Upgrade(out _));
+        }
 
         var held = Read();
 
