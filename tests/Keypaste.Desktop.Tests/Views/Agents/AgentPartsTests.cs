@@ -68,6 +68,11 @@ public sealed class AgentPartsTests
         RenderedShell.Drain();
         Assert.Equal((2, false), (asked, button.IsChecked));
 
+        // A screen reader turns it, which reaches no key and no pointer.
+        ((IToggleProvider)Peer(button)).Toggle();
+        RenderedShell.Drain();
+        Assert.Equal((3, false), (asked, button.IsChecked));
+
         Assert.Equal("Logins", Peer(button).GetName());
         Assert.Equal("Searched by name", AutomationProperties.GetHelpText(button));
 

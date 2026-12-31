@@ -420,9 +420,10 @@ approval() {
   fi
 
   # An agent gets nothing until it is connected in the vault; copying another tool's prompt connects it by its name.
+  # Reading a value starts off for every agent.
   if ! { act agents go RailAgentActivity && act connect-sheet drive invoke id:ConnectFromEmpty && act another-tool drive invoke Another \
     && act connect-next drive invoke id:Continue && act agent-name drive set-named id:AgentName install-check \
-    && act copy-prompt drive invoke id:CopyPrompt && act agent-connected drive wait-gone id:CopyPrompt 60; }; then
+    && act copy-prompt drive invoke id:CopyPrompt && act agent-connected drive wait-gone id:CopyPrompt 60 && act read-values drive check 'Read values' on; }; then
     app_stop
     return 0
   fi
