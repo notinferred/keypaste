@@ -642,13 +642,19 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.True(RulesFile.TryRead(out var read, out problem), problem);
         Assert.True(choice.IsSame(SeenChoice.Of(Here(read), who)));
         Assert.All(read.Sentences.Access.Where(sentence => !sentence.IsDefault), sentence => Assert.Equal(yes.Kept.Places, sentence.Kept!.Places));
-        var connected = read.Connecting("tool");
-        var without = connected.Disconnecting("tool");
+        var connected = read.Connecting("tool").With(new KnownAgent("tool") { Connection = "unrecorded" });
+        var disconnected = Here(connected.Disconnecting("tool"));
+        Assert.False(disconnected.HasOwnScope(who));
+        Assert.True(SeenChoice.Of(disconnected, who).AllProjects);
+        Assert.Empty(SeenChoice.Of(disconnected, who).Folders);
+
+        var without = AgentConnections.In(_directory).Without(connected);
         var hidden = SeenChoice.Of(Here(without), who);
         Assert.False(hidden.AllProjects);
         Assert.Empty(hidden.Folders);
         Assert.Empty(SeenChoice.Of(Here(read with { Sentences = AccessSentences.OnlyRefusing([read.Sentences]) }), who).Items);
-        Assert.True(UntoldAgents.Of(connected, without).TryAddTo(without, out var restored, out problem), problem);
+        Assert.NotNull(without.Untold);
+        Assert.True(without.Untold.TryAddTo(without, out var restored, out problem), problem);
         Assert.Single(restored.Sentences.Seen, sentence => sentence.Who == who);
         Assert.True(choice.IsSame(SeenChoice.Of(Here(restored), who)));
     }

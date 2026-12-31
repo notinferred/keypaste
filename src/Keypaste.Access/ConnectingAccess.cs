@@ -31,7 +31,7 @@ public sealed class ConnectingAccess
             Tell(row);
         }
 
-        Rows = given;
+        Rows = [.. given.DistinctBy(row => (row.Key, row.Place.Names, row.End, row.EndsWithRunOf))];
 
         AgentScopePage scope = new(access, who, contents);
         Switches = [.. scope.Switches.Where(row => row.State != SwitchState.Off && row.Kind is not (ScopeKind.Everything or ScopeKind.Projects))];
@@ -41,7 +41,7 @@ public sealed class ConnectingAccess
         MostTogether = page.MostTogether > SetRequestRules.DefaultFields ? page.MostTogether : null;
         ReadsMarked = top.Any(row => row is { Kind: AccessNodeKind.ReadValues, Source: AccessSource.Default });
 
-        // Everything says it for all of them; where not all go unasked, each that does is told by itself.
+        // Production overlaps the projects, so a single answer for all projects covers that row too.
         IEnumerable<AccessNode> Widest(IReadOnlyList<AccessNode> rows)
         {
             var uses = rows.Where(row => row.Kind is not (AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes)).ToList();
@@ -52,8 +52,24 @@ public sealed class ConnectingAccess
 
         void Tell(AccessNode row)
         {
+            // Reading a private key, passkey or setup key is separate even when every ordinary read goes unasked.
+            if (row.Kind == AccessNodeKind.ReadValues && (row.Answer == AccessRule.Allow || row.HasDifferentEnds))
+            {
+                Tell(page.NamedReads());
+            }
+
+            if (row.Kind != AccessNodeKind.Changes && (row.HasDifferentEnds || row is { Kind: AccessNodeKind.PrivateKeys, Answer: null }))
+            {
+                foreach (var part in page.DecidingRows(row))
+                {
+                    Tell(part);
+                }
+
+                return;
+            }
+
             var before = given.Count;
-            if (row.HasParts && row.Answer != AccessRule.Allow)
+            if (row.HasParts && (row.Answer != AccessRule.Allow || row.HasDifferentEnds))
             {
                 foreach (var part in page.Under(row))
                 {
@@ -121,7 +137,7 @@ public sealed class ConnectingAccess
 
         // A scope of its own with the projects all agents have, since later changes of theirs would show it more.
         var linked = Read(asking);
-        return SeenChoice.Of(linked, _who).InProjects(linked.Vault).Keep(linked, _who, linked.Places, Read);
+        return SeenChoice.Of(linked, Who.AllAgents).InProjects(linked.Vault).Keep(linked, _who, linked.Places, Read);
 
         AccessSentence Own(AccessActions actions, RuledType? kind, AccessRule answer) => new(AccessStatement.NewId(), _who, actions, vault, kind, answer);
     }

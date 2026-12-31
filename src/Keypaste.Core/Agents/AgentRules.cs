@@ -409,12 +409,13 @@ public sealed record AgentRules
     private KnownAgent Known(string name) => _agents.FirstOrDefault(agent => Same(agent.Name, name)) ?? throw new ArgumentException("this agent isn't connected in this vault");
 
     /// <summary>
-    /// These rules with an agent no longer connected in the vault: what it may do without asking, what it was shown and reading values and more values at once than it would get without its own number end, and what refuses it or hides something from it stays. The last
-    /// agent takes what all agents may do without asking, and were shown, with it, since the only agent's page sets that.
+    /// Disconnecting ends the agent's yeses, scope, reading switch and any higher limit. Its Asks and Nevers stay.
+    /// The last agent takes the same settings for all agents with it, since the only agent's page sets them.
     /// </summary>
     /// <param name="name">Its label.</param>
+    /// <param name="isUntold">Whether its connection is uncertain, so the restrictions still apply until the record can be read.</param>
     /// <returns>The new rules.</returns>
-    public AgentRules Disconnecting(string name)
+    public AgentRules Disconnecting(string name, bool isUntold = false)
     {
         var isLast = _agents.All(agent => Same(agent.Name, name));
 
@@ -428,10 +429,10 @@ public sealed record AgentRules
             Sentences = Sentences with
             {
                 Access = [.. Sentences.Access.Where(sentence => sentence.Answer != AccessRule.Allow || !IsIts(sentence.Who))],
-                Seen = [.. Sentences.Seen.Where(sentence => sentence.IsDefault || sentence.Sight != Sight.Shown || !IsIts(sentence.Who))
+                Seen = [.. Sentences.Seen.Where(sentence => sentence.IsDefault || !IsIts(sentence.Who) || sentence.Sight == Sight.Never || (isUntold && sentence.Sight == Sight.Unlisted))
                     .Select(sentence => IsIts(sentence.Who) ? sentence.WithoutChoices() : sentence)],
                 Together = [.. Sentences.Together.Where(sentence => sentence.Most <= most || !IsIts(sentence.Who))],
-                Reading = [.. Sentences.Reading.Where(sentence => !sentence.IsOn || !IsIts(sentence.Who))],
+                Reading = [.. Sentences.Reading.Where(sentence => !IsIts(sentence.Who) || (isUntold && !sentence.IsOn))],
             },
         };
 

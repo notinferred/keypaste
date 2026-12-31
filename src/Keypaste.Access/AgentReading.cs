@@ -1,6 +1,6 @@
 namespace Keypaste.Access;
 
-/// <summary>What happens when one agent, or any of them, uses a project's keys, as the environment's row on its page says.</summary>
+/// <summary>What happens when one agent, or any of them, uses a project's keys, including those outside its scope.</summary>
 /// <param name="Agent">The agent's name, or null for all agents.</param>
 /// <param name="Answers">Its answer in each environment, in the order asked for.</param>
 public sealed record AgentReading(string? Agent, IReadOnlyList<AgentAnswer> Answers)
@@ -19,30 +19,21 @@ public sealed record AgentReading(string? Agent, IReadOnlyList<AgentAnswer> Answ
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(environments);
         var places = environments.Select(environment => access.PlaceNamed(project, environment)).ToList();
-        var all = Read(Who.AllAgents);
+        var all = new AgentAccessTree(access, Who.AllAgents, VaultContents.None, now).UsesIn(places).ToList();
+        var agents = access.Sentences.Access.Concat<AccessStatement>(access.Sentences.Seen)
+            .Select(sentence => sentence.Who).Where(who => who.Kind == AskerKind.Agent).Distinct().OrderBy(who => who.Name, StringComparer.Ordinal);
         return
         [
-            new AgentReading(null, [.. all.Select(read => read.Answer)]) { AreItsOwn = [.. all.Select(read => read.IsItsOwn)] },
-            .. from who in access.Askers
-               where who != Who.AllAgents
-               let own = Read(who).Select((read, at) => read.Answer == all[at].Answer ? read with { Answer = AgentAnswer.Same } : read).ToList()
+            new AgentReading(null, [.. all.Select(read => Worded(read.Answers))]) { AreItsOwn = [.. all.Select(read => read.IsItsOwn)] },
+            .. from who in agents
+               let own = new AgentAccessTree(access, who, VaultContents.None, now).UsesIn(places)
+                   .Select((read, at) => (Answer: read.Answers.SequenceEqual(all[at].Answers) ? AgentAnswer.Same : Worded(read.Answers), read.IsItsOwn)).ToList()
                where own.Exists(read => read.Answer != AgentAnswer.Same)
                select new AgentReading(who.Name, [.. own.Select(read => read.Answer)]) { AreItsOwn = [.. own.Select(read => read.IsItsOwn)] },
         ];
-
-        List<(AgentAnswer Answer, bool IsItsOwn)> Read(Who who)
-        {
-            AgentAccessTree page = new(access, who, VaultContents.None, now);
-            return [.. places.Select(place => place.EnvironmentId.Length == 0 || access.Vault is null ? OfNew(who, place)
-                : page.At(new AccessPlace { Vault = access.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }) is var row ? (Worded(row.Answers), row.Said is not null) : default)];
-        }
-
-        // An environment without an ID yet has no row, nor has any until the person says which vault this is, and nothing can be said of it alone.
-        (AgentAnswer Answer, bool IsItsOwn) OfNew(Who who, AskedPlace place) =>
-            (Worded([access.RequestForNewItem(who, AccessActions.Commands, RequestSubject.OfField("KEY"), new RuledType(FieldType.Secret), place.Tags, access.FoldersNamed(EnvConvention.GroupPath(project))).Decide(now).Answer]), false);
     }
 
-    private static AgentAnswer Worded(IReadOnlyList<AccessRule> answers) => answers switch
+    private static AgentAnswer Worded(IReadOnlyList<AccessRule> answers) => answers.Distinct().ToList() switch
     {
         [AccessRule.Allow] => AgentAnswer.Allowed,
         [AccessRule.Block] => AgentAnswer.Blocked,

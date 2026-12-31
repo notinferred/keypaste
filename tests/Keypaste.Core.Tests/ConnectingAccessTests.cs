@@ -27,6 +27,106 @@ public sealed class ConnectingAccessTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_choice_on_reconnecting_starts_from_the_shared_switches(bool asks)
+    {
+        Turn(ScopeKind.ReadValues);
+        Turn(ScopeKind.Logins);
+        Say(Who.AllAgents, AccessActions.Read | AccessActions.Commands, AccessRule.Allow);
+        AgentScopePage own = new(_vault, _cursor, Contents);
+        _vault.Keep(own.Choose([_vault.Place("shopfront", "dev").ProjectId])(_vault.Current));
+        _vault.Keep(own.Turn(ScopeKind.ReadValues, false)(_vault.Current));
+        var database = Vault with { Item = _database.Item };
+        var login = Vault with { Item = _login.Item };
+        Say(_cursor, AccessActions.Commands, AccessRule.Ask, database);
+        Say(_cursor, AccessActions.Commands, AccessRule.Block, login);
+        var rules = AgentRules.Defaults.Connecting(_claude.Name!).Connecting(_cursor.Name!) with { Sentences = _vault.Current.Sentences };
+        var disconnected = rules.Disconnecting(_cursor.Name!);
+        _vault.Keep(disconnected.Sentences);
+
+        var choice = Connecting();
+        Assert.Contains(choice.Switches, row => row.Kind == ScopeKind.ReadValues);
+        var chosen = disconnected with { Sentences = asks ? choice.AskEachTime() : _vault.Current.Sentences };
+        _vault.Keep(chosen.ConnectingTool(_cursor.Name!, "maker").Sentences);
+
+        Assert.True(Sees(_cursor, _database));
+        Assert.True(SeenChoice.Of(_vault.Current, _cursor).AllProjects);
+        Assert.Equal((asks, asks, !asks), (own.IsOwn, own.IsReadingOwn, _vault.Current.Reads(_cursor).IsOn));
+        Assert.Equal(AccessRule.Ask, Answer(_cursor, AskedFor.Command, _database));
+        Assert.Equal(AccessRule.Block, Answer(_cursor, AskedFor.Command, _login));
+        Assert.Equal(asks ? AccessRule.Block : AccessRule.Allow, Answer(_cursor, AskedFor.Read, _database));
+        Assert.Contains(_vault.Current.Sentences.Access, said => said.Who == _cursor && said.Place == database && said.Answer == AccessRule.Ask);
+        Assert.Contains(_vault.Current.Sentences.Access, said => said.Who == _cursor && said.Place == login && said.Answer == AccessRule.Block);
+        Assert.True(_vault.Current.Reads(_claude).IsOn);
+    }
+
+    [Fact]
+    public void Disconnecting_the_last_tool_leaves_no_empty_scope_and_keeps_what_was_hidden()
+    {
+        _vault.Keep(new AgentScopePage(_vault, Who.AllAgents, Contents).Choose([_vault.Place("shopfront", "dev").ProjectId])(_vault.Current));
+        _vault.Keep(_vault.Current.With(new SightSentence("hidden", _cursor, Vault with { Item = _database.Item }, Sight.Never)));
+        var rules = AgentRules.Defaults.Connecting(_cursor.Name!) with { Sentences = _vault.Current.Sentences };
+        _vault.Keep(rules.Disconnecting(_cursor.Name!).Sentences);
+
+        Assert.True(SeenChoice.Of(_vault.Current, _cursor).AllProjects);
+        Assert.False(Sees(_cursor, _database));
+        Assert.True(Sees(_claude, _database));
+    }
+
+    [Fact]
+    public void Connecting_names_the_projects_when_their_yeses_end_differently()
+    {
+        var first = _vault.Place("keypaste-services", "dev");
+        var second = _vault.Place("shopfront", "dev");
+        var later = AccessEnd.At(_now.AddHours(4));
+        Say(Who.AllAgents, AccessActions.Commands, AccessRule.Allow, Vault with { Project = first.ProjectId }, end: AccessEnd.AtLock);
+        Say(Who.AllAgents, AccessActions.Commands, AccessRule.Allow, Vault with { Project = second.ProjectId }, end: later);
+
+        Assert.Equal([(first.Project, AccessEnd.AtLock), (second.Project, later)], Connecting().Rows.Select(row => (row.Place.Names?.Project, row.End)));
+    }
+
+    [Fact]
+    public void Connecting_names_both_the_wider_read_and_its_exception_when_their_ends_differ()
+    {
+        Turn(ScopeKind.ReadValues);
+        var project = _vault.Place("shopfront", "dev").ProjectId;
+        Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
+        Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow, Vault with { Project = project }, end: AccessEnd.AtLock);
+
+        var rows = Connecting().Rows;
+        Assert.All(rows, row => Assert.False(row.HasDifferentEnds));
+        Assert.Contains(rows, row => row.Place.Project is null && row.Actions == AccessActions.Read && row.End is null);
+        Assert.Contains(rows, row => row.Place.Project == project && row.Actions == AccessActions.Read && row.End == AccessEnd.AtLock);
+    }
+
+    [Fact]
+    public void Reading_private_keys_keeps_its_end_alongside_a_wider_read()
+    {
+        Turn(ScopeKind.ReadValues);
+        Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow, end: AccessEnd.AtLock);
+        var later = AccessEnd.At(_now.AddHours(2));
+        Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow, kind: _privateKey, end: later);
+
+        var rows = Connecting().Rows;
+        Assert.Contains(rows, row => row.Actions == AccessActions.Read && row.Kinds.Count == 0 && row.End == AccessEnd.AtLock);
+        Assert.Contains(rows, row => row.Actions == AccessActions.Read && row.Kinds is [var one] && one == _privateKey && row.End == later);
+    }
+
+    [Fact]
+    public void Connecting_keeps_the_ends_of_private_keys_and_passkeys_apart()
+    {
+        var passkey = new RuledType(FieldType.Passkey);
+        Say(Who.AllAgents, AccessActions.Commands, AccessRule.Allow, kind: _privateKey, end: AccessEnd.AtLock);
+        Say(Who.AllAgents, AccessActions.Commands, AccessRule.Allow, kind: passkey);
+
+        var rows = Connecting().Rows;
+        Assert.All(rows, row => Assert.False(row.HasDifferentEnds));
+        Assert.Contains(rows, row => row.Kinds is [var one] && one == _privateKey && row.End == AccessEnd.AtLock);
+        Assert.Contains(rows, row => row.Kinds is [var one] && one == passkey && row.End is null);
+    }
+
     [Fact]
     public void Asking_each_time_stays_at_a_new_agents_scope_and_limit()
     {
@@ -338,7 +438,7 @@ public sealed class ConnectingAccessTests : IDisposable
         Assert.Equal((false, true), (Sees(_cursor, _login), Sees(_cursor, _database)));
     }
 
-    /// <summary>After it is disconnected and connected again, what it was made to ask still asks, so there is nothing to choose.</summary>
+    /// <summary>The shared reading switch is offered again. The earlier Ask still decides commands before either choice is made.</summary>
     [Fact]
     public void An_agent_connected_again_still_asks_each_time()
     {
@@ -346,8 +446,14 @@ public sealed class ConnectingAccessTests : IDisposable
         Say(Who.AllAgents, AccessActions.Use, AccessRule.Allow);
         _vault.Keep(Connecting().AskEachTime());
         var rules = AgentRules.Defaults with { Sentences = _vault.Current.Sentences };
-        rules = rules.Connecting("claude-code").Connecting("cursor").Disconnecting("cursor").Connecting("cursor");
+        rules = rules.Connecting("claude-code").Connecting("cursor").Disconnecting("cursor");
         _vault.Keep(rules.Sentences);
+        var again = Connecting();
+        Assert.Equal([ScopeKind.ReadValues], again.Switches.Select(row => row.Kind));
+        Assert.DoesNotContain(again.Rows, row => row.Answers.Contains(AccessRule.Allow));
+        Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Answer(_cursor, AskedFor.Command, _database), Answer(_claude, AskedFor.Command, _database)));
+
+        _vault.Keep((rules with { Sentences = again.AskEachTime() }).Connecting("cursor").Sentences);
         Assert.False(Connecting().IsMore);
         Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Answer(_cursor, AskedFor.Command, _database), Answer(_claude, AskedFor.Command, _database)));
     }
@@ -405,6 +511,7 @@ public sealed class ConnectingAccessTests : IDisposable
 
             var says = string.Join('\n', access.Sentences.Access.Where(sentence => !sentence.IsDefault));
             ConnectingAccess connecting = new(access, _cursor, contents, _now);
+            Assert.DoesNotContain(connecting.Rows, row => row.HasDifferentEnds);
             var asking = Read(access, connecting.AskEachTime());
             var (now, asks) = (Decided(access, _cursor), Decided(asking, _cursor));
             told += connecting.Rows.Count > 0 ? 1 : 0;

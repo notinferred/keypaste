@@ -40,6 +40,182 @@ public sealed class AgentAccessTreeTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_wide_yes_offers_to_replace_only_the_asks_it_still_reaches(bool forAll)
+    {
+        var who = forAll ? Who.AllAgents : _claude;
+        var shop = _vault.Place("shopfront", "dev").ProjectId;
+        var billing = _vault.Place("billing", "production").ProjectId;
+        var all = Tree(Who.AllAgents);
+        var tree = Tree(who);
+        Ask(shop);
+        Ask(billing);
+        Replace();
+        Assert.Equal((AccessRule.Allow, AccessRule.Allow), (Get(_claude, "STRIPE_KEY"), Get(_claude, "DATABASE_URL")));
+
+        Ask(shop);
+        _vault.Keep(Scope(who).Choose([shop])(_vault.Current));
+        _vault.Keep(Scope(who).Choose([shop, billing])(_vault.Current));
+        Assert.Equal(["shopfront, all environments"], Offered());
+        Replace();
+        Assert.Empty(Offered());
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Get(_claude, "STRIPE_KEY"), Get(_claude, "DATABASE_URL")));
+        Assert.Equal(forAll ? AccessRule.Allow : AccessRule.Ask, Get(_codex, "STRIPE_KEY"));
+
+        void Ask(string id) => _vault.Keep(all.Change(all.Top().Single(row => row.Place.Project == id), AccessRule.Ask).Write(_vault.Current));
+        void Replace() => _vault.Keep(tree.Change(tree.Top()[0], AccessRule.Allow, replacing: AccessReplacing.Asks).Write(_vault.Current));
+        IEnumerable<string> Offered() => tree.Change(tree.Top()[0], AccessRule.Allow).Asks.Select(left => Word.Join(left.Name));
+    }
+
+    [Fact]
+    public void One_production_ask_cannot_be_set_aside_in_only_one_of_its_projects()
+    {
+        var tree = Tree(Who.AllAgents);
+        var shop = _vault.Place("shopfront", "dev").ProjectId;
+        var billing = _vault.Place("billing", "production").ProjectId;
+        Allow(Who.AllAgents, AccessNodeKind.Everything);
+        _vault.Keep(Scope(Who.AllAgents).Choose([shop])(_vault.Current));
+        _vault.Keep(Scope(Who.AllAgents).Choose([shop, billing])(_vault.Current));
+        _vault.Keep(tree.Change(Row(tree, AccessNodeKind.Production), AccessRule.Ask).Write(_vault.Current));
+
+        var row = tree.Top()[0];
+        Assert.Empty(tree.Change(row, AccessRule.Allow).Asks);
+        _vault.Keep(tree.Change(row, AccessRule.Allow, replacing: AccessReplacing.Asks).Write(_vault.Current));
+        Assert.Equal([AccessRule.Ask, AccessRule.Ask], new[] { "shopfront", "billing" }.Select(project =>
+            _vault.Current.RequestForNewItem(_claude, AccessActions.Commands, "password", new RuledType(FieldType.Secret), [$"env:{project}:production"], []).Decide(_now).Answer));
+    }
+
+    [Fact]
+    public void The_project_lists_an_agent_whose_scope_alone_changes_the_answer()
+    {
+        Allow(Who.AllAgents, AccessNodeKind.Everything);
+        var shop = _vault.Place("shopfront", "dev").ProjectId;
+        var billing = _vault.Place("billing", "production").ProjectId;
+        _vault.Keep(Scope(_claude).Choose([shop])(_vault.Current));
+        Assert.False(IsSeen(_claude, Of("DATABASE_URL")));
+        Assert.Equal(AgentAnswer.Blocked, OwnAnswer());
+
+        _vault.Keep(Scope(_claude).Choose([shop, billing])(_vault.Current));
+        Assert.Equal(AccessRule.Ask, Get(_claude, "DATABASE_URL"));
+        Assert.Equal(AgentAnswer.Asks, OwnAnswer());
+        _vault.Keep(Scope(_claude).FollowAll()(_vault.Current));
+        Assert.Equal([AgentAnswer.Allowed], Assert.Single(Read()).Answers);
+
+        IReadOnlyList<AgentReading> Read() => AgentReading.Of(_vault.Current, "billing", ["production"], _now);
+        AgentAnswer OwnAnswer() => Assert.Single(Assert.Single(Read(), row => row.Agent == _claude.Name).Answers);
+    }
+
+    [Fact]
+    public void The_project_counts_keys_out_of_scope_even_when_another_key_is_picked()
+    {
+        var token = _vault.Key("billing", "production", "TOKEN");
+        _vault.Keep(Scope(_claude).Choose([])(_vault.Current));
+        _vault.Keep(Scope(_claude).Pick([], [Of("DATABASE_URL").Item.Id])(_vault.Current));
+        Assert.True(IsSeen(_claude, Of("DATABASE_URL")));
+
+        var rows = AgentReading.Of(_vault.Current, "billing", ["production"], _now);
+        Assert.Equal([AgentAnswer.Asks], rows[0].Answers);
+        Assert.Equal([AgentAnswer.SomeNever], Assert.Single(rows, row => row.Agent == _claude.Name).Answers);
+
+        // The same summary for different keys still means the agent gets another answer.
+        _vault.Keep(Scope(Who.AllAgents).Choose([])(_vault.Current));
+        _vault.Keep(Scope(Who.AllAgents).Pick([], [token.Item!])(_vault.Current));
+        rows = AgentReading.Of(_vault.Current, "billing", ["production"], _now);
+        Assert.Equal([AgentAnswer.SomeNever, AgentAnswer.SomeNever], rows.Select(row => Assert.Single(row.Answers)));
+    }
+
+    [Fact]
+    public void An_item_of_an_unknown_type_has_a_row_to_remove_its_setting()
+    {
+        MappedItem item = new("a1", new EntryName("", "Imported"), [], []) { IsKindUnknown = true };
+        var map = AccessMaps.Of("vault", [], [item]);
+        var place = new AccessPlace { Vault = "vault", Item = item.Id };
+        var access = map.Follow(AccessMaps.Over([AccessMaps.Known("vault")], [new AccessSentence("ask", Who.AllAgents, AccessActions.Commands, place, null, AccessRule.Ask)]).Shown());
+        AgentAccessTree tree = new(access, Who.AllAgents, VaultContents.None, _now);
+
+        var own = Assert.Single(Every(tree, tree.Top()), row => row.Place.Item == item.Id);
+        Assert.Equal(AccessRule.Ask, own.Said);
+        Assert.DoesNotContain(tree.Clear(own)(access).Access, said => said.Id == "ask");
+    }
+
+    [Theory]
+    [InlineData(false, AccessActions.Commands)]
+    [InlineData(true, AccessActions.Commands)]
+    [InlineData(true, AccessActions.Read)]
+    [InlineData(true, AccessActions.Edit)]
+    public void The_menu_names_an_explicit_ask_in_an_empty_place_for_its_action_alone(bool folder, AccessActions action)
+    {
+        var map = AccessMaps.Of("vault", [new("shop", "shop", [new("dev", "dev")], [])], [], "work");
+        var place = folder ? new AccessPlace { Vault = "vault", Folder = "work", Outside = OutsideKind.Logins }
+            : new AccessPlace { Vault = "vault", Stages = StageKind.Production };
+        var contents = new VaultContents([], [new ContentFolder("work", "Work", [])], [], 0);
+        var actions = action == AccessActions.Commands ? AccessActions.Use : action;
+        var access = map.Follow(AccessMaps.Over([AccessMaps.Known("vault")], [new AccessSentence("ask", Who.AllAgents, actions, place, null, AccessRule.Ask)]).Shown());
+        AgentAccessTree tree = new(access, Who.AllAgents, contents, _now);
+        var row = action switch
+        {
+            AccessActions.Read => Row(tree, AccessNodeKind.ReadValues),
+            AccessActions.Edit => tree.Under(Row(tree, AccessNodeKind.Changes)).Single(each => each.Actions == action),
+            _ => folder ? tree.Top().Single(each => each.Outside == OutsideKind.Logins) : tree.Top()[0],
+        };
+        if (action != AccessActions.Commands)
+        {
+            Assert.Empty(tree.Change(tree.Top()[0], AccessRule.Allow).Asks);
+        }
+
+        var answer = tree.Change(row, AccessRule.Allow);
+        var left = Assert.Single(answer.Asks);
+        Assert.Contains(folder ? "work" : "Production", Word.Join(left.Name), StringComparison.Ordinal);
+        Assert.Equal(AccessRule.Ask, Added(answer));
+        Assert.Equal(AccessRule.Allow, Added(tree.Change(row, AccessRule.Allow, replacing: AccessReplacing.Asks)));
+
+        AccessRule Added(AccessChange change) => map.Follow(change.Write(access)).RequestForNewItem(_claude, action, "password",
+            new RuledType(FieldType.Secret), folder ? [] : ["env:shop:production"], folder ? ["work"] : []).Decide(_now).Answer;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_menu_for_chosen_projects_names_the_production_ask_before_the_first_production_key(bool onProject)
+    {
+        var map = AccessMaps.Of("vault", [new("shop", "shop", [new("dev", "dev")], [])], []);
+        var ask = new AccessSentence("ask", Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = "vault", Stages = StageKind.Production }, null, AccessRule.Ask);
+        var yes = new AccessSentence("yes", Who.AllAgents, AccessActions.Commands, new AccessPlace { Vault = "vault", Project = "shop" }, null, AccessRule.Allow);
+        var access = map.Follow(AccessMaps.Over([AccessMaps.Known("vault")], onProject ? [ask, yes] : [ask]));
+        var chosen = map.Follow(new AgentScopePage(access, Who.AllAgents, VaultContents.None).Choose(["shop"])(access));
+        AgentAccessTree tree = new(chosen, Who.AllAgents, VaultContents.None, _now);
+        var project = Row(tree, AccessNodeKind.Project);
+        Assert.Equal("dev", Assert.Single(tree.Under(project)).Place.Stage);
+        var row = onProject ? project : tree.Top()[0];
+        Assert.Contains(AccessRule.Ask, row.Answers);
+        Assert.Single(tree.Change(row, AccessRule.Allow).Asks);
+        Assert.DoesNotContain(tree.Top(), each => each.Kind == AccessNodeKind.Project && each.Place.Project != "shop");
+        var changed = map.Follow(tree.Change(row, AccessRule.Allow, replacing: AccessReplacing.Asks).Write(chosen));
+        Assert.Equal(AccessRule.Allow, changed.RequestForNewItem(_claude, AccessActions.Commands, "password", new RuledType(FieldType.Secret), ["env:shop:production"], []).Decide(_now).Answer);
+    }
+
+    [Fact]
+    public void A_folder_that_goes_unasked_still_shows_its_empty_childs_ask()
+    {
+        var map = AccessMaps.Of("vault", [], [], "work", "ops");
+        var contents = new VaultContents([], [new ContentFolder("work", "Work", []), new ContentFolder("ops", "Work/Ops", ["work"])], [], 0);
+        var work = new AccessPlace { Vault = "vault", Folder = "work", Outside = OutsideKind.Logins };
+        var access = map.Follow(AccessMaps.Over([AccessMaps.Known("vault")],
+        [
+            new AccessSentence("yes", Who.AllAgents, AccessActions.Commands, work, null, AccessRule.Allow),
+            new AccessSentence("ask", Who.AllAgents, AccessActions.Use, work with { Folder = "ops" }, null, AccessRule.Ask),
+        ]).Shown());
+        AgentAccessTree tree = new(access, Who.AllAgents, contents, _now);
+        var folder = Assert.Single(tree.Under(tree.Top().Single(row => row.Outside == OutsideKind.Logins)));
+        Assert.Equal("ops", Assert.Single(tree.Under(folder)).Place.Folder);
+        Assert.Contains(AccessRule.Ask, folder.Answers);
+        Assert.Single(tree.Change(folder, AccessRule.Allow).Asks);
+        var changed = map.Follow(tree.Change(folder, AccessRule.Allow, replacing: AccessReplacing.Asks).Write(access));
+        Assert.Equal(AccessRule.Allow, changed.RequestForNewItem(_claude, AccessActions.Commands, "password", new RuledType(FieldType.Secret), [], ["ops", "work"]).Decide(_now).Answer);
+    }
+
     [Fact]
     public void Choosing_an_end_for_commands_leaves_a_read_in_the_same_setting_alone()
     {
