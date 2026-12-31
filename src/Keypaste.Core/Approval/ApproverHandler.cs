@@ -759,7 +759,7 @@ public sealed partial class ApproverHandler
                 var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
-                return judged.Reply is { } reply ? reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) } : judged;
+                return judged.Reply is { Logged: null } reply ? reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) } : judged;
             }
         }
 
