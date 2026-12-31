@@ -1,6 +1,6 @@
 # Code map
 
-Where each part of keypaste lives, so a change starts from the right files. Paths under `Core/`, `Model/`, `Projects/`, `Access/`, `Messages/`, `Cli/`, `Mcp/`, `Browser/` and `Desktop/` are in `src/Keypaste.<Project>/`. The [security model](security-model.md#security-laws) explains the numbered laws cited in the code.
+Where each part of keypaste lives, so a change starts from the right files. A path that starts with a [project](#projects), such as `Core/`, is in `src/Keypaste.<Project>/`. The [security model](security-model.md#security-laws) explains the numbered laws cited in the code.
 
 ## Projects
 
@@ -24,8 +24,8 @@ Each submodule is pinned to a commit, and a pin moves only in a commit of its ow
 
 | Solution | Builds |
 |---|---|
-| `keypaste.slnx` | Core, Infrastructure, Local, Model, Projects, Access, Messages, CLI, MCP, the relay, their tests, the fake browser and KeePassLib |
-| `keypaste.app.slnx` | Core, Infrastructure, Local, Model, Projects, Access, Messages, the desktop and its tests |
+| `keypaste.slnx` | Every project but the desktop, their tests, the fake browser and KeePassLib |
+| `keypaste.app.slnx` | The desktop, the projects it uses and its tests |
 | `tests/Keypaste.Consistency.Tests` | References both front ends, in neither solution ([README](../tests/Keypaste.Consistency.Tests/README.md)) |
 
 Both solutions write into `artifacts/`.
@@ -36,7 +36,7 @@ Both solutions write into `artifacts/`.
 - **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](security-model.md#security-laws)).
 - **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account, crash, update and site icon clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](security-model.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists. Those clients send over a transport from `Core/Online/InternetAccess.cs`, which refuses each request while Offline mode is on; `InternetAccessRulesTests` finds a connection opened anywhere else in `src`.
 - **Project references.** `Directory.Build.targets` holds which project may reference which, and that only the CLI links libsodium.
-- **Culture.** In Core, Infrastructure, Local, Model, Projects, Access, Messages and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh cultures` runs Core's tests under Turkish, German and Arabic.
+- **Culture.** In every `src` project but the CLI, the bridge and the relay, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh cultures` runs Core's tests under Turkish, German and Arabic.
 - **Source rule tests** (`*SourceRulesTests`, `DispatchOrderTests`) hold what the compiler cannot see, each saying why.
 
 ## Processes
@@ -146,7 +146,7 @@ A browser request:
 
 ## Where each concern lives
 
-### Core, Model, Projects, Access and Messages
+### Below the front ends
 
 Paths here start in `src/Keypaste.Core/` unless they name a [project](#projects).
 
@@ -195,8 +195,7 @@ Paths here start in `src/Keypaste.Core/` unless they name a [project](#projects)
 | Password and passphrase generation | `PasswordGenerator.cs`, `Model/PasswordRecipe.cs`, `Model/PassphraseRecipe.cs`, `Model/WordList.cs` |
 | Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `Model/DisplayTextSanitizer.cs`, `Model/EntryNameSanitizer.cs`, `Clipboard/` |
 | What an agent may name | `Model/EntryExposure.cs`, `Model/IAgentSight.cs` |
-| Request and reply records, checks on their arguments and a terminal's edit actions | `Messages/Requests/` |
-| How many values an agent may request together | `Model/SetRequestRules.cs` |
+| Request and reply records, checks on their arguments, how many values one may ask for and a terminal's edit actions | `Messages/Requests/`, `Model/SetRequestRules.cs` |
 | Checks that depend on the vault or the program to run | `Editing/`, `Launch/RunRequestRules.cs` |
 | Approval and release | `Approval/` |
 | The pipe protocol, message versions, kind names and limits (`ApproverWire.cs`), frames (`ApproverJsonContext.cs`), encoding (`ApproverProtocol*.cs`), client and listener | `Messages/Ipc/` |

@@ -115,5 +115,3 @@ The first time this keypaste can write to a vault, it converts the agents' setti
 
 - Nobody reads the agent's reason for what it gets without asking, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).
 - keypaste checks the program at the other end of its bridge. Another program running as you that gives your tool its words, or that you let use any name, gets what the tool gets (T-3, T-14).
-
-`scripts/verify-policy-e2e.sh` runs the app's approval code and a bridge: an agent gets nothing until it is connected, one with no settings is asked, a hand-edited yes releases nothing, and an old `policy.toml` grants nothing.
