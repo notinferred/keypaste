@@ -1,6 +1,8 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -32,6 +34,7 @@ public sealed class WholeReadsTests : IDisposable
                 vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = $"Login {login}", Username = $"user-{login}", Password = $"pw-{login}", Notes = "a note" });
             }
 
+            Assert.True(vault.SetFields(_login, [new FieldWrite("Access key", "made-up", Type: FieldType.Secret)]));
             vault.AddEntry(new VaultEntry { GroupPath = _inProject.GroupPath, Title = _inProject.Title, Password = "pw" });
             Assert.True(vault.AddTag(_inProject, "env:shop"));
             new EnvStore(vault).Set("shop", "dev", "API_KEY", "value");
@@ -106,6 +109,35 @@ public sealed class WholeReadsTests : IDisposable
 
         Assert.Equal("blog", Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Name);
         Assert.Equal((0, 0, 1), Since(before));
+    }
+
+    [Fact]
+    public async Task Saving_one_field_reads_the_items_again_for_what_shows_them_and_no_password_or_note()
+    {
+        Items.Selected = Items.Rows.Single(row => row.Title == _login.Title);
+        var detail = Items.Detail!;
+        detail.EditCommand.Press();
+        detail.EditorOf("Access key").Value.TypeOver("changed");
+        var before = Vault.WholeReads;
+
+        await detail.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("changed", Vault.ReadField(_login, "Access key"));
+        Assert.Equal((4, 0, 0), Since(before));
+    }
+
+    [Fact]
+    public async Task Saving_a_projects_value_reads_that_project_and_no_other_items_value()
+    {
+        Shell.OpenProjectCommand.Execute("shop");
+        var table = Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Table;
+        table.Type("API_KEY", "dev", "changed");
+        var before = Vault.WholeReads;
+
+        Assert.True(await table.SaveAllAsync());
+
+        Assert.Equal("changed", table.SavedCell("API_KEY", "dev")!.Read());
+        Assert.Equal((3, 0, 6), Since(before));
     }
 
     [Fact]

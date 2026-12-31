@@ -54,7 +54,15 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var changed = false;
-        ProjectRecords.Repair(ReadProjectRecords(), () => ReadEnvEntries(), Write);
+        var stored = ReadProjectRecords();
+
+        // Before another program's looser type can take a stricter one's place, so agents get neither by it.
+        if (stored.Count > 0)
+        {
+            SeeEveryType();
+        }
+
+        ProjectRecords.Repair(stored, ReadEnvNames, Write);
 
         if (FormatVersion < VaultFormat.Current)
         {

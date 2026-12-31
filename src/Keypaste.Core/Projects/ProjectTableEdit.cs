@@ -70,7 +70,13 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        HashSet<string> environments = [.. EnvironmentsOf(vault.ReadEnvSnapshot(project), project)];
+        Apply(vault, project, changes, EnvironmentsOf(vault.ReadEnvSnapshot(project), project));
+    }
+
+    /// <summary><see cref="Apply(Vault, string, IReadOnlyList{ProjectTableChange})"/>, with the environments the project has, as just read.</summary>
+    internal static void Apply(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes, IReadOnlyList<string> held)
+    {
+        HashSet<string> environments = [.. held];
         HashSet<string> removed = new(StringComparer.Ordinal);
         HashSet<string> named = new(StringComparer.Ordinal);
 
@@ -101,9 +107,9 @@ public static class ProjectTableEdit
                     removed.Add(change.Key);
                     named.Remove(change.Key);
 
-                    foreach (var held in EnvironmentsOf(vault.ReadEnvSnapshot(project), project))
+                    foreach (var each in EnvironmentsOf(vault.ReadEnvSnapshot(project), project))
                     {
-                        Release(vault, project, change.Key, held);
+                        Release(vault, project, change.Key, each);
                     }
 
                     // A key made again under the name is another one, which nobody marked.
@@ -163,7 +169,7 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        var snapshot = vault.ReadEnvSnapshot(project);
+        var snapshot = vault.ReadEnvSnapshotOf(project, changes.Select(change => change.Key).ToHashSet(StringComparer.Ordinal));
         var leaving = changes.SelectMany(change => Left(change).SelectMany(environment => HoldersOf(snapshot, project, change.Key, environment)
             .Where(member => !IsOwn(member.Entry, project, environment))
             .Select(member => (Item: member.Source.HeldBy, Tag: TagLeft(vault, member, project, environment)))));
@@ -350,7 +356,7 @@ public static class ProjectTableEdit
     /// <summary>Leaves each environment with an item, the empty one that holds it open when it has no other, and takes away what a removed key left.</summary>
     internal static void KeepEnvironments(Vault vault, string project, HashSet<string> removed, HashSet<string> environments)
     {
-        foreach (var entry in vault.ReadEnvSnapshot(project).Entries.Where(entry => entry.IsTaggedInto(project)
+        foreach (var entry in removed.Count == 0 ? [] : vault.ReadEnvSnapshot(project).Entries.Where(entry => entry.IsTaggedInto(project)
             && ProjectTable.KeptName(entry, project) is { } name && removed.Contains(name)).ToList())
         {
             vault.DeleteForGood(entry.Name with { Uuid = entry.Uuid });

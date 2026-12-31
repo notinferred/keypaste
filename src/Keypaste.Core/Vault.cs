@@ -2861,22 +2861,22 @@ public sealed class Vault : IDisposable
     }
 
     /// <inheritdoc cref="KeePassInterop.FindItems"/>
-    internal IReadOnlyList<KeePassInterop.ItemFound> FindItems()
+    internal KeePassInterop.ItemsFound FindItems(string project, IReadOnlySet<string> others)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _interop.FindItems();
+            return _interop.FindItems(project, others);
         }
     }
 
     /// <inheritdoc cref="KeePassInterop.EditedSince"/>
-    internal IReadOnlyList<KeePassInterop.EditedItem> EditedSince(IReadOnlyList<KeePassInterop.ItemFound> found)
+    internal IReadOnlyList<KeePassInterop.EditedItem> EditedSince(KeePassInterop.ItemsFound found, out EntryName? beyond)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _interop.EditedSince(found);
+            return _interop.EditedSince(found, out beyond);
         }
     }
 
@@ -3823,6 +3823,19 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
+        }
+    }
+
+    /// <summary>What some of a project's variables are resolved from, whose items alone are read.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="keys">The variables.</param>
+    internal EnvSnapshot ReadEnvSnapshotOf(string project, IReadOnlyCollection<string> keys)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return new EnvSnapshot(_interop.ReadEnvEntries(projects: [project], keys: keys), []) { Records = _interop.ReadProjectRecords() };
         }
     }
 
@@ -5746,11 +5759,12 @@ public sealed class Vault : IDisposable
             var changesWritten = 0L;
             var stamp = _interop.Save(
                 _state,
+                _baseKey,
                 hasChangedOnDisk, waitBetweenAttempts, clock, attempts, duringAttempt,
                 backUp || mustKeepCopy ? Keep : null,
                 keyChange,
                 () => _changes,
-                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
+                taken => (written, changesWritten) = (taken, _changes),
                 hadFile: _stamp is not null);
             _claim!.RememberSaveCount(_interop.SaveCount);
             afterReplacing?.Invoke();

@@ -19,16 +19,18 @@ public sealed class ProjectUndo
     // Where the save changed which items give a key its value, those that then did.
     private readonly Dictionary<(string Key, string Environment), string> _givers;
 
-    private ProjectUndo(Vault vault, string project, IReadOnlyList<string> keys, IReadOnlyList<KeePassInterop.ItemFound> found, IReadOnlyList<string> made, HashSet<string> placed, HashSet<string> marked, Dictionary<(string Key, string Environment), string> givers)
+    private readonly EntryName? _beyond;
+
+    private ProjectUndo(Vault vault, string project, IReadOnlyList<string> keys, KeePassInterop.ItemsFound found, IReadOnlyList<string> made, HashSet<string> placed, HashSet<string> marked, Dictionary<(string Key, string Environment), string> givers, EnvSnapshot after)
     {
         (_project, _keys, _made, _placed, _marked) = (project, keys, made, placed, marked);
-        _items = vault.EditedSince(found);
+        _items = vault.EditedSince(found, out _beyond);
         _leftMarked = Marked(vault, project);
-        var left = Givers(vault.ReadEnvSnapshot(project), project);
+        var left = Givers(after, project);
         _givers = givers.Keys.Union(left.Keys).Where(at => givers.GetValueOrDefault(at) != left.GetValueOrDefault(at)).ToDictionary(at => at, at => left.GetValueOrDefault(at) ?? string.Empty);
     }
 
-    /// <summary>Applies changes as <see cref="ProjectTableEdit.Apply"/> does.</summary>
+    /// <summary>Applies changes as <see cref="ProjectTableEdit.Apply(Vault, string, IReadOnlyList{ProjectTableChange})"/> does.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
     /// <param name="changes">The changes.</param>
@@ -40,20 +42,21 @@ public sealed class ProjectUndo
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        var found = vault.FindItems();
+        var found = vault.FindItems(project, changes.Select(change => change.Login?.Item.Uuid).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase));
         var snapshot = vault.ReadEnvSnapshot(project);
         var environments = ProjectTableEdit.EnvironmentsOf(snapshot, project);
         ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         var marked = Marked(vault, project);
         List<string> keys = [.. changes.Select(change => change.Key).Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
         var givers = Givers(snapshot, project);
-        ProjectTableEdit.Apply(vault, project, changes);
+        ProjectTableEdit.Apply(vault, project, changes, environments);
+        var after = vault.ReadEnvSnapshot(project);
         List<string> made =
         [
-            .. ProjectTableEdit.EnvironmentsOf(vault.ReadEnvSnapshot(project), project)
+            .. ProjectTableEdit.EnvironmentsOf(after, project)
                 .Except([.. environments, .. changes.Where(change => change.Starts).Select(change => change.Environment!)], StringComparer.Ordinal),
         ];
-        return new ProjectUndo(vault, project, keys, found, made, [.. made.Where(environment => ProjectCellVersion.PlaceOf(places, project, environment) is not null)], marked, givers);
+        return new ProjectUndo(vault, project, keys, found, made, [.. made.Where(environment => ProjectCellVersion.PlaceOf(places, project, environment) is not null)], marked, givers, after);
     }
 
     /// <summary>Takes what this computer now knows the items' fields by as what the save left, once the save had it confirm their types.</summary>
@@ -85,7 +88,8 @@ public sealed class ProjectUndo
             ?? _givers.Where(giver => (givers.GetValueOrDefault(giver.Key) ?? string.Empty) != giver.Value).Select(giver => giver.Key.Key).FirstOrDefault()
             ?? (ending.Exists(environment => snapshot.Entries.Any(entry => entry.IsTaggedInto(_project, environment) && !made.Contains(entry.Uuid))) ? string.Empty : null)
             ?? remarked.Find(key => marked.Contains(key) != _leftMarked.Contains(key))
-            ?? (vault.ChangedSince(_items) is { Name.Title: var title } ? Shown(title) : null);
+            ?? (vault.ChangedSince(_items) is { Name.Title: var title } ? Shown(title) : null)
+            ?? (_beyond is { Title: var beyond } ? Shown(beyond) : null);
 
         if (changed is not null)
         {

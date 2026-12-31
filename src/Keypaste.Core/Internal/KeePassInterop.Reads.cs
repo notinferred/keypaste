@@ -324,7 +324,8 @@ internal sealed partial class KeePassInterop
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>
     /// <param name="fileContents">Whether a File variable's content is read too, which only a release does; otherwise its name and size.</param>
     /// <param name="projects">The projects whose items are read, or null to read every item.</param>
-    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null)
+    /// <param name="keys">The variables whose items are read, or null to read every item of those projects.</param>
+    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null, IReadOnlyCollection<string>? keys = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -332,13 +333,13 @@ internal sealed partial class KeePassInterop
         {
             CountWholeRead(secrets: true);
         }
-        else
+        else if (keys is null)
         {
             WholeReads = WholeReads with { Projects = WholeReads.Projects + 1 };
         }
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, new(StringComparer.Ordinal));
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, keys, new(StringComparer.Ordinal));
         return found;
     }
 
@@ -747,9 +748,9 @@ internal sealed partial class KeePassInterop
         };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, Dictionary<string, IReadOnlySet<string>> marks)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, IReadOnlyCollection<string>? keys, Dictionary<string, IReadOnlySet<string>> marks)
     {
-        foreach (PwEntry entry in group.Entries)
+        foreach (PwEntry entry in keys is null ? group.Entries : group.Entries.Where(entry => keys.Any(key => entry.Strings.Exists(key) || entry.Binaries.Get(key) is not null)))
         {
             List<string> tags = TagsOf(entry);
 
@@ -803,7 +804,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, marks);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, keys, marks);
             }
         }
     }

@@ -234,6 +234,55 @@ public sealed class ProjectTableTests : IDisposable
         Assert.Equal(undoes ? null : "Stripe", changed);
     }
 
+    /// <summary>Opening one cell reads the items holding its key alone, and what it says is what reading the whole project says, where two items clash and where a login gives the value too.</summary>
+    [Fact]
+    public void One_key_read_alone_is_as_it_reads_in_its_project()
+    {
+        Apply(Use("PAY_KEY", "prod", new ProjectLogin(Stripe, "Secret key")));
+        _vault.CreateVariableItem(new EntryName("env/shopfront", "API_URL again"), "env:shopfront:prod", new FieldWrite("API_URL", "https://second.acme.test"));
+        var before = _vault.WholeReads;
+
+        foreach (var environment in Read().Environments)
+        {
+            var whole = ProjectTable.ReadValues(_vault, _project, environment);
+
+            foreach (var key in Read().Keys.Select(key => key.Name).Append("ABSENT"))
+            {
+                Assert.Equal(whole.GetValueOrDefault(key), ProjectTable.ReadValue(_vault, _project, key, environment));
+            }
+        }
+
+        Assert.Null(ProjectTable.ReadValue(_vault, _project, "API_URL", "prod"));
+        Assert.Equal(["https://acme.test", "https://second.acme.test"], ProjectTable.ReadHoldings(_vault, _project, "API_URL", "prod").Select(held => held.Value).Order(StringComparer.Ordinal));
+        Assert.Equal("made-up-stripe", ProjectTable.ReadValue(_vault, _project, "PAY_KEY", "prod"));
+        Assert.Equal(before.Items, _vault.WholeReads.Items);
+        before = _vault.WholeReads;
+        _ = ProjectTable.ReadValue(_vault, _project, "API_URL", "dev");
+        Assert.Equal(before, _vault.WholeReads);
+    }
+
+    [Fact]
+    public void Undo_copies_the_projects_items_and_the_login_changed_and_no_other_item()
+    {
+        var other = new EntryName("Work", "Other");
+        _vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title, Password = "made-up" });
+        var login = Stripe.Uuid!;
+
+        var found = _vault.FindItems(_project, new HashSet<string> { login });
+
+        Assert.Equal(6, found.Held.Count);
+        Assert.Contains(found.Held, item => item.Copy.Uuid.ToHexString() == login);
+        Assert.Equal(_vault.EntryUuid(other), Assert.Single(found.Passed).Id.ToHexString());
+
+        Apply(Set("API_URL", "dev", "https://other.acme.test"));
+        Assert.Equal("API_URL", Assert.Single(_vault.EditedSince(found, out var beyond)).Name.Title);
+        Assert.Null(beyond);
+
+        _vault.RenameEntry(other, "Changed besides", out _);
+        _ = _vault.EditedSince(found, out beyond);
+        Assert.Equal("Changed besides", beyond!.Title);
+    }
+
     [Fact]
     public void A_key_whose_last_value_goes_keeps_its_name_with_no_value_anywhere()
     {
