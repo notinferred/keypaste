@@ -920,6 +920,30 @@ public sealed class GeneratorWindowTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_copied_value_refused_at_once_when_copied_again_is_not_said_to_have_stayed()
+    {
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeps = 0;
+        using var popover = Opened(countdown, field, Refused);
+
+        await popover.CopyCommand.ExecuteAsync(null);
+        await popover.CopyCommand.ExecuteAsync(null);
+
+        Assert.Equal((2, "The disk is full."), (keeps, popover.Note));
+
+        async Task<KeepFailure?> Refused(SecretField value)
+        {
+            if (++keeps == 1)
+            {
+                await Task.Yield();
+            }
+
+            return new KeepFailure("The disk is full.", Unsaid: null);
+        }
+    }
+
     /// <summary>A keep that fails once its value has left and its window is gone, or shows another value, is said by the notice; one whose value never left is not.</summary>
     [Theory]
     [InlineData("applied", true)]

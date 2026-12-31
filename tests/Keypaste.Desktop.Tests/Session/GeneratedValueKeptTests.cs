@@ -261,7 +261,7 @@ public sealed class GeneratedValueKeptTests
         held?.Release();
 
         Assert.NotNull(await keeping.WaitAsync(_wait, Token));
-        Assert.Equal("The generated password wasn’t kept in the generator history. Another program had changed the vault when it locked.", Said(Assert.Single(lost)));
+        Assert.Equal("The generated password wasn’t kept in the generator history. Another program changed the vault.", Said(Assert.Single(lost)));
         await session.KeyDropped.WaitAsync(_wait, Token);
         Assert.Equal(theirs, await File.ReadAllBytesAsync(fixture.Path_, Token));
     }

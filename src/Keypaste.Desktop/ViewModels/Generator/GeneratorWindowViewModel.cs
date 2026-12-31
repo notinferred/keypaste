@@ -441,7 +441,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     {
         if (_keeping is not { } current || current.Ended is { IsCompleted: true } and not { IsCompletedSuccessfully: true, Result: true })
         {
-            _keeping = current = new Keeping();
+            _keeping = current = new Keeping { HasLeft = _keeping is { HasLeft: true } };
             current.Ended = KeepAsync(current);
         }
 

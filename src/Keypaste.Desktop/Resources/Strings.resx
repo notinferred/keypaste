@@ -1015,7 +1015,7 @@
   <data name="GeneratedPassphraseNotKept" xml:space="preserve"><value>The generated passphrase wasn’t kept in the generator history.</value></data>
   <data name="TheVaultLockedFirst" xml:space="preserve"><value>The vault locked first.</value></data>
   <data name="LockedBeforeTheTouch" xml:space="preserve"><value>The vault locked before your YubiKey was touched.</value></data>
-  <data name="ChangedWhenItLocked" xml:space="preserve"><value>Another program had changed the vault when it locked.</value></data>
+  <data name="ChangedWhenItLocked" xml:space="preserve"><value>Another program changed the vault.</value></data>
   <data name="GeneratedValueNotGiven" xml:space="preserve"><value>It wasn’t copied or applied.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyWithKeysValue" xml:space="preserve"><value>Copy password ({0}), username ({1}) or one-time code ({2})</value></data>
