@@ -353,7 +353,9 @@ public sealed class AgentAccessViewModelTests
         var sheet = screen.AddPlaces!;
         Assert.Equal(("Add an item", true), (sheet.Title, sheet.HasAnswer));
         Assert.False(sheet.AddCommand.CanExecute(null));
-        Assert.Equal(("Without asking", "until you change it"), (sheet.Answer.Value, sheet.Answer.Until));
+        Assert.Equal(("Asks", string.Empty), (sheet.Answer.Value, sheet.Answer.Until));
+        Choose(sheet.Answer, "Without asking");
+        Assert.Equal("until you change it", sheet.Answer.Until);
         sheet.Find = "DATABASE";
         sheet.Rows.First(row => !row.IsHeading).Toggle();
         sheet.Find = "nothing like it";

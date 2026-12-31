@@ -36,7 +36,8 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
             (_now, _allow) = given;
         }
 
-        _answer = _allow.WhyNot is null ? AccessRule.Allow : AccessRule.Ask;
+        // Every place can be ticked here, everything among them, so more than asking is only ever the person's choice.
+        _answer = AccessRule.Ask;
 
         foreach (var (heading, places) in groups)
         {
