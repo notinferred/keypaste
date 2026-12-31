@@ -196,6 +196,40 @@ public sealed class AgentsViewTests
         }
     });
 
+    /// <summary>Both pages are as wide as the header over them, so nothing moves as the person goes from one to the other, and no line runs into its switch.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(720)]
+    public Task Both_pages_tables_are_as_wide_as_the_header(int width) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        screen.ShowsDetail = true;
+
+        foreach (var tab in AgentTab.All)
+        {
+            screen.Tabs.Chosen = tab;
+            RenderedShell.Drain();
+            var head = Across(app.Window.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("place-head") && grid.IsEffectivelyVisible));
+            var tables = app.Window.GetVisualDescendants().OfType<BoxedTable>().Where(table => table.IsEffectivelyVisible).ToList();
+            Assert.NotEmpty(tables);
+            Assert.All(tables, table => Assert.Equal(head, Across(table)));
+
+            foreach (var row in app.Window.GetVisualDescendants().OfType<ScopeRowView>().Where(view => view.IsEffectivelyVisible))
+            {
+                var about = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Classes.Contains("may-except")).Select(text => Across(text).Right).Max();
+                Assert.True(about + 8 <= Across(row.GetVisualDescendants().OfType<HeldSwitch>().Single()).Left, $"{((ScopeRow)row.DataContext!).Name} reaches its switch");
+            }
+        }
+
+        (double Left, double Right) Across(Control control)
+        {
+            var left = Math.Round(control.TranslatePoint(default, app.Window)!.Value.X);
+            return (left, Math.Round(left + control.Bounds.Width));
+        }
+    });
+
     /// <summary>The page in view is the person's choice, which an agent that goes and comes back doesn't undo.</summary>
     [Fact]
     public Task The_page_in_view_outlasts_the_agents() => HeadlessSession.On(() =>

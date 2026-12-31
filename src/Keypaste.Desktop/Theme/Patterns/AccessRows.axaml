@@ -234,6 +234,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="{StaticResource KpAccessWrapPad}" />
   </Style>
+  <Style Selector="Grid.scope-row > StackPanel.may-about">
+    <Setter Property="Margin" Value="{StaticResource KpScopeAboutPad}" />
+  </Style>
   <Style Selector="StackPanel.may-about > TextBlock.may-name">
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

@@ -117,12 +117,12 @@
   <Style Selector="Border.place-page">
     <Setter Property="Padding" Value="{StaticResource KpPlacePagePad}" />
   </Style>
-  <Style Selector="Border.place-page > StackPanel.sections, Border.place-page > :is(UserControl) > StackPanel.sections">
+  <Style Selector="Border.place-page > StackPanel.sections, Border.place-page > :is(UserControl) > StackPanel.sections, Border.place-page > StackPanel.sections > ctl|MadeWhenShown > :is(UserControl) > StackPanel.sections">
     <Setter Property="MaxWidth" Value="Infinity" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Spacing" Value="{StaticResource KpSectionGap}" />
   </Style>
-  <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section, Border.place-page > :is(UserControl) > StackPanel.sections > StackPanel.section">
+  <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section, Border.place-page > :is(UserControl) > StackPanel.sections > StackPanel.section, Border.place-page > StackPanel.sections > ctl|MadeWhenShown > :is(UserControl) > StackPanel.sections > StackPanel.section">
     <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
   </Style>
   <!-- A place's page as PlaceFrame presents it: one that scrolls in the place's own padding, one that scrolls itself from 36 in. -->

@@ -414,7 +414,7 @@ public sealed class VaultAgentsTests
 
         Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.OutOfScope : UnnamedRefusal.Method, reply!.Method);
         Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(app.Home), out var entries, out _, out var error), error);
-        Assert.Equal((AuditTools.Run, "out-of-scope"), (entries[^1].Tool, entries[^1].Method));
+        Assert.Equal((AuditTools.Run, "blocked"), (entries[^1].Tool, entries[^1].Method));
         Assert.Empty(reply.Set.Variables);
         Assert.Empty(app.Windows);
     });

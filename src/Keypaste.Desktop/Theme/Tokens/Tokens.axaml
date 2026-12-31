@@ -405,6 +405,7 @@
   <!-- What an agent can find: rows of 54, a line under each name, and the list one opens to under its name. -->
   <x:Double x:Key="KpScopeRowHeight">54</x:Double>
   <Thickness x:Key="KpScopeRowPad">14,0,12,0</Thickness>
+  <Thickness x:Key="KpScopeAboutPad">0,7,14,7</Thickness>
   <Thickness x:Key="KpScopeListMargin">22,0,0,0</Thickness>
   <!-- An agent's two pages, as tabs. -->
   <x:Double x:Key="KpPageTabHeight">32</x:Double>
