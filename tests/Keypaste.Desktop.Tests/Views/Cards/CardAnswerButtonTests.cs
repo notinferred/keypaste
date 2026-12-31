@@ -58,10 +58,10 @@ public sealed class CardAnswerButtonTests
             var card = Assert.IsAssignableFrom<PromptWindow>(window);
             Show(card, _ =>
             {
-                var deny = card.FindControl<Button>("Deny")!;
+                var deny = card.FindControl<Button>(window.DataContext is ToolQuestionViewModel ? "No" : "Deny")!;
                 Assert.Same(deny, Assert.IsAssignableFrom<Panel>(deny.Parent).Children[0]);
                 Assert.Equal(deny.Content, ControlAutomationPeer.CreatePeerForElement(deny).GetName());
-                AssertHover(card, deny, "KpFillControl", "ButtonBackgroundPointerOver", window.DataContext is AgentCardViewModel { IsRefusal: false } ? "KpText2" : "KpDanger");
+                AssertHover(card, deny, "KpFillControl", "ButtonBackgroundPointerOver", window.DataContext is AgentCardViewModel { IsRefusal: false } or ToolQuestionViewModel ? "KpText2" : "KpDanger");
             });
         }
     });

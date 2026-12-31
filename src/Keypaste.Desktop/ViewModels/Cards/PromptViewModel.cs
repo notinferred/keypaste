@@ -283,11 +283,14 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>What the card does by itself when its time runs out, which the time bar says before how long is left.</summary>
     protected virtual string AtTheEnd => "Denies";
 
-    /// <summary>The window closed with no answer, which is a no. Called on the UI thread.</summary>
-    internal void Closed() => Decide(ApprovalAnswer.Denied);
+    /// <summary>What a window closed or withdrawn without an answer comes to, and Deny: a no, unless the prompt tells the two apart.</summary>
+    protected virtual ApprovalAnswer WithoutAnAnswer => ApprovalAnswer.Denied;
+
+    /// <summary>The window closed with no answer. Called on the UI thread.</summary>
+    internal void Closed() => Decide(WithoutAnAnswer);
 
     /// <summary>Nobody is waiting for the answer any more. Safe from any thread.</summary>
-    internal void Withdraw() => _answer.TrySetResult(ApprovalAnswer.Denied);
+    internal void Withdraw() => _answer.TrySetResult(WithoutAnAnswer);
 
     /// <summary>Whether the prompt ends without the person, so its card closes under a press meant for it. Set before the card comes down.</summary>
     internal bool WasWithdrawn { get; set; }
@@ -303,7 +306,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     {
         if (_canDeny?.Invoke() != false)
         {
-            Decide(ApprovalAnswer.Denied);
+            Decide(WithoutAnAnswer);
         }
     }
 

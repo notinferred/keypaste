@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- An agent's request card (AA4), over the frame, answers and timer every card shares (Prompts.axaml). Its sizes are static, as every
+  <!-- An agent's request card (AA4) and the question whether a tool is still the person's, over the frame, answers and timer every card shares (Prompts.axaml). Its sizes are static, as every
        card's are: a prompt's scale is fixed as it opens. -->
 
   <Style Selector="Border.claim.agent-request">
@@ -12,7 +12,7 @@
   <Style Selector="StackPanel.agent-card">
     <Setter Property="Margin" Value="{StaticResource KpCardPad}" />
   </Style>
-  <Style Selector="StackPanel.agent-card > Grid.claim-head-row">
+  <Style Selector="StackPanel.agent-card Grid.claim-head-row">
     <Setter Property="Height" Value="{StaticResource KpAgentCardHeadHeight}" />
   </Style>
   <Style Selector="ctl|KpIcon.agent-card-tool">
@@ -26,6 +26,9 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.agent-card-maker.known">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.agent-card-question">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
@@ -140,6 +143,14 @@
   </Style>
   <Style Selector="ScrollViewer.agent-card-details TextBlock.may-name">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardDetailsNameMargin}" />
+  </Style>
+  <!-- What an answer does, under Details: its case, then what follows. -->
+  <Style Selector="StackPanel.agent-card-lines.if">
+    <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
+  </Style>
+  <Style Selector="StackPanel.agent-card-lines.if > TextBlock.agent-card-if">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />

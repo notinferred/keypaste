@@ -64,14 +64,15 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What the card says of it.</summary>
     internal AskWords Words { get; }
 
-    /// <summary>The mark of the agent's tool, or null for one keypaste doesn't know.</summary>
-    internal string? Mark => Marks.OfTool(Ask.Tool);
+    /// <inheritdoc/>
+    internal override string? Mark => Marks.OfTool(Ask.Tool);
 
     /// <summary>Who made it, or that nobody can say.</summary>
     internal string Maker => Ask.Maker.Words;
 
-    /// <summary>The same after its name, except a warning, which has a line of its own so it is never cut.</summary>
-    internal string HeadMaker => IsNotItsMakers ? string.Empty : $" · {Maker.TrimEnd('.')}";
+    /// <inheritdoc/>
+    /// <remarks>Who made it, except a warning, which has a line of its own so it is never cut.</remarks>
+    internal override string HeadMaker => IsNotItsMakers ? string.Empty : $" · {Maker.TrimEnd('.')}";
 
     /// <summary>Whether it uses a tool's name that its maker did not sign, which is drawn as a warning.</summary>
     internal bool IsNotItsMakers => Ask.Maker.Check == MakerCheck.Differs;

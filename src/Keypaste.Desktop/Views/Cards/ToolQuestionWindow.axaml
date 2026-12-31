@@ -1,0 +1,74 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:core="using:Keypaste.Core.Agents"
+                    x:Class="Keypaste.Desktop.Views.Cards.ToolQuestionWindow"
+                    x:DataType="vm:ToolQuestionViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: is this still your tool?"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/AgentCard.axaml" />
+  </Window.Styles>
+
+  <!-- Whether a tool connected by its name alone is still the person's: who signed it, what each answer does, then the answers. Yes is
+       the primary only where its maker signed it. Nothing starts focused and no time is counted down. -->
+
+  <Border Classes="claim agent agent-request">
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+      <StackPanel Classes="agent-card">
+        <views:AgentCardHead />
+        <TextBlock Name="About" Classes="agent-card-maker" Classes.known="{Binding IsSigned}" Text="{Binding About}" />
+        <TextBlock Name="Question" Classes="agent-card-question" Text="{Binding Question}" />
+        <StackPanel Classes="agent-card-lines">
+          <TextBlock Name="YesWords" Text="{Binding YesWords}" />
+        </StackPanel>
+
+        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding DetailsOpen}" Focusable="True" AutomationProperties.Name="Details">
+          <ctl:BoxedTable Classes="may-table">
+            <ItemsControl ItemsSource="{Binding Facts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:AskFact">
+                  <Border Classes="may-line">
+                    <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*">
+                      <TextBlock Classes="may-name" Text="{Binding Label}" />
+                      <WrapPanel Grid.Column="1" Classes="may-values">
+                        <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Text}" />
+                      </WrapPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ctl:BoxedTable>
+        </ScrollViewer>
+        <StackPanel Classes="agent-card-lines if" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Classes="agent-card-if" Text="If you say no" />
+          <TextBlock Name="NoWords" Text="{Binding NoWords}" />
+        </StackPanel>
+
+        <UniformGrid Classes="claim-answers agent-card-answers">
+          <Button Name="No" Classes="answer" Content="No" Command="{Binding NoCommand}" />
+          <Button Name="Yes" Classes="answer" Classes.primary="{Binding IsSigned}" Content="Yes" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <DockPanel Classes="claim-footer agent-card-foot">
+          <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}" />
+          <TextBlock Name="AskedOnce" Classes="claim-foot-line" Text="Asked once, after the update" />
+        </DockPanel>
+      </StackPanel>
+    </Panel>
+  </Border>
+
+</views:PromptWindow>

@@ -1050,8 +1050,8 @@ public sealed class DesktopApprovalTests
             window.Show();
             WindowInput.Drain();
 
-            var requester = window.FindControl<DockPanel>("Requester")!;
-            Assert.Equal("Claude Code · Any program can use this name", string.Concat(window.FindControl<TextBlock>("HeadText")!.Inlines!.OfType<Run>().Select(run => run.Text)));
+            var requester = CardFrameTests.Descendant<DockPanel>(window, "Requester");
+            Assert.Equal("Claude Code · Any program can use this name", string.Concat(CardFrameTests.Descendant<TextBlock>(window, "HeadText").Inlines!.OfType<Run>().Select(run => run.Text)));
             Assert.False(window.FindControl<TextBlock>("Maker")!.IsVisible);
             Assert.Equal(said, ToolTip.GetTip(requester));
             Assert.Equal(said, AutomationProperties.GetHelpText(requester));
@@ -1072,7 +1072,7 @@ public sealed class DesktopApprovalTests
             Assert.True(warning.IsEffectivelyVisible);
             Assert.Equal("Not signed by Anthropic. It may be something else.", warning.Text);
             Assert.All(warning.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
-            Assert.Equal("Claude Code", string.Concat(window.FindControl<TextBlock>("HeadText")!.Inlines!.OfType<Run>().Select(run => run.Text)));
+            Assert.Equal("Claude Code", string.Concat(CardFrameTests.Descendant<TextBlock>(window, "HeadText").Inlines!.OfType<Run>().Select(run => run.Text)));
             window.Close();
         });
 

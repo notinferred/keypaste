@@ -25,6 +25,12 @@ internal abstract partial class PromptViewModel
     /// <summary>The head's icon: a terminal's or a browser's; an agent's card draws the agent mark instead.</summary>
     internal string HeadIcon => AsksFromBrowser ? "globe" : "terminal";
 
+    /// <summary>The mark of the AI tool an agent's card is about, or null for one keypaste doesn't know.</summary>
+    internal virtual string? Mark => null;
+
+    /// <summary>What an agent's card says of the tool after its name.</summary>
+    internal virtual string HeadMaker => string.Empty;
+
     /// <summary>Who the header names: the agent as it named itself, a terminal, or the browser.</summary>
     internal virtual string Who => RequesterAgent.Length > 0 ? Agent : AsksFromTerminal ? "Terminal" : "A request";
 

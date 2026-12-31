@@ -73,7 +73,7 @@ public sealed class CardFrameTests
         var edit = Shown(new TerminalEditWindow(new TerminalEditViewModel(Edit())));
         var frame = Shown(new FrameTrustWindow(new FrameTrustViewModel(Frame())));
 
-        Assert.Equal("Claude Code", Head(agent));
+        Assert.Equal("Claude Code · Any program can use this name", Head(agent));
         Assert.Contains(" wants to change a value", Head(edit), StringComparison.Ordinal);
         Assert.StartsWith("Chrome wants to fill a sign-in frame", Head(frame), StringComparison.Ordinal);
         Assert.All(new Window[] { agent, edit, frame }, window => Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "Esc denies"));
@@ -241,7 +241,7 @@ public sealed class CardFrameTests
     }
 
     /// <summary>
-    /// On every card, Tab from nothing focused goes to Deny, or first to the value field and its own controls where the card has one,
+    /// On every card, Tab from nothing focused goes to Deny, or No where neither answer is safe, or first to the value field and its own controls where the card has one,
     /// then the answers in their row, then Details, in the footer where the card keeps facts behind it.
     /// </summary>
     [Fact]
@@ -277,8 +277,8 @@ public sealed class CardFrameTests
                 stops.Add((window.FocusManager?.GetFocusedElement() as Control)?.Name);
             }
 
-            // Before Deny come only a value card's field and its own controls; from Deny on, the answers and then Details.
-            var deny = stops.IndexOf("Deny");
+            // Before the first answer come only a value card's field and its own controls; from Deny on, the answers and then Details.
+            var deny = stops.IndexOf(model is ToolQuestionViewModel ? "No" : "Deny");
             Assert.True(deny >= 0 && stops.Skip(deny).Take(expected.Count).SequenceEqual(expected), $"{name}: Tab went {string.Join(", ", stops)}, not {string.Join(", ", expected)}");
             Assert.True(deny == 0 || window.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true }, $"{name}: Tab reached {stops[0]} before Deny");
             Assert.True(deny == 0 || stops.Contains("PART_Eye"), $"{name}: the value's eye is no longer a stop");

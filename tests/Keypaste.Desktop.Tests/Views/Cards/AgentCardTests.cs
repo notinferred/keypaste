@@ -543,7 +543,7 @@ public sealed class AgentCardTests
             Shown(on.Card(ask), (window, _) =>
             {
                 Assert.InRange(Top(window, "Deny"), lowest - line - 1, lowest + 1);
-                Assert.True(Named<Control>(window, "Requester").Bounds.Width <= 380);
+                Assert.True(CardFrameTests.Descendant<Control>(window, "Requester").Bounds.Width <= 380);
                 var shown = ShownText.Runs(window);
                 Assert.DoesNotContain(shown, run => run.Any(c => c is '\u202E' or '\u202C' or '\u2067' or '\u2069' or '\n'));
                 Assert.StartsWith("Says, not verified: “", Named<TextBlock>(window, "ReasonText").Text, StringComparison.Ordinal);
