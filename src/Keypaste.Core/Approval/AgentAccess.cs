@@ -19,8 +19,8 @@ namespace Keypaste.Core.Approval;
 /// </para>
 /// <para>
 /// Any program can give a connected agent's name, so a yes, its own or all agents', counts only for the program the person has in mind
-/// (<see cref="AgentStanding"/>). For any other nothing goes unasked, and it is refused as though no yes were there, since one can lift a
-/// never. A program its maker's check says is another's is held to what refuses the agent and to what refuses all agents, and is told no names.
+/// (<see cref="AgentStanding"/>). For any other nothing goes unasked, and it is held to the stricter of what is set with those yeses and
+/// without them: one can lift a never, and one gone can leave an ask that a never held over. A program its maker's check says is another's is held to what refuses the agent and to what refuses all agents, and is told no names.
 /// Where this system can check who made the tool of that name, neither is a program nobody can say that of, unless the person chose any program.
 /// </para>
 /// </remarks>
@@ -30,6 +30,7 @@ public sealed class AgentAccess : IAgentSight
     private readonly KnownAgent? _known;
     private readonly IReadOnlyList<Who> _heldTo;
     private readonly bool _mayBeTheTool;
+    private readonly LinkedAccess _withYeses;
 
     /// <param name="linked">What is set, read against the open vault.</param>
     /// <param name="rules">The agents connected in it.</param>
@@ -51,6 +52,7 @@ public sealed class AgentAccess : IAgentSight
         HasItsYeses = _known is not null && asker.Maker.Check != MakerCheck.Differs && (_known.IsAnyProgram || (_known.IsConfirmed
             && (_known.Maker is { } maker ? ToolMaker.Proven(asker.Maker)?.Token == maker : _known.Run is not null && _known.Run == asker.Run)));
         _heldTo = Who.Name is not null && asker.Maker.Check == MakerCheck.Differs ? [Who, Who.AllAgents] : [Who];
+        _withYeses = linked;
         Linked = HasItsYeses || Who.Name is null ? linked : ((IAccessReader)linked).Read(linked.Sentences.WithoutYeses());
         IsRecognized = _mayBeTheTool || (_known is { IsAnyProgram: true } && asker.Maker.Check != MakerCheck.Differs);
         Names = Who.Name is null || _known is { SawLess: true } || !IsRecognized ? new Nothing() : this;
@@ -170,15 +172,9 @@ public sealed class AgentAccess : IAgentSight
     /// <returns>The decision.</returns>
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
-        var decision = IsConnected
-            ? LinkedAccess.Strictest(_heldTo.Select(who => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(Linked, Now)))
-            : new AccessDecision(AccessRule.Block, null);
-
-        if (decision.Answer == AccessRule.Allow && !HasItsYeses && !(Who.Name is null && asked == AskedFor.Read && key.IsNotSecret))
-        {
-            decision = new AccessDecision(AccessRule.Ask, null);
-        }
-
+        var decision = Decide(
+            (access, who) => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(access, Now),
+            isUnasked: Who.Name is null && asked == AskedFor.Read && key.IsNotSecret);
         var said = Linked.Sentence(decision.By);
 
         return new DecidedRule(decision.Answer, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, key.Kind, key.Kind.Release)
@@ -186,6 +182,29 @@ public sealed class AgentAccess : IAgentSight
             Said = said,
             Asked = key.Field,
         };
+    }
+
+    /// <summary>What is set comes to for the program that asks, whatever it asks for.</summary>
+    /// <param name="decide">The answer some sentences give one asker.</param>
+    /// <param name="isUnasked">Whether a yes counts for a program the agent's yeses don't.</param>
+    /// <returns>The decision.</returns>
+    internal AccessDecision Decide(Func<LinkedAccess, Who, AccessDecision> decide, bool isUnasked = false)
+    {
+        if (!IsConnected)
+        {
+            return new AccessDecision(AccessRule.Block, null);
+        }
+
+        var decision = In(Linked);
+
+        if (Linked != _withYeses && In(_withYeses) is var set && DecidedRule.Strictness(set.Answer) > DecidedRule.Strictness(decision.Answer))
+        {
+            decision = set;
+        }
+
+        return decision.Answer == AccessRule.Allow && !HasItsYeses && !isUnasked ? new AccessDecision(AccessRule.Ask, null) : decision;
+
+        AccessDecision In(LinkedAccess access) => LinkedAccess.Strictest(_heldTo.Select(who => decide(access, who)));
     }
 
     private sealed class Nothing : IAgentSight

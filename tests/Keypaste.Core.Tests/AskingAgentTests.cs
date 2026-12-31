@@ -142,8 +142,8 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(0, Cards);
 
         got.Add($"read {Method((await ReadOnAsync(on, "work/GitHub", agent)).Method)}");
-        got.Add($"value {Method((await _server.Authority.RequestValueAsync(new ValueRequest { Project = "acme", Stage = "dev", Variable = "API_KEY", Reason = "deploy", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Method)}");
-        got.Add($"set {Method((await _server.Authority.RequestSetAsync(new SetRequest { Items = [new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password")], Reason = "push", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Method)}");
+        got.Add($"value {Method((await ValueAsync(on, agent)).Method)}");
+        got.Add($"set {Method((await SetAsync(on, agent, new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password"))).Method)}");
         got.Add($"run {Method((await RunAsync(on, agent)).Method)}");
         got.Add($"save {Method((await SaveAsync(on, agent, "work/GitHub", "API_TOKEN")).Method)}");
         got.Add($"change {Method((await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Method)}");
@@ -178,8 +178,8 @@ public sealed class AskingAgentTests : IDisposable
             (await ReadOnAsync(on, "work/GitHub", agent)).Reason,
             (await ReadOnAsync(on, "home/Bank", agent)).Reason,
             (await ReadOnAsync(on, "work/Nothing", agent)).Reason,
-            (await _server.Authority.RequestValueAsync(new ValueRequest { Project = "acme", Stage = "dev", Variable = "API_KEY", Reason = "deploy", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Reason,
-            (await _server.Authority.RequestSetAsync(new SetRequest { Items = [new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password")], Reason = "push", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Reason,
+            (await ValueAsync(on, agent)).Reason,
+            (await SetAsync(on, agent, new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password"))).Reason,
             (await RunAsync(on, agent)).Reason,
             (await SaveAsync(on, agent, "work/GitHub", "API_TOKEN")).Reason,
             (await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Reason,
@@ -994,6 +994,67 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(0, Cards);
     }
 
+    /// <summary>
+    /// All agents are refused a project and asked in one environment of it, and the tool has a wider Allow of its own, so the tool is refused
+    /// there too. A program under its name that the Allow doesn't count for is refused by every way in as well, and nobody is asked.
+    /// </summary>
+    [Theory]
+    [InlineData(Asker.ItsMakers)]
+    [InlineData(Asker.ItsRun)]
+    [InlineData(Asker.AnyProgram)]
+    [InlineData(Asker.AnotherRun)]
+    [InlineData(Asker.UnknownMaker)]
+    [InlineData(Asker.NotTheirs)]
+    [InlineData(Asker.Differs)]
+    [InlineData(Asker.AnyButDiffers)]
+    public async Task What_the_tool_is_refused_beside_its_Allow_every_program_under_its_name_is_refused(Asker asker)
+    {
+        var (run, signer, agent) = Prepare(asker, allows: false);
+        Set(rules => RefusedBesideAnAllow(rules, agent!));
+        var on = await AttachAsync(run, signer, agent);
+        List<string?> got = [];
+
+        await ReadOnAsync(on, ProjectItem, agent, field: "API_KEY");
+        got.Add(LoggedMethod());
+        await ValueAsync(on, agent);
+        got.Add(LoggedMethod());
+        await SetAsync(on, agent, new SetItem(ProjectItem, "API_KEY"), new SetItem(ProjectItem, "OTHER_KEY"));
+        got.Add(LoggedMethod());
+        await RunAsync(on, agent);
+        got.Add(LoggedMethod());
+        await _server.Authority.SaveAsync(new SaveRequest { Project = "acme", Environment = "dev", Key = "NEW_KEY", Value = "made up", Reason = "rotate", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
+        got.Add(LoggedMethod());
+        await ChangeAsync(on, agent, ProjectItem, ItemChangeRules.MoveToRecycleBin);
+        got.Add(LoggedMethod());
+
+        Assert.All(got, method => Assert.Equal("blocked", method));
+        Assert.Equal((0, 0), (Cards, _channel.ToolQuestions.Count));
+    }
+
+    /// <summary>In a read-only vault nobody is asked whether it is still their tool, and what the tool is refused stays refused.</summary>
+    [Fact]
+    public async Task What_the_tool_is_refused_beside_its_Allow_stays_refused_in_a_read_only_vault()
+    {
+        Set(rules => RefusedBesideAnAllow(Shown(rules with { Agents = [new KnownAgent(_agent)] }), _agent));
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+        var on = await AttachAsync(_run, _anthropic, _agent);
+
+        Assert.Equal(AuditMethod.Blocked, (await ReadOnAsync(on, ProjectItem, _agent, field: "API_KEY")).Method);
+        Assert.Equal(AuditMethod.Blocked, (await ValueAsync(on, _agent)).Method);
+        Assert.Equal(AuditMethod.Blocked, (await RunAsync(on, _agent)).Method);
+        Assert.Equal((0, 0), (Cards, _channel.ToolQuestions.Count));
+    }
+
+    /// <summary>A program without a name goes by all agents alone, so it is asked where they are.</summary>
+    [Fact]
+    public async Task A_program_without_a_name_is_asked_where_all_agents_are()
+    {
+        Set(rules => RefusedBesideAnAllow(Shown(rules with { Agents = [TestRules.Theirs(_agent)] }), _agent));
+        await ValueAsync(await AttachAsync(_run, null, null), null);
+
+        Assert.Equal(("prompt", 1), (LoggedMethod(), Cards));
+    }
+
     /// <summary>The bridge's word on the run counts only while the system says that run goes on.</summary>
     [Fact]
     public async Task A_run_that_has_ended_is_no_run()
@@ -1029,6 +1090,19 @@ public sealed class AskingAgentTests : IDisposable
             Shown(rules with { Agents = [agent] }).Saying(AccessActions.Read, AccessRule.Allow)
                 .SayingIn(_vault, AccessActions.Read | AccessActions.Use, AccessRule.Block, new AccessPlace { Item = _vault.EntryUuid(new EntryName("home", "Bank")) }, agent: agent.Name),
             (held, action) => held.Saying(action, AccessRule.Allow, agent: agent.Name));
+
+    private AgentRules RefusedBesideAnAllow(AgentRules rules, string agent)
+    {
+        const AccessActions every = AccessActions.Read | AccessActions.Use | AccessActions.Make | AccessActions.Save | AccessActions.Edit | AccessActions.Replace;
+        ProjectVariables.Set(_vault, "acme", "OTHER_KEY", "made up");
+        var dev = TestRules.Environment(_vault, "acme", "dev");
+        return rules.SayingIn(_vault, every, AccessRule.Block, dev with { Stage = null })
+            .SayingIn(_vault, every, AccessRule.Ask, dev)
+            .SayingIn(_vault, every & ~AccessActions.WebRequests, AccessRule.Allow, new AccessPlace { Stages = StageKind.Any }, agent: agent);
+    }
+
+    /// <summary>The item that holds the project's keys.</summary>
+    private static string ProjectItem => ProjectVariables.Home("acme", "dev") is var name ? $"{name.GroupPath}/{name.Title}" : string.Empty;
 
     private static AgentRules Shown(AgentRules rules) => rules.Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
 
@@ -1085,6 +1159,16 @@ public sealed class AskingAgentTests : IDisposable
 
     private ValueTask<CredentialReply> ReadOnAsync(Attached on, string entry, string? agent, bool waits = true, string field = "password") => _server.Authority.RequestAsync(
         new CredentialRequest { Entry = entry, Field = field, Reason = "push", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = agent, Vault = VaultPath, Session = on.Session, Waits = waits },
+        on.Connection,
+        Token);
+
+    private ValueTask<ValueReply> ValueAsync(Attached on, string? agent) => _server.Authority.RequestValueAsync(
+        new ValueRequest { Project = "acme", Stage = "dev", Variable = "API_KEY", Reason = "deploy", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session },
+        on.Connection,
+        Token);
+
+    private ValueTask<SetReply> SetAsync(Attached on, string? agent, params SetItem[] items) => _server.Authority.RequestSetAsync(
+        new SetRequest { Items = items, Reason = "push", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session },
         on.Connection,
         Token);
 
