@@ -42,13 +42,13 @@ Any program can start keypaste's bridge under a tool's name. What refuses or lim
 
 | The tool | Without asking holds for |
 |---|---|
-| keypaste can check its maker here: Claude Code and Codex on a Mac and Windows, Cursor's editor on Windows | The program its maker signed, whenever it runs |
+| keypaste can check its maker here: Claude Code and Codex on a Mac and Windows, Cursor's editor on Windows. Also one of them connected under another name, once you said that it is still yours | The program its maker signed, whenever it runs |
 | Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again |
 | A tool of the second kind, or Cursor, whose command line runs on Node.js, whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
 
-Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks once, at its first request: is this still your tool? Where keypaste can check the maker, only the program that maker signed raises that question. Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
+Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks at its first request for more than names, until you answer: is this still your tool? Where keypaste can check the maker, only the program that maker signed raises that question. Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
 
-You can allow a tool of the second kind something on its page only while exactly one run of it is connected and no other that holds its Allows is still open, since nothing else tells keypaste which one you mean. A request offers Always allow by the same rule.
+You can allow a tool of the second kind something on its page only while exactly one run of it is connected and no other that holds its Allows is still open, since nothing else tells keypaste which one you mean. A request offers Always allow by the same rule, and always to the run that holds them.
 
 Where keypaste can check the maker, a program it can't tell is that maker's is told no names and asks each time. That can be Claude Code or Codex itself after an update, so restart it. On Windows it is also Cursor's command line, which runs on Node.js, so let any program use Cursor's name on its page under Agents.
 
