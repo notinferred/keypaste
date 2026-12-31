@@ -232,7 +232,7 @@ public sealed class ConnectingAccessTests : IDisposable
         Random pick = new(seed);
         Turn(ScopeKind.ReadValues);
         var start = _vault.Current;
-        var (contents, asNew) = (Contents, Decided(((IAccessReader)start).Read(AccessSentences.Defaults), _cursor));
+        var (contents, asNew) = (Contents, Decided(start, _cursor));
         AccessPlace vault = Vault;
         var dev = _vault.Place("keypaste-services", "dev");
         AccessPlace[] places =
@@ -267,7 +267,7 @@ public sealed class ConnectingAccessTests : IDisposable
 
             foreach (var (what, answer) in now)
             {
-                Assert.False(connecting.Rows.Count == 0 && what.Action != AccessActions.Read && IsLooser(answer, asNew[what]), $"untold: {what}\n{says}");
+                Assert.False(connecting.Rows.Count == 0 && what.Item == _database.Item && IsLooser(answer, asNew[what]), $"untold: {what}\n{says}");
                 Assert.False(IsLooser(asks[what], answer), $"lifted: {what}\n{says}");
                 Assert.False(IsLooser(asks[what], asNew[what]), $"given: {what}\n{says}");
             }

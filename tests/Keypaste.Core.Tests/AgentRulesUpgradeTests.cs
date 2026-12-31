@@ -573,7 +573,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
     [InlineData(false)]
     public void Seen_types_that_do_not_fit_leave_unrecorded_fields_at_least_secret(bool converting)
     {
-        var original = Read();
+        var original = Read() is var read ? read with { Sentences = read.Sentences with { Access = [.. read.Sentences.Access.Select(said => said with { Kept = null })] } } : null!;
         var home = RulesFile.HomeId();
         var title = SealedAgentRules.CountTitle(home!);
         var count = _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == title).Value;
@@ -677,7 +677,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.All(Read(SealedAgentRules.IgnoredText).Agents, agent => Assert.False(agent.IsConfirmed || agent.IsAnyProgram || agent.Maker is not null));
     }
 
-    /// <summary>Holds every answer against what 1.1.2 gave: the same, but that a yes for a web request asks.</summary>
+    /// <summary>Holds every answer against what 1.1.2 gave: the same, but that a yes for a web request asks and no value is read.</summary>
     private void AnswersAsBefore(AgentRules held)
     {
         var identity = VaultIdentity.Of(_directory, _path);
@@ -693,7 +693,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
             var name = new EntryName(cells[1][..cells[1].LastIndexOf('/')], cells[1][(cells[1].LastIndexOf('/') + 1)..]);
             var action = Enum.Parse<AccessActions>(cells[3]);
             var answer = access.Request(Who.Asking(cells[0]), action, _vault.EntryUuid(name)!, RequestSubject.OfField(cells[2]), new RuledType(FieldType.Secret))!.Decide(_now).Answer;
-            Assert.Equal(cells[4] == "Allow" && action == AccessActions.WebRequests ? "Ask" : cells[4], $"{answer}");
+            Assert.Equal(action == AccessActions.Read ? "Block" : cells[4] == "Allow" && action == AccessActions.WebRequests ? "Ask" : cells[4], $"{answer}");
         });
     }
 

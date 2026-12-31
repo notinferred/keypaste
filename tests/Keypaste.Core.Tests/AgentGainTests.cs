@@ -32,6 +32,7 @@ public sealed class AgentGainTests : IDisposable
     public void A_type_let_out_without_asking_names_who_gets_it()
     {
         var key = _on.Login("work", "github");
+        _on.Keep(_on.Current.Sentences.Shown());
         Say(_cursor, AccessActions.Read, new AccessPlace(), new RuledType(FieldType.Text), AccessRule.Allow);
 
         Assert.Equal([new AgentGain(_cursor, AccessRule.Ask, AccessRule.Allow)], AgentGain.ByType(_on.Current, key.Item!, "password", FieldType.Secret, FieldType.Text, _now));
@@ -78,6 +79,7 @@ public sealed class AgentGainTests : IDisposable
     public void The_one_who_reads_a_private_key_the_most_freely_is_named()
     {
         var key = _on.Login("work", "github");
+        _on.Keep(_on.Current.Sentences.Shown());
         RuledType kind = new(FieldType.PrivateKey);
         Assert.Null(AgentGain.Reader(_on.Current, key.Item!, "password", kind, _now));
 
@@ -91,6 +93,7 @@ public sealed class AgentGainTests : IDisposable
     private IReadOnlyList<AgentGain> ByType(FieldType from, FieldType to)
     {
         var key = _on.Login("work", "github");
+        _on.Keep(_on.Current.Sentences.Shown());
         return AgentGain.ByType(_on.Current, key.Item!, "password", from, to, _now);
     }
 

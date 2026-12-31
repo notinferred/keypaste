@@ -226,7 +226,7 @@ public sealed record AccessPlace
     internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Outside is not null || Folder is not null || Item is not null || Fields is not null || Pattern is not null;
 
     /// <summary>Whether it is as wide as everything, all projects, production everywhere or one kind outside them, so a yes for it covers only what could be found when it was given (<see cref="ScopeKept"/>).</summary>
-    internal bool IsWide => Project is null && Names is null && Folder is null && Item is null;
+    internal bool IsWide => Project is null && Names is null && Folder is null && Item is null && Pattern is null;
 
     /// <summary>Whether the parts fit together: a stage a project's, a field an item's, what is in sight or in a folder going by that alone, and whatever has an ID in one vault.</summary>
     internal bool IsWhole =>

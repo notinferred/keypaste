@@ -70,6 +70,21 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         return !isAll && ticked is { Folders.Count: 0, Items.Count: 0, Outside.Count: 0, Others.Count: 0 } && (ticked.AllProjects || ticked.Projects.Count > 0) ? ticked with { Kind = SeenKind.Projects } : ticked;
     }
 
+    /// <summary>What of this is in projects, as a scope that finds nothing else.</summary>
+    internal SeenChoice InProjects(string? vault) => Kind == SeenKind.All ? EveryProject : this with
+    {
+        Kind = SeenKind.Picked,
+        Outside = new HashSet<OutsideKind>(),
+        Folders = _none,
+        Items = _none,
+        Others =
+        [
+            .. Folders.Order(StringComparer.Ordinal).Select(folder => new AccessPlace { Vault = vault, Folder = folder, Stages = StageKind.Any }),
+            .. Items.Order(StringComparer.Ordinal).Select(item => new AccessPlace { Vault = vault, Item = item, Stages = StageKind.Any }),
+            .. Others.Select(place => place.Project is null && place.Names is null ? place with { Stages = StageKind.Any } : place),
+        ],
+    };
+
     /// <summary>What a wide yes given now is for.</summary>
     /// <param name="vault">The vault's <see cref="LinkedAccess.Vault"/>.</param>
     internal ScopeKept Kept(string? vault)

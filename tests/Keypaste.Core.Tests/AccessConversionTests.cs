@@ -60,7 +60,7 @@ public sealed class AccessConversionTests
             Assert.DoesNotContain(converted.Access, sentence => sentence.Answer == AccessRule.Allow);
             Assert.Equal(converted.Access.Count, converted.Access.Select(sentence => sentence.Id).Distinct().Count());
             Assert.Equal(converted.Access.Select(Alone), Convert(rules).Access.Select(Alone));
-            var access = _map.Follow(converted);
+            var access = _map.Follow(converted.Reading());
 
             foreach (var agent in _named)
             {
@@ -108,7 +108,7 @@ public sealed class AccessConversionTests
         {
             var rules = Generated(random);
             var converted = Convert(rules);
-            var access = _map.Follow(converted);
+            var access = _map.Follow(converted.Reading());
 
             foreach (var agent in _named)
             {
@@ -214,7 +214,7 @@ public sealed class AccessConversionTests
     [Fact]
     public void ANeverFromABlock_CanBeLiftedByItself()
     {
-        var converted = Convert(new EarlierRules([new(null, EarlierCategory.Password, AccessRule.Block), new(null, EarlierCategory.Variable, AccessRule.Block)], [], []));
+        var converted = Convert(new EarlierRules([new(null, EarlierCategory.Password, AccessRule.Block), new(null, EarlierCategory.Variable, AccessRule.Block)], [], [])).Reading();
         var never = converted.Access.Single(sentence => sentence.Place.Fields == FieldGroup.Passwords);
         var access = _map.Follow(converted with { Access = [.. converted.Access.Where(sentence => sentence != never)] });
 
@@ -251,7 +251,7 @@ public sealed class AccessConversionTests
         var spelled = RequestSubject.OfField("attachment:notes.txt");
         var file = RequestSubject.OfAttachment("notes.txt");
         var map = AccessMaps.Of(_vault, _records, [new MappedItem("01", _items[0], [], []) { Subjects = [spelled, file, "OTHER"] }]);
-        var access = map.Follow(Convert(new EarlierRules([], [], [new("codex", "01", RequestSubject.Parse("attachment:notes.txt"), AccessRule.Block)])));
+        var access = map.Follow(Convert(new EarlierRules([], [], [new("codex", "01", RequestSubject.Parse("attachment:notes.txt"), AccessRule.Block)])).Reading());
         AccessRule Of(RequestSubject field) => access.Request(Who.Agent("codex"), AccessActions.Read, "01", field, _secret)!.Decide(default).Answer;
 
         Assert.Equal((AccessRule.Block, AccessRule.Block, AccessRule.Ask), (Of(spelled), Of(file), Of("OTHER")));
@@ -274,7 +274,7 @@ public sealed class AccessConversionTests
     public void AnAgentsOwnRunTurnedOff_HoldsWhereARuleOfItsAsks()
     {
         var access = _map.Follow(Convert(new EarlierRules(
-            [new(null, EarlierCategory.Variable, AccessRule.Block), new("codex", EarlierCategory.Variable, AccessRule.Ask)], [new("codex", Run: false)], [])));
+            [new(null, EarlierCategory.Variable, AccessRule.Block), new("codex", EarlierCategory.Variable, AccessRule.Ask)], [new("codex", Run: false)], [])).Reading());
         AccessRule Now(AccessActions action) => access.Request(Who.Agent("codex"), action, "02", _field, _secret)!.Decide(default).Answer;
 
         Assert.Equal((AccessRule.Block, AccessRule.Ask), (Now(AccessActions.Commands), Now(AccessActions.Read)));

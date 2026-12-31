@@ -227,7 +227,8 @@ public sealed class AccessAnswerModelTests
 
         // An override leaves all agents' sentences behind, but for a never or an ask it names no place in.
         var weighed = own.Count == 0 ? speaking : [.. own, .. speaking.Where(fact => fact.Sentence.Who == Who.AllAgents && fact.Sentence.Answer != AccessRule.Allow && !own.Exists(mine => Inside(mine, fact, request, stage)))];
-        var last = weighed.Where(fact => !weighed.Exists(other => other != fact && Exacter(other, fact, request, stage))).ToList();
+        // All agents' never holds against an override that doesn't name its place, whatever they are asked inside it.
+        var last = weighed.Where(fact => !weighed.Exists(other => other != fact && Exacter(other, fact, request, stage) && !(own.Count > 0 && fact.Never && fact.Sentence.Who == Who.AllAgents && other.Sentence.Who == Who.AllAgents))).ToList();
         return last.Select(fact => fact.Sentence.Answer).MaxBy(Rank);
     }
 

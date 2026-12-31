@@ -540,7 +540,7 @@ public sealed class AccessCaseTests : IDisposable
 
     private static AccessSentence Says(string id, Who who, AccessRule answer, AccessPlace place) => new(id, who, _readUse, place, null, answer);
 
-    private AccessSentences Written(params AccessSentence[] written) => AccessMaps.Over([AccessMaps.Known(_key), AccessMaps.Known(_vault, Id, Identity)], written);
+    private AccessSentences Written(params AccessSentence[] written) => AccessMaps.Over([AccessMaps.Known(_key), AccessMaps.Known(_vault, Id, Identity)], written).Shown();
 
     private static MappedItem Item(string id, params string[] tags) => new(id, new EntryName("services", id), tags, []);
 

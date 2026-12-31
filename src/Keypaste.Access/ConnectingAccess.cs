@@ -103,8 +103,7 @@ public sealed class ConnectingAccess
 
         // A scope of its own with the projects all agents have, since later changes of theirs would show it more.
         var linked = Read(asking);
-        var seen = SeenChoice.Of(linked, _who);
-        var alone = (seen.AllProjects ? SeenChoice.EveryProject : seen with { Kind = SeenKind.Projects }).Keep(linked, _who, linked.Places, Read);
+        var alone = SeenChoice.Of(linked, _who).InProjects(linked.Vault).Keep(linked, _who, linked.Places, Read);
         return alone with { Reading = [.. alone.Reading.Where(sentence => sentence.Who != _who), new ReadingSentence(AccessStatement.NewId(), _who, IsOn: false)] };
 
         AccessSentence Own(AccessActions actions, RuledType? kind, AccessRule answer) => new(AccessStatement.NewId(), _who, actions, vault, kind, answer);

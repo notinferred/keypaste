@@ -50,7 +50,7 @@ internal static class AgentRulesUpgrade
         {
             Sentences = written.Sentences with
             {
-                Access = [.. access.SelectMany(sentence => sentence.Answer == AccessRule.Allow ? Narrowed(sentence, asks) : [sentence]).Select(sentence => Keeping(sentence, scopes)), .. HeldUp(access, _asksAtMost & ~asks)],
+                Access = [.. access.SelectMany(sentence => sentence.Answer == AccessRule.Allow ? Narrowed(sentence, asks) : [sentence]).Select(sentence => Keeping(sentence, scopes)), .. HeldUp(access, (_asksAtMost & ~asks) | AccessActions.Read)],
                 Seen = scopes,
             },
         };

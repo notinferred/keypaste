@@ -594,8 +594,8 @@ public sealed class LinkedAccess : IAccessReader
     private AccessDecision? FollowsUse(Case asked)
     {
         var making = Weighed(_access, asked, AccessActions.Make);
-        var isOwnMake = _access.Any(placed => IsOwn(placed) && Covers(placed, asked, AccessActions.Make));
-        var isOwnUse = _access.Any(placed => IsOwn(placed) && (Covers(placed, asked, AccessActions.Commands) || Covers(placed, asked, AccessActions.WebRequests)));
+        var isOwnMake = _access.Any(placed => IsAgents(placed) && Covers(placed, asked, AccessActions.Make));
+        var isOwnUse = _access.Any(placed => IsAgents(placed) && (Covers(placed, asked, AccessActions.Commands) || Covers(placed, asked, AccessActions.WebRequests)));
 
         if (making is not null && (isOwnMake || !isOwnUse))
         {
@@ -605,7 +605,7 @@ public sealed class LinkedAccess : IAccessReader
         IEnumerable<AccessDecision> used = [Answered(asked, AccessActions.Commands), Answered(asked, AccessActions.WebRequests)];
         return Strictest(making is { Answer: not AccessRule.Allow } ? used.Append(making) : used);
 
-        static bool IsOwn(PlacedSentence placed) => placed.Sentence is { Who.Kind: AskerKind.Agent, IsDefault: false };
+        static bool IsAgents(PlacedSentence placed) => placed.Sentence is { Who.Kind: AskerKind.Agent, IsDefault: false };
     }
 
     /// <summary>
@@ -669,7 +669,7 @@ public sealed class LinkedAccess : IAccessReader
         var ending = covering.Where(placed => !placed.IsLasting).ToList();
         covering.RemoveAll(placed => placed.IsLasting && ending.Exists(placed.IsSame));
 
-        List<PlacedSentence> own = [.. covering.Where(placed => placed.Sentence.Who.Kind != AskerKind.AllAgents)];
+        List<PlacedSentence> own = [.. covering.Where(IsOwn)];
 
         if (own.Count > 0)
         {
@@ -678,8 +678,13 @@ public sealed class LinkedAccess : IAccessReader
 
         return covering.Count == 0
             ? null
-            : Strictest(covering.Where(placed => !covering.Exists(other => IsMoreExact(other, placed, asked))).Select(placed => new AccessDecision(placed.Answer, placed.Sentence.Id)));
+            : Strictest(covering.Where(placed => !covering.Exists(other => IsMoreExact(other, placed, asked) && !(own.Count > 0 && IsHeldNever(placed) && !IsOwn(other)))).Select(placed => new AccessDecision(placed.Answer, placed.Sentence.Id)));
     }
+
+    // All agents' never holds against an agent with an answer of its own until that names its place, also where they themselves are asked inside it.
+    private static bool IsHeldNever(PlacedSentence placed) => placed is { Sentence.Who.Kind: AskerKind.AllAgents, Answer: AccessRule.Block };
+
+    private static bool IsOwn(PlacedSentence placed) => placed.Sentence.Who.Kind != AskerKind.AllAgents;
 
     /// <summary>Whether a sentence holds now and is about the asker, action and kind of value, wherever it applies.</summary>
     private static bool IsAbout(PlacedSentence placed, Case asked, AccessActions action) =>
