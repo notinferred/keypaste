@@ -781,62 +781,8 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Assert.Equal(keepSelection ? "title:unfinished folder:kept-folder field:kept-field" : "title:unfinished", bar.FormText());
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_lock_removes_the_vaults_filter_terms_including_the_ones_without_a_row(bool open)
-    {
-        AddFilters(PathOf("acme"), "acme");
-        AddFilters(_fixture.Path_, "kept");
-        using var shell = Shell(favorites: false, third: false);
-        var bar = shell.SearchBar;
-        bar.Text = "folder:acme-folder field:acme-field folder:acme-other field:acme-other tag:test tag:extra words";
-        bar.IsFilterOpen = true;
-        Assert.Contains("field:acme-other", bar.FormText(), StringComparison.Ordinal);
-        Assert.NotNull(bar.FormFolder);
-        Assert.NotNull(bar.FormField);
-        Assert.Equal(("acme-folder", "acme-field"), (bar.FormFolder.Value, bar.FormField.Value));
-        bar.IsFilterOpen = open;
-
-        Leave(shell, close: false);
-
-        Assert.DoesNotContain(bar.FolderChoices, choice => choice.Value.StartsWith("acme-", StringComparison.Ordinal));
-        Assert.DoesNotContain(bar.FieldChoices, choice => choice.Value.StartsWith("acme-", StringComparison.Ordinal));
-        Assert.Equal("tag:test tag:extra words", bar.FormText());
-        if (!open)
-        {
-            bar.IsFilterOpen = true;
-        }
-
-        Assert.Equal("tag:test tag:extra words", bar.FormText());
-        Assert.Contains(bar.FolderChoices, choice => choice.Value == "kept-folder");
-        Assert.Contains(bar.FieldChoices, choice => choice.Value == "kept-field");
-    }
-
     [Fact]
-    public void An_applied_choice_does_not_return_to_the_form_from_the_search_bar_after_a_lock()
-    {
-        AddFilters(PathOf("acme"), "acme");
-        using var shell = Shell(favorites: false, third: false);
-        var bar = shell.SearchBar;
-        bar.IsFilterOpen = true;
-        bar.FormFolder = bar.FolderChoices.Single(choice => choice.Value == "acme-folder");
-        bar.FormField = bar.FieldChoices.Single(choice => choice.Value == "acme-field");
-        bar.ApplyFilterCommand.Execute(null);
-        Assert.False(bar.IsFilterOpen);
-
-        Leave(shell, close: false);
-        bar.IsFilterOpen = true;
-
-        Assert.Equal("folder:acme-folder field:acme-field", bar.Query);
-        Assert.Equal(bar.Query, bar.Text);
-        Assert.Empty(bar.FormText());
-        Assert.Equal(string.Empty, Assert.Single(bar.FolderChoices).Value);
-        Assert.Equal(string.Empty, Assert.Single(bar.FieldChoices).Value);
-    }
-
-    [Fact]
-    public void A_lock_keeps_shared_names_other_vaults_terms_and_what_was_typed_by_hand()
+    public void A_lock_keeps_every_term_the_search_bar_says()
     {
         AddFilters(PathOf("acme"), "shared");
         AddFilters(_fixture.Path_, "shared");
@@ -851,10 +797,10 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         _vaults.LockAlone(_third);
 
         Assert.Equal(typed, bar.Text);
-        Assert.Equal("folder:shared-folder field:shared-field folder:shared-other field:typed words", bar.FormText());
+        Assert.Equal(typed, bar.FormText());
         bar.IsFilterOpen = false;
         bar.IsFilterOpen = true;
-        Assert.Equal("folder:shared-folder field:shared-field folder:shared-other field:typed words", bar.FormText());
+        Assert.Equal(typed, bar.FormText());
     }
 
     private static void AddFilters(string path, string name)

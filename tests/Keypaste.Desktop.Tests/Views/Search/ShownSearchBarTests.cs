@@ -120,8 +120,10 @@ public sealed class ShownSearchBarTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
         bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
-        bar.Text = "folder:Work field:Region";
         bar.IsFilterOpen = true;
+        bar.ShowsMoreOptions = true;
+        bar.FormFolder = bar.FolderChoices.Single(choice => choice.Value == "Work");
+        bar.FormField = bar.FieldChoices.Single(choice => choice.Value == "Region");
         RenderedShell.Drain();
         var folders = shell.Named<ComboBox>("FormFolder");
         var fields = shell.Named<ComboBox>("FormField");

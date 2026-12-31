@@ -168,6 +168,27 @@ public sealed class CopyUseTests : IDisposable
         Assert.False(copied);
     }
 
+    [Fact]
+    public async Task An_environment_copied_before_a_lock_is_cleared_and_cannot_count_in_a_new_unlock()
+    {
+        using var projects = new EnvSetsViewModel(_session, _shell.Clipboard);
+        projects.OpenCommand.Press("shop");
+        _clipboard.HoldWrites = true;
+        var copy = projects.OpenProject!.Copy.CopyAsync("dev");
+        Assert.Equal(1, _clipboard.WritesInFlight);
+
+        await _session.LockAsync(VaultLockReason.Manual);
+        _shell.Dispose();
+        await _session.LockFinished.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Unlock();
+        ReleaseWrites();
+        await copy;
+        await _shell.Clipboard.SettledAsync();
+
+        Assert.Equal(1, _clipboard.ClearCount);
+        Assert.Empty(_session.Unlocked!.ReadUses());
+    }
+
     private void Unlock()
     {
         using var password = TempVault.Secret(TempVault.Password);
