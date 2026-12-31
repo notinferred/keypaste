@@ -901,6 +901,27 @@ public sealed class AskingAgentTests : IDisposable
         Assert.DoesNotContain(written.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && sentence.Actions.HasFlag(AccessActions.Read));
     }
 
+    /// <summary>What all agents were asked for longer is only set aside by a yes until a tool quits, whose page and all agents' say when that is, and holds again after.</summary>
+    [Fact]
+    public async Task An_ask_set_aside_until_a_tool_quits_holds_again_then()
+    {
+        AccessPlace github = new() { Item = _vault.EntryUuid(new EntryName("work", "GitHub")), Field = RequestSubject.OfField("password") };
+        Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }] }).SayingIn(_vault, AccessActions.Read, AccessRule.Ask, github));
+        var asks = Read().Sentences.Access.Single(sentence => !sentence.IsDefault);
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Keep = yes => yes with { ForAllAgents = true, Until = null };
+        var tool = await AttachAsync(_run, null, _uncheckable);
+        await ReadOnAsync(tool, "work/GitHub", _uncheckable);
+
+        Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(tool, "work/GitHub", _uncheckable)).Method);
+        Set(rules => TestRules.Connecting(rules, "my-tool"));
+        AgentAccessPage page = new(LinkedAccess.Read(_vault, Identity, Read().Sentences), Who.AllAgents, isAlone: false, DateTimeOffset.UtcNow, _ => "GitHub");
+        Assert.Contains("until Gemini CLI quits", page.Doing(AccessActions.Read).Select(row => row.EndWords(DateTimeOffset.UtcNow)));
+
+        _ended.Add(_run);
+        Assert.Equal([asks.Id], Read().Sentences.Access.Where(sentence => !sentence.IsDefault).Select(sentence => sentence.Id));
+    }
+
     /// <summary>What the person set for all agents beside another tool ends with no run, though one tool alone is left, it quits and keypaste starts again.</summary>
     [Fact]
     public async Task What_all_agents_were_given_for_longer_outlasts_every_run()
@@ -1046,6 +1067,32 @@ public sealed class AskingAgentTests : IDisposable
         Assert.DoesNotContain(Read().Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
 
         RulesChangeReply Connect(string agent) => _server.Authority.ChangeRules(agent, rules => rules.ConnectingTool(agent, null), "keypaste app", out _);
+    }
+
+    /// <summary>A file that can't be opened now may open again with what it says of the others, so connecting a tool waits for it, and disconnecting one doesn't.</summary>
+    [Fact]
+    public void Connecting_a_tool_waits_for_a_file_that_cannot_be_opened()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("its files have no such mode");
+            return;
+        }
+
+        Set(rules => TestRules.Connecting(rules, "my-tool"));
+        var ids = File.ReadAllBytes(ConnectionsPath);
+        File.SetUnixFileMode(ConnectionsPath, UnixFileMode.None);
+
+        var refused = _server.Authority.ChangeRules("another-tool", rules => rules.ConnectingTool("another-tool", null), "keypaste app", out _);
+
+        Assert.False(refused.Changed);
+        Assert.Contains("can't be opened now", refused.Reason, StringComparison.Ordinal);
+        File.SetUnixFileMode(ConnectionsPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.Equal(ids, File.ReadAllBytes(ConnectionsPath));
+
+        File.SetUnixFileMode(ConnectionsPath, UnixFileMode.None);
+        Assert.True(AgentConnections.In(_directory).TryDisconnect("my-tool", out var problem), problem);
+        Assert.Empty(Read().Agents);
     }
 
     /// <summary>A maker verified once in a run is remembered for it, so a tool that updates its own file while open is not another, and one that never was is.</summary>

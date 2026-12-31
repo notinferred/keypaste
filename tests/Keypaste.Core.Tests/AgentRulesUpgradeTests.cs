@@ -322,6 +322,27 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.Contains("\nformat = 3\n", File.ReadAllText(RulesFile.Path), StringComparison.Ordinal);
     }
 
+    /// <summary>A move said while the agents' IDs are lost takes along what they had, which holds once the IDs are back.</summary>
+    [Fact]
+    public void A_move_while_the_ids_are_lost_takes_along_what_the_agents_had()
+    {
+        _vault.Dispose();
+        var second = Path.Combine(_directory, "elsewhere.kdbx");
+        File.Copy(_path, second);
+        _path = second;
+        Reopen();
+        var connections = Path.Combine(_directory, "agent-connections.json");
+        var ids = File.ReadAllBytes(connections);
+        File.Delete(connections);
+
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Assert.Empty(Read().Agents);
+
+        File.WriteAllBytes(connections, ids);
+        Assert.Equal(["claude-code", "codex", "cursor"], Read().Agents.Select(agent => agent.Name));
+        Assert.Contains(Read().Sentences.Access, sentence => sentence is { Answer: AccessRule.Allow, Who.Name: "claude-code" });
+    }
+
     /// <summary>Another home that shares the vault is not touched, and its own earlier rules are written on their own.</summary>
     [Fact]
     public void Another_home_of_the_vault_goes_its_own_way()
