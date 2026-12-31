@@ -79,6 +79,7 @@ public sealed class DeleteProjectTests
                 Assert.All(tags, tag => Assert.True(vault.AddTag(item, tag)));
             }
 
+            TempVault.Sees(vault);
             TempVault.Refuses(vault, "billing", "prod");
             TempVault.Refuses(vault, "shop", "prod");
         });
