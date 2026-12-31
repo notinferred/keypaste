@@ -3,7 +3,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core.Agents;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Views.Agents;
