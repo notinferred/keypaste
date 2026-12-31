@@ -478,6 +478,9 @@ public sealed class AskingAgentTests : IDisposable
         await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
         var stranger = ReadAsync(_otherRun, signer, signature).AsTask();
         await WaitForAsync(() => _server.Gate.InLine == 2);
+
+        // Unlike the app's, this vault's writes don't keep a reader out, so the card is answered once what was said of the tool is saved.
+        _channel.WhileAsking = () => Assert.True(SpinWait.SpinUntil(() => tool.IsCompleted, TimeSpan.FromSeconds(10)));
         _channel.Release();
 
         Assert.Equal(((AuditDecision.Denied, AuditMethod.Prompt), (AuditDecision.Granted, AuditMethod.Prompt)), (((await tool).Decision, (await tool).Method), ((await stranger).Decision, (await stranger).Method)));

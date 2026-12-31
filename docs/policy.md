@@ -43,7 +43,7 @@ Any program can start keypaste's bridge under a tool's name. What refuses or lim
 | The tool | Without asking holds for |
 |---|---|
 | keypaste can check its maker here: Claude Code and Codex on a Mac and Windows, Cursor's editor on Windows. Also one of them connected under another name, once you said that it is still yours | The program its maker signed, whenever it runs |
-| Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again |
+| Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again. What you gave All agents until a tool quits ends for every tool as it quits |
 | A tool of the second kind, or Cursor, whose command line runs on Node.js, whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
 
 Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks at its first request for more than names, until you answer: is this still your tool? Where keypaste can check the maker, only the program that maker signed raises that question. Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
@@ -92,7 +92,7 @@ When two settings files name the same vault ID, only the one with the higher sea
 
 Saved permissions can work again when you unlock a read-only vault. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
 
-`~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only lets the tool ask while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. In a vault without one, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
+`~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only lets the tool ask while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. While the file is missing or can't be read, no tool is connected, and what each had stays in the vault's settings until the file is back, you connect the tool again or you disconnect it. In a vault without a fingerprint, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
 
 ## From 1.0.2
 

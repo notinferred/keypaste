@@ -204,6 +204,8 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nstage = \"s\"\n")]
     [InlineData("[[access]]\nid = \"a\"\nwho = \"some\"\nmay = [\"read\"]\nanswer = \"block\"\n")]
     [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nfolder = \"%zz\"\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nends_with_run_of = \"gemini-cli\"\n")]
+    [InlineData("[[access]]\nid = \"a\"\nagent = \"codex\"\nmay = [\"read\"]\nanswer = \"allow\"\nends_with_run_of = \"gemini-cli\"\n")]
     [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"never\"\nin_sight = \"yes\"\n")]
     [InlineData("[[sight]]\nid = \"default-ask\"\nwho = \"all\"\nsight = \"never\"\n")]
     [InlineData("[[others]]\nid = \"none\"\nfields = [\"KEY\"]\n")]
