@@ -6,7 +6,7 @@
 
 ## 1.1.2
 
-Released December 30, 2026.
+Released December 31, 2026.
 
 - **Locking while a key is on its way.** Locking now also stops several values at once, a command not yet cleared to start, and a browser's login or code. Restart your AI tools after updating, or they can't read several values at once or run commands.
 - **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
