@@ -1389,11 +1389,11 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine("tools end");
         }
 
-        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and shows it every item, as the person can on its page.</summary>
+        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and lets it find every item and read values, as the person can on its page.</summary>
         internal async Task ConnectHereAsync(string agent)
         {
             await SettledAsync().ConfigureAwait(true);
-            Console.Out.WriteLine(await _access!.ConnectAsync(agent, new AgentAccessPage(_access, Who.Agent(agent), isAlone: false, DateTimeOffset.UtcNow, _ => null).See(SeenChoice.Everything)).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
+            Console.Out.WriteLine(await _access!.ConnectAsync(agent, access => new AgentScopePage(_access, Who.Agent(agent), _access.Contents).Turn(ScopeKind.ReadValues, isOn: true)(_access.Read(new AgentScopePage(_access, Who.Agent(agent), _access.Contents).Turn(ScopeKind.Everything, isOn: true)(access)))).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
         }
 
         /// <summary>Opens the sheet that connects a tool, and prints what connecting runs or adds.</summary>

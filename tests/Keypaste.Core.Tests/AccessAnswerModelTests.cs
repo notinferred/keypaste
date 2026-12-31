@@ -8,7 +8,7 @@ namespace Keypaste.Core.Tests;
 public sealed class AccessAnswerModelTests
 {
     private const string _vault = "v1";
-    private static readonly string[] _items = [.. Enumerable.Range(1, 7).Select(number => number.ToString("x32", System.Globalization.CultureInfo.InvariantCulture))];
+    private static readonly string[] _items = [.. Enumerable.Range(1, 9).Select(number => number.ToString("x32", System.Globalization.CultureInfo.InvariantCulture))];
     private static readonly string _outer = new('a', 32);
     private static readonly string _inner = new('b', 32);
     private static readonly RuledType[] _kinds = [new(FieldType.Secret), new(FieldType.Text), new(FieldType.PrivateKey), new(FieldType.OneTimeCode), new(FieldType.OneTimeCode, SetupKey: true)];
@@ -23,6 +23,8 @@ public sealed class AccessAnswerModelTests
         new(_items[4], new EntryName("services", "five"), [], [_inner, _outer]),
         new(_items[5], new EntryName("", "six/\u00e9 "), ["env:shop:Prod", "Env:shop", "other"], []),
         new(_items[6], new EntryName("services", "seven"), ["env:cafe\u0301", "env:Shop:live"], []),
+        new(_items[7], new EntryName("services", "eight"), [], []) { Kind = ItemKind.Card },
+        new(_items[8], new EntryName("services", "nine"), [], [_outer]) { Kind = ItemKind.Database },
     ];
 
     private static readonly string[] _projects = ["shop", "Shop", "caf\u00e9", "cafe\u0301"];
@@ -36,6 +38,40 @@ public sealed class AccessAnswerModelTests
 
     private static AccessRule Decide(LinkedAccess access, Asked request) =>
         access.Decide(access.Request(request.Who, request.Action, request.Item, request.Field, request.Kind, request.AskedIn)!, default).Answer;
+
+    /// <summary>What can be found: every project or some, kinds outside them and one folder.</summary>
+    private sealed record Found(string[]? Projects, OutsideKind[] Kinds, bool HasFolder)
+    {
+        internal bool Shows(Asked request, KeyStage? stage) =>
+            (stage is not null && (Projects is null || Projects.Contains(stage.Project)))
+            || (stage is null && Kinds.Contains(KindOf(request)))
+            || (HasFolder && request.In.Folders.Contains(_outer) && request.Kind.Type != FieldType.PrivateKey);
+
+        internal IEnumerable<(AccessPlace Place, Sight Sight)> Written =>
+        [
+            (new AccessPlace { Vault = _vault }, Sight.Unlisted),
+            .. Projects is null ? [(new AccessPlace { Vault = _vault, Stages = StageKind.Any }, Sight.Shown)] : Projects.Select(name => (new AccessPlace { Vault = _vault, Project = ProjectId(name) }, Sight.Shown)),
+            .. Kinds.Select(kind => (new AccessPlace { Vault = _vault, Outside = kind }, Sight.Shown)),
+            .. HasFolder ? [(new AccessPlace { Vault = _vault, Folder = _outer }, Sight.Shown)] : (IEnumerable<(AccessPlace, Sight)>)[],
+        ];
+
+        internal ScopeKept Kept => new(
+            [.. Written.Where(each => each.Sight == Sight.Shown && each.Place.Outside is null).Select(each => each.Place)],
+            [.. Enum.GetValues<ItemKind>().Where(type => type != ItemKind.SshKey && Kinds.Contains(OutsideKinds.Of(type)))],
+            Kinds.Contains(OutsideKind.PrivateKeys));
+
+        internal static Found Any(Random random) => new(
+            random.Next(3) == 0 ? [.. _projects.Where(_ => random.Next(2) == 0)] : null,
+            [.. Enum.GetValues<OutsideKind>().Where(_ => random.Next(2) == 0)],
+            random.Next(3) == 0);
+    }
+
+    private static OutsideKind KindOf(Asked request) => request.Kind.Type == FieldType.PrivateKey ? OutsideKind.PrivateKeys
+        : request.In.Kind switch { ItemKind.Card => OutsideKind.Cards, ItemKind.Database => OutsideKind.Others, _ => OutsideKind.Logins };
+
+    // What each sentence was given for, and what each asker finds now: its own where it has any, or else what all agents do.
+    private static Dictionary<string, Found> _given = [];
+    private static (Found All, Found? Claude) _now = (new(null, [], false), null);
 
     /// <summary>One sentence as plain facts. Its stage list says which stage names it is about, null for no such limit.</summary>
     private sealed record Fact(AccessSentence Sentence)
@@ -62,8 +98,16 @@ public sealed class AccessAnswerModelTests
 
         for (var round = 0; round < 1500; round++)
         {
-            List<AccessSentence> written = [.. Enumerable.Range(0, random.Next(1, 7)).Select(number => (AccessSentence)map.Said(Any(random, $"s{number}"), _vault))];
-            var access = map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], []) with { Access = [.. AccessSentences.Defaults.Access.Concat(written).OrderBy(_ => random.Next())] });
+            _now = (Found.Any(random), random.Next(2) == 0 ? Found.Any(random) : null);
+            _given = Enumerable.Range(0, 7).ToDictionary(number => $"s{number}", _ => Found.Any(random));
+            List<AccessSentence> written = [.. Enumerable.Range(0, random.Next(1, 7)).Select(number => (AccessSentence)map.Said(Any(random, $"s{number}"), _vault)).Select(said => said.Answer == AccessRule.Allow && said.Place.IsWide ? said with { Kept = _given[said.Id].Kept } : said)];
+            IReadOnlyList<SightSentence> seen =
+            [
+                .. AccessSentences.Defaults.Seen,
+                .. _now.All.Written.Select((each, at) => new SightSentence($"all{at}", Who.AllAgents, each.Place, each.Sight)),
+                .. _now.Claude?.Written.Select((each, at) => new SightSentence($"own{at}", _agents[1], each.Place, each.Sight)) ?? [],
+            ];
+            var access = map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], []) with { Seen = seen, Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true), .. _now.Claude is null ? [] : new[] { new ReadingSentence("own", _agents[1], IsOn: true) }], Access = [.. AccessSentences.Defaults.Access.Concat(written).OrderBy(_ => random.Next())] });
 
             for (var ask = 0; ask < 40; ask++)
             {
@@ -83,7 +127,7 @@ public sealed class AccessAnswerModelTests
                     for (var at = needed.Count - 1; at >= 0; at--)
                     {
                         var fewer = needed.Where((_, index) => index != at).ToList();
-                        var now = Decide(map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], fewer)), request);
+                        var now = Decide(map.Follow(access.Sentences with { Access = [.. AccessSentences.Defaults.Access, .. fewer] }), request);
 
                         if (Rank(now) < Rank(Expected(fewer, request, tags)))
                         {
@@ -113,7 +157,7 @@ public sealed class AccessAnswerModelTests
 
     private static AccessSentence Any(Random random, string id)
     {
-        AccessPlace place = random.Next(10) switch
+        AccessPlace place = random.Next(12) switch
         {
             0 => AccessPlace.Everywhere,
             1 => new() { Vault = _vault },
@@ -122,6 +166,8 @@ public sealed class AccessAnswerModelTests
             5 => new() { Stages = (StageKind)random.Next(4) },
             6 => new() { Vault = _vault, Folder = random.Next(2) == 0 ? _outer : _inner },
             7 or 8 => new() { Vault = _vault, Item = _items[random.Next(_items.Length)] },
+            9 => new() { Vault = _vault, Outside = (OutsideKind)random.Next(5) },
+            10 => new() { Vault = _vault, Outside = (OutsideKind)random.Next(5), Folder = random.Next(2) == 0 ? _outer : _inner },
             _ => new() { Vault = _vault, Item = _items[random.Next(_items.Length)], Field = random.Next(2) == 0 ? "KEY" : "OTHER" },
         };
         var actions = random.Next(4) switch { 0 => AccessActions.Use, 1 => AccessActions.Read, 2 => AccessActions.Read | AccessActions.Use, _ => (AccessActions)random.Next(1, 256) };
@@ -179,23 +225,30 @@ public sealed class AccessAnswerModelTests
 
         var own = speaking.Where(fact => fact.Sentence.Who != Who.AllAgents).ToList();
 
-        // An override leaves all agents' sentences behind, but for a never it names no place in.
-        var weighed = own.Count == 0 ? speaking : [.. own, .. speaking.Where(fact => fact.Sentence.Who == Who.AllAgents && fact.Never && !own.Exists(mine => Inside(mine, fact, request, stage)))];
+        // An override leaves all agents' sentences behind, but for a never or an ask it names no place in.
+        var weighed = own.Count == 0 ? speaking : [.. own, .. speaking.Where(fact => fact.Sentence.Who == Who.AllAgents && fact.Sentence.Answer != AccessRule.Allow && !own.Exists(mine => Inside(mine, fact, request, stage)))];
         var last = weighed.Where(fact => !weighed.Exists(other => other != fact && Exacter(other, fact, request, stage))).ToList();
         return last.Select(fact => fact.Sentence.Answer).MaxBy(Rank);
     }
 
-    // What is in no project isn't seen here, so a yes for it says nothing.
+    // A yes for a whole kind of place reaches what it was given for and is found still, and of all agents' nothing outside projects for one with a scope of its own.
+    private static bool Reaches(AccessSentence sentence, Asked request, KeyStage? stage) =>
+        sentence.Answer != AccessRule.Allow || !sentence.Place.IsWide || request.Who == Who.Terminals
+        || ((request.Who == _agents[1] && _now.Claude is { } own ? own : _now.All).Shows(request, stage) && _given[sentence.Id].Shows(request, stage)
+            && (stage is not null || sentence.Who != Who.AllAgents || request.Who != _agents[1] || _now.Claude is null));
+
     private static bool Speaks(AccessSentence sentence, Asked request, KeyStage? stage, AccessActions action) =>
         ((sentence.Who == Who.AllAgents && request.Who != Who.Terminals) || sentence.Who == request.Who)
         && sentence.Actions.HasFlag(action)
+        && Reaches(sentence, request, stage)
+        && (sentence.Place.Outside is not { } outside || (stage is null && outside == KindOf(request)))
         && (sentence.Kind == request.Kind || (sentence.Kind is null && (sentence.Answer != AccessRule.Allow || !request.Kind.NamedOnly)))
         && (sentence.Place.Item is null || sentence.Place.Item == request.In.Id)
         && (sentence.Place.Field is null || sentence.Place.Field.Name == request.Field)
         && (sentence.Place.Folder is null || request.In.Folders.Contains(sentence.Place.Folder))
         && (sentence.Place.Project is null || (stage is not null && sentence.Place.Project == ProjectId(stage.Project)))
         && (sentence.Place.Stage is null || (stage is not null && sentence.Place.Stage == StageId(stage.Project, stage.Stage)))
-        && (sentence.Place.Stages is null || (sentence.Place.Stages == StageKind.None ? stage is null && sentence.Answer != AccessRule.Allow : stage is not null && (sentence.Place.Stages == StageKind.Any || (sentence.Place.Stages == StageKind.Production) == stage.Stage.StartsWith("prod", StringComparison.Ordinal))));
+        && (sentence.Place.Stages is null || (sentence.Place.Stages == StageKind.None ? stage is null && (sentence.Answer != AccessRule.Allow || request.Who != Who.Terminals) : stage is not null && (sentence.Place.Stages == StageKind.Any || (sentence.Place.Stages == StageKind.Production) == stage.Stage.StartsWith("prod", StringComparison.Ordinal))));
 
     private static bool Exacter(Fact one, Fact other, Asked request, KeyStage? stage) => AtLeast(one, other, request, stage) && !AtLeast(other, one, request, stage);
 
@@ -222,7 +275,7 @@ public sealed class AccessAnswerModelTests
 
         var depths = request.In.Folders.ToList();
         return other.Item is null
-            && (other.Vault is null || one.Vault is not null)
+            && (other.Outside is null || one.Outside == other.Outside)
             && (other.Folder is null || (one.Folder is not null && depths.IndexOf(one.Folder) <= depths.IndexOf(other.Folder)))
             && (other.Project is null || one.Project is not null)
             && (other.Stage is null || one.Stage is not null)
@@ -230,7 +283,7 @@ public sealed class AccessAnswerModelTests
             {
                 null => true,
                 StageKind.Any => one.Project is not null || one.Stages is not null,
-                StageKind.None => one.Folder is not null || one.Stages == StageKind.None,
+                StageKind.None => one.Outside is not null || one.Stages == StageKind.None,
                 var each => one.Stage is not null || one.Stages == each,
             };
     }

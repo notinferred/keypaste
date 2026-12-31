@@ -44,7 +44,7 @@ public sealed class AgentGainTests : IDisposable
         var key = _on.Key("billing", "dev", "DEPLOY_KEY");
         _on.Key("billing", "prod", "OTHER");
         Assert.True(_on.Vault.AddTag(_on.Vault.ReadEntries().Select(EntryName.Of).Single(entry => entry.Title == "DEPLOY_KEY"), "env:billing:prod"));
-        Say(Who.AllAgents, AccessRows.Every, At("billing", "prod"), null, AccessRule.Block);
+        Say(Who.AllAgents, AgentAccessTree.Every, At("billing", "prod"), null, AccessRule.Block);
 
         Assert.NotEmpty(AgentGain.ByType(_on.Current, key.Item!, "DEPLOY_KEY", FieldType.PrivateKey, FieldType.Text, _now));
     }

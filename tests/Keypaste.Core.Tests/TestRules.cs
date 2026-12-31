@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Agent rules as a test sets them: its agents connected and seeing every item, so a test says only what differs.</summary>
+/// <summary>Agent rules as a test sets them: its agents connected, seeing every item and reading values, so a test says only what differs.</summary>
 internal static class TestRules
 {
     private static readonly string[] _agents = ["claude-code", "billing-bot", "ci-probe", "cc", "codex", "cursor", "other", "terminal-1", "test-label", "no-bridge", "n5", "f21"];
@@ -18,7 +18,7 @@ internal static class TestRules
 
     /// <summary>Rules with a test's agents connected in the vault and every item in view.</summary>
     internal static AgentRules Connected(AgentRules rules) =>
-        (rules with { Agents = [.. _agents.Select(Theirs)] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
+        (rules with { Agents = [.. _agents.Select(Theirs)], Sentences = rules.Sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true)] } }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
 
     /// <summary>The rules with more agents connected.</summary>
     internal static AgentRules Connecting(this AgentRules rules, params string[] agents) =>
@@ -51,7 +51,10 @@ internal static class TestRules
 
     /// <summary>The rules with one more sentence.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, RuledType? kind, AccessPlace? place = null, string? agent = null) =>
-        rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer)] } };
+        rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer) { Kept = answer == AccessRule.Allow && (place ?? AccessPlace.Everywhere).IsWide ? Everything : null }] } };
+
+    /// <summary>What a wide yes is for where everything was found when it was given.</summary>
+    internal static ScopeKept Everything { get; } = SeenChoice.Everything.Kept(null);
 
     /// <summary>The rules with one more sentence for every type its actions reach unnamed, or one.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, AccessPlace? place = null, FieldType? type = null, string? agent = null) =>

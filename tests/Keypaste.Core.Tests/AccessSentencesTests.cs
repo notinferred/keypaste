@@ -330,15 +330,19 @@ public sealed class AccessSentencesTests
         Assert.Equal(4, AccessSentences.OnlyRefusing([Said((_all, 6))]).MostTogether(_codex));
     }
 
+    /// <summary>No value is read where nothing is said. An agent goes by its own setting, then by all agents'; one with a scope of its own that says nothing of it reads none.</summary>
     [Fact]
-    public void SuggestingASetting_GoesByTheAgentsOwnChoiceThenAllAgents()
+    public void ReadingValues_GoesByTheAgentsOwnSettingThenAllAgents()
     {
-        var all = new SuggestSentence("all", _all, SuggestWhen.Never);
-        var mine = new SuggestSentence("mine", _claude, SuggestWhen.Anytime);
+        ReadingSentence all = new("all", _all, IsOn: true), mine = new("mine", _claude, IsOn: false);
+        LinkedAccess Said(IReadOnlyList<ReadingSentence> reading, params SightSentence[] seen) => _map.Follow(AccessSentences.Defaults with { Reading = reading, Seen = [.. AccessSentences.Defaults.Seen, .. seen] });
 
-        Assert.Equal((SuggestWhen.BroughtUp, null), _map.Follow(AccessSentences.Defaults).Suggests(_claude));
-        Assert.Equal((SuggestWhen.Anytime, "mine"), _map.Follow(AccessSentences.Defaults with { Suggestions = [all, mine] }).Suggests(_claude));
-        Assert.Equal((SuggestWhen.Never, "all"), _map.Follow(AccessSentences.Defaults with { Suggestions = [mine, all] }).Suggests(_codex));
+        Assert.Equal((false, null), Said([]).Reads(_claude));
+        Assert.Equal((true, "all"), Said([all]).Reads(_claude));
+        Assert.Equal((false, "mine"), Said([all, mine]).Reads(_claude));
+        Assert.Equal((true, "all"), Said([all, mine]).Reads(_codex));
+        Assert.False(Said([all], new SightSentence("own", _claude, AccessPlace.Everywhere, Sight.Shown)).Reads(_claude).IsOn);
+        Assert.True(Said([]).Reads(Who.Terminals).IsOn);
     }
 
     [Fact]

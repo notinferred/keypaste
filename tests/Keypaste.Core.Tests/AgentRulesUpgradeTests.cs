@@ -159,7 +159,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         AnswersAsBefore(Read());
     }
 
-    /// <summary>Who is connected, by which ID, what each sees, how many values it may ask for, what it may suggest and the types known are carried over; nobody is confirmed, and the agent disconnected elsewhere stays so.</summary>
+    /// <summary>Who is connected, by which ID, what each sees, how many values it may ask for, and the types known are carried over, and none reads values; nobody is confirmed, and the agent disconnected elsewhere stays so.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -183,7 +183,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
             [("codex", Sight.Unlisted, null), ("codex", Sight.Shown, "work/**"), (null, Sight.Never, null)],
             held.Sentences.Seen.Where(seen => !seen.IsDefault).Select(seen => (seen.Who.Name, seen.Sight, seen.Place.Pattern)));
         Assert.Equal((1, 3, 3), (held.Sentences.MostTogether(Who.Agent("codex")), held.Sentences.MostTogether(Who.Agent("cursor")), held.Sentences.MostTogether(Who.AllAgents)));
-        Assert.Equal([SuggestWhen.Never], held.Sentences.Suggestions.Select(suggest => suggest.When));
+        Assert.False(LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _path), held.Sentences).Reads(Who.Agent("claude-code")).IsOn);
         Assert.Equal(5, held.Records.Count);
         Assert.Equal(new DateTimeOffset(2027, 7, 1, 12, 0, 0, TimeSpan.Zero), Assert.Single(held.Sentences.Access, sentence => sentence.Id == "a1926925b6a460de").End?.Time);
         Assert.DoesNotContain(held.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && (sentence.Actions & (AccessActions.WebRequests | AccessActions.Make | AccessActions.Replace)) != 0);

@@ -19,9 +19,9 @@ internal static class AccessMaps
     /// <summary>A real vault as sentences know it, under an ID a test can write down.</summary>
     internal static KnownVault Known(Vault vault, string id, Home.VaultIdentity identity) => new(id, identity.Key, vault.ReadAccessPlaces().Root, identity.Path);
 
-    /// <summary>The defaults, and what the person wrote in the vaults they know.</summary>
+    /// <summary>The defaults with values read, and what the person wrote in the vaults they know, each wide yes for everything.</summary>
     internal static AccessSentences Over(IReadOnlyList<KnownVault> vaults, IEnumerable<AccessSentence> written) =>
-        AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written], Vaults = vaults };
+        AccessSentences.Defaults with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true)], Access = [.. AccessSentences.Defaults.Access, .. written.Select(said => said is { Answer: AccessRule.Allow, Kept: null, Place.IsWide: true } ? said with { Kept = TestRules.Everything } : said)], Vaults = vaults };
 
     /// <summary>A live project or stage of a real vault, by its ID, as a sentence written there names it.</summary>
     internal static AccessPlace PlaceIn(Vault vault, string key, string project, string? stage = null)

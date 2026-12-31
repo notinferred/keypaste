@@ -18,6 +18,7 @@ public sealed class ConnectingAccessTests : IDisposable
 
     public ConnectingAccessTests()
     {
+        _vault.Keep(AccessSentences.Defaults);
         _database = _vault.Key("keypaste-services", "dev", "DATABASE_URL");
         _vault.Key("keypaste-services", "production", "DATABASE_URL");
         _vault.Key("shopfront", "dev", "PORT");
@@ -28,7 +29,11 @@ public sealed class ConnectingAccessTests : IDisposable
 
     private AccessPlace Vault => new() { Vault = _vault.Current.Vault };
 
-    private ConnectingAccess Connecting(Who? who = null) => new(_vault.Current, who ?? _cursor, _now, _ => "Northwind");
+    private ConnectingAccess Connecting(Who? who = null) => new(_vault.Current, who ?? _cursor, Contents, _now);
+
+    private VaultContents Contents => VaultContents.Read(_vault.Vault);
+
+    private void Turn(ScopeKind kind, bool isOn = true) => _vault.Keep(new AgentScopePage(_vault, Who.AllAgents, Contents).Turn(kind, isOn)(_vault.Current));
 
     private AccessRule Answer(Who who, AskedFor asked, AskedKey key) =>
         new AgentAsk(who, who.Name!, asked, [key]) { In = key == _database ? _vault.Place("keypaste-services", "dev") : null, What = "npm run migrate" }.Decide(_vault.Current, _now).Answer;
@@ -36,21 +41,22 @@ public sealed class ConnectingAccessTests : IDisposable
     private void Say(Who who, AccessActions actions, AccessRule answer, AccessPlace? place = null, RuledType? kind = null, AccessEnd? end = null) =>
         _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), who, actions, place ?? Vault, kind, answer) { End = end }));
 
-    private static string Line(AccessRow row) => $"{Word.Join(row.Name)}: {row.AnswerWords} {row.EndWords(_now)}".TrimEnd();
+    private static string Line(AccessNode row) => $"{Word.Join(row.Name)}: {SettingWords.Answer(row.Answers[0])} {row.EndWords(_now)}".TrimEnd();
 
-    /// <summary>The fault itself: the only agent's page sets what all agents get, and one connected later had it untold.</summary>
+    /// <summary>What all agents may do unasked, one connected later has too, so it is told before and left out for one that asks each time.</summary>
     [Fact]
-    public void What_the_only_agents_page_allowed_is_told_and_not_given_to_one_that_asks_each_time()
+    public void What_all_agents_may_do_is_told_and_not_given_to_one_that_asks_each_time()
     {
-        AgentAccessPage alone = new(_vault, _claude, isAlone: true, _now, _ => null);
-        _vault.Keep(alone.Answer(alone.Doing(AccessActions.Read)[0], AccessRule.Allow, null)(_vault.Current));
+        Turn(ScopeKind.ReadValues);
+        Turn(ScopeKind.Everything);
+        Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
         Assert.Equal(AccessRule.Allow, Answer(_cursor, AskedFor.Read, _database));
-        Assert.Equal(["Read values into the conversation: Without asking until you remove it"], Connecting().Rows.Select(Line));
+        Assert.Equal(["Read values: Without asking until you remove it"], Connecting().Rows.Select(Line));
 
         _vault.Keep(Connecting().AskEachTime());
 
-        Assert.Equal(AccessRule.Ask, Answer(_cursor, AskedFor.Read, _database));
-        Assert.Equal(AccessRule.Ask, Answer(_cursor, AskedFor.Read, _login));
+        Assert.Equal(AccessRule.Block, Answer(_cursor, AskedFor.Read, _database));
+        Assert.Equal(AccessRule.Ask, Answer(_cursor, AskedFor.Command, _login));
         Assert.Equal(AccessRule.Allow, Answer(_claude, AskedFor.Read, _database));
         Assert.False(Connecting().IsMore);
     }
@@ -59,10 +65,12 @@ public sealed class ConnectingAccessTests : IDisposable
     public void Nothing_set_gives_nothing_more()
     {
         Assert.False(Connecting().IsMore);
-        Assert.True(Connecting().ReadsMarked);
+        Assert.False(Connecting().ReadsMarked);
         Say(Who.AllAgents, AccessActions.Use, AccessRule.Block);
         Say(Who.AllAgents, AccessActions.Read, AccessRule.Ask);
         Assert.False(Connecting().IsMore);
+        Turn(ScopeKind.ReadValues);
+        Assert.Equal([ScopeKind.ReadValues], Connecting().Switches.Select(row => row.Kind));
     }
 
     /// <summary>A yes for all agents until the lock is over by the next one, and what they get after it isn't this agent's either.</summary>
@@ -73,6 +81,7 @@ public sealed class ConnectingAccessTests : IDisposable
         _vault.Keep(Connecting().AskEachTime());
         _vault.Keep(_vault.Current.Sentences.SinceUnlock(new HashSet<string>()));
 
+        Turn(ScopeKind.ReadValues);
         Say(Who.AllAgents, AccessActions.Read | AccessActions.Use | AccessActions.Save | AccessActions.Edit | AccessActions.DeleteForever, AccessRule.Allow);
         Assert.Equal(AccessRule.Allow, Answer(_claude, AskedFor.Read, _database));
         Assert.Equal(AccessRule.Allow, Answer(_claude, AskedFor.Command, _database));
@@ -89,6 +98,7 @@ public sealed class ConnectingAccessTests : IDisposable
     {
         Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
         _vault.Keep(Connecting().AskEachTime());
+        Turn(ScopeKind.ReadValues);
         var asking = _vault.Current.Sentences;
         var dev = _vault.Place("keypaste-services", "dev");
         AccessPlace[] places =
@@ -136,10 +146,11 @@ public sealed class ConnectingAccessTests : IDisposable
     [InlineData(AccessRule.Allow)]
     public void A_private_key_all_agents_can_read_is_told_and_stays_refused(AccessRule answer)
     {
+        Turn(ScopeKind.ReadValues);
         Say(Who.AllAgents, AccessActions.Read, answer, kind: _privateKey);
         var key = _database with { Kind = _privateKey };
         Assert.Equal(answer, Answer(_cursor, AskedFor.Read, key));
-        Assert.Equal(answer, Assert.Single(Connecting().Rows).Answer);
+        Assert.Equal((AccessNodeKind.PrivateKeys, true), Assert.Single(Connecting().Rows) is var row ? (row.Kind, row.Answers.Contains(answer)) : default);
         _vault.Keep(Connecting().AskEachTime());
         Assert.Equal(AccessRule.Block, Answer(_cursor, AskedFor.Read, key));
     }
@@ -147,12 +158,12 @@ public sealed class ConnectingAccessTests : IDisposable
     [Fact]
     public void More_names_and_more_values_at_once_than_a_new_agents_are_told_and_kept_back()
     {
-        AgentAccessPage all = new(_vault, Who.AllAgents, isAlone: true, _now, _ => null);
-        _vault.Keep(all.See(SeenChoice.Everything)(_vault.Current));
-        _vault.Keep(all.AskTogether(6)(_vault.Current));
+        Turn(ScopeKind.Everything);
+        _vault.Keep(new AgentAccessTree(_vault, Who.AllAgents, Contents, _now).AskTogether(6)(_vault.Current));
         Assert.True(Sees(_cursor, _login));
         var more = Connecting();
-        Assert.Equal(("All items", 6), (more.Sees!.Words(), more.MostTogether));
+        Assert.Equal([ScopeKind.Logins, ScopeKind.Notes, ScopeKind.Cards, ScopeKind.Others, ScopeKind.PrivateKeys], more.Switches.Select(row => row.Kind));
+        Assert.Equal(6, more.MostTogether);
 
         _vault.Keep(more.AskEachTime());
 
@@ -164,43 +175,44 @@ public sealed class ConnectingAccessTests : IDisposable
         Assert.Equal((6, SetRequestRules.DefaultFields), (_vault.Current.Sentences.MostTogether(_claude), _vault.Current.Sentences.MostTogether(_cursor)));
         Assert.False(Connecting().IsMore);
 
-        // What all agents are shown less of later, this one is too, and its page can end what is its own.
-        _vault.Keep(all.See(new SeenChoice(SeenKind.Projects, false, new HashSet<string> { _vault.Place("shopfront", "dev").ProjectId }, new HashSet<string>(), new HashSet<string>()))(_vault.Current));
-        Assert.False(Sees(_cursor, _database));
-        AgentAccessPage own = new(_vault, _cursor, isAlone: false, _now, _ => null);
-        Assert.True(own.HasOwnSight);
-        _vault.Keep(own.FollowSight()(_vault.Current));
-        Assert.False(own.HasOwnSight);
+        // Its scope is its own from then on, whatever all agents find, until its page has it follow them again.
+        _vault.Keep(new AgentScopePage(_vault, Who.AllAgents, Contents).Choose([_vault.Place("shopfront", "dev").ProjectId])(_vault.Current));
+        Assert.True(Sees(_cursor, _database));
+        AgentScopePage own = new(_vault, _cursor, Contents);
+        Assert.True(own.IsOwn);
+        _vault.Keep(own.FollowAll()(_vault.Current));
+        Assert.Equal((false, false), (own.IsOwn, Sees(_cursor, _database)));
     }
 
     [Fact]
     public void Of_what_the_person_ticked_one_that_asks_each_time_sees_what_is_in_a_project()
     {
-        AgentAccessPage all = new(_vault, Who.AllAgents, isAlone: true, _now, _ => null);
-        _vault.Keep(all.See(new SeenChoice(SeenKind.Picked, false, new HashSet<string>(), new HashSet<string>(), new HashSet<string> { _login.Item!, _database.Item! }))(_vault.Current));
+        Turn(ScopeKind.Projects, isOn: false);
+        _vault.Keep(new AgentScopePage(_vault, Who.AllAgents, Contents).Pick([], [_login.Item!, _database.Item!])(_vault.Current));
         Assert.True(Sees(_cursor, _login));
         _vault.Keep(Connecting().AskEachTime());
         Assert.Equal((false, true), (Sees(_cursor, _login), Sees(_cursor, _database)));
-        Assert.Equal("1 item", SeenChoice.Of(_vault.Current, _cursor).Words());
     }
 
     /// <summary>After it is disconnected and connected again, what it was made to ask still asks, so there is nothing to choose.</summary>
     [Fact]
     public void An_agent_connected_again_still_asks_each_time()
     {
-        Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
+        Turn(ScopeKind.ReadValues);
+        Say(Who.AllAgents, AccessActions.Use, AccessRule.Allow);
         _vault.Keep(Connecting().AskEachTime());
         var rules = AgentRules.Defaults with { Sentences = _vault.Current.Sentences };
         rules = rules.Connecting("claude-code").Connecting("cursor").Disconnecting("cursor").Connecting("cursor");
         _vault.Keep(rules.Sentences);
         Assert.False(Connecting().IsMore);
-        Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Answer(_cursor, AskedFor.Read, _database), Answer(_claude, AskedFor.Read, _database)));
+        Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Answer(_cursor, AskedFor.Command, _database), Answer(_claude, AskedFor.Command, _database)));
     }
 
     /// <summary>One without a name is never connected, and asks where all agents don't.</summary>
     [Fact]
     public void An_agent_without_a_name_asks_for_what_all_agents_get()
     {
+        Turn(ScopeKind.ReadValues);
         Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
         var rules = AgentRules.Defaults with { Sentences = _vault.Current.Sentences };
         Core.Approval.AgentAccess unnamed = new(_vault.Current, rules, new AskingAgent(null, "conn-1"), [], _now);
@@ -218,7 +230,9 @@ public sealed class ConnectingAccessTests : IDisposable
     {
 #pragma warning disable CA5394 // The seed makes each run the same.
         Random pick = new(seed);
+        Turn(ScopeKind.ReadValues);
         var start = _vault.Current;
+        var (contents, asNew) = (Contents, Decided(((IAccessReader)start).Read(AccessSentences.Defaults), _cursor));
         AccessPlace vault = Vault;
         var dev = _vault.Place("keypaste-services", "dev");
         AccessPlace[] places =
@@ -228,7 +242,7 @@ public sealed class ConnectingAccessTests : IDisposable
             vault with { Project = dev.ProjectId, Names = new ProjectNames(dev.Project, null) }, vault with { Project = dev.ProjectId, Stage = dev.EnvironmentId, Names = new ProjectNames(dev.Project, dev.Environment) },
             vault with { Item = _login.Item }, vault with { Item = _database.Item }, vault with { Item = _database.Item, Field = _database.Field }, vault with { Fields = FieldGroup.Passwords },
         ];
-        AccessActions[] actions = [AccessActions.Read, AccessActions.Use, AccessActions.Read | AccessActions.Use, AccessActions.Save, AccessActions.Edit, AccessActions.DeleteForever, AccessRows.Shown];
+        AccessActions[] actions = [AccessActions.Read, AccessActions.Use, AccessActions.Read | AccessActions.Use, AccessActions.Save, AccessActions.Edit, AccessActions.DeleteForever, _tried.Aggregate((all, one) => all | one)];
         RuledType?[] kinds = [null, null, null, null, _privateKey, new(FieldType.Passkey), new(FieldType.OneTimeCode, SetupKey: true), new(FieldType.Certificate)];
         AccessRule[] held = [AccessRule.Ask, AccessRule.Block], answers = [AccessRule.Allow, AccessRule.Allow, AccessRule.Ask, AccessRule.Block];
         AccessEnd?[] ends = [null, null, AccessEnd.AtLock, AccessEnd.At(_now.AddHours(1))];
@@ -246,24 +260,21 @@ public sealed class ConnectingAccessTests : IDisposable
             }
 
             var says = string.Join('\n', access.Sentences.Access.Where(sentence => !sentence.IsDefault));
-            ConnectingAccess connecting = new(access, _cursor, _now, _ => null);
+            ConnectingAccess connecting = new(access, _cursor, contents, _now);
             var asking = Read(access, connecting.AskEachTime());
-            AccessRows rows = Rows(access, _cursor);
-            var (now, asks, asNew) = (rows.Probes(AccessRows.Shown), Rows(asking, _cursor, rows).Probes(AccessRows.Shown, rows), Rows(start, _cursor, rows).Probes(AccessRows.Shown, rows));
+            var (now, asks) = (Decided(access, _cursor), Decided(asking, _cursor));
             told += connecting.Rows.Count > 0 ? 1 : 0;
 
-            foreach (var (index, probe) in now.Index())
+            foreach (var (what, answer) in now)
             {
-                var what = $"{probe.Spot} {probe.Action} {probe.Kind.Token}\n{says}";
-                Assert.False(connecting.Rows.Count == 0 && (IsLooser(probe, asNew[index])), $"untold: {what}");
-                Assert.False(IsLooser(asks[index], probe), $"lifted: {what}");
-                Assert.False(IsLooser(asks[index], asNew[index]), $"given: {what}");
+                Assert.False(connecting.Rows.Count == 0 && what.Action != AccessActions.Read && IsLooser(answer, asNew[what]), $"untold: {what}\n{says}");
+                Assert.False(IsLooser(asks[what], answer), $"lifted: {what}\n{says}");
+                Assert.False(IsLooser(asks[what], asNew[what]), $"given: {what}\n{says}");
             }
 
             foreach (var other in new[] { _claude, Who.AllAgents })
             {
-                var before = Rows(access, other);
-                Assert.Equal(before.Probes(AccessRows.Shown).Select(probe => probe.Now.Answer), Rows(asking, other, before).Probes(AccessRows.Shown, before).Select(probe => probe.Now.Answer));
+                Assert.Equal(Decided(access, other), Decided(asking, other));
             }
         }
 
@@ -274,10 +285,17 @@ public sealed class ConnectingAccessTests : IDisposable
 
         static LinkedAccess Read(LinkedAccess access, AccessSentences sentences) => ((IAccessReader)access).Read(sentences);
 
-        static AccessRows Rows(LinkedAccess access, Who who, AccessRows? like = null) => new(access, access, who, isAlone: false, _now, _ => null, like?.Spots);
-
-        static bool IsLooser(AccessProbe one, AccessProbe other) => AccessRows.IsLooser(one.Now.Answer, other.Now.Answer) || AccessRows.IsLooser(one.IfSeen.Answer, other.IfSeen.Answer);
+        static bool IsLooser(AccessRule one, AccessRule other) => DecidedRule.Strictness(one) < DecidedRule.Strictness(other);
     }
+
+    private static readonly AccessActions[] _tried = [AccessActions.Read, AccessActions.Commands, AccessActions.Save, AccessActions.Edit, AccessActions.DeleteForever];
+
+    // What an agent gets for each item in the vault, as each kind of value.
+    private Dictionary<(string? Item, AccessActions Action, string Kind), AccessRule> Decided(LinkedAccess access, Who who) => (
+        from key in new[] { _database, _login }
+        from action in _tried
+        from kind in RuledType.All
+        select (What: (key.Item, action, kind.Token), access.Request(who, action, key.Item!, key.Field, kind)!.Decide(_now).Answer)).ToDictionary(each => each.What, each => each.Answer);
 
     private bool Sees(Who who, AskedKey key) => _vault.Current.Request(who, AccessActions.Read, key.Item!, key.Field, key.Kind)!.Sees(_now).Sight == Sight.Shown;
 }

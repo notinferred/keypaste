@@ -159,7 +159,9 @@ public sealed class AccessSentencesFileTests : IDisposable
             new() { Pattern = "work/**" },
             .. Enum.GetValues<StageKind>().Select(kind => new AccessPlace { Stages = kind }),
             .. Enum.GetValues<FieldGroup>().Select(group => new AccessPlace { Vault = "v1", Fields = group }),
+            .. Enum.GetValues<OutsideKind>().SelectMany(kind => new AccessPlace[] { new() { Vault = "v1", Outside = kind }, new() { Vault = "v1", Outside = kind, Folder = _item, FolderName = odd } }),
         ];
+        ScopeKept kept = new([places[2], places[3], places[4], places[7], new() { Vault = "v1", Stages = StageKind.Any }, new() { Vault = "v1", Folder = _item, Stages = StageKind.Any }], Enum.GetValues<ItemKind>(), HasPrivateKeys: true);
         Who[] askers = [Who.AllAgents, Who.Terminals, Who.Agent("claude-code")];
         RuledType?[] kinds = [null, .. RuledType.All];
         AccessEnd?[] ends = [null, AccessEnd.AtLock, time];
@@ -168,13 +170,14 @@ public sealed class AccessSentencesFileTests : IDisposable
         {
             End = ends[at % 3],
             HasEnded = at % 5 == 0,
+            Kept = (AccessRule)(at % 3) == AccessRule.Allow && places[at % places.Length].IsWide ? at % 2 == 0 ? kept : new ScopeKept([], [], HasPrivateKeys: false) : null,
             OtherFields = at % 11 == 0 ? [.. Enumerable.Range(0, 100).Select(other => RequestSubject.OfField($"{odd}{other}{new string('x', 300)}"))] : [],
         })];
         var ask = AccessSentences.Defaults.Access[0];
         AccessSentences written = new(
             [.. AccessSentences.Defaults.Access.Skip(1), ask with { Actions = AccessActions.Read }, .. access],
             [.. AccessSentences.Defaults.Seen, .. Enum.GetValues<Sight>().Select(sight => new SightSentence($"s{sight}", Who.Agent("codex"), places[4], sight))],
-            [.. Enum.GetValues<SuggestWhen>().Select(when => new SuggestSentence($"w{when}", Who.AllAgents, when))])
+            [new ReadingSentence("r1", Who.AllAgents, IsOn: true), new ReadingSentence("r2", Who.Agent("codex"), IsOn: false)])
         {
             Together = [new TogetherSentence("t1", Who.AllAgents, 1), new TogetherSentence("t2", Who.Agent("codex"), SetRequestRules.MaximumFields)],
             Vaults = [new KnownVault("v1", "0123456789abcdef", _item, "a path"), new KnownVault("v2", "k", "r", "another")],
@@ -187,13 +190,15 @@ public sealed class AccessSentencesFileTests : IDisposable
         Assert.Equal(Order(written.Access).Select(Alone), Order(read.Access).Select(Alone));
         Assert.Equal(Order(written.Access).Select(sentence => sentence.OtherFields), Order(read.Access).Select(sentence => sentence.OtherFields));
         Assert.Equal(written.Seen, read.Seen);
-        Assert.Equal(written.Suggestions, read.Suggestions);
+        Assert.Equal(written.Reading, read.Reading);
+        Assert.Equal(Keeps(written.Access), Keeps(read.Access));
         Assert.Equal(written.Together, read.Together);
         Assert.Equal(written.Vaults.Select(known => (known.Id, known.Key, known.Root)), read.Vaults.Select(known => (known.Id, known.Key, known.Root)));
         Assert.Equal(written.Stages, read.Stages);
 
         static IEnumerable<AccessSentence> Order(IEnumerable<AccessSentence> held) => held.OrderBy(sentence => sentence.Id, StringComparer.Ordinal);
-        static AccessSentence Alone(AccessSentence sentence) => sentence with { OtherFields = [] };
+        static AccessSentence Alone(AccessSentence sentence) => sentence with { OtherFields = [], Kept = null };
+        static IEnumerable<object> Keeps(IEnumerable<AccessSentence> held) => Order(held).Select(sentence => sentence.Kept).OfType<ScopeKept>().SelectMany(each => (IEnumerable<object>)[each.HasPrivateKeys, .. each.Places, .. each.Kinds.Cast<object>()]);
     }
 
     /// <summary>What this keypaste can't read refuses the whole file, never the one sentence.</summary>

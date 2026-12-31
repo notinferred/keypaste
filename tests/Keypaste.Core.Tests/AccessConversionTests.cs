@@ -231,15 +231,16 @@ public sealed class AccessConversionTests
         var category = Enum.Parse<EarlierCategory>(blocked);
         var access = _map.Follow(Convert(new EarlierRules([new(null, category, AccessRule.Block)], [], [])));
 
-        foreach (var action in new[] { AccessActions.Use, AccessActions.Read })
+        access = _map.Follow(new AgentScopePage(access, Who.AllAgents, VaultContents.None).Turn(ScopeKind.ReadValues, isOn: true)(access));
+
+        foreach (var isReading in new[] { false, true })
         {
-            AgentAccessPage page = new(access, Who.AllAgents, isAlone: false, default, _ => null);
-            var row = Assert.Single(action == AccessActions.Use ? page.CanUse() : page.Doing(action), each => each.Place.Fields is not null && each.Answer == AccessRule.Block);
-            access = _map.Follow(page.Answer(row, AccessRule.Ask, null)(access));
+            AgentAccessTree page = new(access, Who.AllAgents, VaultContents.None, default);
+            var row = Assert.Single(isReading ? page.Under(page.Top().Single(each => each.Kind == AccessNodeKind.ReadValues)) : page.Top(), each => each.Place.Fields is not null && each.Said == AccessRule.Block);
+            access = _map.Follow(page.Change(row, AccessRule.Ask).Write(access));
         }
 
-        AgentAccessPage after = new(access, Who.AllAgents, isAlone: false, default, _ => null);
-        Assert.DoesNotContain(after.CanUse().Concat(after.Doing(AccessActions.Read)), each => each.Place.Fields is not null && each.Answer == AccessRule.Block);
+        Assert.DoesNotContain(access.Sentences.Access, each => each.Place.Fields is not null && each.Answer == AccessRule.Block && (each.Actions & (AccessActions.Use | AccessActions.Read)) != 0);
         Assert.Equal(AccessRule.Ask, access.Request(Who.AllAgents, AccessActions.Make, item, RequestSubject.OfField(field), _secret)!.Decide(default).Answer);
     }
 

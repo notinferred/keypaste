@@ -918,8 +918,8 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(tool, "work/GitHub", _uncheckable)).Method);
         Set(rules => TestRules.Connecting(rules, "my-tool"));
-        AgentAccessPage page = new(LinkedAccess.Read(_vault, Identity, Read().Sentences), Who.AllAgents, isAlone: false, DateTimeOffset.UtcNow, _ => "GitHub");
-        Assert.Contains("until Gemini CLI quits", page.Doing(AccessActions.Read).Select(row => row.EndWords(DateTimeOffset.UtcNow)));
+        AgentAccessTree page = new(LinkedAccess.Read(_vault, Identity, Read().Sentences), Who.AllAgents, VaultContents.Read(_vault), DateTimeOffset.UtcNow);
+        Assert.Contains("until Gemini CLI quits", page.Under(page.Top().Single(row => row.Kind == AccessNodeKind.ReadValues)).Select(row => row.EndWords(DateTimeOffset.UtcNow)));
 
         _ended.Add(_run);
         Assert.Equal([asks.Id], Read().Sentences.Access.Where(sentence => !sentence.IsDefault).Select(sentence => sentence.Id));
