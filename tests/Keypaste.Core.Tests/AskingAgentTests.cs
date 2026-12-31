@@ -474,6 +474,27 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains("is a reference to work/Old", StringComparison.Ordinal)));
     }
 
+    /// <summary>A run of a whole environment goes without what agents may not use, and a program that is told no names is told that something was left out and not what; the log keeps which it was.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_a_run_goes_without_is_not_named_to_a_program_that_is_told_no_names(bool isTheTool)
+    {
+        const string withheld = "SIGNING_KEY";
+        _vault.CreateEntry(new VaultEntry { GroupPath = "work", Title = "Signing" }, [new FieldWrite(withheld, "made up", Protect: true, FieldType.PrivateKey)], ["env:acme"]);
+        _vault.Save();
+        Set(Settings(new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }));
+        var on = await AttachAsync(_run, isTheTool ? _anthropic : "ANOTHERTEAM", _agent);
+
+        var run = await RunAsync(on, _agent);
+
+        Assert.Equal(["API_KEY"], run.Set.Variables.Select(variable => variable.Key));
+        Assert.Equal(isTheTool ? [withheld] : [], run.LeftOut);
+        Assert.Equal(!isTheTool, run.LeavesOut);
+        Assert.EndsWith(isTheTool ? $", without {withheld}, which agents may not use" : ", without what agents may not use", run.Reason, StringComparison.Ordinal);
+        Assert.Contains($"without {withheld}", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
     /// <summary>Requests that wait for a reload are counted by the program that asks, so another one under a tool's name takes none of the tool's places. One that is told names reads why, and one that isn't doesn't.</summary>
     [Theory]
     [InlineData(_agent, _anthropic, "anthropic")]

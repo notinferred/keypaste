@@ -95,6 +95,22 @@ public sealed class UnnamedProgramTests : IDisposable
         Assert.Equal((2, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
     }
 
+    /// <summary>A run of a whole environment that went without a key says so to a program that is told no names, and doesn't name the key.</summary>
+    [Fact]
+    public async Task A_run_says_that_something_was_left_out_and_not_what()
+    {
+        await using Owner owner = new(_directory, Program.AnotherMakers, isTagged: false) { Answer = ApprovalAnswer.ApprovedOnce };
+        owner.AddPrivateKey("shown", "SIGNING_KEY");
+        await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = _label };
+        var client = await harness.StartAsync("--expose", "**");
+
+        var ran = await client.CallToolAsync(ToolText.RunToolName, new Dictionary<string, object?> { ["command"] = Command, ["directory"] = _directory, ["project"] = "shown", ["environment"] = "dev", ["reason"] = "deploy the build" }, cancellationToken: Token);
+
+        Assert.False(ran.IsError, TextOf(ran));
+        Assert.DoesNotContain("SIGNING_KEY", TextOf(ran), StringComparison.Ordinal);
+        Assert.Contains(ToolText.LeavesOut, TextOf(ran), StringComparison.Ordinal);
+    }
+
     /// <summary>Of several vaults that name nothing to it, the program is told to say which one it means, whatever they hold; the one it names is asked, and so is the only one that left names out.</summary>
     [Fact]
     public async Task Of_several_vaults_only_the_owner_says_what_one_holds()
@@ -248,6 +264,12 @@ public sealed class UnnamedProgramTests : IDisposable
         internal int Cards { get; set; }
 
         internal EntryName NameOf(string place) => new EntryName(place, "Login") is var name ? name with { Uuid = _vault.EntryUuid(name) } : name;
+
+        internal void AddPrivateKey(string place, string name)
+        {
+            _vault.CreateEntry(new VaultEntry { GroupPath = place, Title = "Signing" }, [new FieldWrite(name, "made up", Protect: true, FieldType.PrivateKey)], [$"env:{place}"]);
+            _vault.Save();
+        }
 
         public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {

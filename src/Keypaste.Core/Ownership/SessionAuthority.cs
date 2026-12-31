@@ -1261,6 +1261,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused a run for {client}: {_unrecordedNarration}");
         }
 
+        if (answered is { Set.Outcome: EnvOutcome.Resolved, LeftOut.Count: > 0 } && !IsToldNames(asker, request.Exposure))
+        {
+            return answered with { LeftOut = [], LeavesOut = true, Reason = answered.Reason.Replace(Without(answered.LeftOut), ", without what agents may not use", StringComparison.Ordinal) };
+        }
+
         return answered.Set.Outcome != EnvOutcome.Resolved && IsUnnamed(asker, request.Exposure, answered.Method)
             ? RunRefused(request, EnvOutcome.Declined, UnnamedRefusal.Method, UnnamedRefusal.Reason) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
@@ -1627,11 +1632,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (resolved.Outcome == EnvOutcome.Resolved)
         {
-            var without = leftOut.Count == 0 ? string.Empty : $", without {string.Join(", ", leftOut)}, which agents may not use";
-
             return new RunReply(resolved, allowedBy is null ? AuditMethod.Prompt : AuditMethod.Allowed, (allowedBy is { } by ? $"run without asking: the person {SettingWords.Decided(by)}"
                 : yes is { Answer.Answer: ApprovalAnswer.AlwaysAllowed } ? _inner.Kept(yes).Approved
-                : "a person approved this one run") + without)
+                : "a person approved this one run") + Without(leftOut))
             {
                 LeftOut = leftOut,
                 Decided = allowedBy is { } settled ? AuditDeciders.Of(settled) : null,
@@ -1670,6 +1673,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Items = items, Typed = typedLine };
     }
+
+    private static string Without(IReadOnlyList<string> leftOut) =>
+        leftOut.Count == 0 ? string.Empty : $", without {string.Join(", ", leftOut)}, which agents may not use";
 
     /// <summary>A run reply refused before anything was released.</summary>
     private static RunReply RunRefused(RunRequest request, EnvOutcome outcome, AuditMethod method, string reason, IReadOnlyList<string>? entries = null) =>
@@ -2347,7 +2353,10 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <summary>Whether a refused program reads <see cref="UnnamedRefusal"/> in place of why: it is told no names, and why depends on what the vault holds or on the person.</summary>
     private bool IsUnnamed(AskingAgent asker, IReadOnlyList<string> exposure, AuditMethod method) =>
         method is not (AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.NotConnected or AuditMethod.RunOff or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled)
-        && !(_inner.TryAccess(asker, exposure, out var access, out _) && access.IsToldNames);
+        && !IsToldNames(asker, exposure);
+
+    private bool IsToldNames(AskingAgent asker, IReadOnlyList<string> exposure) =>
+        _inner.TryAccess(asker, exposure, out var access, out _) && access.IsToldNames;
 
     // The bridge names the run, which is taken only for the very program found at its input, and only while the system says that it goes on.
     private AskingAgent AskingOn(AttachRequest request, string connectionId)

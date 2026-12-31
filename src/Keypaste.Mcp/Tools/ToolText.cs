@@ -95,6 +95,8 @@ internal static class ToolText
 
     internal const string LeftOut = "agents may not use these, such as a private key, so the command ran without them";
 
+    internal const string LeavesOut = "something agents may not use, such as a private key, so the command ran without it; keypaste tells this program no names";
+
     internal const string RunOff = "This tool has no name of its own in keypaste, so it can't run commands and nothing was started. Ask the person to connect it in keypaste, under Agents.";
 
     internal const string OutOfScope = $"No visible match, so nobody was asked. Call find to see what this agent can see, or ask the person here which item to use. {_outOfView}";

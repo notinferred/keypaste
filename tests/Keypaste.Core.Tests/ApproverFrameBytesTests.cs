@@ -350,6 +350,8 @@ public sealed class ApproverFrameBytesTests
                 LeftOut = ["OPTIONAL_KEY"],
                 Expired = ["OLD_KEY"],
             })),
+        new("RunReplyFrame.leavesOut", typeof(RunReplyFrame), () => Sent.Frame(
+            new RunReply(EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev"), AuditMethod.Prompt, "approved") { LeavesOut = true })),
         new("RunReplyFrame.refused", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), AuditMethod.Failed, "'api/dev' cannot be used")
             {

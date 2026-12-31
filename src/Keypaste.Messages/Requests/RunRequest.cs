@@ -109,6 +109,9 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
     /// <summary>The environment's variables a whole-environment run went without, since agents may not use them.</summary>
     public IReadOnlyList<string> LeftOut { get; init; } = [];
 
+    /// <summary>Whether a whole-environment run went without variables that are not named here, since the program that asks is told no names.</summary>
+    public bool LeavesOut { get; init; }
+
     /// <summary>The variables released though the item holding them has expired.</summary>
     public IReadOnlyList<string> Expired { get; init; } = [];
 

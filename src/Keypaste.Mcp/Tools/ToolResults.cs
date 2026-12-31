@@ -120,6 +120,10 @@ internal static class ToolResults
                 writer.WriteEndArray();
                 writer.WriteString("why", ToolText.LeftOut);
             }
+            else if (run.LeavesOut)
+            {
+                writer.WriteString("left_out", ToolText.LeavesOut);
+            }
 
             if (run.Expired.Count > 0)
             {
