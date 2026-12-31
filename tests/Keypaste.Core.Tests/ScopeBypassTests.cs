@@ -222,7 +222,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
         var change = tree.Change(tree.Top().First(row => row.Kind == AccessNodeKind.Project && row.Place.Names?.Project == "shopfront"), AccessRule.Block);
 
-        Assert.Equal("nothing", string.Join("; ", change.Allows.Select(left => string.Concat(left.Name.Select(word => word.Text)))));
+        Assert.Empty(change.Allows);
     }
 
     /// <summary>Reading went unasked, was turned off, and is turned on again.</summary>
@@ -278,6 +278,23 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         Press(_claude, AccessNodeKind.Everything, AccessRule.Allow, AccessReplacing.Asks);
         Tick(_claude, "billing");
         Tick(_claude, "billing", "shopfront");
+
+        Assert.Equal(AccessRule.Ask, Uses(new EntryName("env/shopfront/dev", "variables"), "STRIPE_KEY", "shopfront", "dev"));
+    }
+
+    /// <summary>A yes to the project itself ends with its switch, as one to a kind does.</summary>
+    /// <param name="isAll">Whether both are pressed on the page of all agents.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_project_unticked_and_ticked_again_asks_whatever_its_own_row_said(bool isAll)
+    {
+        var who = isAll ? Who.AllAgents : _claude;
+        PressProject(who, "shopfront", AccessRule.Allow);
+        Assert.Equal(AccessRule.Allow, Uses(new EntryName("env/shopfront/dev", "variables"), "STRIPE_KEY", "shopfront", "dev"));
+
+        Tick(who, "billing");
+        Tick(who, "billing", "shopfront");
 
         Assert.Equal(AccessRule.Ask, Uses(new EntryName("env/shopfront/dev", "variables"), "STRIPE_KEY", "shopfront", "dev"));
     }

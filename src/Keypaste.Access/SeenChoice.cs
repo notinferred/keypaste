@@ -162,10 +162,16 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     /// <param name="who">Whose scope it was.</param>
     internal static AccessSentences Narrowing(LinkedAccess after, Who who)
     {
-        return after.Sentences with { Access = [.. after.Sentences.Access.Select(Left).Where(sentence => sentence is not { Answer: AccessRule.Allow, Kept.IsEmpty: true })] };
+        return after.Sentences with { Access = [.. after.Sentences.Access.Select(Left).Where(sentence => sentence is not { Answer: AccessRule.Allow, Kept.IsEmpty: true } && !IsOfProjectOff(sentence))] };
+
+        bool IsIts(AccessSentence sentence) => IsHere(sentence.Place, after.Vault) && (sentence.Who == who || (who == Who.AllAgents && !after.HasOwnScope(sentence.Who)));
+
+        // A yes to a project itself, or an environment of it, ends with the project's switch; one to an item in it was given to that item.
+        bool IsOfProjectOff(AccessSentence sentence) => sentence is { Answer: AccessRule.Allow, IsDefault: false, Place: { Project: { } project, Item: null } }
+            && IsIts(sentence) && Of(after, sentence.Who) is { AllProjects: false, Kind: not SeenKind.All } seen && !seen.Projects.Contains(project);
 
         AccessSentence Left(AccessSentence sentence) =>
-            sentence is { Answer: AccessRule.Allow, Kept: { } kept } && IsHere(sentence.Place, after.Vault) && (sentence.Who == who || (who == Who.AllAgents && !after.HasOwnScope(sentence.Who)))
+            sentence is { Answer: AccessRule.Allow, Kept: { } kept } && IsIts(sentence)
                 ? sentence with { Kept = Of(after, sentence.Who).Narrowed(kept) } : sentence;
     }
 
