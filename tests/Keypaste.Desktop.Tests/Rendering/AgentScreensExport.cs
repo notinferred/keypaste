@@ -98,6 +98,7 @@ public sealed class AgentScreensExport
             InterfaceZoom.Set(100);
         }
 
+        Cards("name-in-details", on => [("Details", Detailed(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))), ("A name it gave itself", Detailed(on.Card(Unnamed(on.Trash(), ToolQuestionSample.LongName.Name))))]);
         Cards("told-no-names", on => [("No name", on.Card(Unnamed(on.ReadSite(), string.Empty))), ("A name it gave itself", on.Card(Unnamed(on.Trash(), "Claude Code"))), ("Not recognized", on.Card(on.ReadSite(), notKeptFor: AllowHolds.ForItsMaker))]);
 
         static AgentCardViewModel UntilItQuits(AgentCardViewModel card)
@@ -123,6 +124,7 @@ public sealed class AgentScreensExport
         {
             Questions("still-the-same", ("Signed by its maker", ToolQuestionSample.Signed), ("A tool nobody can check", ToolQuestionSample.Unchecked), ("Nothing says which program", ToolQuestionSample.Untied));
             Questions("still-the-same-details", ("Signed, Details open", ToolQuestionSample.Signed), ("Nobody can check it, Details open", ToolQuestionSample.Unchecked), ("Nothing says which, Details open", ToolQuestionSample.Untied));
+            Questions("still-the-same-several", ("Two runs open", ToolQuestionSample.Several), ("Two runs open, Details open", ToolQuestionSample.Several), ("Another vault", ToolQuestionSample.Signed));
             Questions("still-the-same-long", ("A long name", ToolQuestionSample.LongName), ("In a line, a long name and folder", LongFolder), ("In a line", ToolQuestionSample.Signed));
             InterfaceZoom.Set(200);
             Questions("still-the-same-200", ("Signed by its maker", ToolQuestionSample.Signed));
@@ -139,7 +141,7 @@ public sealed class AgentScreensExport
             [
                 .. cards.Select(each =>
                 {
-                    ToolQuestionViewModel card = new(each.Question);
+                    ToolQuestionViewModel card = new(each.Question) { Vault = each.Caption == "Another vault" ? "customer-notifications-gateway-credentials-for-everyone" : "Personal" };
                     card.DetailsOpen |= each.Caption.Contains("Details", StringComparison.Ordinal);
 
                     if (each.Caption.StartsWith("In a line", StringComparison.Ordinal))
@@ -151,7 +153,7 @@ public sealed class AgentScreensExport
                     return (each.Caption, (PromptWindow)new ToolQuestionWindow(card));
                 }),
             ],
-            height: 620 * InterfaceZoom.Percent / 100);
+            height: 720 * InterfaceZoom.Percent / 100);
     });
 
     private static ToolQuestion LongFolder => ToolQuestionSample.LongName with { Folder = string.Join('/', Enumerable.Repeat("~/code/customer-notifications-gateway", 4)) };

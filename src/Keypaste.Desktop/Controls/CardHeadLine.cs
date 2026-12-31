@@ -13,6 +13,11 @@ internal sealed class CardHeadLine : Panel
     internal static readonly StyledProperty<double> LineHeightProperty = AvaloniaProperty.Register<CardHeadLine, double>(nameof(LineHeight));
     internal static readonly StyledProperty<double> NameLeastWidthProperty = AvaloniaProperty.Register<CardHeadLine, double>(nameof(NameLeastWidth));
 
+    internal static readonly StyledProperty<bool> CutsNameProperty = AvaloniaProperty.Register<CardHeadLine, bool>(nameof(CutsName));
+
+    // A name drawn at a fraction of a pixel isn't cut.
+    private const double _rounding = 0.5;
+
     private bool _isApart;
 
     static CardHeadLine() => AffectsMeasure<CardHeadLine>(SpacingProperty, LineHeightProperty, NameLeastWidthProperty);
@@ -38,6 +43,13 @@ internal sealed class CardHeadLine : Panel
         set => SetValue(NameLeastWidthProperty, value);
     }
 
+    /// <summary>Whether the name is shortened, at the last layout.</summary>
+    internal bool CutsName
+    {
+        get => GetValue(CutsNameProperty);
+        set => SetValue(CutsNameProperty, value);
+    }
+
     private (Control Name, Control Dot, Control Said, Control Place) Parts => (Children[0], Children[1], Children[2], Children[3]);
 
     protected override Size MeasureOverride(Size availableSize)
@@ -58,7 +70,9 @@ internal sealed class CardHeadLine : Panel
             said.Measure(new Size(availableSize.Width, double.PositiveInfinity));
         }
 
-        name.Measure(new Size(_isApart ? line : line - beside, LineHeight));
+        var room = _isApart ? line : line - beside;
+        SetCurrentValue(CutsNameProperty, name.DesiredSize.Width > room + _rounding);
+        name.Measure(new Size(room, LineHeight));
         var width = name.DesiredSize.Width + (_isApart ? 0 : beside) + RoomOfPlace();
         return _isApart
             ? new Size(Math.Max(width, said.DesiredSize.Width), LineHeight + said.DesiredSize.Height)

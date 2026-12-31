@@ -133,7 +133,7 @@
 
         <ScrollViewer Name="Details" Classes="agent-card-details" Classes.several="{Binding ReadsSeveral}" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
           <ctl:BoxedTable Classes="may-table">
-            <ItemsControl ItemsSource="{Binding Words.Facts}">
+            <ItemsControl ItemsSource="{Binding Facts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:AskFact">
                   <Border Classes="may-line">

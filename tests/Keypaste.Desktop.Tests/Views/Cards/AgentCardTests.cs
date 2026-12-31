@@ -283,6 +283,44 @@ public sealed class AgentCardTests
         }
     }
 
+    /// <summary>Two long names can start alike, so whatever shortens the name in the head, Details has it whole.</summary>
+    [Theory]
+    [InlineData("customer-notifications-gate", false, 100)]
+    [InlineData("customer-notifications", false, 200)]
+    [InlineData("customer-notifications", true, 100)]
+    [InlineData("my-helper", false, 100)]
+    public Task Details_have_the_whole_name_the_head_shortens(string name, bool hasNoName, int percent) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(percent);
+
+        try
+        {
+            using AgentCardSample on = new();
+            var ask = on.MigrateByHelper(name);
+            var card = on.Card(hasNoName ? ask with { Who = Who.AllAgents, Agent = $"{name}-that-gave-itself-a-name" } : ask);
+            Shown(card, (window, _) =>
+            {
+                var shown = CardFrameTests.Descendant<TextBlock>(window, "HeadText");
+                var isShortened = shown.Text!.Contains('…', StringComparison.Ordinal) || shown.TextLayout.TextLines[0].HasCollapsed;
+                Assert.Equal(name != "my-helper", isShortened);
+                Assert.Equal(isShortened, card.Facts.Any(fact => Word.Join(fact.Text) == card.Ask.Agent));
+                Assert.Equal(isShortened || card.Words.Facts.Count > 0, Named<Control>(window, "DetailsToggle").IsEffectivelyVisible);
+            });
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    /// <summary>Who only hears the card is warned as who sees it that its maker didn't sign the program, or that nobody can say who did.</summary>
+    [Theory]
+    [InlineData(MakerCheck.Differs, "Claude Code: Not signed by Anthropic. It may be something else. ")]
+    [InlineData(MakerCheck.Unknown, "Claude Code: Any program can use this name. ")]
+    [InlineData(MakerCheck.Matches, "Claude Code: Use ")]
+    public Task The_opening_says_the_warning_about_its_maker(MakerCheck check, string says) =>
+        Shown(on => on.Migrate() with { Maker = new AgentMaker(check, "Anthropic") }, (_, card, _, _) => Assert.StartsWith(says, card.Opening, StringComparison.Ordinal));
+
     [Fact]
     public Task The_reason_and_a_row_that_changed_are_said() => Shown(on => on.Migrate() with { Reason = "The schema is behind" }, (_, card, window, clock) =>
     {

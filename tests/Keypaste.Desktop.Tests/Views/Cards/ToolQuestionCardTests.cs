@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
@@ -177,24 +178,28 @@ public sealed class ToolQuestionCardTests
     [Fact]
     public async Task It_says_what_a_yes_does_and_expects_one_only_of_a_signed_tool()
     {
-        await Says(ToolQuestionSample.Signed, true, "First request since the update", "Signed by Anthropic. Its settings stay if you say yes.", "Claude Code");
+        await Says(ToolQuestionSample.Signed, true, "Signed by Anthropic", "Its settings stay if you say yes.", "Claude Code");
+        await Says(ToolQuestionSample.Several, false, "Any program can use this name.", "keypaste can’t check who made it, and 2 runs of it are open. If you say yes, only the one that asks keeps its settings, until it quits. What you set to Never stays after that.", "Gemini CLI");
         await Says(ToolQuestionSample.Unchecked, false, "Any program can use this name.", "keypaste can’t check who made it. If you say yes, its settings stay until it quits. What you set to Never stays after that.", "Gemini CLI");
         await Says(ToolQuestionSample.Untied, false, "Any program can use this name.", "keypaste can’t check who made it, or tell when it quits. If you say yes, it goes on asking each time. What you set to Never stays.", "my-helper");
 
         Task Says(ToolQuestion question, bool isSigned, string about, string yes, string agent) => Shown(question, (card, window, _) =>
         {
-            Assert.Equal(($"Is this still your {agent}?", about, yes, "Asked once, after the update"), (Text(window, "Question"), Text(window, "About"), Text(window, "YesWords"), Text(window, "AskedOnce")));
+            Assert.Equal(($"Is this still your {agent}?", about, yes), (Text(window, "Question"), Text(window, "About"), Text(window, "YesWords")));
+
+            // It comes back until it is answered, so nothing says that it is the first time or the only one.
+            Assert.DoesNotContain(ShownText.Runs(window), line => line.Contains("once", StringComparison.OrdinalIgnoreCase) || line.Contains("first", StringComparison.OrdinalIgnoreCase));
             Assert.Equal((false, isSigned), (Primary("No"), Primary("Yes")));
             Assert.Empty(window.GetVisualDescendants().OfType<ProgressBar>());
             Assert.DoesNotContain(ShownText.Runs(window), line => line.Contains("If you say no", StringComparison.Ordinal));
 
             window.FindControl<ToggleButton>("DetailsToggle")!.IsChecked = true;
             WindowInput.Drain();
-            Assert.Equal($"It gets none of {agent}’s settings and asks each time. What you set to Never stays.", Text(window, "NoWords"));
+            Assert.Equal("What it may do without asking ends, and it asks each time. What it can see, every Never and every limit stay.", Text(window, "NoWords"));
             Assert.True(window.FindControl<TextBlock>("NoWords")!.IsEffectivelyVisible);
 
             // Nobody who hears the card is told less than who sees it.
-            Assert.All(new[] { about.TrimEnd('.'), yes, card.NoWords, card.Question }, part => Assert.Contains(part, card.Opening, StringComparison.Ordinal));
+            Assert.All(new[] { about.TrimEnd('.'), yes, ToolQuestionViewModel.NoWords, card.Question }, part => Assert.Contains(part, card.Opening, StringComparison.Ordinal));
             Assert.DoesNotContain("minute", card.Opening, StringComparison.Ordinal);
 
             bool Primary(string name) => window.FindControl<Button>(name)!.Classes.Contains("primary");
@@ -205,7 +210,7 @@ public sealed class ToolQuestionCardTests
     public Task Details_say_who_made_it_and_its_folder_and_hold_a_name_the_title_cuts() => Shown(ToolQuestionSample.LongName, (card, window, _) =>
     {
         Assert.True(card.DetailsOpen);
-        Assert.Equal(["Name", "Made by", "Folder"], card.Facts.Select(fact => fact.Label));
+        Assert.Equal(["Name", "Made by", "Program", "Folder", "Without asking"], card.Facts.Select(fact => fact.Label));
         Assert.Contains(ToolQuestionSample.LongName.Name, ShownText.Runs(window));
         var details = window.FindControl<ScrollViewer>("Details")!;
         Assert.True(details.Extent.Height <= details.Viewport.Height, "Details scroll with room to spare");
@@ -213,7 +218,33 @@ public sealed class ToolQuestionCardTests
 
         ToolQuestionViewModel signed = new(ToolQuestionSample.Signed);
         Assert.False(signed.DetailsOpen);
-        Assert.Equal([("Made by", "Anthropic"), ("Folder", "~/code/keypaste-services")], signed.Facts.Select(fact => (fact.Label, fact.Text[0].Text)));
+        Assert.Equal(
+            [("Made by", "Anthropic"), ("Program", "/Users/sam/.local/bin/claude ·\u00a0pid\u00a04000"), ("Folder", "~/code/keypaste-services"), ("Without asking", "2 settings")],
+            signed.Facts.Select(fact => (fact.Label, Word.Join(fact.Text))));
+    });
+
+    /// <summary>A yes has all agents' settings count for the tool too, so they are told beside its own.</summary>
+    [Theory]
+    [InlineData(0, 0, "Nothing")]
+    [InlineData(1, 0, "1 setting")]
+    [InlineData(0, 1, "1 setting for all agents")]
+    [InlineData(2, 3, "2 settings, and 3 for all agents")]
+    public void Details_count_what_lets_it_act_without_asking(int own, int shared, string says) =>
+        Assert.Equal(says, Word.Join(new ToolQuestionViewModel(ToolQuestionSample.Signed with { Allows = own, SharedAllows = shared }).Facts[^1].Text));
+
+    /// <summary>Each vault asks about a tool by itself, so the question names its vault, in sight and as it opens.</summary>
+    [Fact]
+    public Task It_names_the_vault_it_is_for() => HeadlessSession.On(() =>
+    {
+        ToolQuestionViewModel card = new(ToolQuestionSample.Signed) { Vault = "Personal" };
+        card.Tick(TimeSpan.FromMinutes(1));
+        ToolQuestionWindow window = new(card);
+        window.Show();
+        WindowInput.Drain();
+        Assert.Equal("In your vault Personal.", Text(window, "VaultWords"));
+        Assert.True(window.FindControl<TextBlock>("VaultWords")!.IsEffectivelyVisible);
+        Assert.Contains("In Personal.", card.Opening, StringComparison.Ordinal);
+        window.Close();
     });
 
     private static ToolAnswer Said(ToolQuestionViewModel card)

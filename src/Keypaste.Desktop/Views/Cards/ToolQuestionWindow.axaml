@@ -22,7 +22,7 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/AgentCard.axaml" />
   </Window.Styles>
 
-  <!-- Whether a tool connected by its name alone is still the person's: who signed it, what each answer does, then the answers. Yes is
+  <!-- Whether a tool connected by its name alone is still the person's: who signed it, the vault, what each answer does, then the answers. Yes is
        the primary only where its maker signed it. Nothing starts focused and no time is counted down. -->
 
   <Border Classes="claim agent agent-request">
@@ -33,10 +33,11 @@
         <TextBlock Name="About" Classes="agent-card-maker" Classes.known="{Binding IsSigned}" Text="{Binding About}" />
         <TextBlock Name="Question" Classes="agent-card-question" Text="{Binding Question}" />
         <StackPanel Classes="agent-card-lines">
+          <TextBlock Name="VaultWords" Text="{Binding VaultWords}" IsVisible="{Binding NamesVault}" />
           <TextBlock Name="YesWords" Text="{Binding YesWords}" />
         </StackPanel>
 
-        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding DetailsOpen}" Focusable="True" AutomationProperties.Name="Details">
+        <ScrollViewer Name="Details" Classes="agent-card-details several" IsVisible="{Binding DetailsOpen}" Focusable="True" AutomationProperties.Name="Details">
           <ctl:BoxedTable Classes="may-table">
             <ItemsControl ItemsSource="{Binding Facts}">
               <ItemsControl.ItemTemplate>
@@ -56,7 +57,7 @@
         </ScrollViewer>
         <StackPanel Classes="agent-card-lines if" IsVisible="{Binding DetailsOpen}">
           <TextBlock Classes="agent-card-if" Text="If you say no" />
-          <TextBlock Name="NoWords" Text="{Binding NoWords}" />
+          <TextBlock Name="NoWords" Text="{x:Static vm:ToolQuestionViewModel.NoWords}" />
         </StackPanel>
 
         <UniformGrid Classes="claim-answers agent-card-answers">
@@ -65,7 +66,7 @@
         </UniformGrid>
         <DockPanel Classes="claim-footer agent-card-foot">
           <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}" />
-          <TextBlock Name="AskedOnce" Classes="claim-foot-line" Text="Asked once, after the update" />
+          <TextBlock Name="Later" Classes="claim-foot-line" Text="Close it to be asked again later" />
         </DockPanel>
       </StackPanel>
     </Panel>

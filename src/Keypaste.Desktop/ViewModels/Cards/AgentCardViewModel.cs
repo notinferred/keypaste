@@ -87,6 +87,13 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether it uses a tool's name that its maker did not sign, which is drawn as a warning.</summary>
     internal bool IsNotItsMakers => Ask.Maker.Check == MakerCheck.Differs;
 
+    /// <summary>What is behind Details: the request's facts, and the agent's whole name where the head shortens it and none of them has it.</summary>
+    internal IReadOnlyList<AskFact> Facts => (CutsName || RequesterAgent.Contains('…', StringComparison.Ordinal)) && !Words.Facts.Any(fact => Word.Join(fact.Text) == WholeName)
+        ? [new AskFact("Name", [new Word(WholeName)]), .. Words.Facts]
+        : Words.Facts;
+
+    private string WholeName => RequesterAgent.Contains('…', StringComparison.Ordinal) ? ShownName.Of(Ask.Agent, AgentNames.MaximumLength) : RequesterAgent;
+
     /// <summary>What it asks, or the second step's heading.</summary>
     internal string Question => IsChoosing ? "Always allow" : Words.Question;
 
@@ -239,7 +246,10 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     protected override string Asks =>
-        string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty, WhyNoAlways]).Where(part => part.Length > 0));
+        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty, WhyNoAlways]).Where(part => part.Length > 0));
+
+    // Who signed it is on the card alone; that nobody or somebody else did is a warning, which is told with the request.
+    private string MakerSaid => Ask.Maker.Check == MakerCheck.Matches || HasNoName ? string.Empty : Maker;
 
     private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 
@@ -247,7 +257,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal override string Wants => string.Empty;
 
     /// <inheritdoc/>
-    internal override bool HasDetails => IsAsking && Words.Facts.Count > 0;
+    internal override bool HasDetails => IsAsking && Facts.Count > 0;
 
     /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
     internal bool HasNoteAbove => ShowsDetails || HasWarning;
@@ -271,6 +281,14 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
             case nameof(DetailsOpen):
                 OnPropertyChanged(nameof(ShowsDetails));
                 OnPropertyChanged(nameof(HasNoteAbove));
+                break;
+            case nameof(CutsName):
+                OnPropertyChanged(nameof(Facts));
+                OnPropertyChanged(nameof(HasDetails));
+                OnPropertyChanged(nameof(ShowsDetails));
+                OnPropertyChanged(nameof(HasNoteAbove));
+                OnPropertyChanged(nameof(OffersDetails));
+                OnPropertyChanged(nameof(HasFooter));
                 break;
             case nameof(Opening):
                 OnPropertyChanged(nameof(Announced));
