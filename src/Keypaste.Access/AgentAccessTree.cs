@@ -309,12 +309,10 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     {
         private readonly Dictionary<AccessActions, AccessDecision> _decided = [];
 
-        internal AccessDecision Decide(AccessActions action, DateTimeOffset now)
-        {
-            // Using keys is shown by what commands get, the only way there is.
-            var asked = (action & AccessActions.Commands) != 0 ? AccessActions.Commands : action;
-            return _decided.TryGetValue(asked, out var known) ? known : _decided[asked] = Request(asked).Decide(now);
-        }
+        // Using keys is shown by what commands get, the only way there is.
+        internal IEnumerable<AccessDecision> Decide(AccessActions actions, DateTimeOffset now) => Enum.GetValues<AccessActions>()
+            .Where(action => action is not (AccessActions.None or AccessActions.Use or AccessActions.WebRequests) && actions.HasFlag(action))
+            .Select(action => _decided.TryGetValue(action, out var known) ? known : _decided[action] = Request(action).Decide(now));
     }
 
     private IEnumerable<Asked> Asking(LinkedAccess access)
@@ -494,7 +492,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     {
         var all = its.ToList();
         List<RuledType> unheld = [.. row.Kinds.Where(kind => !all.Exists(asked => asked.Kind == kind))];
-        var decided = (row.Kinds.Count > 0 ? unheld.Count > 0 ? all.Concat(Imagined(row with { Kinds = unheld })) : all : all.Count > 0 ? all : Imagined(row)).Select(asked => asked.Decide(row.Actions, now)).Distinct().Select(decision => (decision.Answer, By: reader.Current.Sentence(decision.By) as AccessSentence)).ToList();
+        var decided = (row.Kinds.Count > 0 ? unheld.Count > 0 ? all.Concat(Imagined(row with { Kinds = unheld })) : all : all.Count > 0 ? all : Imagined(row)).SelectMany(asked => asked.Decide(row.Actions, now)).Distinct().Select(decision => (decision.Answer, By: reader.Current.Sentence(decision.By) as AccessSentence)).ToList();
         var said = SaidOf(reader.Current, row, who).OrderBy(sentence => sentence is { End: null, EndsWithRunOf: null }).FirstOrDefault();
 
         if (decided.Count == 0)
@@ -577,7 +575,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
         }
 
         // Nothing names just what the two share, so each value there now is named by itself.
-        return PageOf(access).Of(row).Where(asked => asked.Item is not null && asked.Decide(row.Actions, now).By == ask.Id)
+        return PageOf(access).Of(row).Where(asked => asked.Item is not null && asked.Decide(row.Actions, now).Any(decision => decision.By == ask.Id))
             .Select(asked => new AccessPlace { Vault = access.Vault, Item = asked.Item!.Id, Field = asked.Field }).Distinct()
             .Aggregate(access, (held, at) => Say(held, row, at, answer, end));
     }
@@ -613,7 +611,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
 
     // Each sentence that gives something of a row another answer than one.
     private IReadOnlyList<AccessSentence> Deciding(AccessNode row, AccessRule answer) =>
-        [.. Of(row).Select(asked => asked.Decide(row.Actions, now)).Where(decision => decision.Answer != answer).Select(decision => reader.Current.Sentence(decision.By)).OfType<AccessSentence>().Where(said => !said.IsDefault).DistinctBy(said => said.Id, StringComparer.Ordinal)];
+        [.. Of(row).SelectMany(asked => asked.Decide(row.Actions, now)).Where(decision => decision.Answer != answer).Select(decision => reader.Current.Sentence(decision.By)).OfType<AccessSentence>().Where(said => !said.IsDefault).DistinctBy(said => said.Id, StringComparer.Ordinal)];
 
     // The agents that get another answer there by what is set for them alone.
     private IReadOnlyList<string> Differing(AccessNode row, AccessRule answer) => who != Who.AllAgents ? [] :
