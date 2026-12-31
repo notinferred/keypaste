@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using KeePassLib;
 using KeePassLib.Security;
@@ -89,6 +90,51 @@ public sealed class VaultSplitTests : IDisposable
         Assert.Equal(4, ids.Count);
         Assert.Equal(["BAR", "FOO", "FOO (2)", "foo"], Live(A).Select(item => item.Title).Order(StringComparer.Ordinal));
         Assert.Equal("env:shop:prod", Live(A).Single(item => item.Value == "foo-prod").Tags);
+    }
+
+    /// <summary>A second item of the stage joins the item the first one's variable was given, and a title counts as taken only while an item there has it.</summary>
+    [Fact]
+    public void What_one_item_leaves_in_the_folder_is_what_the_next_one_finds()
+    {
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            var shop = Home(database).ParentGroup;
+            AddHome(shop, ".env (2)", "env:shop", ("FOO", "foo-1"), ("BAR", "bar-other"));
+            AddHome(shop, "BAR", "env:shop", ("lower", "one"));
+        });
+
+        Upgrade(A, 2);
+
+        Assert.Equal(
+            ["BAR (2)=bar-other", "BAR=bar-1", "FOO=foo-1", "lower=one"],
+            Live(A).Select(item => $"{item.Title}={item.Value}").Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void With_the_trash_off_two_items_kept_in_place_get_two_titles()
+    {
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            database.RecycleBinEnabled = false;
+            AddHome(Home(database).ParentGroup, ".env", "env:shop:prod", ("FOO", "foo-prod"));
+        });
+
+        Upgrade(A, 2);
+
+        Assert.Equal(
+            [".env (before 1.1.0)", ".env (before 1.1.0) (2)"],
+            ForeignEdit.Read(A, _password, database => database.RootGroup.GetEntries(true).Select(entry => entry.Strings.ReadSafe(PwDefs.TitleField)).Where(title => title.StartsWith(".env", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToList()));
+    }
+
+    /// <summary>Eight times the variables take about eight times as long, where work that reads the project again for each would take sixty-four.</summary>
+    [Fact]
+    public void A_project_of_eight_times_the_variables_is_not_split_in_the_square_of_the_time()
+    {
+        _ = QuickestSplit(1000);
+        var small = QuickestSplit(1000);
+        var large = QuickestSplit(8000);
+
+        Assert.True(large < small * 16, $"1,000 variables took {small.TotalMilliseconds:F0} ms and 8,000 took {large.TotalMilliseconds:F0} ms");
     }
 
     [Fact]
@@ -609,6 +655,28 @@ public sealed class VaultSplitTests : IDisposable
     private static DateTimeOffset Day(int day) => new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero).AddDays(day - 1);
 
     private static Vault Open(string path, int day) => ClaimedVault.Open(path, _password, new ManualClock(Day(day)));
+
+    /// <summary>The shortest of three conversions of a project with this many variables, as anything else the computer does only makes one longer.</summary>
+    private TimeSpan QuickestSplit(int variables)
+    {
+        var path = Path.Combine(_directory, string.Create(CultureInfo.InvariantCulture, $"sized-{_copies++}.kdbx"));
+        File.Copy(B, path);
+        ForeignEdit.InFile(path, _password, database =>
+        {
+            foreach (var each in Enumerable.Range(1, variables))
+            {
+                Home(database).Strings.Set(string.Create(CultureInfo.InvariantCulture, $"KEY_{each}"), new ProtectedString(true, "value"));
+            }
+        });
+
+        return Enumerable.Range(0, 3).Min(_ =>
+        {
+            using var vault = Open(path, 2);
+            var started = Stopwatch.GetTimestamp();
+            Assert.Equal(variables + 2, vault.ConvertToCurrentFormat().VariablesSplit);
+            return Stopwatch.GetElapsedTime(started);
+        });
+    }
 
     private static void Upgrade(string path, int day)
     {
