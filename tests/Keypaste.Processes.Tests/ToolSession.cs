@@ -36,7 +36,7 @@ internal sealed class ToolSession : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static async Task<ToolSession> StartAsync(AgentHome home, string tool = "claude-code")
+    internal static async Task<ToolSession> StartAsync(AgentHome home, string tool = "devin")
     {
         var (program, arguments) = home.Registered(tool);
         var start = new ProcessStartInfo(program, arguments)

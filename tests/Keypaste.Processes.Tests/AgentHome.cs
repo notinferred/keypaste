@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -9,22 +10,48 @@ namespace Keypaste.Processes.Tests;
 internal sealed class AgentHome : IDisposable
 {
     private readonly Workspace _workspace = new();
-    private readonly string _claudeSettings;
-    private readonly string _cursorSettings;
+    private readonly McpClientMachine _machine;
 
     internal AgentHome()
     {
         var user = Path.Combine(Root, "user");
-        _claudeSettings = Path.Combine(user, ".claude.json");
-        _cursorSettings = Path.Combine(user, ".cursor", "mcp.json");
         Project = Path.Combine(Root, "acme-shop");
-        Directory.CreateDirectory(Path.GetDirectoryName(_cursorSettings)!);
         Directory.CreateDirectory(Project);
         _workspace.Also["HOME"] = user;
         _workspace.Also["USERPROFILE"] = user;
-        _workspace.Also["KEYPASTE_FAKE_CLIENT_CONFIG"] = _claudeSettings;
+        _workspace.Also["APPDATA"] = user;
+        _workspace.Also["LOCALAPPDATA"] = user;
         _workspace.Also["KEYPASTE_VAULT"] = "";
-        _workspace.Also["PATH"] = string.Join(Path.PathSeparator, Path.GetDirectoryName(Built.FakeClaude), Path.GetDirectoryName(Built.Keypaste), System.Environment.GetEnvironmentVariable("PATH"));
+
+        // Agents looks for every installed tool, including ones whose settings a variable moves outside the test home.
+        foreach (var variable in new[] { "CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME", "XDG_CONFIG_HOME", "VSCODE_APPDATA", "VSCODE_PORTABLE" })
+        {
+            _workspace.Also[variable] = "";
+        }
+
+        _machine = McpClientMachine.From(_workspace.Also.GetValueOrDefault, McpClientMachine.CurrentPlatform);
+        _workspace.Also["KEYPASTE_FAKE_CLIENT_CONFIG"] = McpConfigLocation.ClaudeCode.PathOn(_machine)!;
+        _workspace.Also["KEYPASTE_FAKE_DEVIN_CONFIG"] = McpConfigLocation.Devin.PathOn(_machine)!;
+        Directory.CreateDirectory(McpConfigLocation.Devin.Folders(_machine).Single());
+        Directory.CreateDirectory(McpConfigLocation.VsCode.Folders(_machine).Single());
+        _workspace.Also["PATH"] = string.Join(Path.PathSeparator, FakeCommands(), Path.GetDirectoryName(Built.Keypaste), System.Environment.GetEnvironmentVariable("PATH"));
+    }
+
+    // The same app host starts claude.dll under either command name, without changing the build other tests use.
+    private string FakeCommands()
+    {
+        var bin = Directory.CreateDirectory(Path.Combine(Root, "bin")).FullName;
+        var command = Built.FakeClaude;
+        File.Copy(command, Path.Combine(bin, $"devin{Path.GetExtension(command)}"));
+        File.Copy(command, Path.Combine(bin, Path.GetFileName(command)));
+
+        foreach (var extension in new[] { "dll", "runtimeconfig.json", "deps.json" })
+        {
+            var file = Path.ChangeExtension(command, extension);
+            File.Copy(file, Path.Combine(bin, Path.GetFileName(file)));
+        }
+
+        return bin;
     }
 
     private string Root => Path.GetDirectoryName(_workspace.Vault)!;
@@ -57,9 +84,10 @@ internal sealed class AgentHome : IDisposable
     /// <summary>What an AI tool starts for keypaste, as connecting left it in the tool's own settings.</summary>
     internal (string Program, string[] Arguments) Registered(string tool)
     {
-        var settings = tool == "cursor" ? _cursorSettings : _claudeSettings;
+        var configuration = McpClientCatalog.Find(tool)?.Configuration ?? throw new InvalidOperationException($"no settings for {tool}");
+        var settings = configuration.PathOn(_machine);
         Assert.True(File.Exists(settings), $"connecting wrote nothing in {tool}'s settings");
-        var server = JsonElement.Parse(File.ReadAllText(settings)).GetProperty("mcpServers").GetProperty("keypaste");
+        var server = JsonElement.Parse(File.ReadAllText(settings)).GetProperty(configuration.ServersKey).GetProperty("keypaste");
         return (server.GetProperty("command").GetString()!, [.. server.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!)]);
     }
 

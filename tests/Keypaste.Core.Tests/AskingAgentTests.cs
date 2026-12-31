@@ -94,7 +94,7 @@ public sealed class AskingAgentTests : IDisposable
 
     public void Dispose()
     {
-        PipeCaller.Current = null;
+        (PipeCaller.Current, PipeCaller.CurrentRun) = (null, null);
         _server.Dispose();
         _lifetime.Dispose();
         _log.Dispose();
@@ -1430,8 +1430,9 @@ public sealed class AskingAgentTests : IDisposable
         {
             Asker = new AuditCaller(run.Pid, "/opt/tool", signature ?? (signer is null ? null : CallerSignature.Valid), signer),
         };
+        PipeCaller.CurrentRun = run;
         var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _server.Authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", agent) { Folder = "~/code/shopfront" }, Asker = run, Bridge = bridge }, connection, Token);
+        var attached = await _server.Authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", agent) { Folder = "~/code/shopfront" }, Bridge = bridge }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
         return new Attached(connection, attached.Session!);
     }

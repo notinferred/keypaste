@@ -13,6 +13,7 @@ public sealed class AgentSituationTests : IDisposable
 {
     private const string _reason = "take a test payment";
     private const string _says = "Says, not verified: “take a test payment”";
+    private const string _maker = "Any program can use this name";
     private const string _value = "SENTINELsituation5b09";
 
     private readonly AgentHome _home = new();
@@ -79,7 +80,7 @@ public sealed class AgentSituationTests : IDisposable
         app.Waiting(1);
 
         app.Do("open Use acme-shop dev keys");
-        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"echo ran >> runs\"", "with STRIPE_KEY", _says, "Runs when Claude Code asks again", "Deny", "Allow once", "Always allow", "Details", "Asked 10 minutes ago");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"echo ran >> runs\"", "with STRIPE_KEY", _says, "Runs when Devin asks again", "Deny", "Allow once", "Always allow", "Details", "Asked 10 minutes ago");
         app.Do("once");
         app.NoCard();
 
@@ -123,7 +124,7 @@ public sealed class AgentSituationTests : IDisposable
         await using var tool = await ToolSession.StartAsync(_home);
 
         var asked = tool.RunAsync(_home.Project, "acme-shop", "exit 0", _reason, environment: "prod");
-        app.Card("Use your acme-shop prod keys?", "Claude Code", "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop prod keys?", "Devin", " · ", _maker, "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
         app.Do("deny");
         (await asked).Says("denied this request");
     }
@@ -138,7 +139,7 @@ public sealed class AgentSituationTests : IDisposable
 
         File.WriteAllText(Path.Combine(_home.Project, "show.sh"), "printf '%s %s' \"${#STRIPE_KEY}\" \"${SIGNING_KEY-absent}\"\n");
         var asked = RunAsync(tool, "sh show.sh");
-        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"sh show.sh\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"sh show.sh\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
         app.Do("once");
         var answer = await asked;
         Assert.Equal($"{_value.Length} absent", answer.Ran.Stdout.Trim());
@@ -159,8 +160,8 @@ public sealed class AgentSituationTests : IDisposable
         app.Card("Use your acme-shop dev keys?");
         app.Do("once");
         Core.Tests.Eventually.Holds(() => File.Exists(started), RunningProcess.Wait, "the allowed command never started");
-        app.Do("disconnect Claude Code");
-        Assert.DoesNotContain("Claude Code", app.Do("agents"), StringComparison.Ordinal);
+        app.Do("disconnect Devin");
+        Assert.DoesNotContain("Devin", app.Do("agents"), StringComparison.Ordinal);
         File.WriteAllText(Path.Combine(_home.Project, "finish"), string.Empty);
         Assert.Equal((0, "finished"), ((await running).Ran.Exit, (await running).Ran.Stdout.Trim()));
 
@@ -191,18 +192,18 @@ public sealed class AgentSituationTests : IDisposable
     public async Task Two_agents_at_once_take_turns_on_one_card_that_names_each()
     {
         _home.Set("acme-shop", $"STRIPE_KEY={_value}");
-        using var app = Connected("Claude Code", "Cursor");
-        await using var claude = await ToolSession.StartAsync(_home);
-        await using var cursor = await ToolSession.StartAsync(_home, "cursor");
+        using var app = Connected("Devin", "VS Code");
+        await using var devin = await ToolSession.StartAsync(_home);
+        await using var vsCode = await ToolSession.StartAsync(_home, "vscode");
 
-        var first = RunAsync(claude, "echo claude");
-        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"echo claude\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
-        var second = RunAsync(cursor, "echo cursor");
+        var first = RunAsync(devin, "echo devin");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"echo devin\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        var second = RunAsync(vsCode, "echo vscode");
         Core.Tests.Eventually.Holds(() => app.Do("card").Contains("1 of 2", StringComparison.Ordinal), RunningProcess.Wait, () => $"the card never said another request waits:\n{app.Do("card")}");
         app.Do("once");
-        Assert.Equal("claude", (await first).Ran.Stdout.Trim());
+        Assert.Equal("devin", (await first).Ran.Stdout.Trim());
 
-        app.Card("Use your acme-shop dev keys?", "Cursor", "To run sh -c \"echo cursor\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "VS Code", " · ", _maker, "To run sh -c \"echo vscode\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
         app.Do("deny");
         (await second).Says("denied this request");
         app.NoCard();
@@ -224,7 +225,26 @@ public sealed class AgentSituationTests : IDisposable
 
         Assert.Equal("worker", (await RunAsync(worker, "echo worker")).Ran.Stdout.Trim());
         Assert.Empty(app.Do("card"));
-        Assert.Single(app.Agents("Claude Code"));
+        Assert.Single(app.Agents("Devin"));
+    }
+
+    [Fact]
+    public async Task A_program_that_calls_itself_Claude_Code_is_told_no_names_and_gets_no_Always_allow()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "Only macOS and Windows check who made Claude Code.");
+        _home.Set("acme-shop", $"STRIPE_KEY={_value}");
+        using var app = AgentDeskApp.Open(_home);
+        app.Do("connect Claude Code");
+        await using var tool = await ToolSession.StartAsync(_home, "claude-code");
+
+        var found = await tool.FindAsync("acme-shop");
+        found.Says("keypaste can't tell that this program is the tool it says it is, so it shows it no names.");
+        Assert.DoesNotContain("STRIPE_KEY", found.Text, StringComparison.Ordinal);
+
+        var asked = RunAsync(tool, "exit 0");
+        app.Card("Use your acme-shop dev keys?", "Claude Code", " · ", "Not signed by Anthropic. It may be something else.", "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Details");
+        app.Do("deny");
+        Assert.True((await asked).IsError);
     }
 
     [Fact]
@@ -275,7 +295,7 @@ public sealed class AgentSituationTests : IDisposable
     {
         var app = AgentDeskApp.Open(_home);
 
-        foreach (var tool in tools is [] ? ["Claude Code"] : tools)
+        foreach (var tool in tools is [] ? ["Devin"] : tools)
         {
             app.Do($"connect {tool}");
         }

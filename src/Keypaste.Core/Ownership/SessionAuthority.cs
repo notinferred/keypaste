@@ -2443,11 +2443,11 @@ public sealed partial class SessionAuthority : IApproverHandler
     private bool IsToldNames(AskingAgent asker, IReadOnlyList<string> exposure) =>
         _inner.TryAccess(asker, exposure, out var access, out _) && access.IsToldNames;
 
-    // The bridge names the run, which is taken only for the very program found at its input, and only while the system says that it goes on.
+    // The run is taken only for the very program found at the bridge's input, and only while the system says that it goes on.
     private AskingAgent AskingOn(AttachRequest request, string connectionId)
     {
         var asker = PipeCaller.Current?.Asker;
-        var run = request.Asker is { } named && asker?.Pid == named.Pid && Runs.IsLive(named) ? named : null;
+        var run = PipeCaller.CurrentRun is { } named && asker?.Pid == named.Pid && Runs.IsLive(named) ? named : null;
         var label = request.Client?.Label;
 
         return new AskingAgent(label, connectionId)
