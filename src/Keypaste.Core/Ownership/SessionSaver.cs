@@ -127,9 +127,11 @@ public sealed partial class SessionSaver
             return Unfound.Save(Unfound.Missing("nothing in the vault holds that field"));
         }
 
-        if (!access.Permits(holder, check.HolderTags, request.Named))
+        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
+
+        if (!access.Permits(holder, check.HolderTags, request.Named, place))
         {
-            return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named));
+            return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named, place));
         }
 
         if (check.Creates && SaveRequestRules.NameRefusal(holder) is { } named)
@@ -140,12 +142,11 @@ public sealed partial class SessionSaver
         // Whether it replaces a value is what the vault holds, whatever the agent says or leaves out.
         var asked = request.Supplied ? AskedFor.Save : AskedFor.Add;
         var item = check.Creates ? holder with { Uuid = null } : holder;
-        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
         var decided = decider.Decide(access, asked, item, RequestSubject.OfField(request.Named), place, check.Replaces);
 
         if (decided.IsOutOfSight)
         {
-            return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named));
+            return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named, place));
         }
 
         if (decided.Rule == AccessRule.Block)
@@ -323,7 +324,7 @@ public sealed partial class SessionSaver
 
         // A path several items share says no one item's tags, so only the path itself can put it within reach.
         var shared = SessionValues.SharedNames(vault);
-        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named));
+        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named, request.ForProject ? sight.Linked.PlaceNamed(request.Project, request.Environment) : null));
     }
 
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>

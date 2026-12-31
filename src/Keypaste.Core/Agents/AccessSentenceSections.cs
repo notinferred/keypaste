@@ -6,7 +6,7 @@ namespace Keypaste.Core.Agents;
 /// <summary>
 /// The sentences' sections of a vault's rules file: each <c>[[vault]]</c> they were read in, each <c>[[stage]]</c> that is or was production,
 /// what agents may do (<c>[[access]]</c>), see (<c>[[sight]]</c>), read (<c>[[reading]]</c>) and ask for in one request (<c>[[together]]</c>), the rest of a never's item
-/// (<c>[[others]]</c>), what a wide yes was given for (<c>[[kept]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
+/// (<c>[[others]]</c>), what a wide yes was given for (<c>[[kept]]</c>), what an answer sets aside (<c>[[aside]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
 /// keypaste's, nor is a vault's path, which is read back empty.
 /// </summary>
 /// <remarks>
@@ -28,6 +28,7 @@ internal sealed class AccessSentenceSections
     private const string _suggest = "suggest";
     private const string _reading = "reading";
     private const string _kept = "kept";
+    private const string _aside = "aside";
     private const string _together = "together";
     private const string _others = "others";
     private const string _without = "without";
@@ -65,6 +66,7 @@ internal sealed class AccessSentenceSections
     private readonly List<EarlierSuggestion> _suggestions = [];
     private readonly List<ReadingSentence> _readings = [];
     private readonly Dictionary<string, ScopeKept> _keeps = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _asides = new(StringComparer.Ordinal);
     private readonly List<TogetherSentence> _togethers = [];
     private readonly HashSet<string> _replaced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<RequestSubject>> _otherFields = new(StringComparer.Ordinal);
@@ -80,7 +82,7 @@ internal sealed class AccessSentenceSections
 
     /// <summary>Whether a section of a file in a form is one of these.</summary>
     internal static bool Has(string section, int format) => section is _vault or _stage or _access or _sight or _together or _others or _without
-        || (format == AgentRulesFile.CurrentFormat ? section is _reading or _kept : section is _suggest);
+        || (format == AgentRulesFile.CurrentFormat ? section is _reading or _kept or _aside : section is _suggest);
 
     /// <summary>Writes the sentences' sections, none for the defaults alone.</summary>
     /// <exception cref="ArgumentException">A name is longer than a line may be.</exception>
@@ -136,6 +138,8 @@ internal sealed class AccessSentenceSections
                     PlaceOf(Open(writer, _kept, said.Id), place);
                 }
             }
+
+            Aside(writer, said.Id, said.SetsAside);
         }
 
         foreach (var seen in sentences.Seen.Where(seen => !defaults.Seen.Contains(seen)))
@@ -151,6 +155,7 @@ internal sealed class AccessSentenceSections
         foreach (var reading in sentences.Reading)
         {
             Who(Open(writer, _reading, reading.Id), reading.Who).Text("on", reading.IsOn ? _yes : "no");
+            Aside(writer, reading.Id, reading.SetsAside);
         }
 
         foreach (var together in sentences.Together)
@@ -204,6 +209,14 @@ internal sealed class AccessSentenceSections
                 _readings.Add(new ReadingSentence(id, Asker(section), section.OneOf("on", [(true, _yes), (false, "no")]) ?? section.Wrong<bool>()));
                 section.Refuse(_readings[^1].Who == Access.Who.Terminals);
                 break;
+            case _aside:
+                if (!_asides.TryGetValue(id, out var aside))
+                {
+                    _asides.Add(id, aside = []);
+                }
+
+                aside.AddRange(section.List("ids"));
+                break;
             case _kept when section.Has("kinds"):
                 var words = section.List("kinds");
                 var privateKeys = Word(_outside, OutsideKind.PrivateKeys);
@@ -229,7 +242,7 @@ internal sealed class AccessSentenceSections
     internal AccessSentences? Read()
     {
         var defaults = AccessSentences.Defaults;
-        List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With).Select(sentence => _keeps.TryGetValue(sentence.Id, out var kept) ? sentence with { Kept = kept } : sentence)];
+        List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With).Select(sentence => _keeps.TryGetValue(sentence.Id, out var kept) ? sentence with { Kept = kept } : sentence).Select(sentence => _asides.TryGetValue(sentence.Id, out var aside) ? sentence with { SetsAside = aside } : sentence)];
         List<SightSentence> seen = [.. defaults.Seen.Where(sentence => !_replaced.Contains(sentence.Id)), .. _seen.Select(With)];
         List<string> ids = [.. access.Select(sentence => sentence.Id), .. seen.Select(sentence => sentence.Id), .. _suggestions.Select(sentence => sentence.Id), .. _readings.Select(sentence => sentence.Id), .. _togethers.Select(sentence => sentence.Id)];
 
@@ -238,9 +251,10 @@ internal sealed class AccessSentenceSections
             || _vaults.DistinctBy(known => known.Id, StringComparer.Ordinal).Count() != _vaults.Count
             || _otherFields.Keys.Except(_said.Select(sentence => sentence.Id).Concat(_seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             || _keeps.Keys.Except(_said.Where(sentence => sentence is { Answer: AccessRule.Allow, Place.IsWide: true }).Select(sentence => sentence.Id), StringComparer.Ordinal).Any()
+            || _asides.Keys.Except(_said.Select(sentence => sentence.Id).Concat(_readings.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             || _replaced.Except(defaults.Access.Select(sentence => sentence.Id).Concat(defaults.Seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             ? null
-            : new AccessSentences(access, seen, _readings) { Together = _togethers, Vaults = _vaults, Stages = _stages };
+            : new AccessSentences(access, seen, [.. _readings.Select(sentence => _asides.TryGetValue(sentence.Id, out var aside) ? sentence with { SetsAside = aside } : sentence)]) { Together = _togethers, Vaults = _vaults, Stages = _stages };
 
         T With<T>(T sentence)
             where T : AccessStatement => _otherFields.TryGetValue(sentence.Id, out var others) ? sentence with { OtherFields = others } : sentence;
@@ -254,6 +268,14 @@ internal sealed class AccessSentenceSections
         }
 
         return listed;
+    }
+
+    private static void Aside(TomlWriter writer, string id, IReadOnlyList<string> ids)
+    {
+        foreach (var some in ids.Chunk(_namesPerSection))
+        {
+            Open(writer, _aside, id).Strings("ids", some);
+        }
     }
 
     private static TomlWriter Open(TomlWriter writer, string section, string id) => writer.BlankLine().Table(section).Text(_id, id);

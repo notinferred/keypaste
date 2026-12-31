@@ -162,14 +162,34 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice> change) => access => access.MayBe.Count > 0 ? access.Sentences : change(Seen(access)).Keep(access, who, reader.Places, reader.Read);
 
     // Null says nothing of it, which is off for all agents and all agents' setting for one.
-    private AccessSentences Reading(LinkedAccess access, bool? isOn) => access.MayBe.Count > 0 ? access.Sentences
-        : access.Sentences with { Reading = [.. access.Sentences.Reading.Where(sentence => sentence.Who != who), .. isOn is { } said ? new[] { new ReadingSentence(AccessStatement.NewId(), who, said) } : []] };
+    private AccessSentences Reading(LinkedAccess access, bool? isOn)
+    {
+        if (access.MayBe.Count > 0)
+        {
+            return access.Sentences;
+        }
+
+        var before = access.Sentences.Reading.FirstOrDefault(sentence => sentence.Who == who);
+        IReadOnlyList<string> spent = who.Kind != AskerKind.Agent || isOn != true ? []
+            : access.Reads(who).IsOn ? before?.SetsAside ?? []
+            : [.. access.Sentences.Access.Where(sentence => sentence is { IsDefault: false, Who.Kind: AskerKind.AllAgents } && IsYesToRead(sentence)).Select(sentence => sentence.Id)];
+        var after = reader.Read(access.Sentences with { Reading = [.. access.Sentences.Reading.Where(sentence => sentence.Who != who), .. isOn is { } said ? new[] { new ReadingSentence(AccessStatement.NewId(), who, said) { SetsAside = spent } } : []] });
+
+        // What was turned off asks again once it is on, so no yes to read outlasts it.
+        var off = access.Askers.Append(who).Distinct().Where(each => access.Reads(each).IsOn && !after.Reads(each).IsOn).ToHashSet();
+        return after.Sentences with
+        {
+            Access = [.. after.Sentences.Access.Select(sentence => off.Contains(sentence.Who) && IsYesToRead(sentence) ? sentence with { Actions = sentence.Actions & ~AccessActions.Read } : sentence).Where(sentence => sentence.Actions != AccessActions.None)],
+        };
+    }
+
+    private static bool IsYesToRead(AccessSentence sentence) => sentence.Answer == AccessRule.Allow && (sentence.Actions & AccessActions.Read) != 0;
 
     // How many items a kind has, and how many of them it lets the agent find.
     private ScopeSwitch Switch(OutsideKind kind, bool isOn)
     {
         var count = reader.Current.Items.Count(item => !item.Tags.Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member)
-            && (OutsideKinds.Of(item.Kind) == kind || (kind == OutsideKind.PrivateKeys && item.Subjects.Any(subject => OutsideKinds.IsPrivateKey(item.KindOf(subject))))));
+            && (item.Outside == kind || (kind == OutsideKind.PrivateKeys && !item.IsKindUnknown && item.Subjects.Any(subject => OutsideKinds.IsPrivateKey(item.KindOf(subject))))));
         return new(OutsideKinds.SwitchOf(kind), isOn ? SwitchState.On : SwitchState.Off, isOn ? count : 0, count);
     }
 }

@@ -100,24 +100,24 @@ public sealed partial class SessionValues
         var shared = SharedNames(vault);
 
         // A shared name says no one item's tags, so only its path can put it within reach.
-        bool Sees(EntryName item, string field) => sight.Permits(item, shared.Contains(item) ? [] : vault.Tags(item) ?? [], field);
+        bool Sees(EntryName item, string field, string at) => sight.Permits(item, shared.Contains(item) ? [] : vault.Tags(item) ?? [], field, sight.Linked.PlaceNamed(project, at));
 
         var survey = new ValueSurvey { Project = project, Stage = stage, Variable = variable };
         var held = Holder(vault, project, stage, variable);
 
         if (held is { } holder)
         {
-            return Sees(holder.Entry, holder.Field)
+            return Sees(holder.Entry, holder.Field, stage)
                 ? survey with { Holder = holder.Entry, HolderField = holder.Field }
-                : ValueSurvey.Unfound(sight.WhyUnseen(holder.Entry, vault.Tags(holder.Entry) ?? [], holder.Field));
+                : ValueSurvey.Unfound(sight.WhyUnseen(holder.Entry, vault.Tags(holder.Entry) ?? [], holder.Field, sight.Linked.PlaceNamed(project, stage)));
         }
 
         ProjectTag.TryFor(project, stage, out var tag, out _);
         var home = new EnvStore(vault).NewItemFor(project, variable);
 
-        if (!sight.Permits(home, vault.Tags(home) ?? [tag], variable))
+        if (!sight.Permits(home, vault.Tags(home) ?? [tag], variable, sight.Linked.PlaceNamed(project, stage)))
         {
-            return ValueSurvey.Unfound(sight.WhyUnseen(home, vault.Tags(home) ?? [tag], variable));
+            return ValueSurvey.Unfound(sight.WhyUnseen(home, vault.Tags(home) ?? [tag], variable, sight.Linked.PlaceNamed(project, stage)));
         }
 
         // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
@@ -129,7 +129,7 @@ public sealed partial class SessionValues
                 .OrderBy(environment => string.Equals(environment.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? 0 : 1)
                 .ThenBy(environment => environment.Name, StringComparer.Ordinal))
             {
-                if (Holder(vault, project, other.Name, variable) is { } there && Sees(there.Entry, there.Field))
+                if (Holder(vault, project, other.Name, variable) is { } there && Sees(there.Entry, there.Field, other.Name))
                 {
                     survey = survey with { ReuseStage = other.Name };
                     break;

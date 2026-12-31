@@ -15,4 +15,10 @@ public interface IAgentSight
     /// <param name="field">The field's name.</param>
     /// <returns><see langword="true"/> when it may.</returns>
     bool Permits(EntryName name, IEnumerable<string> tags, string field);
+
+    /// <summary>An entry's tags without those of a project or environment the agent doesn't find, which it is told nothing of.</summary>
+    /// <param name="name">The real, unsanitized name.</param>
+    /// <param name="tags">The entry's own tags.</param>
+    /// <returns>The tags.</returns>
+    IReadOnlyList<string> Shown(EntryName name, IReadOnlyList<string> tags) => tags;
 }

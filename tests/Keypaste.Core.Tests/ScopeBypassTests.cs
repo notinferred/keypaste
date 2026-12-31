@@ -353,6 +353,8 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
             entry.Strings.Remove("MAIL_KEY");
         });
 
+        // The first card was denied, and nobody is asked again within the minute.
+        _clock.Advance(TimeSpan.FromMinutes(2));
         await RunAsync("shopfront", "dev", "MAIL_TOKEN");
 
         Assert.Equal(asked + 1, _person.Asked);

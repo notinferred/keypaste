@@ -1362,6 +1362,10 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         AskedPlace? PlaceOf(AgentAccess by) => request.Project is { } project && request.References is null ? by.Linked.PlaceNamed(project, request.Profile) : null;
 
+        // The environment one variable is asked for in, which for a run of references each reference to a project's key names.
+        AskedPlace? AskedIn(string key) => place ?? (request.References?.FirstOrDefault(reference => string.Equals(reference.Name, key, StringComparison.Ordinal))?.Parsed is EnvReference named
+            ? access.Linked.PlaceNamed(named.Project, named.Profile) : null);
+
         EnvReferenceDocument? document = null;
 
         if (request.References is { } references)
@@ -1443,11 +1447,11 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // What the agent can see first, so a set outside it is refused as out of scope whatever its size (T-4).
             // A File variable is reached as its project's variable is, by its own name.
-            foreach (var (name, field) in entries)
+            foreach (var (index, (name, field)) in entries.Index())
             {
-                if (!access.Permits(name, _inner.Tags(name), RequestSubject.Parse(field).Name))
+                if (!access.Permits(name, _inner.Tags(name), RequestSubject.Parse(field).Name, AskedIn(preview.Keys[index])))
                 {
-                    unfound = access.WhyUnseen(name, _inner.Tags(name), RequestSubject.OfField(RequestSubject.Parse(field).Name));
+                    unfound = access.WhyUnseen(name, _inner.Tags(name), RequestSubject.OfField(RequestSubject.Parse(field).Name), AskedIn(preview.Keys[index]));
                     return false;
                 }
             }
@@ -1603,10 +1607,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             [.. EnvResolution.SourcesOf(holding, request.Project!, request.Profile).Where(source => request.Keys is not { } chosen || chosen.Contains(source.Key, StringComparer.Ordinal))];
 
         bool IsInView(EnvSource variable) =>
-            access.Permits(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field).Name);
+            access.Permits(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field).Name, AskedIn(variable.Key));
 
         LoggedAs WhyNotInView(IEnumerable<EnvSource> variables) =>
-            variables.Where(variable => !IsInView(variable)).Select(variable => access.WhyUnseen(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field))).First();
+            variables.Where(variable => !IsInView(variable)).Select(variable => access.WhyUnseen(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field), AskedIn(variable.Key))).First();
 
         // One the person set to Never the agent isn't told of, so the environment goes without it and only says that it does.
         bool IsHidden(EnvSource variable) => access.IsHiddenByNever(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field).Name);

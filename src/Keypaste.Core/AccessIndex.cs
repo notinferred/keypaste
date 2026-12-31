@@ -87,6 +87,7 @@ public static class AccessIndex
         var within = entry.Within(reach);
         return reach == ExposureReach.None ? null : within with
         {
+            Tags = sight.Shown(entry.Name, entry.Tags),
             Fields = [.. within.Fields.Where(field => sight.Permits(entry.Name, entry.Tags, field))],
             WithoutValue = [.. within.WithoutValue.Where(field => sight.Permits(entry.Name, entry.Tags, field))],
         };

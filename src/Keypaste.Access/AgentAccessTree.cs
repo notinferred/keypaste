@@ -116,7 +116,7 @@ public enum AccessReplacing
     /// <summary>Nothing.</summary>
     None = 0,
 
-    /// <summary>The narrower Asks. On the page of one agent that changes the answer for that agent alone, also where all agents' says to ask.</summary>
+    /// <summary>The narrower Asks, which the row's own answer then sets aside for as long as it holds. On the page of one agent that changes the answer for that agent alone, also where all agents' says to ask.</summary>
     Asks = 1,
 
     /// <summary>On the page of all agents, what one agent alone has there that isn't a Never.</summary>
@@ -190,7 +190,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
         .. All.Where(asked => asked.In is { ProjectId.Length: > 0 }).GroupBy(asked => asked.In!.ProjectId, StringComparer.Ordinal).OrderBy(same => same.First().In!.Project, StringComparer.CurrentCultureIgnoreCase)
             .Select(same => Node(AccessNodeKind.Project, [new Word(ShownName.Of(same.First().In!.Project, ShownName.WholeLength), IsName: true)], In(same.First().In!, isWhole: true), asked => asked.In?.ProjectId == same.Key, hasParts: true)),
         .. OutsideKinds.All.Where(kind => All.Any(asked => asked.Outside == kind && !asked.Kind.NamedOnly))
-            .Select(kind => Node(AccessNodeKind.Outside, [new Word(kind == OutsideKind.PrivateKeys ? "SSH keys" : SettingWords.Outside(kind))], Here with { Outside = kind }, asked => asked.Outside == kind, hasParts: All.Any(asked => asked.Outside == kind && asked.Item is not null))),
+            .Select(kind => Node(AccessNodeKind.Outside, [new Word(kind == OutsideKind.PrivateKeys ? "SSH keys" : SettingWords.Outside(kind))], Here with { Outside = kind }, asked => asked.Outside == kind, hasParts: All.Any(asked => asked.Outside == kind && asked.Item is not null) || SpokenFolders(kind).Any())),
         Naming(AccessNodeKind.PrivateKeys, SettingWords.PrivateKeys, AccessActions.Use, _privateKeys),
         .. reader.Current.Reads(who).IsOn ? [Doing(AccessNodeKind.ReadValues, AccessActions.Read)] : (IEnumerable<AccessNode>)[],
         Whole(),
@@ -378,7 +378,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
         List<AskedPlace?> stages = [.. access.StagesOf(item.Id).Select(stage => places.GetValueOrDefault(stage) ?? new AskedPlace(stage.Project, stage.Stage, string.Empty, string.Empty))];
         return from place in stages.Count == 0 ? [null] : stages
                from value in tried
-               select new Asked(item, place, place is not null ? null : OutsideKinds.IsPrivateKey(value.Kind) ? OutsideKind.PrivateKeys : OutsideKinds.Of(item.Kind), value.Field, value.Kind, place is not null && IsProduction(access, place),
+               select new Asked(item, place, place is not null ? null : item.OutsideOf(value.Kind), value.Field, value.Kind, place is not null && IsProduction(access, place),
                    action => access.Request(who, action, item.Id, value.Field, value.Kind, place?.Stage)!);
     }
 
@@ -413,17 +413,26 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
 
     private IReadOnlyList<AccessNode> Parts(AccessActions action) => [.. Spoken(action).Where(said => IsPart(said, action)).DistinctBy(RowOf).Select(said => Said(said) with { Actions = action }).Select(row => Answered(row, Of(row)))];
 
-    // The settings about using something that no row above is for.
-    private IEnumerable<AccessNode> Others() => Spoken(AccessActions.Use).Where(said => said switch
+    // Each setting that no row above is for, so whatever is set can be seen and changed, also about what the agent doesn't find now.
+    private IEnumerable<AccessNode> Others() =>
+    [
+        .. Spoken(AccessActions.Use).Where(said => !HasRow(said)).DistinctBy(RowOf).Select(Said),
+        .. reader.Current.Reads(who).IsOn ? [] : Spoken(AccessActions.Read).DistinctBy(RowOf).Select(said => Said(said) with { Actions = AccessActions.Read }).Select(row => Answered(row, Of(row))),
+    ];
+
+    private bool HasRow(AccessSentence said) => said switch
     {
-        { Kind: { } kind } when _privateKeys.Contains(kind) => false,
-        { Place.Item: not null } => false,
-        { Kind: not null } => true,
-        { Place: { Project: not null, Stages: null } or { Outside: not null } } => false,
-        { Place: { Fields: not null } or { Pattern: not null } or { Folder: not null } or { Names: not null } } => true,
-        { Place.Stages: StageKind.Development or StageKind.None } => true,
-        _ => false,
-    }).DistinctBy(RowOf).Select(Said);
+        { Kind: { } kind } when _privateKeys.Contains(kind) => true,
+        { Place.Item: { } item } => All.Any(asked => asked.Item?.Id == item && !asked.Kind.NamedOnly),
+        { Kind: not null } => false,
+        { Place: { Project: { } project, Stages: null } place } => All.Any(asked => asked.In is { } at && at.ProjectId == project && (place.Stage is null || at.EnvironmentId == place.Stage)),
+        { Place: { Outside: { } kind } place } => All.Any(asked => asked.Outside == kind && !asked.Kind.NamedOnly) && (place.Folder is null || IsFolder(place.Folder)),
+        { Place: { Fields: not null } or { Pattern: not null } or { Folder: not null } or { Names: not null } } => false,
+        { Place.Stages: StageKind.Development or StageKind.None } => false,
+        _ => true,
+    };
+
+    private bool IsFolder(string folder) => contents.Folders.Any(each => string.Equals(each.Id, folder, StringComparison.OrdinalIgnoreCase));
 
     private AccessNode Item(MappedItem item) => Node(AccessNodeKind.Item, NameOf(item.Id), Here with { Item = item.Id }, asked => asked.Item?.Id == item.Id,
         hasParts: Spoken(AccessActions.Use).Any(said => IsInside(said, item.Id)));
@@ -436,7 +445,8 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     {
         var items = All.Where(asked => asked.Outside == kind && !asked.Kind.NamedOnly).Select(asked => asked.Item).OfType<MappedItem>().DistinctBy(item => item.Id, StringComparer.Ordinal)
             .Where(item => folder is null || item.Folders.Contains(folder, StringComparer.Ordinal)).ToList();
-        var inside = items.Select(item => item.Folders.TakeWhile(held => !string.Equals(held, folder, StringComparison.Ordinal)).LastOrDefault()).OfType<string>().Distinct(StringComparer.Ordinal);
+        var inside = items.Select(item => item.Folders).Concat(SpokenFolders(kind)).Where(held => folder is null || held.Contains(folder, StringComparer.Ordinal))
+            .Select(held => held.TakeWhile(each => !string.Equals(each, folder, StringComparison.Ordinal)).LastOrDefault()).OfType<string>().Distinct(StringComparer.Ordinal);
         return
         [
             .. inside.Select(held => (Id: held, Name: contents.Folders.FirstOrDefault(each => each.Id == held)?.Name)).OrderBy(held => held.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -446,6 +456,10 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
                 .OrderBy(item => item.Name!.Title, StringComparer.CurrentCultureIgnoreCase).Select(Item),
         ];
     }
+
+    // Each folder something is said of for a kind, after it those it is in, so its row shows while nothing is in it.
+    private IEnumerable<IReadOnlyList<string>> SpokenFolders(OutsideKind kind) => Spoken(AccessActions.Use).Where(said => said.Place.Outside == kind && said.Kind is null).Select(said => said.Place.Folder).OfType<string>()
+        .SelectMany(folder => contents.Folders.Where(each => string.Equals(each.Id, folder, StringComparison.OrdinalIgnoreCase)).Select(each => (IReadOnlyList<string>)[folder, .. each.Within.Select(within => within.ToLowerInvariant())]));
 
     private bool IsSpokenOf(string item) => Spoken(AccessActions.Use).Any(said => said.Place.Item == item);
 
@@ -536,77 +550,26 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     private LinkedAccess Written(LinkedAccess access, AccessNode row, AccessRule answer, AccessEnd? end, AccessReplacing replacing)
     {
         // A lasting ask or never holds again once an answer with an end has ended.
-        var kept = Say(Cleared(access, row, sentence => end is null || sentence.End is not null || sentence.Answer == answer), row, row.Place, answer, end);
+        List<AccessSentence> said = [.. (row.Kinds.Count == 0 ? [null] : row.Kinds.Cast<RuledType?>()).Select(kind => new AccessSentence(AccessStatement.NewId(), who, Meant(row.Actions, answer), row.Place, kind, answer) { End = end })];
+        var kept = said.Aggregate(Cleared(access, row, sentence => end is null || sentence.End is not null || sentence.Answer == answer), (held, one) => reader.Read(held.With(one)));
 
-        for (var round = 0; round < _mostRounds && replacing.HasFlag(AccessReplacing.Asks); round++)
+        // What it sets aside is part of it, so no other answer is written and an ask said later holds. Each round finds the asks the ones before hid.
+        for (var round = 0; round < _mostRounds && replacing.HasFlag(AccessReplacing.Asks) && answer != AccessRule.Ask; round++)
         {
-            var asks = PageOf(kept).Deciding(row, answer).Where(said => said.Answer == AccessRule.Ask).ToList();
+            var asks = PageOf(kept).Deciding(row, answer).Where(left => left.Answer == AccessRule.Ask).Select(left => left.Id).ToList();
 
             if (asks.Count == 0)
             {
                 break;
             }
 
-            kept = asks.Aggregate(kept, (held, ask) => Replaced(held, row, ask, answer, end));
+            kept = reader.Read(kept.Sentences with { Access = [.. kept.Sentences.Access.Select(sentence => said.Exists(one => one.Id == sentence.Id) ? sentence with { SetsAside = [.. sentence.SetsAside.Union(asks, StringComparer.Ordinal)] } : sentence)] });
         }
 
         return replacing.HasFlag(AccessReplacing.Agents) && who == Who.AllAgents
-            ? access.Askers.Where(each => each != who).SelectMany(each => new AgentAccessTree(new Fixed(reader, kept), each, contents, now).Deciding(row, answer).Where(said => said.Who == each && said.Answer != AccessRule.Block))
-                .Aggregate(kept, (held, said) => reader.Read(Without(held.Sentences, said, row.Actions)))
+            ? access.Askers.Where(each => each != who).SelectMany(each => new AgentAccessTree(new Fixed(reader, kept), each, contents, now).Deciding(row, answer).Where(left => left.Who == each && left.Answer != AccessRule.Block))
+                .Aggregate(kept, (held, left) => reader.Read(Without(held.Sentences, left, row.Actions)))
             : kept;
-    }
-
-    private LinkedAccess Say(LinkedAccess access, AccessNode row, AccessPlace place, AccessRule answer, AccessEnd? end) => (row.Kinds.Count == 0 ? [null] : row.Kinds.Cast<RuledType?>())
-        .Aggregate(access, (held, kind) => reader.Read(held.With(new AccessSentence(AccessStatement.NewId(), who, Meant(row.Actions, answer), place, kind, answer) { End = end })));
-
-    // The person's own Ask inside the row goes; one that reaches past it, that is all agents' or that is to hold again keeps its place, and the row's part of it is said over.
-    private LinkedAccess Replaced(LinkedAccess access, AccessNode row, AccessSentence ask, AccessRule answer, AccessEnd? end)
-    {
-        var shared = Shared(row.Place, ask.Place);
-
-        if (ask.Who == who && end is null && shared is not null && (shared with { Vault = null }) == (RowOf(ask).Place with { FolderName = null }))
-        {
-            return reader.Read(Without(access.Sentences, ask, row.Actions));
-        }
-
-        if (shared is { } place && ask.Kind is null)
-        {
-            return Say(access, row, place with { Vault = access.Vault }, answer, end);
-        }
-
-        // Nothing names just what the two share, so each value there now is named by itself.
-        return PageOf(access).Of(row).Where(asked => asked.Item is not null && asked.Decide(row.Actions, now).Any(decision => decision.By == ask.Id))
-            .Select(asked => new AccessPlace { Vault = access.Vault, Item = asked.Item!.Id, Field = asked.Field }).Distinct()
-            .Aggregate(access, (held, at) => Say(held, row, at, answer, end));
-    }
-
-    // The place both are about, or null where no place is just that.
-    private static AccessPlace? Shared(AccessPlace one, AccessPlace other)
-    {
-        if (one.Fields is not null || other.Fields is not null || one.Pattern is not null || other.Pattern is not null)
-        {
-            return null;
-        }
-
-        if ((one.Item ?? other.Item) is { } item)
-        {
-            return new AccessPlace { Item = item, Field = one.Field ?? other.Field };
-        }
-
-        AccessPlace shared = new()
-        {
-            Project = one.Project ?? other.Project,
-            Stage = one.Stage ?? other.Stage,
-            Stages = (one.Stage ?? other.Stage) is not null ? null : (one.Stages, other.Stages) switch
-            {
-                (StageKind.Any, var narrow) => (one.Project ?? other.Project) is not null && narrow == StageKind.Any ? null : narrow ?? ((one.Project ?? other.Project) is null ? StageKind.Any : null),
-                (var narrow, StageKind.Any) => narrow ?? ((one.Project ?? other.Project) is null ? StageKind.Any : null),
-                var (mine, theirs) => mine ?? theirs,
-            },
-            Outside = one.Outside ?? other.Outside,
-            Folder = one.Folder ?? other.Folder,
-        };
-        return shared.Names is null && (shared with { Vault = "one" }).IsWhole ? shared : null;
     }
 
     // Each sentence that gives something of a row another answer than one.

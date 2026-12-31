@@ -950,7 +950,7 @@ public sealed class AccessMapTests : IDisposable
 
     /// <summary>
     /// An ask or never on a field follows it through each rename in keypaste, however late the sentences are read: the item keeps the names.
-    /// A yes follows none, and a field made later under a name that is free again has no history.
+    /// A yes follows none, and a field made later under a name that is free again has no history, so it asks as one renamed in another app would.
     /// </summary>
     [Theory]
     [InlineData(AccessRule.Block)]
@@ -980,7 +980,7 @@ public sealed class AccessMapTests : IDisposable
 
         Edit(new FieldEdit("TOKEN", null));
         Edit(new(null, "TOKEN", "new"), new("OPEN", "SHUT"));
-        Assert.Equal(answer == AccessRule.Block ? AccessRule.Ask : AccessRule.Allow, Of(Follow(kept), "TOKEN"));
+        Assert.Equal(AccessRule.Ask, Of(Follow(kept), "TOKEN"));
         Assert.Contains(new AccessAttention("open", PlaceState.FieldGone), Follow(kept).Attention);
     }
 

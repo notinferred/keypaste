@@ -499,6 +499,7 @@ internal sealed partial class KeePassInterop
             {
                 Held = Identify(entry),
                 Kind = KindOf(entry),
+                IsKindUnknown = entry.CustomData.Get(ItemKinds.CustomDataKey) is { Length: > 0 } kept && !ItemKinds.TryParse(kept, out _),
                 Former = former.Names.ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
                 IsFormerUnread = former.Unread is not null,
                 Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],

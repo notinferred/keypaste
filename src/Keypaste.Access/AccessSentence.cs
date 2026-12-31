@@ -260,7 +260,7 @@ public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
     /// <summary>When it stops holding, or null for no end.</summary>
     public AccessEnd? End { get; init; }
 
-    /// <summary>For a never on a field, the item's other custom fields and attachments when the person said it; any it doesn't list asks.</summary>
+    /// <summary>For an ask or never on a field, the item's other custom fields and attachments when the person said it; any it doesn't list asks.</summary>
     public IReadOnlyList<RequestSubject> OtherFields { get; init; } = [];
 
     /// <summary>Whether a yes was read in its vault once the project or stage it was given for was deleted, so it holds no more even where that is undone.</summary>
@@ -286,6 +286,12 @@ public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, A
 
     /// <summary>What a wide yes covers, or null for any other sentence; a wide yes to an agent without it covers nothing.</summary>
     public ScopeKept? Kept { get; init; }
+
+    /// <summary>
+    /// The IDs of the narrower asks this answer sets aside wherever it holds, as the person chose when they gave it. An ask or never said later has an
+    /// ID of its own and holds, and these hold again once this answer ends, is changed or no longer covers the place.
+    /// </summary>
+    public IReadOnlyList<string> SetsAside { get; init; } = [];
 
     /// <summary>
     /// For a yes to all agents, the agent whose run it ends with, as the person was told when they gave it, whoever is connected by then; null
@@ -318,7 +324,11 @@ public sealed record SightSentence(string Id, Who Who, AccessPlace Place, Sight 
 /// <param name="Id">Its ID.</param>
 /// <param name="Who">Who it is for.</param>
 /// <param name="IsOn">Whether they may ask for one.</param>
-public sealed record ReadingSentence(string Id, Who Who, bool IsOn);
+public sealed record ReadingSentence(string Id, Who Who, bool IsOn)
+{
+    /// <summary>The IDs of all agents' yeses to reading a value that were there when it was turned on for this agent again; none of them is for it, so what was turned off asks.</summary>
+    public IReadOnlyList<string> SetsAside { get; init; } = [];
+}
 
 /// <summary>How many values one agent, or all of them, may ask for in one request.</summary>
 /// <param name="Id">Its ID.</param>

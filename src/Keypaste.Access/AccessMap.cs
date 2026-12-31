@@ -16,6 +16,15 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
     /// <summary>What it is for; none for one not made yet.</summary>
     internal ItemKind Kind { get; init; }
 
+    /// <summary>Whether it keeps a type this version doesn't know, so it is of no kind outside projects and no wide yes is for it.</summary>
+    internal bool IsKindUnknown { get; init; }
+
+    /// <summary>The kind outside projects it is of, but for its private keys and passkeys, or null for a type this version doesn't know.</summary>
+    internal OutsideKind? Outside => IsKindUnknown ? null : OutsideKinds.Of(Kind);
+
+    /// <summary>The kind outside projects a value in it is of, or null as <see cref="Outside"/> is.</summary>
+    internal OutsideKind? OutsideOf(RuledType kind) => IsKindUnknown ? null : OutsideKinds.IsPrivateKey(kind) ? OutsideKind.PrivateKeys : Outside;
+
     /// <summary>Its custom fields and attachments.</summary>
     internal IReadOnlyList<RequestSubject> Subjects { get; init; } = [];
 
@@ -229,11 +238,16 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         [.. placed.Where(each => each is { IsElsewhere: false, Place.Folder: { } its } && each.Answer != AccessRule.Allow && folders.TryGetValue(its, out var held) && held.Within.Prepend(its).Contains(folder, StringComparer.Ordinal))
             .OrderByDescending(each => folders[each.Place.Folder!].Within.Count).ThenBy(each => each.Sentence.Id, StringComparer.Ordinal)];
 
-    /// <summary>A sentence as the person says it: a never on a field keeps what else its item holds, so a field that turns up later asks, since it may be the same one, renamed in another app.</summary>
+    /// <summary>A sentence as the person says it: an ask or never on a field keeps what else its item holds, so a field that turns up later asks, since it may be the same one, renamed in another app.</summary>
     internal AccessStatement Said(AccessStatement sentence, string? vault) =>
-        sentence.Place is { Field: { } field, Item: { } item } && string.Equals(sentence.Place.Vault, vault, StringComparison.Ordinal) && PlacedSentence.AnswerOf(sentence) == AccessRule.Block
+        sentence.Place is { Field: { } field, Item: { } item } && string.Equals(sentence.Place.Vault, vault, StringComparison.Ordinal) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow
             ? sentence with { OtherFields = Holds(item, field) ? [.. Find(item).SelectMany(held => held.Subjects).Where(other => other != field).Distinct()] : [] }
             : sentence;
+
+    // An ask an earlier keypaste wrote says nothing of the item's other fields; while its own is there, none of them is it renamed.
+    private AccessStatement Listing(AccessStatement sentence) =>
+        sentence is { OtherFields.Count: 0, Place: { Field: { IsCustom: true } field, Item: { } item } } && PlacedSentence.AnswerOf(sentence) == AccessRule.Ask && Holds(item, field) && Said(sentence, sentence.Place.Vault) is { OtherFields.Count: > 0 } listed
+            ? listed : sentence;
 
     /// <summary>Whether an item has a field; every item has those a request names by its own words.</summary>
     private bool Holds(string item, RequestSubject field) => !field.IsCustom || Find(item).Any(held => held.Subjects.Contains(field));
@@ -287,7 +301,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
 
         IReadOnlyList<PlacedSentence> placed = place.Project is not null ? [InProject(sentence, isYes)]
             : place.Names is not null ? ByName(sentence, isYes)
-            : [new PlacedSentence(sentence, StateOf(place, isYes))];
+            : [new PlacedSentence(Listing(sentence), StateOf(place, isYes))];
         return [.. placed.Select(each => each with { Pattern = pattern })];
     }
 

@@ -140,6 +140,24 @@ public sealed class AgentAccess : IAgentSight
     /// <inheritdoc/>
     public bool Permits(EntryName name, IEnumerable<string> tags, string field) => Permits(Linked.Named(name, tags), name, tags, field);
 
+    /// <summary>Whether it may name one field of an entry asked for in an environment, which its scope has to be on for as well.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="place">The environment, or null when none was named.</param>
+    internal bool Permits(EntryName name, IEnumerable<string> tags, string field, AskedPlace? place) =>
+        Permits(name, tags, field) && (place is null || Linked.Named(name, tags).All(item => FindsThrough(item, place.Stage)));
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Shown(EntryName name, IReadOnlyList<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        var items = Linked.Named(name, tags);
+        return [.. tags.Where(tag => ProjectTag.Read(tag) is not { Kind: ProjectTagKind.Member } member || items.All(item => FindsThrough(item, new KeyStage(member.Project!, member.Environment!))))];
+    }
+
+    private bool FindsThrough(MappedItem item, KeyStage stage) => _heldTo.All(who => Linked.FindsThrough(who, item, stage, Now));
+
     /// <summary>Why a program that uses a tool's name isn't taken for it, and what the person can do where that would change it.</summary>
     /// <param name="agent">The name it gives.</param>
     /// <param name="check">What was found of its maker.</param>
@@ -186,10 +204,12 @@ public sealed class AgentAccess : IAgentSight
     /// <param name="name">The item.</param>
     /// <param name="tags">Its own tags.</param>
     /// <param name="field">The field.</param>
-    internal LoggedAs WhyUnseen(EntryName name, IEnumerable<string> tags, RequestSubject field)
+    /// <param name="place">The environment it was asked for in, or null when none was named.</param>
+    internal LoggedAs WhyUnseen(EntryName name, IEnumerable<string> tags, RequestSubject field, AskedPlace? place = null)
     {
         var items = Linked.Named(name, tags);
         var hidden = items.FirstOrDefault(item => !IsShown([item], field)) ?? items[0];
+        var isPlaceOff = place is not null && IsShown([hidden], field) && !FindsThrough(hidden, place.Stage);
         var kind = hidden.KindOf(field);
 
         return (!IsInLimit(name, tags, field.Name) ? new LoggedAs(AuditMethod.OutOfScope, "what the agent's setup line shows it leaves this out") { Decided = AuditDecider.Exposure } : Why()) with
@@ -200,6 +220,11 @@ public sealed class AgentAccess : IAgentSight
 
         LoggedAs Why()
         {
+            if (isPlaceOff)
+            {
+                return new LoggedAs(AuditMethod.OutOfScope, $"{ScopeOf(_heldTo.First(who => !Linked.FindsThrough(who, hidden, place!.Stage, Now)))} leaves {place!.Project} out");
+            }
+
             var leftOut = LeftOut(hidden, field, kind);
             var never = leftOut is null ? NeverOn(hidden, field, kind) : null;
             var by = leftOut is { } scope ? scope.By : never?.By;
@@ -207,7 +232,7 @@ public sealed class AgentAccess : IAgentSight
             var decided = new DecidedRule(AccessRule.Block, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, kind, kind.Release) { Said = said, Asked = field, FilledIn = never?.FilledIn };
 
             return leftOut is { Who: var who } && said is not SightSentence { Sight: Sight.Never }
-                ? new LoggedAs(AuditMethod.OutOfScope, $"{(Linked.HasOwnScope(who) ? "this agent's own Scope" : "the Scope of all agents")} leaves this out") { Decided = AuditDeciders.Of(decided) }
+                ? new LoggedAs(AuditMethod.OutOfScope, $"{ScopeOf(who)} leaves this out") { Decided = AuditDeciders.Of(decided) }
                 : new LoggedAs(AuditMethod.Blocked, ApproverHandler.Blocked(decided)) { Decided = AuditDeciders.Of(decided) };
         }
     }
@@ -222,6 +247,8 @@ public sealed class AgentAccess : IAgentSight
         var subject = RequestSubject.OfField(field);
         return IsConnected && IsInLimit(name, tags, field) && items.All(item => IsInScope(item, subject, item.KindOf(subject))) && !IsShown(items, subject);
     }
+
+    private string ScopeOf(Who who) => Linked.HasOwnScope(who) ? "this agent's own Scope" : "the Scope of all agents";
 
     /// <summary>Whether it may find something outside projects, which an overview leaves out whether there is anything or not.</summary>
     internal bool MayFindOutside => IsToldNames && SeenChoice.Of(Linked, Who) is var seen && (seen.Outside.Count > 0 || seen.Folders.Count > 0 || seen.Items.Count > 0 || seen.Others.Count > 0);
@@ -238,7 +265,7 @@ public sealed class AgentAccess : IAgentSight
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
         // By the kind of value it turns out to be, which a listing can't know of one that fills in or follows another.
-        if (key.Item is { } item && IsConnected && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
+        if (key.Item is { } item && IsConnected && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (place is null || FindsThrough(held, place.Stage)) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
         {
             return new DecidedRule(AccessRule.Block, RuleLevel.Default, key.Kind, key.Kind.Release) { Asked = key.Field, IsOutOfSight = true };
         }
