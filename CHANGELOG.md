@@ -1,5 +1,9 @@
 # Updating keypaste
 
+## Next
+
+- **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
+
 ## 1.1.2
 
 Released December 30, 2026.
@@ -17,7 +21,6 @@ Released December 30, 2026.
 - **One password generator.** Every new password now comes from one window. Rotate opens it too, so it no longer replaces a password unseen.
 - **New passwords on websites.** The browser extension now opens keypaste's own generator, and the page gets a password only when you press Apply. Needs extension 1.1.2; update both.
 - **New's menu.** Login, API key, Database and Note come first, and the other kinds are under More.
-- **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
 
 ## 1.1.2-rc.1
 
