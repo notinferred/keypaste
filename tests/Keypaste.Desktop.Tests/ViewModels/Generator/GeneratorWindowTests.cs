@@ -950,6 +950,62 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.Null(popover.KeepProblem);
     }
 
+    /// <summary>
+    /// While a page or an agent's request waits for the value, a copy leaves only once the history holds it, and not after the value was hidden or changed or the
+    /// window closed; once the request is gone it is copied at once.
+    /// </summary>
+    [Theory]
+    [InlineData("kept", true)]
+    [InlineData("refused", false)]
+    [InlineData("another made", false)]
+    [InlineData("hidden", false)]
+    [InlineData("closed", false)]
+    [InlineData("request gone", true)]
+    public async Task A_copy_for_a_request_waits_until_it_is_kept(string end, bool copied)
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeping = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var popover = new GeneratorWindowViewModel(new Generators(), countdown, _ => keeping.Task, new GeneratorUse(new GeneratorPlace("CRON_SECRET", "for a request"), GeneratorUse.Into(field)) { Target = field, FromCard = true });
+        var made = popover.Reveal();
+
+        if (end == "request gone")
+        {
+            popover.LosePlace("The request", "ended");
+            _ = popover.CopyCommand.ExecuteAsync(null);
+            Assert.Equal(made, clipboard.Content);
+            keeping.SetResult(null);
+            return;
+        }
+
+        var copying = popover.CopyCommand.ExecuteAsync(null);
+        Assert.Equal((0, false), (clipboard.SetCount, copying.IsCompleted));
+
+        switch (end)
+        {
+            case "another made":
+                popover.MakeAnotherCommand.Execute(null);
+                break;
+            case "hidden":
+                popover.Conceal();
+                break;
+            case "closed":
+                popover.CancelCommand.Execute(null);
+                break;
+        }
+
+        keeping.SetResult(end == "refused" ? new KeepFailure("The disk is full.", Unsaid: null) : null);
+        await copying;
+
+        Assert.Equal(copied ? made : null, clipboard.Content);
+
+        if (end == "refused")
+        {
+            Assert.Equal("The disk is full. It wasn’t copied or applied.", popover.Note);
+        }
+    }
+
     /// <summary>A page's or an agent's request gets its value only once the history holds it, and never the value of a window that moved on meanwhile.</summary>
     [Theory]
     [InlineData("kept", true)]
@@ -982,7 +1038,7 @@ public sealed class GeneratorWindowTests : IDisposable
 
         if (end == "refused")
         {
-            Assert.Equal("The disk is full. It wasn’t applied.", popover.Note);
+            Assert.Equal("The disk is full. It wasn’t copied or applied.", popover.Note);
         }
     }
 

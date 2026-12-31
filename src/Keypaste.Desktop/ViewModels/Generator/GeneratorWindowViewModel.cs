@@ -30,6 +30,9 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
     private bool _copied;
 
+    // A copy that waits for its keep ends with the value's being shown.
+    private object? _reveal;
+
     // The last keep of the value shown, or null.
     private Keeping? _keeping;
 
@@ -251,13 +254,17 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     /// <inheritdoc/>
     public string? Reveal()
     {
-        return _disposed || !Value.HasValue ? null : Value.Compose();
+        if (_disposed || !Value.HasValue)
+        {
+            return null;
+        }
+
+        _reveal ??= new object();
+        return Value.Compose();
     }
 
     /// <inheritdoc/>
-    public void Conceal()
-    {
-    }
+    public void Conceal() => _reveal = null;
 
     public void Dispose()
     {
@@ -391,12 +398,15 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return failure is null;
         }
 
-        KeepProblem = failure is null || keeping.HasLeft ? failure?.Problem : $"{failure.Problem} {Strings.GeneratedValueNotApplied}";
+        KeepProblem = failure is null || keeping.HasLeft ? failure?.Problem : $"{failure.Problem} {Strings.GeneratedValueNotGiven}";
         TellNote();
         return failure is null;
     }
 
-    /// <summary>Copies the value at once through the clearing clipboard, and keeps it in the generator history, since a copied value may be used anywhere.</summary>
+    /// <summary>
+    /// Copies the value through the clearing clipboard, and keeps it in the generator history, since a copied value may be used anywhere: at once, but only once it is
+    /// kept while a page or an agent's request waits for it.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanGenerate), AllowConcurrentExecutions = true)]
     private async Task CopyAsync()
     {
@@ -405,7 +415,16 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return;
         }
 
-        var keeping = Keep(leaves: true);
+        var waits = _use is { WaitsForKeep: true };
+        var reveal = _reveal;
+        var keeping = Keep(leaves: !waits);
+
+        // The person can hide the value, change it or close the window while the vault saves.
+        if (waits && (!await keeping.Ended.ConfigureAwait(true) || _disposed || !ReferenceEquals(keeping, _keeping) || (reveal is not null && !ReferenceEquals(reveal, _reveal))))
+        {
+            return;
+        }
+
         await _clipboard.CopyAsync(Value.Compose(), Strings.GeneratedValueName).ConfigureAwait(true);
 
         if (!_disposed && ReferenceEquals(keeping, _keeping))

@@ -73,7 +73,7 @@ public sealed class PageGeneratorTests
         Assert.Equal(_browser, shell.Keyboard.GivenTo);
     });
 
-    /// <summary>The page gets nothing while the vault still saves the value, though a copy of it leaves at once.</summary>
+    /// <summary>Neither the page nor the clipboard, by the button, the keys or Return, gets the value while the vault still saves it.</summary>
     [Fact]
     public Task A_page_waits_until_the_value_is_kept() => On((shell, open) =>
     {
@@ -81,14 +81,17 @@ public sealed class PageGeneratorTests
         using var release = new ManualResetEventSlim();
         _ = shell.Session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(20)));
         var shown = shell.Shell.Generators.Shown!;
-        shown.UseCommand.Execute(null);
-        shown.CopyCommand.Execute(null);
-        Assert.Equal(shown.Reveal(), shell.Clipboard.Content);
+        shell.Named<Button>("CopyBesideGenerated").Command!.Execute(null);
+        shell.Front.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
+        shell.Named<Control>("LengthSlider").Focus();
+        shell.Front.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Null(shell.Clipboard.Content);
         Assert.Null(page.Ask());
         Assert.Empty(History(shell));
 
         release.Set();
         shell.Settle();
+        Assert.Equal(shown.Reveal(), shell.Clipboard.Content);
         Assert.Equal(Assert.Single(History(shell)).Id, page.Ask()?.Kept);
     });
 
