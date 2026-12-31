@@ -227,7 +227,10 @@ public sealed class ConnectingAccessTests : IDisposable
         Assert.Equal(AccessRule.Allow, Answer(_claude, AskedFor.Read, _database));
         Assert.Equal(AccessRule.Allow, Answer(_claude, AskedFor.Command, _database));
 
-        foreach (var asked in new[] { AskedFor.Read, AskedFor.Command, AskedFor.Trash, AskedFor.DeleteForever })
+        // Reading stays off for it, as for a new tool.
+        Assert.Equal(AccessRule.Block, Answer(_cursor, AskedFor.Read, _database));
+
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.Trash, AskedFor.DeleteForever })
         {
             Assert.Equal(AccessRule.Ask, Answer(_cursor, asked, _database));
         }
@@ -254,7 +257,7 @@ public sealed class ConnectingAccessTests : IDisposable
         {
             Say(Who.AllAgents, AccessActions.Read | AccessActions.Use, AccessRule.Allow, place);
             Assert.Equal((AccessRule.Allow, AccessRule.Allow), (Answer(_claude, AskedFor.Read, _database), Answer(_claude, AskedFor.Command, _database)));
-            Assert.Equal((AccessRule.Ask, AccessRule.Ask), (Answer(_cursor, AskedFor.Read, _database), Answer(_cursor, AskedFor.Command, _database)));
+            Assert.Equal((AccessRule.Block, AccessRule.Ask), (Answer(_cursor, AskedFor.Read, _database), Answer(_cursor, AskedFor.Command, _database)));
             _vault.Keep(asking);
         }
     }
