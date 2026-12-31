@@ -52,6 +52,8 @@ You can allow a tool of the second kind something on its page only while exactly
 
 Where keypaste can check the maker, a program it can't tell is that maker's is told no names and asks each time. That can be Claude Code or Codex itself after an update, so restart it. On Windows it is also Cursor's command line, which runs on Node.js, so let any program use Cursor's name on its page under Agents.
 
+A tool's page says which of these it is. For a tool of the second kind, and for Cursor, it has **Any program using this name**: Gets what you set gives those settings to every program that uses the name, and Asks ends that. After a No, **Connect again** there says the tool is yours after all. What it was allowed before doesn't come back.
+
 ## Until you set anything
 
 | What | Answer |

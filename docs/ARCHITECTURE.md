@@ -133,7 +133,7 @@ A credential request:
 
 A save takes the same path to `Core/Ownership/SessionSaver.cs` (`Core/Editing/ValueSaves.cs`), whether the value is new, handed over by the agent or typed by the person, and the origin of a value an agent supplied is kept by `Vault.MarkSuppliedBy` (`Internal/KeePassInterop.TypedFor.cs`). A request for a value goes to `Ownership/SessionAuthority.Values.cs`: a held one becomes a credential request; a missing one is checked by `Approval/ValueRequestRules.cs`, surveyed by `Ownership/SessionValues.cs` and saved through `SessionSaver`. A variable two items in a stage hold with different values settles in `EnvResolution.Settle`, by equal values or the pick a project's record keeps (`ProjectRecords.Picked`); one nobody picked (`EnvResolved.Clashes`) is asked by `Ownership/SessionAuthority.Clashes.cs` and `SessionValues.Clashes.cs`, for an agent's run. An item change goes to `Core/Ownership/SessionItemChanger.cs` (`Core/Editing/ItemChanges.cs`).
 
-Every question to the person is one `Approval/AgentQuestion.cs`, built by `ApproverHandler.Asking.cs` from the vault and asked through `ApprovalGate`. `AskWords` says it, `YesTerms` says what Always allow would keep, and the app shows it in the one `Views/Cards/AgentCardWindow.axaml`.
+Every question about a request is one `Approval/AgentQuestion.cs`, built by `ApproverHandler.Asking.cs` from the vault and asked through `ApprovalGate`. `AskWords` says it, `YesTerms` says what Always allow would keep, and the app shows it in the one `Views/Cards/AgentCardWindow.axaml`. Whether a tool is still the person's belongs to no request: `Approval/ToolQuestion.cs`, asked by `ApproverHandler.Confirming.cs` and shown in `Views/Cards/ToolQuestionWindow.axaml`.
 
 A browser request:
 
