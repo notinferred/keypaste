@@ -27,6 +27,9 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
         : Types.TryGetValue(subject, out var held) ? held
         : FieldTypes.OfRequest(subject.Name, Kind, null, isProtected: true));
 
+    /// <summary>The fields each of its values fills in from, such as the password an address names, at any depth; none for one that is only its own text.</summary>
+    internal IReadOnlyDictionary<RequestSubject, IReadOnlyList<RequestSubject>> Fills { get; init; } = new Dictionary<RequestSubject, IReadOnlyList<RequestSubject>>();
+
     /// <summary>The names each custom field had, for those renamed in keypaste.</summary>
     internal IReadOnlyDictionary<RequestSubject, IReadOnlyList<RequestSubject>> Former { get; init; } = new Dictionary<RequestSubject, IReadOnlyList<RequestSubject>>();
 

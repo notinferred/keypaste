@@ -1620,7 +1620,7 @@ public sealed class Vault : IDisposable
         return
         [
             .. read.Select(filled => (
-                filled switch { "UserName" => "username", "Password" => "password", "URL" => "url", "Notes" => "notes", "Title" => "title", _ => filled },
+                KeePassPlaceholders.Requested(filled),
                 FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))),
         ];
     }

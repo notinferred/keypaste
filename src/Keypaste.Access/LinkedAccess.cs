@@ -514,17 +514,27 @@ public sealed class LinkedAccess : IAccessReader
 
     internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) => request.Action == AccessActions.Read && Reads(request.Who) is { IsOn: false, By: var off }
         ? new AccessDecision(AccessRule.Block, off) { IsReadingOff = true }
-        : Strictest(request.JudgedIn.Select(judged => DecideIn(new Case(request, request.Kind, judged, now))));
+        : Strictest(Steps(request).SelectMany(step => step.JudgedIn.Select(judged => DecideIn(new Case(step, step.Kind, judged, now)) with { FilledIn = ReferenceEquals(step, request) ? null : step.Field })));
 
-    internal (Sight Sight, string? By) Sees(AccessRequest request, DateTimeOffset now)
+    // A value that fills in others of its item gives those too, so it is decided for each as if that were asked for.
+    private IEnumerable<AccessRequest> Steps(AccessRequest request) =>
+        (request.Action & (AccessActions.Read | AccessActions.Commands | AccessActions.WebRequests)) == 0 ? [request]
+            : request.JudgedIn.SelectMany(judged => judged.Item.Fills.GetValueOrDefault(request.Field, []).Select(field => (Field: field, Kind: judged.Item.KindOf(field)))).Distinct()
+                .Select(filled => new AccessRequest(this, request.Who, request.Action, request.JudgedIn, filled.Field, filled.Kind)).Prepend(request);
+
+    internal (Sight Sight, string? By) Sees(AccessRequest request, DateTimeOffset now) =>
+        Steps(request).Select(step => SeesOne(step, now)).OrderBy(seen => seen.Sight switch { Sight.Never => 0, Sight.Unlisted => 1, _ => 2 }).First();
+
+    private (Sight Sight, string? By) SeesOne(AccessRequest request, DateTimeOffset now)
     {
         var most = request.JudgedIn.Select(judged => SeenIn(new Case(request, request.Kind, judged, now))).OrderBy(seen => DecidedRule.Strictness(seen.Answer)).ThenBy(seen => seen.By, StringComparer.Ordinal).First();
         return (most.Answer switch { AccessRule.Allow => Sight.Shown, AccessRule.Block => Sight.Never, _ => Sight.Unlisted }, most.By);
     }
 
     /// <summary>What refuses a request in every stage it is judged in, which hides what it is about; null where nothing does.</summary>
-    internal AccessDecision? RefusalOf(AccessRequest request, DateTimeOffset now) =>
-        request.JudgedIn.Select(judged => DecideIn(new Case(request, request.Kind, judged, now))).ToList() is var each && each.TrueForAll(decision => decision.Answer == AccessRule.Block) ? Strictest(each) : null;
+    internal AccessDecision? RefusalOf(AccessRequest request, DateTimeOffset now) => Steps(request)
+        .Select(step => step.JudgedIn.Select(judged => DecideIn(new Case(step, step.Kind, judged, now)) with { FilledIn = ReferenceEquals(step, request) ? null : step.Field }).ToList())
+        .Where(each => each.TrueForAll(decision => decision.Answer == AccessRule.Block)).Select(Strictest).FirstOrDefault();
 
     internal static AccessDecision Strictest(IEnumerable<AccessDecision> decisions) =>
         decisions.OrderByDescending(decision => DecidedRule.Strictness(decision.Answer)).ThenBy(decision => decision.By, StringComparer.Ordinal).FirstOrDefault()

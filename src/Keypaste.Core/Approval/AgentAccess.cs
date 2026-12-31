@@ -201,9 +201,10 @@ public sealed class AgentAccess : IAgentSight
         LoggedAs Why()
         {
             var leftOut = LeftOut(hidden, field, kind);
-            var by = leftOut is { } scope ? scope.By : NeverOn(hidden, field, kind)?.By;
+            var never = leftOut is null ? NeverOn(hidden, field, kind) : null;
+            var by = leftOut is { } scope ? scope.By : never?.By;
             var said = Linked.Sentence(by) ?? _withYeses.Sentence(by);
-            var decided = new DecidedRule(AccessRule.Block, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, kind, kind.Release) { Said = said, Asked = field };
+            var decided = new DecidedRule(AccessRule.Block, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, kind, kind.Release) { Said = said, Asked = field, FilledIn = never?.FilledIn };
 
             return leftOut is { Who: var who } && said is not SightSentence { Sight: Sight.Never }
                 ? new LoggedAs(AuditMethod.OutOfScope, $"{(Linked.HasOwnScope(who) ? "this agent's own Scope" : "the Scope of all agents")} leaves this out") { Decided = AuditDeciders.Of(decided) }
@@ -249,6 +250,7 @@ public sealed class AgentAccess : IAgentSight
         {
             Said = said,
             Asked = key.Field,
+            FilledIn = decision.FilledIn,
             IsReadingOff = decision.IsReadingOff,
         };
     }

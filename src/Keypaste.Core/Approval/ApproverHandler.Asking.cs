@@ -56,7 +56,7 @@ public sealed partial class ApproverHandler
             Key(field, kind, isNotSecret),
             .. field.IsAttachment || field.Name == CredentialFields.Totp
                 ? []
-                : _source.FilledFields(name, field.Name).Where(filled => FieldTypes.Of(filled.Type).Group != FieldMenuGroup.CanBeShown).Select(filled => Key(filled.Field, new RuledType(filled.Type), false)),
+                : _source.FilledFields(name, field.Name).Where(filled => filled.Field != "title").Select(filled => Key(filled.Field, new RuledType(filled.Type), false)),
         ];
 
         AskedKey Key(RequestSubject each, RuledType of, bool isMarked) => new(givenAs ?? each.Name, name.Title, item, each, of)

@@ -134,7 +134,7 @@ public sealed class AskedAsShownTests : IDisposable
         var reply = await ReadAsync("work/database", "Address");
 
         Assert.Equal("postgres://admin:SENTINEL-DATABASE@db", reply.Value);
-        Assert.Equal(["Address", "password"], _channel.LastAsk!.Keys.Select(key => key.Name));
+        Assert.Equal(["Address", "username", "password"], _channel.LastAsk!.Keys.Select(key => key.Name));
     }
 
     [Theory]

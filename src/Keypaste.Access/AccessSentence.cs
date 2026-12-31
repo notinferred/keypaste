@@ -404,4 +404,7 @@ public sealed record AccessDecision(AccessRule Answer, string? By)
 {
     /// <summary>Whether it is refused since values may not be read into the conversation, whatever else is said.</summary>
     public bool IsReadingOff { get; init; }
+
+    /// <summary>The field the value asked for fills in, where that decided it; null where the value itself did.</summary>
+    public RequestSubject? FilledIn { get; init; }
 }

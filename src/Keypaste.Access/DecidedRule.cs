@@ -26,6 +26,9 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>Whether it is refused since values may not be read into the conversation.</summary>
     public bool IsReadingOff { get; init; }
 
+    /// <summary>The field that what was asked for fills in, where that decided it.</summary>
+    internal RequestSubject? FilledIn { get; init; }
+
     /// <summary>What within the item was asked for, which tells a sentence about it from one about what it was called before.</summary>
     internal RequestSubject? Asked { get; init; }
 

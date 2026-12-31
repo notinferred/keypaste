@@ -366,7 +366,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
 
     private IEnumerable<Asked> OfItem(LinkedAccess access, MappedItem item, Dictionary<KeyStage, AskedPlace> places, bool isEachTried)
     {
-        var spoken = access.Sentences.Access.Where(said => said.Place.Item == item.Id).Select(said => said.Place.Field).OfType<RequestSubject>().ToHashSet();
+        var spoken = access.Sentences.Access.Where(said => said.Place.Item == item.Id).Select(said => said.Place.Field).OfType<RequestSubject>().Concat(item.Fills.Keys).ToHashSet();
         var values = _standard.Concat(item.Subjects).Concat(spoken).Distinct().Select(field => (Field: field, Kind: item.KindOf(field))).ToList();
         var plain = values.Where(value => !value.Kind.NamedOnly).ToList();
         List<(RequestSubject Field, RuledType Kind)> tried =

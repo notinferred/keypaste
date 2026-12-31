@@ -3,6 +3,8 @@ extern alias KeePass;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Collections;
 using KeePass::KeePassLib.Interfaces;
+using KeePass::KeePassLib.Security;
+using System.Runtime.CompilerServices;
 using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Internal;
@@ -468,6 +470,25 @@ internal sealed partial class KeePassInterop
         return (items, folders);
     }
 
+    // Whether each value holds a placeholder, told once for as long as the vault holds that value, so no reading of the places reads every secret again.
+    private readonly ConditionalWeakTable<ProtectedString, object> _filling = [];
+
+    /// <summary>The fields each of an entry's values fills in from, by the names a request gives them.</summary>
+    private Dictionary<RequestSubject, IReadOnlyList<RequestSubject>> FillsOf(PwEntry entry, string groupPath)
+    {
+        Dictionary<RequestSubject, IReadOnlyList<RequestSubject>> fills = [];
+        PlaceholderFields? fields = null;
+
+        foreach (var field in entry.Strings.Where(field => (bool)_filling.GetValue(field.Value, value => KeePassPlaceholders.HoldsPlaceholder(Uncached(value)))))
+        {
+            fields ??= PlaceholderFieldsOf(entry, groupPath);
+            var read = KeePassPlaceholders.Reads(Uncached(field.Value), () => fields, field.Key).Where(filled => filled != PwDefs.TitleField && filled != field.Key).Select(KeePassPlaceholders.Requested);
+            fills[RequestSubject.OfField(KeePassPlaceholders.Requested(field.Key))] = [.. read.Select(RequestSubject.OfField)];
+        }
+
+        return fills;
+    }
+
     private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, Dictionary<string, MappedFolder> folders)
     {
         foreach (PwEntry entry in group.Entries)
@@ -481,6 +502,7 @@ internal sealed partial class KeePassInterop
                 Former = former.Names.ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
                 IsFormerUnread = former.Unread is not null,
                 Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
+                Fills = FillsOf(entry, groupPath),
                 Types = FieldsOf(entry).ToDictionary(field => RequestSubject.OfField(field.Name), field => FieldTypes.OfCustom(field.Name, KindOf(entry), TypeOrShape(entry, field), field.IsProtected)),
             });
         }
