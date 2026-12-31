@@ -10,16 +10,14 @@ using Avalonia.Input;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A slider of whole lengths whose travel gives most of its room to the usual ones: up to <see cref="Usual"/> takes <see cref="UsualShare"/> of it, and the rest reach
-/// <see cref="Most"/> in what is left. The arrow keys move by one, so every length can be reached.
+/// A slider of whole lengths whose travel gives most of its room to the usual ones: the first few up to 20 take 36% of it, those up to 64 reach 82%,
+/// and the rest reach <see cref="Most"/> in what is left. The arrow keys move by one, so every length can be reached.
 /// </summary>
 /// <remarks>Its own <see cref="RangeBase.Value"/> is the thumb's place from 0 to 1; assistive technology is told the length.</remarks>
 internal sealed class LengthSlider : Slider
 {
-    /// <summary>The longest length given a wide step.</summary>
-    internal const int Usual = 64;
-
-    internal const double UsualShare = 0.82;
+    // Between the least and the most, where the steps grow narrower.
+    private static readonly (int Length, double Place)[] _bends = [(20, 0.36), (64, 0.82)];
 
     private const int _page = 10;
 
@@ -30,7 +28,7 @@ internal sealed class LengthSlider : Slider
         AvaloniaProperty.Register<LengthSlider, int>(nameof(Least));
 
     internal static readonly StyledProperty<int> MostProperty =
-        AvaloniaProperty.Register<LengthSlider, int>(nameof(Most), defaultValue: Usual + 1);
+        AvaloniaProperty.Register<LengthSlider, int>(nameof(Most), defaultValue: _bends[^1].Length + 1);
 
     private bool _placing;
 
@@ -57,14 +55,36 @@ internal sealed class LengthSlider : Slider
     protected override Type StyleKeyOverride => typeof(Slider);
 
     /// <summary>Where the thumb stands for <paramref name="length"/>, from 0 to 1.</summary>
-    internal double PlaceOf(int length) => length <= Usual
-        ? UsualShare * (length - Least) / (Usual - Least)
-        : UsualShare + ((1 - UsualShare) * (length - Usual) / (Most - Usual));
+    internal double PlaceOf(int length)
+    {
+        var (from, to) = Piece(end => length <= end.Length);
+        return from.Place + ((to.Place - from.Place) * (length - from.Length) / (to.Length - from.Length));
+    }
 
     /// <summary>The whole length nearest to <paramref name="place"/>.</summary>
-    internal int LengthAt(double place) => Held((int)Math.Round(place <= UsualShare
-        ? Least + (place / UsualShare * (Usual - Least))
-        : Usual + ((place - UsualShare) / (1 - UsualShare) * (Most - Usual))));
+    internal int LengthAt(double place)
+    {
+        var (from, to) = Piece(end => place <= end.Place);
+        return Held((int)Math.Round(from.Length + ((to.Length - from.Length) * (place - from.Place) / (to.Place - from.Place))));
+    }
+
+    // The straight piece that holds what is asked, by its end.
+    private ((int Length, double Place) From, (int Length, double Place) To) Piece(Func<(int Length, double Place), bool> holds)
+    {
+        (int Length, double Place) from = (Least, 0);
+
+        foreach (var end in _bends)
+        {
+            if (holds(end))
+            {
+                return (from, end);
+            }
+
+            from = end;
+        }
+
+        return (from, (Most, 1));
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

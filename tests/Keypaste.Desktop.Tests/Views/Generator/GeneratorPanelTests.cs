@@ -40,8 +40,7 @@ public sealed class GeneratorPanelTests
         var slider = shell.Named<LengthSlider>("LengthSlider");
         var generator = shell.Shell.Generators.Shown!.Generator;
 
-        Assert.InRange(slider.PlaceOf(64), 0.75, 0.9);
-        Assert.Equal((0.0, 1.0), (slider.PlaceOf(8), slider.PlaceOf(256)));
+        Assert.Equal((0, 0.36, 0.82, 1), (slider.PlaceOf(8), Math.Round(slider.PlaceOf(20), 3), Math.Round(slider.PlaceOf(64), 3), slider.PlaceOf(256)));
         Assert.All(Enumerable.Range(8, 249), length => Assert.Equal(length, slider.LengthAt(slider.PlaceOf(length))));
 
         Assert.True(slider.Focus(NavigationMethod.Tab));
@@ -50,6 +49,8 @@ public sealed class GeneratorPanelTests
         Press(PhysicalKey.ArrowRight, 9);
         Press(PhysicalKey.ArrowUp, 10);
         Press(PhysicalKey.ArrowDown, 9);
+        Press(PhysicalKey.PageUp, 19);
+        Press(PhysicalKey.PageDown, 9);
         Press(PhysicalKey.End, 256);
         Press(PhysicalKey.ArrowRight, 256);
         Press(PhysicalKey.ArrowLeft, 255);
@@ -73,7 +74,7 @@ public sealed class GeneratorPanelTests
     });
 
     [Fact]
-    public Task A_drag_along_the_slider_reaches_both_ends() => HeadlessSession.On(() =>
+    public Task A_drag_along_the_slider_reaches_every_usual_length_and_both_ends() => HeadlessSession.On(() =>
     {
         using var shell = Opened("keypaste-panel-drag-");
         var slider = shell.Named<LengthSlider>("LengthSlider");
@@ -82,6 +83,15 @@ public sealed class GeneratorPanelTests
 
         shell.Front.MouseDown(At(slider.Bounds.Width / 2), MouseButton.Left);
         Assert.InRange(generator.Length, 30, 60);
+        var reached = new HashSet<int>();
+
+        for (var x = 0d; x <= slider.Bounds.Width; x += 0.5)
+        {
+            shell.Front.MouseMove(At(x), RawInputModifiers.LeftMouseButton);
+            reached.Add(generator.Length);
+        }
+
+        Assert.Empty(Enumerable.Range(8, 57).Except(reached));
         shell.Front.MouseMove(At(slider.Bounds.Width + 20), RawInputModifiers.LeftMouseButton);
         Assert.Equal(256, generator.Length);
         shell.Front.MouseMove(At(-20), RawInputModifiers.LeftMouseButton);
