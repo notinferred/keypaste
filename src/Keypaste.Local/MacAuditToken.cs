@@ -7,25 +7,9 @@ namespace Keypaste.Local;
 [StructLayout(LayoutKind.Sequential, Size = 32)]
 public readonly struct MacAuditToken : IEquatable<MacAuditToken>
 {
-    /// <summary>The length of <see cref="ToHex"/>.</summary>
-    public const int HexLength = 64;
-
-    /// <summary>The token as text, so one of keypaste's programs can name a process to another.</summary>
+    /// <summary>The token as text so a run of a program can be identified in the app.</summary>
     /// <returns>Its bytes in lowercase hex.</returns>
     public string ToHex() => Convert.ToHexStringLower(MemoryMarshal.AsBytes(new ReadOnlySpan<MacAuditToken>(in this)));
-
-    /// <summary>Reads what <see cref="ToHex"/> wrote.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="token">The token.</param>
-    /// <returns>Whether it was one.</returns>
-    public static bool TryParse(string? text, out MacAuditToken token)
-    {
-        token = default;
-
-        return text is { Length: HexLength }
-            && Convert.FromHexString(text, MemoryMarshal.AsBytes(new Span<MacAuditToken>(ref token)), out _, out var written) == System.Buffers.OperationStatus.Done
-            && written == HexLength / 2;
-    }
 
     /// <summary>Whether two tokens name the same run of the same process.</summary>
     /// <param name="left">One.</param>

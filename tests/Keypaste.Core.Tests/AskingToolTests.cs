@@ -64,7 +64,9 @@ public sealed class AskingToolTests
 
         if (token is { } named)
         {
-            Assert.True(MacAuditToken.TryParse(named.ToHex(), out var read) && read == named);
+            var hex = named.ToHex();
+            Assert.Equal(64, hex.Length);
+            Assert.Equal(named, System.Runtime.InteropServices.MemoryMarshal.Read<MacAuditToken>(Convert.FromHexString(hex)));
             Assert.Null(RunningProgram.Of(peer with { Token = null }));
         }
     }
@@ -231,15 +233,17 @@ public sealed class AskingToolTests
     }
 
     [Fact]
-    public void An_attachment_carries_who_the_bridge_found_and_an_older_one_carries_nobody()
+    public void An_attachment_carries_only_the_process_id_and_start_time_when_the_bridge_names_an_asker()
     {
-        Assert.True(MacAuditToken.TryParse(new string('a', MacAuditToken.HexLength), out var token));
-        var sent = new AttachRequest("/v.kdbx") { Client = new AttachClient("a", null, null), Asker = new InputPeer(40, 1798659025281821, token) };
+        var peer = new InputPeer(40, 1798659025281821, null);
+        var sent = new AttachRequest("/v.kdbx") { Client = new AttachClient("a", null, null), Asker = peer };
+        var frame = ApproverProtocol.Encode(sent);
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent), out AttachRequest? read));
-        Assert.Equal(sent.Asker, read.Asker);
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent with { Asker = null }), out AttachRequest? older));
-        Assert.Null(older.Asker);
+        Assert.Equal(frame, ApproverProtocol.Encode(sent with { Asker = peer with { Token = new MacAuditToken() } }));
+        Assert.True(ApproverProtocol.TryDecode(frame, out AttachRequest? read));
+        Assert.Equal(peer, read.Asker);
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent with { Asker = null }), out AttachRequest? unnamed));
+        Assert.Null(unnamed.Asker);
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent with { Asker = new InputPeer(0, 1, null) }), out AttachRequest? _));
     }
 

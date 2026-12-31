@@ -628,19 +628,16 @@ public static partial class ApproverProtocol
                 return false;
             }
 
-            // Optional so an older bridge still attaches, as one that found nobody.
             InputPeer? asker = null;
 
             if (root.TryGetProperty("asker_pid", out _))
             {
-                MacAuditToken? token = MacAuditToken.TryParse(Optional(root, "asker_token"), out var read) ? read : null;
-
                 if (!TryInteger(root, "asker_pid", out var pid) || pid <= 0 || !root.TryGetProperty("asker_started", out var started) || started.ValueKind != JsonValueKind.Number || !started.TryGetInt64(out var at))
                 {
                     return false;
                 }
 
-                asker = new InputPeer(pid, at, token);
+                asker = new InputPeer(pid, at, null);
             }
 
             // A browser's attachment says nothing of an agent, so it can never be counted or listed as one.

@@ -62,7 +62,7 @@ public enum EditAction
 /// <remarks>Its text never reaches a string a person or a log reads: <see cref="ToString"/> names only which it is.</remarks>
 public sealed record NewSecret
 {
-    internal NewSecret(string? text, SecretRecipe? recipe)
+    private NewSecret(string? text, SecretRecipe? recipe)
     {
         Text = text;
         Recipe = recipe;
@@ -83,6 +83,9 @@ public sealed record NewSecret
     /// <param name="recipe">What to generate.</param>
     /// <returns>The secret.</returns>
     public static NewSecret Generated(SecretRecipe recipe) => new(null, recipe);
+
+    /// <summary>The generated value with the recipe the vault remembers for the next change.</summary>
+    internal static NewSecret Generated(SecretRecipe recipe, string text) => new(text ?? throw new ArgumentNullException(nameof(text)), recipe);
 
     /// <summary>What a person is told it is, never the value.</summary>
     /// <param name="noun">What a character secret is called here.</param>

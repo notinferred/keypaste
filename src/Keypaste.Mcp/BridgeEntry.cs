@@ -92,8 +92,11 @@ public static class BridgeEntry
 
     private static async Task ServeAsync(ServerOptions options, AuditLog audit, string home)
     {
-        // Before anything reads the input, since Windows answers this only while no read waits.
-        _ = InputPeer.OfThisProcess();
+        // Windows answers only while no read waits on the input.
+        if (OperatingSystem.IsWindows())
+        {
+            _ = InputPeer.OfThisProcess();
+        }
 
         using var inputEnded = new CancellationTokenSource();
 

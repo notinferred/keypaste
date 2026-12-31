@@ -126,7 +126,7 @@ public sealed record AttachRequest(string Vault)
     /// <summary>How long the call this attachment is for has waited for the vault to be unlocked, in whole seconds on the wire, so its agent is answered before the tool ends the call; zero from an older bridge.</summary>
     public TimeSpan Waited { get; init; }
 
-    /// <summary>Who the bridge found at the other end of its input, which the owner checks itself and takes only from keypaste's own bridge; null when it found nobody, and from an older bridge.</summary>
+    /// <summary>The process id and start time the bridge found at its input on Windows or Linux. On macOS the owner finds the process itself.</summary>
     public InputPeer? Asker { get; init; }
 
     /// <summary>

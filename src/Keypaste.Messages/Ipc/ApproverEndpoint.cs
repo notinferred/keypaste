@@ -57,12 +57,12 @@ public static class ApproverEndpoint
     /// <summary>Which pipe a vault's owner listens on and a bridge for that vault connects to.</summary>
     /// <param name="fromFlag">A name given on the command line, or null.</param>
     /// <param name="fromEnvironment">The value of <see cref="EnvironmentVariable"/>, or null.</param>
-    /// <param name="vaultKey">The vault's key, or null when none was named.</param>
+    /// <param name="vaultKey">The vault's key in lowercase hex, or null when none was named.</param>
     /// <returns>
     /// The pipe name: the flag wins, then the environment, then one derived from the vault. Null when
     /// nothing names a pipe or a vault.
     /// </returns>
-    /// <exception cref="ArgumentException">An explicit name is not one <see cref="IsValidName"/> accepts.</exception>
+    /// <exception cref="ArgumentException">The vault key is malformed or <see cref="IsValidName"/> rejects the explicit name.</exception>
     /// <remarks>
     /// Derived per vault, so owners of two vaults never contend for one name. An explicit
     /// name can still reach an owner of another vault; the attachment names the vault, and that owner
@@ -70,6 +70,11 @@ public static class ApproverEndpoint
     /// </remarks>
     public static string? Resolve(string? fromFlag, string? fromEnvironment, string? vaultKey)
     {
+        if (vaultKey is not null && !VaultKeys.IsValid(vaultKey))
+        {
+            throw new ArgumentException($"a vault key must be {VaultKeys.Length} lowercase hex characters", nameof(vaultKey));
+        }
+
         if (fromFlag is { Length: > 0 })
         {
             return Checked(fromFlag, nameof(fromFlag));

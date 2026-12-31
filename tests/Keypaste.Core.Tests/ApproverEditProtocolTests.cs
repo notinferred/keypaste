@@ -48,6 +48,22 @@ public sealed class ApproverEditProtocolTests
         "sam@acme.dev");
 
     [Fact]
+    public void Every_concrete_terminal_edit_reaches_its_validator()
+    {
+        var handled = new HashSet<Type>();
+        foreach (var word in ApproverWire.EditWords)
+        {
+            // The round-trip case carries an old protection flag that a new field may no longer set.
+            var edit = word == "set-fields" ? new SetFields(_name, [new FieldWrite("KEY", _sentinel)]) : Edit(word);
+            Assert.True(TerminalEdits.TryValidate(edit, out var reason), $"{word}: {reason}");
+            handled.Add(edit.GetType());
+        }
+
+        var edits = typeof(TerminalEdit).Assembly.GetTypes().Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(TerminalEdit)));
+        Assert.Empty(edits.Except(handled).Select(type => type.Name));
+    }
+
+    [Fact]
     public void A_link_the_holder_made_goes_back_whole_and_never_prints()
     {
         var expires = new DateTimeOffset(2026, 9, 25, 14, 40, 0, TimeSpan.Zero);

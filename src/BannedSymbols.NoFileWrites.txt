@@ -1,4 +1,7 @@
-// The front ends write no file themselves, so every vault and backup they write goes through Core's VaultFiles and the writer the KeePassXC gate covers (docs/security-model.md law 14).
+// Model, Messages and the front ends leave file writes to Core so VaultFiles owns every vault and backup write (docs/security-model.md law 14).
+T:Keypaste.Infrastructure.AtomicFile;only Core stages and replaces files
+M:System.IO.File.SetUnixFileMode(System.String,System.IO.UnixFileMode);only Core changes file permissions
+M:System.IO.File.SetUnixFileMode(Microsoft.Win32.SafeHandles.SafeFileHandle,System.IO.UnixFileMode);only Core changes file permissions
 M:System.IO.File.WriteAllBytes(System.String,System.Byte[]);front ends write files only through Core
 M:System.IO.File.WriteAllBytes(System.String,System.ReadOnlySpan{System.Byte});front ends write files only through Core
 M:System.IO.File.WriteAllText(System.String,System.String);front ends write files only through Core

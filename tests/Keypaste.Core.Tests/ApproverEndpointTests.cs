@@ -22,6 +22,19 @@ public sealed class ApproverEndpointTests
         Assert.Contains("TMPDIR", problem, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("0123456789abcde")]
+    [InlineData("0123456789abcdef0")]
+    [InlineData("0123456789ABCDEF")]
+    [InlineData("0123456789abcdeg")]
+    [InlineData("0123456789abcd/f")]
+    public void A_vault_key_must_be_sixteen_lowercase_hex_digits(string key)
+    {
+        Assert.Throws<ArgumentException>("vaultKey", () => ApproverEndpoint.Resolve(null, null, key));
+        Assert.Throws<ArgumentException>("vaultKey", () => ApproverEndpoint.Resolve("explicit", null, key));
+    }
+
     [Fact]
     public void A_vaults_own_pipe_fits_under_the_usual_temporary_folder()
     {

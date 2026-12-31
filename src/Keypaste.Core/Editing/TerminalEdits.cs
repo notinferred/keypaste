@@ -47,8 +47,9 @@ public static partial class TerminalEdits
         }
 
         using var generated = new SecretBuffer();
-        PasswordGenerator.Append(secret.Recipe!.Value, generated);
-        return new NewSecret(new string(generated.Value), secret.Recipe);
+        var recipe = secret.Recipe!.Value;
+        PasswordGenerator.Append(recipe, generated);
+        return NewSecret.Generated(recipe, new string(generated.Value));
     }
 
     /// <summary>Decides what <paramref name="edit"/> would do to <paramref name="vault"/>, changing nothing.</summary>
