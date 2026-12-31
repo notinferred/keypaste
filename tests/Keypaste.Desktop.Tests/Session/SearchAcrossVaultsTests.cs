@@ -740,6 +740,135 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Assert.DoesNotContain(_acme.Session, shell.VaultsHeldForSearch);
     }
 
+    [Fact]
+    public void The_last_vaults_lock_empties_the_filter_even_without_a_vault_list()
+    {
+        AddFilters(_fixture.Path_, "last");
+        Unlock(_personal, Path.GetFileNameWithoutExtension(_fixture.Path_));
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock);
+        var bar = shell.SearchBar;
+        bar.IsFilterOpen = true;
+        bar.FormFolder = bar.FolderChoices.Single(choice => choice.Label == "last-folder");
+        bar.FormField = bar.FieldChoices.Single(choice => choice.Label == "last-field");
+
+        _personal.Session.Lock(VaultLockReason.Manual);
+
+        Assert.Equal(string.Empty, Assert.Single(bar.FolderChoices).Value);
+        Assert.Equal(string.Empty, Assert.Single(bar.FieldChoices).Value);
+        Assert.Empty(bar.FormText());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_open_filter_keeps_only_choices_still_available_when_a_vault_locks(bool keepSelection)
+    {
+        AddFilters(PathOf("acme"), "acme");
+        AddFilters(_fixture.Path_, "kept");
+        using var shell = Shell(favorites: false, third: true);
+        var bar = shell.SearchBar;
+        bar.IsFilterOpen = true;
+        var chosen = keepSelection ? "kept" : "acme";
+        bar.FormFolder = bar.FolderChoices.Single(choice => choice.Value == chosen + "-folder");
+        bar.FormField = bar.FieldChoices.Single(choice => choice.Value == chosen + "-field");
+        bar.FormTitle = "unfinished";
+
+        _vaults.LockAlone(_acme);
+
+        Assert.True(bar.IsFilterOpen);
+        Assert.Equal([string.Empty, "kept-folder", "kept-other"], bar.FolderChoices.Select(choice => choice.Value));
+        Assert.Equal([string.Empty, "kept-field", "kept-other"], bar.FieldChoices.Select(choice => choice.Value));
+        Assert.Equal(keepSelection ? "title:unfinished folder:kept-folder field:kept-field" : "title:unfinished", bar.FormText());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_lock_removes_the_vaults_filter_terms_including_the_ones_without_a_row(bool open)
+    {
+        AddFilters(PathOf("acme"), "acme");
+        AddFilters(_fixture.Path_, "kept");
+        using var shell = Shell(favorites: false, third: false);
+        var bar = shell.SearchBar;
+        bar.Text = "folder:acme-folder field:acme-field folder:acme-other field:acme-other tag:test tag:extra words";
+        bar.IsFilterOpen = true;
+        Assert.Contains("field:acme-other", bar.FormText(), StringComparison.Ordinal);
+        Assert.NotNull(bar.FormFolder);
+        Assert.NotNull(bar.FormField);
+        Assert.Equal(("acme-folder", "acme-field"), (bar.FormFolder.Value, bar.FormField.Value));
+        bar.IsFilterOpen = open;
+
+        Leave(shell, close: false);
+
+        Assert.DoesNotContain(bar.FolderChoices, choice => choice.Value.StartsWith("acme-", StringComparison.Ordinal));
+        Assert.DoesNotContain(bar.FieldChoices, choice => choice.Value.StartsWith("acme-", StringComparison.Ordinal));
+        Assert.Equal("tag:test tag:extra words", bar.FormText());
+        if (!open)
+        {
+            bar.IsFilterOpen = true;
+        }
+
+        Assert.Equal("tag:test tag:extra words", bar.FormText());
+        Assert.Contains(bar.FolderChoices, choice => choice.Value == "kept-folder");
+        Assert.Contains(bar.FieldChoices, choice => choice.Value == "kept-field");
+    }
+
+    [Fact]
+    public void An_applied_choice_does_not_return_to_the_form_from_the_search_bar_after_a_lock()
+    {
+        AddFilters(PathOf("acme"), "acme");
+        using var shell = Shell(favorites: false, third: false);
+        var bar = shell.SearchBar;
+        bar.IsFilterOpen = true;
+        bar.FormFolder = bar.FolderChoices.Single(choice => choice.Value == "acme-folder");
+        bar.FormField = bar.FieldChoices.Single(choice => choice.Value == "acme-field");
+        bar.ApplyFilterCommand.Execute(null);
+        Assert.False(bar.IsFilterOpen);
+
+        Leave(shell, close: false);
+        bar.IsFilterOpen = true;
+
+        Assert.Equal("folder:acme-folder field:acme-field", bar.Query);
+        Assert.Equal(bar.Query, bar.Text);
+        Assert.Empty(bar.FormText());
+        Assert.Equal(string.Empty, Assert.Single(bar.FolderChoices).Value);
+        Assert.Equal(string.Empty, Assert.Single(bar.FieldChoices).Value);
+    }
+
+    [Fact]
+    public void A_lock_keeps_shared_names_other_vaults_terms_and_what_was_typed_by_hand()
+    {
+        AddFilters(PathOf("acme"), "shared");
+        AddFilters(_fixture.Path_, "shared");
+        AddFilters(PathOf("third"), "gone");
+        using var shell = Shell(favorites: false, third: true);
+        var bar = shell.SearchBar;
+        const string typed = "folder:shared-folder field:shared-field field:gone-other folder:shared-other field:typed words";
+        bar.Text = typed;
+        bar.IsFilterOpen = true;
+
+        _vaults.LockAlone(_acme);
+        _vaults.LockAlone(_third);
+
+        Assert.Equal(typed, bar.Text);
+        Assert.Equal("folder:shared-folder field:shared-field folder:shared-other field:typed words", bar.FormText());
+        bar.IsFilterOpen = false;
+        bar.IsFilterOpen = true;
+        Assert.Equal("folder:shared-folder field:shared-field folder:shared-other field:typed words", bar.FormText());
+    }
+
+    private static void AddFilters(string path, string name)
+    {
+        using var vault = ClaimedVault.Open(path, TempVault.Password);
+        foreach (var (folder, field) in new[] { ("-folder", "-field"), ("-other", "-other") })
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = name + folder, Title = "entry", Password = "made-up" });
+            Assert.True(vault.SetFields(new EntryName(name + folder, "entry"), [new FieldWrite(name + field, "v", Protect: false)]));
+        }
+
+        vault.Save();
+    }
+
     /// <summary>The filter form lets go of a gone vault's folders and field names, chosen or not, and keeps the rest of what it was given.</summary>
     [Theory]
     [InlineData(true, true)]
@@ -765,6 +894,8 @@ public sealed class SearchAcrossVaultsTests : IDisposable
 
         Assert.DoesNotContain(bar.FolderChoices, choice => choice.Label == "acme-folder");
         Assert.DoesNotContain(bar.FieldChoices, choice => choice.Label == "acme-field");
+        Assert.NotNull(bar.FormFolder);
+        Assert.NotNull(bar.FormField);
         Assert.Equal((string.Empty, string.Empty, "typed"), (bar.FormFolder.Value, bar.FormField.Value, bar.FormTitle));
     }
 

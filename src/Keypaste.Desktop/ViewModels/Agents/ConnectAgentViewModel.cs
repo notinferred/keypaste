@@ -341,7 +341,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     [
         .. OutsideKinds.All.All(kind => more.Switches.Any(row => row.Kind == AgentScopeViewModel.SwitchOf(kind))) ? (IEnumerable<string>)[Strings.EverythingOutsideProjects]
             : OutsideKinds.All.Where(kind => more.Switches.Any(row => row.Kind == AgentScopeViewModel.SwitchOf(kind))).Select(SettingWords.Outside),
-        .. more.Picks.Select(pick => ShownName.Of(pick.Name ?? (pick.IsFolder ? Strings.Folder : Strings.ItemLabel), AgentPageViewModel.LongestName)),
+        .. more.Picks.Select(AgentScopeViewModel.PickName),
     ];
 
     /// <summary>Connects a tool that is set up already in this vault, and changes nothing else.</summary>

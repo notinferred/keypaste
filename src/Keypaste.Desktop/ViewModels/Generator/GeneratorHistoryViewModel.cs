@@ -85,8 +85,10 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
 
     /// <summary>Whether Clear history is asking before it deletes everything.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanClear))]
+    [NotifyPropertyChangedFor(nameof(CanClear), nameof(CancelKeyCommand))]
     internal partial bool IsConfirmingClear { get; private set; }
+
+    internal IRelayCommand CancelKeyCommand => IsConfirmingClear ? CancelClearCommand : CloseCommand;
 
     /// <summary>Whether Clear history is offered: there is something to clear and it isn't asking already.</summary>
     internal bool CanClear => Rows.Count > 0 && !IsConfirmingClear;

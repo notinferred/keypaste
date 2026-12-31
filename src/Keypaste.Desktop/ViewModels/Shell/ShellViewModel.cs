@@ -150,7 +150,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Account = new AccountSection(AccountSection.LocalTitle, [_itemsVault]);
         SidebarRows = SidebarOf();
 
-        _session.Locked += ForgetRecentSearches;
         _session.LockingSoon += OnLockingSoon;
         _session.WaitingForTouch += OnWaitingForTouch;
         _ownWatch = new VaultFileWatch(session);
@@ -2257,7 +2256,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Edited += OnEdited;
                 session.WrittenFromOutside += OnWrittenFromOutside;
                 session.QuickUnlockChanged += OnSetUpChanged;
-                session.Locked += ForgetRecentSearches;
+                session.Locked += OnSearchVaultLocked;
                 session.Changes.Changed += OnCanChange;
 
                 if (OtherAuthorityOf(session) is { } authority)
@@ -2282,7 +2281,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Edited -= OnEdited;
         session.WrittenFromOutside -= OnWrittenFromOutside;
         session.QuickUnlockChanged -= OnSetUpChanged;
-        session.Locked -= ForgetRecentSearches;
+        session.Locked -= OnSearchVaultLocked;
         session.Changes.Changed -= OnCanChange;
 
         if (OtherAuthorityOf(session) is { } authority)
@@ -3036,7 +3035,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _waitingForYou?.Dispose();
         _agentAccess?.Dispose();
         _agentTools?.Dispose();
-        _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;
 

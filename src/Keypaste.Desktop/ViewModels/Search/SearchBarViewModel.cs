@@ -33,6 +33,9 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private ItemPlace? _spanningPlace;
     private bool _choseScope;
     private readonly List<SearchTerm> _keptTerms = [];
+
+    // Positions in the bar's text distinguish a vanished choice from a term typed by hand without keeping its name.
+    private readonly HashSet<int> _termsFromVaults = [];
     private bool _settingText;
 
     private ChoiceState _choice;
@@ -229,11 +232,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [ObservableProperty]
     internal partial FilterChoice FormKind { get; set; } = KindChoices[0];
 
+    // A list being replaced clears its selection. It can take Any only after the new choices are in place.
     [ObservableProperty]
-    internal partial FilterChoice FormFolder { get; set; } = new(Strings.Any, string.Empty);
+    internal partial FilterChoice? FormFolder { get; set; } = AnyChoice;
 
     [ObservableProperty]
-    internal partial FilterChoice FormField { get; set; } = new(Strings.Any, string.Empty);
+    internal partial FilterChoice? FormField { get; set; } = AnyChoice;
 
     [ObservableProperty]
     internal partial bool FormAttachment { get; set; }
@@ -245,10 +249,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     partial void OnFormChangedChanged(FilterChoice value) => FormChanged = value ?? ChangedChoices[0];
 
     partial void OnFormKindChanged(FilterChoice value) => FormKind = value ?? KindChoices[0];
-
-    partial void OnFormFolderChanged(FilterChoice value) => FormFolder = value ?? FolderChoices[0];
-
-    partial void OnFormFieldChanged(FilterChoice value) => FormField = value ?? FieldChoices[0];
 
     partial void OnFormExpiresChanged(FilterChoice value) => FormExpires = value ?? ExpiresChoices[0];
 
@@ -266,12 +266,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal void OpenFilter()
     {
         var parts = SearchQuery.Read(Text);
+        var terms = ReadFilterChoices(parts.Terms);
         HashSet<string> shown = [];
         _keptTerms.Clear();
 
         string? Take(string name, Func<string, bool>? shows = null)
         {
-            var term = parts.Terms.FirstOrDefault(term => term.Name == name && (shows?.Invoke(term.Value) ?? true));
+            var term = terms.FirstOrDefault(term => term.Name == name && (shows?.Invoke(term.Value) ?? true));
             return term is not null && shown.Add(name + ":" + term.Value.ToUpperInvariant()) ? term.Value : null;
         }
 
@@ -287,13 +288,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         var folder = Take(SearchQuery.Folder) is { } typedFolder ? SearchQuery.GroupPathOf(typedFolder) : null;
         var field = Take(SearchQuery.Field);
-        ReadFilterChoices(folder, field);
-        FormFolder = folder is null ? FolderChoices[0] : FolderChoices.First(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase));
-        FormField = field is null ? FieldChoices[0] : FieldChoices.First(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase));
+        ChooseFolderAndField(folder, field);
 
-        _keptTerms.AddRange(parts.Terms.Where(term => !shown.Contains(term.Name + ":" + term.Value.ToUpperInvariant())));
+        _keptTerms.AddRange(terms.Where(term => !shown.Contains(term.Name + ":" + term.Value.ToUpperInvariant())));
         FormKeywords = SearchQuery.Write([], parts.Words);
-        ShowsMoreOptions = FormKind.Value.Length > 0 || FormFolder.Value.Length > 0 || FormField.Value.Length > 0 || FormAttachment || FormExpires.Value.Length > 0;
+        ShowsMoreOptions = FormKind.Value.Length > 0 || FormFolder?.Value.Length > 0 || FormField?.Value.Length > 0 || FormAttachment || FormExpires.Value.Length > 0;
     }
 
     private static FilterChoice? Choice(IReadOnlyList<FilterChoice> choices, string? value) =>
@@ -319,15 +318,15 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         Add(SearchQuery.Tag, FormTag);
         Add(SearchQuery.Kind, FormKind.Value);
 
-        if (FormFolder.Value.Length > 0)
+        if (FormFolder?.Value is { Length: > 0 } folder)
         {
-            terms.Add(SearchQuery.FolderTerm(FormFolder.Value));
+            terms.Add(SearchQuery.FolderTerm(folder));
         }
 
         Add(SearchQuery.Changed, FormChanged.Value);
         Add(SearchQuery.Has, FormOneTimeCode ? SearchQuery.OneTimeCode : string.Empty);
         Add(SearchQuery.Has, FormAttachment ? SearchQuery.Attachment : string.Empty);
-        Add(SearchQuery.Field, FormField.Value);
+        Add(SearchQuery.Field, FormField?.Value ?? string.Empty);
         Add(SearchQuery.Expires, FormExpires.Value);
         terms.AddRange(_keptTerms);
 
@@ -491,36 +490,77 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private SearchSuggestion? FirstItem => Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item);
 
-    /// <summary>The form's lists hold no folder or field name of a vault that is gone; one chosen from it goes back to Any, unless the bar's own text says it.</summary>
-    private void ReadFilterChoicesAgain()
+    /// <summary>Keep the form's edits when the vaults change, dropping names only a departed vault offered.</summary>
+    internal void ReadFilterChoicesAgain()
     {
+        var terms = SearchQuery.Read(Text).Terms;
+        foreach (var (index, term) in terms.Index())
+        {
+            if (Offered(term, FolderChoices, FieldChoices))
+            {
+                _termsFromVaults.Add(index);
+            }
+        }
+
         if (!IsFilterOpen)
         {
+            _keptTerms.RemoveAll(term => term.Name is SearchQuery.Folder or SearchQuery.Field);
             FolderChoices = [AnyChoice];
             FieldChoices = [AnyChoice];
-            FormFolder = FolderChoices[0];
-            FormField = FieldChoices[0];
+            ChooseFolderAndField(null, null);
             return;
         }
 
-        var (folder, field) = (FormFolder.Value, FormField.Value);
-        var terms = SearchQuery.Read(Text).Terms;
-        ReadFilterChoices(terms.FirstOrDefault(term => term.Name == SearchQuery.Folder) is { } typed ? SearchQuery.GroupPathOf(typed.Value) : null, terms.FirstOrDefault(term => term.Name == SearchQuery.Field)?.Value);
+        var (folder, field) = (FormFolder?.Value, FormField?.Value);
+        var available = ReadFilterChoices(terms);
+        _keptTerms.RemoveAll(term => term.Name is SearchQuery.Folder or SearchQuery.Field && !available.Contains(term));
+        ChooseFolderAndField(folder, field);
+    }
+
+    private void ChooseFolderAndField(string? folder, string? field)
+    {
         FormFolder = FolderChoices.FirstOrDefault(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ?? FolderChoices[0];
         FormField = FieldChoices.FirstOrDefault(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase)) ?? FieldChoices[0];
     }
 
-    /// <summary>The folders and field names of the scope's open vaults, Any first, and last the one the bar's text says where none of them has it.</summary>
-    private void ReadFilterChoices(string? folder, string? field)
+    private static bool Offered(SearchTerm term, IReadOnlyList<FilterChoice> folders, IReadOnlyList<FilterChoice> fields) => term.Name switch
     {
-        List<FilterChoice> folders = [.. _host.Places(Scope).OfType<FolderRow>().Select(row => new FilterChoice(row.Name, row.GroupPath)).DistinctBy(choice => choice.Value, StringComparer.Ordinal)];
-        FolderChoices = [AnyChoice, .. folders, .. folder is not null && !folders.Any(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(VaultFolders.NameOf(folder), folder)] : Array.Empty<FilterChoice>()];
-        List<FilterChoice> fields = [.. _host.FieldNames(Scope).Order(StringComparer.CurrentCultureIgnoreCase).Select(name => new FilterChoice(name, name))];
-        FieldChoices = [AnyChoice, .. fields, .. field is not null && !fields.Any(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(field, field)] : Array.Empty<FilterChoice>()];
+        SearchQuery.Folder => HasChoice(folders, SearchQuery.GroupPathOf(term.Value)),
+        SearchQuery.Field => HasChoice(fields, term.Value),
+        _ => false,
+    };
+
+    private static bool HasChoice(IReadOnlyList<FilterChoice> choices, string value) =>
+        choices.Any(choice => !choice.FromText && choice.Value.Equals(value, StringComparison.OrdinalIgnoreCase));
+
+    private List<SearchTerm> ReadFilterChoices(IReadOnlyList<SearchTerm> terms)
+    {
+        List<FilterChoice> folders = [AnyChoice, .. _host.Places(Scope).OfType<FolderRow>().Select(row => new FilterChoice(row.Name, row.GroupPath)).DistinctBy(choice => choice.Value, StringComparer.Ordinal)];
+        List<FilterChoice> fields = [AnyChoice, .. _host.FieldNames(Scope).Order(StringComparer.CurrentCultureIgnoreCase).Select(name => new FilterChoice(name, name))];
+        var available = terms.Where((term, index) => !_termsFromVaults.Contains(index) || Offered(term, folders, fields)).ToList();
+
+        if (available.Find(term => term.Name == SearchQuery.Folder) is { } typed)
+        {
+            var folder = SearchQuery.GroupPathOf(typed.Value);
+            if (!HasChoice(folders, folder))
+            {
+                folders.Add(new FilterChoice(VaultFolders.NameOf(folder), folder) { FromText = true });
+            }
+        }
+
+        if (available.Find(term => term.Name == SearchQuery.Field)?.Value is { } field && !HasChoice(fields, field))
+        {
+            fields.Add(new FilterChoice(field, field) { FromText = true });
+        }
+
+        FolderChoices = folders;
+        FieldChoices = fields;
+        return available;
     }
 
     partial void OnTextChanged(string value)
     {
+        _termsFromVaults.Clear();
         if (!_settingText)
         {
             Refresh(Reading.NewSearch);

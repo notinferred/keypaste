@@ -114,6 +114,34 @@ public sealed class ShownSearchBarTests
     });
 
     [Fact]
+    public Task A_filter_left_open_drops_a_locked_vaults_choices_and_keeps_the_other_selection() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-filter-", secondVault: "acme", seedSecond: Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+        bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        bar.Text = "folder:Work field:Region";
+        bar.IsFilterOpen = true;
+        RenderedShell.Drain();
+        var folders = shell.Named<ComboBox>("FormFolder");
+        var fields = shell.Named<ComboBox>("FormField");
+        Assert.Equal("Work", Assert.IsType<FilterChoice>(folders.SelectedItem).Value);
+        Assert.Equal("Region", Assert.IsType<FilterChoice>(fields.SelectedItem).Value);
+        Assert.Contains(fields.Items.OfType<FilterChoice>(), choice => choice.Value == "Pin");
+
+        var vaults = shell.Shell.Vaults!;
+        vaults.LockAlone(vaults.All.Single(open => !ReferenceEquals(open.Session, shell.Session)));
+        RenderedShell.Drain();
+
+        Assert.True(folders.IsEffectivelyVisible && fields.IsEffectivelyVisible);
+        Assert.DoesNotContain(folders.Items.OfType<FilterChoice>(), choice => choice.Value == "Work");
+        Assert.DoesNotContain(fields.Items.OfType<FilterChoice>(), choice => choice.Value == "Pin");
+        Assert.Equal("field:Region", bar.FormText());
+        Assert.Equal(string.Empty, Assert.IsType<FilterChoice>(folders.SelectedItem).Value);
+        Assert.Equal("Region", Assert.IsType<FilterChoice>(fields.SelectedItem).Value);
+    });
+
+    [Fact]
     public Task The_filter_forms_keywords_and_a_saved_search_find_it_too() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-shown-saved-", Seed);

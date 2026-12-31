@@ -8,6 +8,10 @@
 - **Never on a field** now also holds where another field includes it, such as a database address with its password.
 - **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
+- What's new now closes the “Updated to…” notice when it opens the release notes.
+- Clear history puts the keyboard on Cancel. Escape cancels the question and leaves the history open.
+- Scope and Access show and read out longer project and folder names so you can tell them apart.
+- When a vault locks, the search filter drops its folder and field names and keeps those in open vaults.
 
 Restart your AI tools after updating.
 
