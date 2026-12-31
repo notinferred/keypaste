@@ -73,6 +73,9 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk Migrate() => Ask(AskedFor.Command, "Apply the new migration to the local database.", Dev, "npm run migrate", Database);
 
+    /// <summary>The same from a tool nobody can check, so what it is allowed ends when it quits.</summary>
+    internal AgentAsk MigrateByHelper(string name = "my-helper") => Migrate() with { Who = Who.Agent(name), Agent = name, Tool = null, EndWithItsRun = [Who.Agent(name)] };
+
     internal AgentAsk Deploy() => Ask(AskedFor.Command, "Release the newsletter fix.", Production, "npm run deploy", ProductionDatabase, ProductionResend);
 
     internal AgentAsk ReadSite() => Ask(AskedFor.Read, "I need the address to write the test.", Dev, string.Empty, Site);

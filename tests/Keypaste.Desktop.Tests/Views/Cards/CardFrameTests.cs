@@ -73,7 +73,7 @@ public sealed class CardFrameTests
         var edit = Shown(new TerminalEditWindow(new TerminalEditViewModel(Edit())));
         var frame = Shown(new FrameTrustWindow(new FrameTrustViewModel(Frame())));
 
-        Assert.Equal("Claude Code · Any program can use this name", Head(agent));
+        Assert.Equal(("Claude Code", "Any program can use this name"), (Head(agent), Descendant<TextBlock>(agent, "HeadMaker").Text));
         Assert.Contains(" wants to change a value", Head(edit), StringComparison.Ordinal);
         Assert.StartsWith("Chrome wants to fill a sign-in frame", Head(frame), StringComparison.Ordinal);
         Assert.All(new Window[] { agent, edit, frame }, window => Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "Esc denies"));

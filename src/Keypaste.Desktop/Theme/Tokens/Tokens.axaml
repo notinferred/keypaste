@@ -355,6 +355,7 @@
   <CornerRadius x:Key="KpCardBlockRadius">8</CornerRadius>
   <!-- An agent's card (AA4): the question, the lines under it at 1.5, and the agent's words, two lines whatever they say. -->
   <x:Double x:Key="KpAgentCardHeadHeight">19</x:Double>
+  <x:Double x:Key="KpAgentCardNameLeastWidth">100</x:Double>
   <Thickness x:Key="KpAgentCardQuestionMargin">0,14,0,5</Thickness>
   <x:Double x:Key="KpAgentCardQuestionLine">20.8</x:Double>
   <x:Double x:Key="KpAgentCardQuestionMostHeight">41.6</x:Double>

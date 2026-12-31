@@ -83,7 +83,34 @@ public sealed class AgentScreensExport
     public Task The_cards_of_a_program_the_settings_are_not_for_are_drawn_to_files() => Draws(() =>
     {
         Cards("no-always-allow", on => [("Another run holds its settings", on.Card(on.Migrate(), notKeptFor: AllowHolds.SeveralConnected)), ("Nothing says which program", on.Card(on.ReadSite(), notKeptFor: AllowHolds.NotConnected)), ("A long name", on.Card(on.Migrate() with { Agent = ToolQuestionSample.LongName.Name, Tool = null }, notKeptFor: AllowHolds.SeveralConnected))]);
+        Cards("always-allow-until-quits", on => [("A tool nobody can check", UntilItQuits(on.Card(on.MigrateByHelper()))), ("A long name", UntilItQuits(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))), ("The ends to pick from", Step(on.Card(on.MigrateByHelper())))], menuOf: 2, menuRow: 2);
+        Cards("long-name-head", on => [("A long name", on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name))), ("In a line", InLine(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))), ("In a line, signed", InLine(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name) with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") })))]);
+
+        try
+        {
+            InterfaceZoom.Set(200);
+            Cards("long-name-head-200", on => [("A long name", on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))]);
+            Cards("long-name-head-in-line-200", on => [("In a line", InLine(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name))))]);
+            Cards("always-allow-until-quits-200", on => [("A long name", UntilItQuits(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name))))]);
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
         Cards("told-no-names", on => [("No name", on.Card(Unnamed(on.ReadSite(), string.Empty))), ("A name it gave itself", on.Card(Unnamed(on.Trash(), "Claude Code"))), ("Not recognized", on.Card(on.ReadSite(), notKeptFor: AllowHolds.ForItsMaker))]);
+
+        static AgentCardViewModel UntilItQuits(AgentCardViewModel card)
+        {
+            Step(card).Rows[^1].Choices[^1].Command.Execute(null);
+            return card;
+        }
+
+        static AgentCardViewModel InLine(AgentCardViewModel card)
+        {
+            card.InLine(2, 3);
+            return card;
+        }
 
         static AgentAsk Unnamed(AgentAsk ask, string name) => ask with { Who = Who.AllAgents, Agent = name, Tool = null };
     });
@@ -535,7 +562,7 @@ public sealed class AgentScreensExport
     }
 
     // Each card's own window stands where the drawing places the card, over a frame of the drawing's size.
-    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null, int height = 800)
+    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null, int height = 800, int menuRow = 0)
     {
         using AgentCardSample on = new();
         Windows(
@@ -548,10 +575,11 @@ public sealed class AgentScreensExport
                 }),
             ],
             menuOf,
-            height);
+            height,
+            menuRow);
     }
 
-    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int? menuOf = null, int height = 800)
+    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int? menuOf = null, int height = 800, int menuRow = 0)
     {
         Canvas captions = new();
         Window desk = new() { Width = 1280, Height = height, Background = new SolidColorBrush(Color.Parse("#0e0e12")), Content = captions, WindowDecorations = WindowDecorations.None };
@@ -577,7 +605,7 @@ public sealed class AgentScreensExport
 
                 if (menuOf == index)
                 {
-                    var button = window.GetVisualDescendants().OfType<Button>().First(row => row.Classes.Contains("may-row") && row.IsEffectivelyVisible);
+                    var button = window.GetVisualDescendants().OfType<Button>().Where(row => row.Classes.Contains("may-row") && row.IsEffectivelyVisible).ElementAt(menuRow);
                     var (_, menu) = Menus.Open(button);
                     Menus.WaitOutTheEntrance();
 

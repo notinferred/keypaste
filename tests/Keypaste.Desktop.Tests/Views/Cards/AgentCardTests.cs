@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
@@ -187,6 +188,76 @@ public sealed class AgentCardTests
         WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
         Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
     });
+
+    /// <summary>What a tool nobody can check is allowed ends when it quits, so the step never says that only the person ends it, unless it is all agents'.</summary>
+    [Fact]
+    public Task A_yes_for_a_tool_nobody_can_check_is_until_it_quits() => Shown(on => on.MigrateByHelper(), (_, card, window, clock) =>
+    {
+        OpenStep(window, clock);
+        Assert.Equal(["keypaste locks", "18:00 today", "my-helper quits"], Ends());
+        Until().Choices[2].Command.Execute(null);
+        Assert.Equal("Until: my-helper quits", Until().Spoken);
+        Assert.Contains("Until: my-helper quits", card.Announced, StringComparison.Ordinal);
+
+        card.Rows.Single(row => row.Label == "For").Choices[1].Command.Execute(null);
+        Assert.Equal(["keypaste locks", "18:00 today", "I remove it"], Ends());
+
+        AgentCardRow Until() => card.Rows.Single(row => row.Label == "Until");
+        IEnumerable<string> Ends() => Until().Choices.Select(choice => choice.Label);
+    });
+
+    /// <summary>What is said of who made a tool is whole beside any name, which is shortened for it, and on a line of its own where a card in a line leaves too little for both.</summary>
+    [Theory]
+    [InlineData("Codex", false, false, false)]
+    [InlineData("customer-notifications-gateway", false, true, false)]
+    [InlineData("customer-notifications-gateway", true, false, true)]
+    [InlineData("Codex", true, false, true)]
+    public async Task What_is_said_of_the_maker_is_never_cut(string name, bool isInLine, bool isShortened, bool isApart)
+    {
+        foreach (var percent in new[] { 100, 200 })
+        {
+            foreach (var maker in new[] { AgentMaker.Unknown, new AgentMaker(MakerCheck.Matches, "Anthropic") })
+            {
+                await HeadlessSession.On(() => Check(percent, maker));
+            }
+        }
+
+        void Check(int percent, AgentMaker maker)
+        {
+            InterfaceZoom.Set(percent);
+
+            try
+            {
+                using AgentCardSample on = new();
+                var card = on.Card(on.MigrateByHelper(name) with { Maker = maker });
+
+                if (isInLine)
+                {
+                    card.InLine(2, 3);
+                }
+
+                Shown(card, (window, _) =>
+                {
+                    var (shown, dot, said) = (CardFrameTests.Descendant<TextBlock>(window, "HeadText"), CardFrameTests.Descendant<TextBlock>(window, "HeadDot"), CardFrameTests.Descendant<TextBlock>(window, "HeadMaker"));
+                    var line = (CardHeadLine)said.Parent!;
+                    Assert.Equal(maker.Words.TrimEnd('.'), said.Text);
+                    Assert.All(said.TextLayout.TextLines, each => Assert.False(each.HasCollapsed));
+                    Assert.True(said.TextLayout.WidthIncludingTrailingWhitespace <= said.Bounds.Width + 0.5 && said.TextLayout.Height <= said.Bounds.Height + 0.5, $"{said.TextLayout.Width} in {said.Bounds}");
+                    Assert.True(said.Bounds.Right <= line.Bounds.Width + 0.5 && said.Bounds.Bottom <= line.Bounds.Height + 0.5, $"{said.Bounds} in {line.Bounds}");
+                    Assert.All(line.Children.Where(child => child != said && child.IsVisible), child => Assert.False(child.Bounds.Intersects(said.Bounds), $"{child.Name} {child.Bounds} over {said.Bounds}"));
+
+                    if (maker.Check == MakerCheck.Unknown)
+                    {
+                        Assert.Equal((isShortened, isApart, !isApart), (shown.TextLayout.TextLines[0].HasCollapsed, said.Bounds.Top >= line.LineHeight, dot.Bounds.Width > 0));
+                    }
+                });
+            }
+            finally
+            {
+                InterfaceZoom.Set(100);
+            }
+        }
+    }
 
     [Fact]
     public Task The_reason_and_a_row_that_changed_are_said() => Shown(on => on.Migrate() with { Reason = "The schema is behind" }, (_, card, window, clock) =>
@@ -434,7 +505,7 @@ public sealed class AgentCardTests
     [Fact]
     public Task A_program_with_no_name_is_an_agent_that_gave_none() => Shown(on => on.ReadSite() with { Who = Who.AllAgents, Agent = string.Empty, Tool = null }, (_, card, window, _) =>
     {
-        Assert.Equal("An agent · It gave no name", CardFrameTests.Head(window));
+        Assert.Equal(("An agent", "It gave no name"), (CardFrameTests.Head(window), CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
         Assert.Equal("Show an agent this value?", card.Question);
         Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
         Assert.False(Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible);

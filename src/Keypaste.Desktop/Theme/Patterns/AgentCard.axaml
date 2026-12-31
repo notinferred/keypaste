@@ -12,8 +12,20 @@
   <Style Selector="StackPanel.agent-card">
     <Setter Property="Margin" Value="{StaticResource KpCardPad}" />
   </Style>
-  <Style Selector="StackPanel.agent-card Grid.claim-head-row">
-    <Setter Property="Height" Value="{StaticResource KpAgentCardHeadHeight}" />
+  <Style Selector="ctl|CardHeadLine">
+    <Setter Property="Spacing" Value="{StaticResource KpCardHeadGap}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpAgentCardHeadHeight}" />
+    <Setter Property="NameLeastWidth" Value="{StaticResource KpAgentCardNameLeastWidth}" />
+  </Style>
+  <Style Selector="ctl|CardHeadLine > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardStepGap}" />
+  </Style>
+  <Style Selector="ctl|CardHeadLine > TextBlock.claim-head">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
   </Style>
   <Style Selector="ctl|KpIcon.agent-card-tool">
     <Setter Property="DockPanel.Dock" Value="Left" />

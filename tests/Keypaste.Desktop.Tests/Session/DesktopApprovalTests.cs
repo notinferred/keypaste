@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -1051,7 +1050,7 @@ public sealed class DesktopApprovalTests
             WindowInput.Drain();
 
             var requester = CardFrameTests.Descendant<DockPanel>(window, "Requester");
-            Assert.Equal("Claude Code · Any program can use this name", string.Concat(CardFrameTests.Descendant<TextBlock>(window, "HeadText").Inlines!.OfType<Run>().Select(run => run.Text)));
+            Assert.Equal(("Claude Code", "Any program can use this name"), (CardFrameTests.Descendant<TextBlock>(window, "HeadText").Text, CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
             Assert.False(window.FindControl<TextBlock>("Maker")!.IsVisible);
             Assert.Equal(said, ToolTip.GetTip(requester));
             Assert.Equal(said, AutomationProperties.GetHelpText(requester));
@@ -1072,7 +1071,7 @@ public sealed class DesktopApprovalTests
             Assert.True(warning.IsEffectivelyVisible);
             Assert.Equal("Not signed by Anthropic. It may be something else.", warning.Text);
             Assert.All(warning.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
-            Assert.Equal("Claude Code", string.Concat(CardFrameTests.Descendant<TextBlock>(window, "HeadText").Inlines!.OfType<Run>().Select(run => run.Text)));
+            Assert.Equal(("Claude Code", string.Empty), (CardFrameTests.Descendant<TextBlock>(window, "HeadText").Text, CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
             window.Close();
         });
 
