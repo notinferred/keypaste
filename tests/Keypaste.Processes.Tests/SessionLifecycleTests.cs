@@ -290,11 +290,11 @@ public sealed partial class SessionLifecycleTests
     private static void AssertListedBy(Workspace workspace, string session)
     {
         using var bridge = McpBridge.Start(workspace);
-        var listing = bridge.Call("find");
+        var listing = bridge.Call("find", new JsonObject { ["text"] = "deploy" });
         Assert.False(McpBridge.IsError(listing));
         Assert.Contains("DEPLOY_KEY", listing.ToString(), StringComparison.Ordinal);
         Assert.Equal(0, bridge.Close());
-        var line = Workspace.Lines(workspace.OwnerLog).Last(l => l.GetProperty("tool").GetString() == "list_entry_names");
+        var line = Workspace.Lines(workspace.OwnerLog).Last(l => l.GetProperty("tool").GetString() == "find_access");
         Assert.Equal(("granted", session), (line.GetProperty("decision").GetString(), line.GetProperty("session").GetString()));
     }
 
