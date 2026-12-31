@@ -24,33 +24,36 @@ public sealed class VaultAgentsTests
 {
     private const string _codex = "codex";
 
+    // Nobody can check who made this one on any system, so the test's own program is taken for it.
+    private const string _unchecked = "gemini-cli";
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
     public Task A_tool_set_up_here_sees_no_name_until_it_is_connected_in_the_vault_and_none_once_disconnected() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        await using var bridge = await app.ConnectAsync(_codex);
+        await using var bridge = await app.ConnectAsync(_unchecked);
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
         {
-            Tools = [SetUp("mcp", "--all-vaults", "--client-label", _codex)],
+            Tools = [SetUpFor(_unchecked, "mcp", "--all-vaults", "--client-label", _unchecked)],
         };
 
-        Assert.Equal([_codex], agents.NotConnectedHere);
+        Assert.Equal([_unchecked], agents.NotConnectedHere);
         Assert.Empty(await NamesAsync());
 
         var before = agents.Current.Sentences;
-        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        Assert.Null(await agents.ConnectAsync(_unchecked, access => access.Sentences));
         Assert.Empty(agents.NotConnectedHere);
         Assert.Equal(before.Access, agents.Current.Sentences.Access);
         Assert.NotEmpty(await NamesAsync());
 
-        Assert.Null(await agents.DisconnectAsync(_codex));
-        Assert.Equal([_codex], agents.NotConnectedHere);
+        Assert.Null(await agents.DisconnectAsync(_unchecked));
+        Assert.Equal([_unchecked], agents.NotConnectedHere);
         Assert.Empty(await NamesAsync());
 
         async Task<IReadOnlyList<ListedEntry>> NamesAsync() =>
-            (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _codex, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
+            (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _unchecked, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
     });
 
     /// <summary>What the only tool may do without asking reaches a second one only once the person picks it, and one that asks each time still does after a lock and whatever all agents get later.</summary>
@@ -59,8 +62,8 @@ public sealed class VaultAgentsTests
     [InlineData(true)]
     public Task A_second_tool_reads_without_asking_only_where_the_person_picks_the_same(bool isTheSame) => HeadlessSession.On(async () =>
     {
-        // Nobody's maker can be checked for this one, so the person can let any program use its name, as the test's own does.
-        const string tool = "gemini-cli";
+        // The person can let any program use this one's name, as the test's own does.
+        const string tool = _unchecked;
         await using var app = await PromptedApp.StartAsync();
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
         {
@@ -75,7 +78,7 @@ public sealed class VaultAgentsTests
         screen.OpenConnect(tool);
         var sheet = screen.Connect!;
         Assert.True(sheet.ConnectsHere);
-        Assert.Equal(["Read values without asking: Everything it can see, until you remove it", "Can see: All items"], sheet.More);
+        Assert.Equal(["Read values without asking: Everything it can see, until Gemini CLI quits", "Can see: All items"], sheet.More);
         Assert.True(sheet.MoreTiles[0].IsTaken);
         await using var bridge = await app.ConnectAsync(tool);
         Assert.Equal((AuditMethod.NotConnected, null), Said(await AskAsync(bridge)));
@@ -320,9 +323,9 @@ public sealed class VaultAgentsTests
     {
         const string Why = "Not changed: the vault file is read-only";
         await using var app = await PromptedApp.StartAsync();
-        await using var bridge = await app.ConnectAsync(_codex);
+        await using var bridge = await app.ConnectAsync(_unchecked);
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
-        Assert.Null(await agents.ConnectAsync(_codex, access => access.With(Never(access, AccessActions.Use))));
+        Assert.Null(await agents.ConnectAsync(_unchecked, access => access.With(Never(access, AccessActions.Use))));
         Assert.Null(agents.WhyNotKept);
 
         using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, app.Vault);
@@ -334,19 +337,19 @@ public sealed class VaultAgentsTests
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == "cursor");
         Assert.Equal(AuditMethod.Blocked, (await RunAsync()).Method);
 
-        Assert.Null(await agents.DisconnectAsync(_codex));
-        Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
+        Assert.Null(await agents.DisconnectAsync(_unchecked));
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == _unchecked);
         Assert.Equal(AuditMethod.NotConnected, (await RunAsync()).Method);
         Assert.Empty(app.Windows);
 
-        async Task<RunReply> RunAsync() => (await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = _codex }, Token))!;
+        async Task<RunReply> RunAsync() => (await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = _unchecked }, Token))!;
 
-        AccessSentence Never(LinkedAccess access, AccessActions actions) => new(AccessStatement.NewId(), Who.Agent(_codex), actions, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block);
+        AccessSentence Never(LinkedAccess access, AccessActions actions) => new(AccessStatement.NewId(), Who.Agent(_unchecked), actions, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block);
     });
 
     public static TheoryData<string> Tools => [.. McpClientCatalog.All.Select(client => client.Id), "My-Agent"];
 
-    /// <summary>A Never set on a tool's page refuses the request that tool then sends, under the name keypaste sets it up with; one set up by hand has the name the person gave it.</summary>
+    /// <summary>A Never set on a tool's page refuses the request that tool then sends, under the name keypaste sets it up with; one set up by hand has the name the person gave it. Where the maker can be checked, the test's program isn't the tool and is told only that nothing here is for it, so the log says why.</summary>
     [Theory]
     [MemberData(nameof(Tools))]
     public Task A_Never_set_on_the_page_refuses_that_tools_request(string name) => HeadlessSession.On(async () =>
@@ -379,7 +382,9 @@ public sealed class VaultAgentsTests
         await using var bridge = await app.ConnectAsync(label);
         var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
 
-        Assert.Equal(AuditMethod.Blocked, reply!.Method);
+        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.Blocked : UnnamedRefusal.Method, reply!.Method);
+        Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(app.Home), out var entries, out _, out var error), error);
+        Assert.Equal((AuditTools.Run, "blocked"), (entries[^1].Tool, entries[^1].Method));
         Assert.Empty(reply.Set.Variables);
         Assert.Empty(app.Windows);
     });
