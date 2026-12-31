@@ -44,8 +44,30 @@ internal static class AgentRulesUpgrade
 
         return written with
         {
-            Sentences = written.Sentences with { Access = [.. access.SelectMany(sentence => sentence.Answer == AccessRule.Allow ? Narrowed(sentence, asks) : [sentence])] },
+            Sentences = written.Sentences with { Access = [.. access.SelectMany(sentence => sentence.Answer == AccessRule.Allow ? Narrowed(sentence, asks) : [sentence]), .. HeldUp(access, _asksAtMost & ~asks)] },
         };
+    }
+
+    /// <summary>
+    /// The nevers of all agents that an agent's own yes held up over an ask of all agents inside them, as that agent's own: where the yes only
+    /// ends, that ask would lift them for it. Making a secret goes by web requests too, so a yes for those alone held up what refuses making one.
+    /// </summary>
+    /// <param name="access">The sentences as the file says them.</param>
+    /// <param name="ended">What a yes only ends for.</param>
+    private static IEnumerable<AccessSentence> HeldUp(IReadOnlyList<AccessSentence> access, AccessActions ended)
+    {
+        var said = access.Where(sentence => !sentence.IsDefault).ToList();
+        var asked = SpokenOf(said.Where(sentence => sentence.Who == Who.AllAgents && sentence.Answer == AccessRule.Ask)) & ended;
+
+        return from yeses in said.Where(sentence => sentence.Who.Kind == AskerKind.Agent && sentence.Answer == AccessRule.Allow).GroupBy(yes => yes.Who)
+               let held = yeses.Aggregate(AccessActions.None, (all, yes) => all | ((yes.Actions & AccessActions.Commands) != 0 ? yes.Actions : SpokenOf([yes])))
+               from never in said.Where(sentence => sentence.Who == Who.AllAgents && sentence.Answer == AccessRule.Block)
+               let actions = SpokenOf([never]) & held & asked
+               where actions != AccessActions.None
+               select never with { Id = IdOf($"{never.Id}\n{yeses.Key.Name}"), Who = yeses.Key, Actions = actions };
+
+        static AccessActions SpokenOf(IEnumerable<AccessSentence> sentences) =>
+            sentences.Aggregate(AccessActions.None, (all, one) => all | one.Actions | ((one.Actions & AccessActions.WebRequests) != 0 ? AccessActions.Make : AccessActions.None));
     }
 
     /// <summary>A yes for what can still go unasked, and an ask for what always asked.</summary>
@@ -66,9 +88,9 @@ internal static class AgentRulesUpgrade
 
         if (asks != AccessActions.None)
         {
-            yield return yes with { Id = kept == AccessActions.None ? yes.Id : AskIdOf(yes.Id), Actions = asks, Answer = AccessRule.Ask, Picks = [] };
+            yield return yes with { Id = kept == AccessActions.None ? yes.Id : IdOf($"{yes.Id}\nask"), Actions = asks, Answer = AccessRule.Ask, Picks = [] };
         }
     }
 
-    private static string AskIdOf(string id) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{id}\nask")))[..16];
+    private static string IdOf(string from) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(from)))[..16];
 }

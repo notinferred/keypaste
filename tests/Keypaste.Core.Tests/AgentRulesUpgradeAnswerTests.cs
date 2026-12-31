@@ -1,14 +1,17 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Upgrades;
+using Keypaste.Local;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// Rules in the form of 1.1.2 against what the upgrade makes of them, whatever they say and whatever became of the vault since: a request to
-/// read, run, save, edit or delete is answered the same, and one for a web request or a new secret no more freely.
+/// What 1.1.2 answered by its rules against what the upgraded ones answer each kind of program under the tool's name, whatever they say and
+/// whatever became of the vault since: none is answered more freely, and the tool itself is answered the same to read, run, save, edit or delete.
 /// </summary>
 /// <remarks>
 /// An agent whose own yes no longer speaks of web requests goes by what is set for all agents there. Where that asks in one environment of a
@@ -20,6 +23,7 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
     private static readonly DateTimeOffset _now = new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly AccessActions[] _actions = [.. Enum.GetValues<AccessActions>().Where(action => int.PopCount((int)action) == 1)];
     private static readonly Who[] _askers = [Who.AllAgents, Who.Agent("claude-code"), Who.Agent("codex"), Who.Terminals];
+    private static readonly Program[] _programs = Enum.GetValues<Program>();
     private static readonly RuledType[] _kinds = [new(FieldType.Secret), new(FieldType.PrivateKey), new(FieldType.OneTimeCode), new(FieldType.OneTimeCode, SetupKey: true), new(FieldType.Note)];
     private static readonly string[] _fields = ["KEY", "OLD", "NEW", "password"];
     private static readonly string[] _names = ["dev-key", "prod-key", "both", "blog-key", "login"];
@@ -60,6 +64,31 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
             .. _names.Select(name => new AccessPlace { Vault = "v1", Item = _vault.EntryUuid(Name(name)) }),
             .. _names.SelectMany(name => _fields.Select(field => new AccessPlace { Vault = "v1", Item = _vault.EntryUuid(Name(name)), Field = RequestSubject.OfField(field) })),
         ];
+    }
+
+    /// <summary>Who asks once the rules are upgraded.</summary>
+    public enum Program
+    {
+        /// <summary>One whose tool the person hasn't been asked about, as in a read-only vault.</summary>
+        NotConfirmed = 0,
+
+        /// <summary>The maker's own, of a tool confirmed as that maker's.</summary>
+        ItsMakers = 1,
+
+        /// <summary>The run a tool without a maker was confirmed in.</summary>
+        ItsRun = 2,
+
+        /// <summary>Any, where the person chose that.</summary>
+        AnyProgram = 3,
+
+        /// <summary>Another run of a tool without a maker.</summary>
+        AnotherRun = 4,
+
+        /// <summary>One whose maker nothing says, under the name of a tool confirmed as its maker's.</summary>
+        NotProven = 5,
+
+        /// <summary>One another maker signed.</summary>
+        Differs = 6,
     }
 
     /// <summary>What happened to the vault between the rules being said and being upgraded.</summary>
@@ -107,6 +136,7 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
         Happen(since);
         var known = since == Since.MayBeACopy ? _known with { Key = "another path" } : _known;
         HashSet<(AccessActions, AccessRule, AccessRule)> given = [];
+        HashSet<(Program, AccessRule, AccessRule)> gotten = [];
         List<string> wrong = [];
 
         for (var round = 0; round < 250; round++)
@@ -116,6 +146,7 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
             Assert.Equal(upgraded.Count, upgraded.Access.Cast<AccessStatement>().Concat(upgraded.Seen).Select(sentence => sentence.Id).Distinct().Count());
             Assert.Equal(written.Seen, upgraded.Seen);
             var (before, after) = (LinkedAccess.Read(_vault, _identity, written), LinkedAccess.Read(_vault, _identity, upgraded));
+            Dictionary<(Who, Program), AgentAccess> asking = [];
 
             foreach (var (was, now, what) in from name in _names
                                              from field in _fields
@@ -123,19 +154,39 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
                                              let who = _askers[random.Next(_askers.Length)]
                                              let kind = _kinds[random.Next(_kinds.Length)]
                                              let time = random.Next(2) == 0 ? _now : _now.AddDays(2)
-                                             let was = Answer(before, who, action, name, field, kind, time)
-                                             let now = Answer(after, who, action, name, field, kind, time)
-                                             let ofAll = who.Kind == AskerKind.Agent ? Answer(before, Who.AllAgents, action, name, field, kind, time) : was
-                                             select (was, now, (who, action, name, field, kind, time, ofAll)))
+                                             let program = _programs[random.Next(_programs.Length)]
+                                             let was = Before(who, action, name, field, kind, time)
+                                             let now = Now(who, program, action, name, field, kind, time)
+                                             select (was, now, (who, program, action, name, field, kind, time)))
             {
                 given.Add((what.action, was, now));
-                var isLooser = DecidedRule.Strictness(now) < DecidedRule.Strictness(was) && !(now == AccessRule.Ask && now == what.ofAll);
+                gotten.Add((what.program, was, now));
+                var isTheTool = what.who.Kind != AskerKind.Agent || what.program is Program.ItsMakers or Program.ItsRun or Program.AnyProgram;
                 var isNarrowed = what.action is AccessActions.WebRequests or AccessActions.Make or AccessActions.Replace;
+                var isLooser = DecidedRule.Strictness(now) < DecidedRule.Strictness(was) && !IsAskedOfAllAgents(written, before, what.who, what.action, what.name, what.field, what.kind, what.time, now);
 
-                if (isLooser || (now != was && !isNarrowed) || (what.action == AccessActions.WebRequests && now == AccessRule.Allow))
+                if (isLooser || (now != was && isTheTool && !isNarrowed) || (now == AccessRule.Allow && (!isTheTool || what.action == AccessActions.WebRequests)))
                 {
                     wrong.Add($"{was}->{now} {what}: {string.Join(" | ", written.Access.Where(sentence => sentence.Id.StartsWith('s')).Select(Told))}");
                 }
+            }
+
+            AccessRule Before(Who who, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time) =>
+                Answer(before, who, action, name, field, kind, time) is var answer && answer == AccessRule.Allow && who == Who.AllAgents ? AccessRule.Ask : answer;
+
+            AccessRule Now(Who who, Program program, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time)
+            {
+                if (who == Who.Terminals)
+                {
+                    return Answer(after, who, action, name, field, kind, time);
+                }
+
+                if (!asking.TryGetValue((who, program), out var access))
+                {
+                    asking.Add((who, program), access = Asking(after, who.Name, program));
+                }
+
+                return access.Decide((linked, one) => Request(linked, one, action, name, field, kind).Decide(time)).Answer;
             }
         }
 
@@ -143,6 +194,7 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
         Assert.Equal(since != Since.MayBeACopy, given.Contains((AccessActions.WebRequests, AccessRule.Allow, AccessRule.Ask)));
         Assert.Contains((AccessActions.Make, AccessRule.Ask, AccessRule.Ask), given);
         Assert.All([AccessRule.Ask, AccessRule.Block], answer => Assert.Contains((AccessActions.Commands, answer, answer), given));
+        Assert.All(_programs, program => Assert.Contains((program, AccessRule.Block, AccessRule.Block), gotten));
     }
 
     /// <summary>What keypaste itself lets a person say is upgraded with every answer kept but a web request's.</summary>
@@ -200,6 +252,35 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The one case a refusal may become a question in: a web request of an agent whose own yes to use keys spoke of them, where all agents
+    /// were asked and are asked still.
+    /// </summary>
+    private bool IsAskedOfAllAgents(AccessSentences written, LinkedAccess before, Who who, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time, AccessRule now) =>
+        action == AccessActions.WebRequests && now == AccessRule.Ask
+        && written.Access.Any(sentence => sentence.Who == who && who.Kind == AskerKind.Agent && sentence.Answer == AccessRule.Allow && sentence.Actions.HasFlag(AccessActions.WebRequests))
+        && Answer(before, Who.AllAgents, action, name, field, kind, time) == AccessRule.Ask;
+
+    /// <summary>What decides for a program that gives a tool's name, or none.</summary>
+    private static AgentAccess Asking(LinkedAccess linked, string? name, Program program)
+    {
+        InputPeer run = new(4001, 17, null);
+        var anthropic = ToolMaker.Anthropic;
+        AskingAgent asker = new(name, "conn-1")
+        {
+            Run = program == Program.AnotherRun ? run with { Pid = 4002 } : run,
+            Maker = program switch { Program.ItsMakers => new AgentMaker(MakerCheck.Matches, anthropic.Name), Program.Differs => new AgentMaker(MakerCheck.Differs, anthropic.Name), _ => AgentMaker.Unknown },
+        };
+        var known = _askers.Select(who => who.Name).OfType<string>().Select(each => new KnownAgent(each)
+        {
+            Confirmed = program == Program.NotConfirmed ? AgentConfirmation.NotAsked : AgentConfirmation.Yes,
+            Maker = program is Program.ItsMakers or Program.NotProven or Program.Differs ? anthropic.Token : null,
+            IsAnyProgram = program == Program.AnyProgram,
+            Run = program is Program.ItsRun or Program.AnotherRun ? run : null,
+        });
+        return new AgentAccess(linked, AgentRules.Defaults with { Sentences = linked.Sentences, Agents = [.. known] }, asker, [], _now);
+    }
+
     private void Happen(Since since)
     {
         string problem;
@@ -248,6 +329,15 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
             said.Add(new AccessSentence("s9", ask.Who, taken, AccessPlace.Everywhere, null, (AccessRule)random.Next(3)) { IsDefault = true });
         }
 
+        // Any three alone seldom meet: a refusal, an ask inside it and an agent's own yes over both, which holds the refusal up.
+        if (random.Next(4) == 0)
+        {
+            var actions = (AccessActions)random.Next(1, 256);
+            said.Add(new AccessSentence("s6", Who.AllAgents, actions, _places[random.Next(_places.Count)], null, AccessRule.Block));
+            said.Add(new AccessSentence("s7", Who.AllAgents, actions, _places[random.Next(_places.Count)], null, AccessRule.Ask));
+            said.Add(new AccessSentence("s8", _askers[random.Next(1, 3)], actions, _places[random.Next(3)], null, AccessRule.Allow));
+        }
+
         return defaults with
         {
             Access = [.. under, .. said],
@@ -268,7 +358,10 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
     }
 
     private AccessRule Answer(LinkedAccess access, Who who, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time) =>
-        access.Request(who, action, _vault.EntryUuid(Name(name))!, RequestSubject.OfField(field), kind)!.Decide(time).Answer;
+        Request(access, who, action, name, field, kind).Decide(time).Answer;
+
+    private AccessRequest Request(LinkedAccess access, Who who, AccessActions action, string name, string field, RuledType kind) =>
+        access.Request(who, action, _vault.EntryUuid(Name(name))!, RequestSubject.OfField(field), kind)!;
 
     private static EntryName Name(string title) => new("keys", title);
 
