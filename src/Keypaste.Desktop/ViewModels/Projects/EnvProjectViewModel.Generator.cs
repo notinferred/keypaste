@@ -26,7 +26,7 @@ internal sealed partial class EnvProjectViewModel
             Generators,
             Clipboard,
             value => KeepGeneratedAsync(place, value),
-            new GeneratorUse(new GeneratorPlace("box", named ? key : Strings.NewKeyLabel, UseText.InVault(changes.Length > 0 ? $"{Name} › {changes}" : Name, Generators.VaultName(_session)), named), use) { Saved = kept });
+            new GeneratorUse(new GeneratorPlace(named ? key : Strings.NewKeyLabel, UseText.InVault(changes.Length > 0 ? $"{Name} › {changes}" : Name, Generators.VaultName(_session)), named), use) { Saved = kept });
         Generators.Open(_generator);
     }
 

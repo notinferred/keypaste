@@ -76,7 +76,7 @@ internal static class ShownGenerator
                 generators,
                 clipboard,
                 _ => Task.FromResult<string?>(null),
-                new GeneratorUse(new GeneratorPlace("globe", page.Site, "in Chrome"), _ => false) { Page = page }));
+                new GeneratorUse(new GeneratorPlace(page.Site, "in Chrome"), _ => false) { Page = page }));
 #pragma warning restore CA2000
 
             var until = DateTime.UtcNow + _taking;

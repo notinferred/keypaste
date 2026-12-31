@@ -64,10 +64,11 @@ public sealed class OneGeneratorTests
         items.Detail.CancelCommand.Execute(null);
         RenderedShell.Drain();
 
-        // With nothing to fill it names no place, and a value is copied.
+        // With nothing to fill it names no place, and Close and Copy take the place of Cancel and Apply.
         shell.Tap(shell.Named<Button>("GenerateButton"));
         Assert.Null(shell.Shell.Generators.Shown!.Place);
-        Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
+        Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible || shell.Named<Button>("CopyBesideGenerated").IsEffectivelyVisible);
+        Assert.Equal("Close", shell.Named<Button>("CloseGenerator").Content);
         var made = shell.Shell.Generators.Shown.Reveal();
         shell.Tap(shell.Named<Button>("CopyGenerated"));
         Assert.Equal(made, shell.Clipboard.Content);
@@ -106,7 +107,7 @@ public sealed class OneGeneratorTests
         using var shell = new RenderedShell("keypaste-one-generator-chords-");
         shell.OpenPane();
         var generators = shell.Shell.Generators;
-        generators.Open(new GeneratorWindowViewModel(generators, shell.Shell.Clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace("box", "CRON_SECRET", "to shopfront dev"), _ => true) { FromCard = true }));
+        generators.Open(new GeneratorWindowViewModel(generators, shell.Shell.Clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace("CRON_SECRET", "to shopfront dev"), _ => true) { FromCard = true }));
         shell.Settle();
         Assert.False(shell.Shell.IsCovered);
 
@@ -181,14 +182,14 @@ public sealed class OneGeneratorTests
             shell.Settle();
             shell.Front.UpdateLayout();
             double Top(string name) => shell.Named<Control>(name).TranslatePoint(default, shell.Front)!.Value.Y;
-            return (shell.Front.ClientSize, Top("PasswordKind"), Top(generator.UseWords ? "WordsSlider" : "LengthSlider"), Top("CloseGenerator"));
+            return (shell.Front.ClientSize, Top("GeneratorKind"), Top(generator.UseWords ? "WordsSlider" : "LengthSlider"), Top("CloseGenerator"));
         }
     });
 
     [Theory]
     [InlineData(100)]
     [InlineData(200)]
-    public Task A_long_value_stays_on_one_line_that_slides_and_is_applied_whole(int zoom) => HeadlessSession.On(() =>
+    public Task A_long_value_scrolls_in_its_two_lines_and_is_applied_whole(int zoom) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(zoom);
         try
@@ -197,31 +198,33 @@ public sealed class OneGeneratorTests
             var detail = shell.OpenPane();
             detail.GeneratePasswordCommand.Execute(null);
             shell.Settle();
-            var short_ = shell.Named<ScrollViewer>("GeneratedValueBox").Extent.Height;
-            Assert.Null(shell.Named<ScrollViewer>("GeneratedValueBox").OpacityMask);
+            var box = shell.Named<ScrollViewer>("GeneratedValueBox");
+            Assert.InRange(box.Extent.Height, 1, box.Viewport.Height);
+            shell.Shell.Generators.Shown!.Generator.Length = 64;
+            shell.Settle();
+            Assert.Equal(46, box.Extent.Height, 1.0);
+            Assert.InRange(box.Extent.Height, 1, box.Viewport.Height + 0.5);
             shell.Shell.Generators.Shown!.Generator.Length = GeneratorViewModel.MaximumLength;
             shell.Settle();
 
-            var box = shell.Named<ScrollViewer>("GeneratedValueBox");
             var value = shell.Named<SelectableReveal>("GeneratedValue");
-            Assert.Equal(short_, box.Extent.Height);
-            Assert.True(box.Extent.Width > 3 * box.Viewport.Width);
-            Assert.NotNull(box.OpacityMask);
+            Assert.Equal(46, box.Viewport.Height, 1.0);
+            Assert.True(box.Extent.Height > 3 * box.Viewport.Height);
             Assert.True(value.Focus(NavigationMethod.Tab));
-            Press(PhysicalKey.End);
-            Assert.Equal(box.Extent.Width, box.Offset.X + box.Viewport.Width, 2.0);
-            Press(PhysicalKey.Home);
-            Assert.Equal(0, box.Offset.X);
+            Press(PhysicalKey.End, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+            Assert.Equal(box.Extent.Height, box.Offset.Y + box.Viewport.Height, 2.0);
+            Press(PhysicalKey.Home, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+            Assert.Equal(0, box.Offset.Y);
 
             var whole = value.Rendered;
             Assert.Equal(GeneratorViewModel.MaximumLength, whole.Length);
             shell.Tap(shell.Named<Button>("UseGenerated"));
             Assert.True(detail.NewPassword.Holds(whole));
 
-            void Press(PhysicalKey key)
+            void Press(PhysicalKey key, RawInputModifiers modifiers)
             {
-                shell.Front.KeyPressQwerty(key, RawInputModifiers.None);
-                shell.Front.KeyReleaseQwerty(key, RawInputModifiers.None);
+                shell.Front.KeyPressQwerty(key, modifiers);
+                shell.Front.KeyReleaseQwerty(key, modifiers);
                 shell.Settle();
             }
         }
@@ -310,7 +313,7 @@ public sealed class OneGeneratorTests
         Assert.Null(generators.Shown);
 
         void Open(Keypaste.Desktop.Presentation.SecretField field) =>
-            generators.Open(new GeneratorWindowViewModel(generators, clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace("globe", "github", "Password"), GeneratorUse.Into(field)) { Target = field }));
+            generators.Open(new GeneratorWindowViewModel(generators, clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field }));
     });
 
     private static (string? Name, string? Detail) Opened(RenderedShell shell)

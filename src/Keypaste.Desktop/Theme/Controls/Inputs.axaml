@@ -362,7 +362,7 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type RadioButton}" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
-      <Style Selector="^:not(.segment):not(.generator-chip)">
+      <Style Selector="^:not(.segment)">
         <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
         <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
         <Setter Property="Background" Value="Transparent" />

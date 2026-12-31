@@ -963,7 +963,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Generators,
             _clipboard,
             value => KeepGeneratedAsync(field, value),
-            new GeneratorUse(new GeneratorPlace(EntryKinds.Icon(Kind), DisplayTitle, UseText.InVault(EditedRowOf(field)?.DisplayName ?? Strings.Password, Generators.VaultName(_session))), value => UseGenerated(field, value))
+            new GeneratorUse(new GeneratorPlace(DisplayTitle, UseText.InVault(EditedRowOf(field)?.DisplayName ?? Strings.Password, Generators.VaultName(_session))), value => UseGenerated(field, value))
             {
                 Target = field,
                 Choices = Generator,

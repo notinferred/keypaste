@@ -35,7 +35,7 @@ public sealed class GeneratorKeyboardTests
         // Opened from the keyboard, it takes the keyboard on Apply, with the ring, so Return again uses the password.
         Assert.Equal("UseGenerated", Focused(shell).Name);
         var card = shell.Named<SheetBox>("GeneratorCard");
-        AssertWalk("GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGenerated", "PasswordKind", "PassphraseKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
+        AssertWalk("CloseGeneratorCross", "GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyBesideGenerated", "GeneratorKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
 
         void AssertWalk(params string[] names)
         {
@@ -143,7 +143,7 @@ public sealed class GeneratorKeyboardTests
             RenderedShell.Drain();
         }
 
-        Assert.Equal("A generated password needs at least one kind of character.", popover.Generator.Error);
+        Assert.Equal("Choose at least one kind of character.", popover.Generator.Error);
         Assert.False(popover.HasValue);
         Assert.False(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
         Assert.Equal("UseSymbols", Focused(shell).Name);

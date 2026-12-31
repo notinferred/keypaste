@@ -3,7 +3,6 @@
                     xmlns:res="using:Keypaste.Desktop.Resources"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
-                    xmlns:shell="using:Keypaste.Desktop.Views.Shell"
                     xmlns:vm="using:Keypaste.Desktop.ViewModels.Generator"
                     x:Class="Keypaste.Desktop.Views.Generator.GeneratorWindow"
                     x:DataType="vm:GeneratorWindowViewModel"
@@ -12,141 +11,111 @@
                     Topmost="True"
                     WindowStartupLocation="CenterScreen">
 
-  <!-- The app's one generator, drawn by Theme/Patterns/Generator.axaml. It keeps one size whatever is set, both modes sharing their rows. -->
+  <!-- The app's one generator, drawn by Theme/Patterns/Generator.axaml. It keeps one size whatever is set: both kinds have four rows, and only a note of several lines makes it taller. -->
   <ctl:SheetBox Name="GeneratorCard" Classes="windowed generator" KeyboardNavigation.TabNavigation="Cycle">
     <Grid RowDefinitions="Auto,*,Auto">
       <TextBlock Classes="live" ctl:Announcer.Says="{Binding Said}" />
 
-      <!-- On macOS the close button is the window's round one at the start; elsewhere a cross at the end. -->
-      <Border Classes="generator-bar">
-        <Panel>
-          <TextBlock Name="GeneratorTitle" Text="{x:Static res:Strings.GeneratePassword}" />
-          <Button Name="CloseGeneratorDot" Classes="generator-dot" HorizontalAlignment="Left" IsVisible="{x:Static shell:WindowChrome.ActionsAtEnd}" KeyboardNavigation.IsTabStop="False"
-                  ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.Close}" Command="{Binding CancelCommand}">
-            <Ellipse />
-          </Button>
-          <Button Name="CloseGeneratorCross" Classes="icon ghost sm" HorizontalAlignment="Right" IsVisible="{x:Static shell:WindowChrome.ActionsAtStart}" KeyboardNavigation.IsTabStop="False"
-                  ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.Close}" Command="{Binding CancelCommand}">
-            <ctl:KpIcon Icon="x" />
-          </Button>
-        </Panel>
-      </Border>
+      <Grid Classes="generator-head" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Name="GeneratorTitle" Classes="dialog-title" Text="{x:Static res:Strings.GeneratePassword}" />
+        <Grid Grid.Column="1" Classes="generator-for" ColumnDefinitions="Auto,*" IsVisible="{Binding HasPlace}">
+          <TextBlock Text="{x:Static res:Strings.For}" />
+          <TextBlock Grid.Column="1" Name="GeneratorPlaceName" Classes="name" Classes.mono="{Binding Place.IsMachineName, FallbackValue=False}" Classes.site="{Binding Place.IsSite, FallbackValue=False}" Text="{Binding Place.Name, FallbackValue={x:Null}}" ToolTip.Tip="{Binding Place.Name, FallbackValue={x:Null}}" />
+        </Grid>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Name="GeneratorPlaceDetail" Classes="sheets-sub" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Detail}" />
+        <Button Grid.Column="2" Grid.RowSpan="2" Name="CloseGeneratorCross" Classes="icon" ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.Close}" Command="{Binding CancelCommand}">
+          <ctl:KpIcon Icon="x" />
+        </Button>
+      </Grid>
 
       <ScrollViewer Grid.Row="1" Name="GeneratorScroll" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel>
-          <Border Name="GeneratorPlace" Classes="generator-place" IsVisible="{Binding HasPlace}">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,*" DataContext="{Binding Place}" x:DataType="vm:GeneratorPlace">
-              <ctl:KpIcon Icon="{Binding Icon}" />
-              <TextBlock Grid.Column="1" Text="{Binding Lead}" />
-              <TextBlock Grid.Column="2" Name="GeneratorPlaceName" Classes="name" Classes.mono="{Binding IsMachineName}" Classes.site="{Binding IsSite}" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
-              <TextBlock Grid.Column="3" Name="GeneratorPlaceDetail" Classes="detail" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
+        <StackPanel Classes="generator-body">
+          <!-- The value, in the clear as it opens: drawn by the control itself, never published to the accessibility tree (THREATS T-25). -->
+          <Border Classes="generator-value">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+              <ScrollViewer Name="GeneratedValueBox">
+                <ctl:SelectableReveal Name="GeneratedValue"
+                                      Source="{Binding}"
+                                      MaskedLength="{Binding MaskedLength}"
+                                      BreaksAfter="{Binding BreaksAfter}"
+                                      AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
+                                      WrapsShownValue="True"
+                                      FillsLines="True" />
+              </ScrollViewer>
+              <ctl:RevealButton Grid.Column="1" Name="RevealGenerated" Classes="icon ghost" Target="{Binding #GeneratedValue}" Subject="{x:Static res:Strings.ThePasswordAsAnObject}" />
+              <Button Grid.Column="2" Name="RegenerateGenerated" Classes="icon ghost" ToolTip.Tip="{x:Static res:Strings.NewValue}" AutomationProperties.Name="{x:Static res:Strings.NewValue}" Command="{Binding MakeAnotherCommand}">
+                <ctl:KpIcon Icon="refresh-cw" />
+              </Button>
+              <Button Grid.Column="3" Name="CopyBesideGenerated" Classes="icon ghost" IsVisible="{Binding Uses}" ToolTip.Tip="{x:Static res:Strings.CopyTheGeneratedValue}" AutomationProperties.Name="{x:Static res:Strings.CopyTheGeneratedValue}" Command="{Binding CopyCommand}">
+                <ctl:KpIcon Icon="copy" />
+              </Button>
             </Grid>
           </Border>
 
-          <StackPanel Classes="generator-body">
-            <!-- The value, in the clear as it opens: drawn by the control itself, never published to the accessibility tree (THREATS T-25).
-                 It stays on one line, which slides. -->
-            <Grid Classes="generator-value-row" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
-              <Border Classes="generator-value">
-                <Grid ColumnDefinitions="*,Auto">
-                  <Border Classes="generator-preview">
-                    <ScrollViewer Name="GeneratedValueBox">
-                      <ctl:SelectableReveal Name="GeneratedValue"
-                                            Source="{Binding}"
-                                            MaskedLength="{Binding MaskedLength}"
-                                            AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
-                                            WrapsShownValue="True" />
-                    </ScrollViewer>
-                  </Border>
-                  <ctl:RevealButton Grid.Column="1"
-                                    Name="RevealGenerated"
-                                    Classes="icon ghost sm"
-                                    Target="{Binding #GeneratedValue}"
-                                    Subject="{x:Static res:Strings.ThePasswordAsAnObject}" />
-                </Grid>
-              </Border>
-              <Button Grid.Column="1" Name="RegenerateGenerated" Classes="icon generator-square" ToolTip.Tip="{x:Static res:Strings.NewValue}" AutomationProperties.Name="{x:Static res:Strings.NewValue}" Command="{Binding MakeAnotherCommand}">
-                <ctl:KpIcon Icon="refresh-cw" />
-              </Button>
-              <Button Grid.Column="2" Name="CopyGenerated" Classes="icon generator-square" ToolTip.Tip="{x:Static res:Strings.CopyTheGeneratedValue}" AutomationProperties.Name="{x:Static res:Strings.CopyTheGeneratedValue}" Command="{Binding CopyCommand}">
-                <ctl:KpIcon Icon="copy" />
-              </Button>
-              <StackPanel Grid.Row="1" Classes="generator-strength">
-                <ProgressBar Name="StrengthMeter" Classes="generator-meter" Classes.weak="{Binding IsWeak}" Classes.good="{Binding IsGood}" Value="{Binding StrengthShare}" AutomationProperties.Name="{Binding StrengthTip}" />
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Name="StrengthWords" Text="{Binding Strength}" />
-                  <TextBlock Grid.Column="1" Text="{Binding StrengthCount}" />
-                </Grid>
-              </StackPanel>
-            </Grid>
+          <ctl:BoxedTable Classes="in-sheet generator-table">
+            <ctl:GroupedRows DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Type}">
+                <ComboBox Name="GeneratorKind" Classes="quiet" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" AutomationProperties.Name="{x:Static res:Strings.Type}" />
+              </ctl:FieldRow>
 
-            <Border Classes="generator-tab-line">
-              <StackPanel Classes="generator-tabs" DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
-                <RadioButton Name="PasswordKind" GroupName="kind" Classes="generator-tab" Content="{x:Static res:Strings.Password}" IsChecked="{Binding UseCharacters}" />
-                <RadioButton Name="PassphraseKind" GroupName="kind" Classes="generator-tab" Content="{x:Static res:Strings.Passphrase}" IsChecked="{Binding UseWords}" />
-              </StackPanel>
-            </Border>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Length}" IsVisible="{Binding UseCharacters}">
+                <Grid Classes="generator-count" ColumnDefinitions="*,Auto">
+                  <ctl:LengthSlider x:Name="LengthSlider" Least="{Binding MinimumLength}" Most="{Binding MaximumLength}" Length="{Binding Length}" AutomationProperties.Name="{x:Static res:Strings.Length}" />
+                  <NumericUpDown Grid.Column="1" Name="LengthNumber" Classes="generator-number" ClipValueToMinMax="True" Minimum="{Binding MinimumLength}" Maximum="{Binding MaximumLength}" Value="{Binding Length}" AutomationProperties.Name="{x:Static res:Strings.Length}" />
+                </Grid>
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Characters}" IsVisible="{Binding UseCharacters}">
+                <StackPanel Classes="generator-checks mono">
+                  <CheckBox Name="UseUppercase" IsChecked="{Binding Uppercase}" Content="{x:Static res:Strings.UppercaseRange}" AutomationProperties.Name="{x:Static res:Strings.UppercaseLetters}" ToolTip.Tip="{x:Static res:Strings.UppercaseLetters}" />
+                  <CheckBox Name="UseLowercase" IsChecked="{Binding Lowercase}" Content="{x:Static res:Strings.LowercaseRange}" AutomationProperties.Name="{x:Static res:Strings.LowercaseLetters}" ToolTip.Tip="{x:Static res:Strings.LowercaseLetters}" />
+                  <CheckBox Name="UseDigits" IsChecked="{Binding Digits}" Content="{x:Static res:Strings.DigitsRange}" AutomationProperties.Name="{x:Static res:Strings.Digits}" ToolTip.Tip="{x:Static res:Strings.Digits}" />
+                  <CheckBox Name="UseSymbols" IsChecked="{Binding Symbols}" Content="{x:Static res:Strings.SymbolsRange}" AutomationProperties.Name="{x:Static res:Strings.Symbols}" ToolTip.Tip="{x:Static res:Strings.Symbols}" />
+                </StackPanel>
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AvoidLookalikes}" IsVisible="{Binding UseCharacters}">
+                <ToggleSwitch Name="AvoidLookalikes" HorizontalAlignment="Right" IsChecked="{Binding AvoidsLookalikes}" AutomationProperties.Name="{x:Static res:Strings.AvoidLookalikes}" AutomationProperties.HelpText="{x:Static res:Strings.AvoidLookalikesTip}" ToolTip.Tip="{x:Static res:Strings.AvoidLookalikesTip}" />
+              </ctl:FieldRow>
 
-            <StackPanel Classes="generator-rows" IsVisible="{Binding Generator.UseCharacters}">
-              <StackPanel DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
-                <Grid Classes="generator-row" ColumnDefinitions="Auto,*,Auto">
-                  <TextBlock Classes="label" Text="{x:Static res:Strings.Length}" />
-                  <Slider Grid.Column="1" Name="LengthSlider" Minimum="{Binding MinimumLength}" Maximum="{Binding MaximumLength}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Length}" Value="{Binding Length}" />
-                  <NumericUpDown Grid.Column="2" Name="LengthNumber" Classes="generator-input" ClipValueToMinMax="True" Minimum="{Binding MinimumLength}" Maximum="{Binding MaximumLength}" Value="{Binding Length}" AutomationProperties.Name="{x:Static res:Strings.Length}" />
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Words}" IsVisible="{Binding UseWords}">
+                <Grid Classes="generator-count" ColumnDefinitions="*,Auto">
+                  <Slider Name="WordsSlider" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Words}" Value="{Binding WordCount}" />
+                  <NumericUpDown Grid.Column="1" Name="WordsNumber" Classes="generator-number" ClipValueToMinMax="True" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" Value="{Binding WordCount}" AutomationProperties.Name="{x:Static res:Strings.Words}" />
                 </Grid>
-                <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Classes="label" Text="{x:Static res:Strings.Characters}" />
-                  <UniformGrid Grid.Column="1" Classes="generator-sets">
-                    <ToggleButton Name="UseUppercase" Classes="generator-chip" IsChecked="{Binding Uppercase}" Content="{x:Static res:Strings.UppercaseRange}" AutomationProperties.Name="{x:Static res:Strings.UppercaseLetters}" ToolTip.Tip="{x:Static res:Strings.UppercaseLetters}" />
-                    <ToggleButton Name="UseLowercase" Classes="generator-chip" IsChecked="{Binding Lowercase}" Content="{x:Static res:Strings.LowercaseRange}" AutomationProperties.Name="{x:Static res:Strings.LowercaseLetters}" ToolTip.Tip="{x:Static res:Strings.LowercaseLetters}" />
-                    <ToggleButton Name="UseDigits" Classes="generator-chip" IsChecked="{Binding Digits}" Content="{x:Static res:Strings.DigitsRange}" AutomationProperties.Name="{x:Static res:Strings.Digits}" ToolTip.Tip="{x:Static res:Strings.Digits}" />
-                    <ToggleButton Name="UseSymbols" Classes="generator-chip" IsChecked="{Binding Symbols}" Content="{x:Static res:Strings.SymbolsRange}" AutomationProperties.Name="{x:Static res:Strings.Symbols}" ToolTip.Tip="{x:Static res:Strings.Symbols}" />
-                  </UniformGrid>
-                </Grid>
-                <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
-                  <TextBlock />
-                  <CheckBox Grid.Column="1" Name="AvoidLookalikes" Classes="generator-check" Content="{x:Static res:Strings.AvoidLookalikes}" IsChecked="{Binding AvoidsLookalikes}" />
-                </Grid>
-              </StackPanel>
-            </StackPanel>
-
-            <StackPanel Classes="generator-rows" IsVisible="{Binding Generator.UseWords}">
-              <StackPanel DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
-                <Grid Classes="generator-row" ColumnDefinitions="Auto,*,Auto">
-                  <TextBlock Classes="label" Text="{x:Static res:Strings.Words}" />
-                  <Slider Grid.Column="1" Name="WordsSlider" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Words}" Value="{Binding WordCount}" />
-                  <NumericUpDown Grid.Column="2" Name="WordsNumber" Classes="generator-input" ClipValueToMinMax="True" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" Value="{Binding WordCount}" AutomationProperties.Name="{x:Static res:Strings.Words}" />
-                </Grid>
-                <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Classes="label" Text="{x:Static res:Strings.Between}" />
-                  <UniformGrid Grid.Column="1" Classes="generator-sets">
-                    <RadioButton Name="PointBetween" GroupName="between" Classes="generator-chip" Content="." IsChecked="{Binding PointBetween}" AutomationProperties.Name="{x:Static res:Strings.PointBetweenWords}" ToolTip.Tip="{x:Static res:Strings.PointBetweenWords}" />
-                    <RadioButton Name="LineBetween" GroupName="between" Classes="generator-chip" Content="_" IsChecked="{Binding LineBetween}" AutomationProperties.Name="{x:Static res:Strings.LineBetweenWords}" ToolTip.Tip="{x:Static res:Strings.LineBetweenWords}" />
-                    <RadioButton Name="CommaBetween" GroupName="between" Classes="generator-chip" Content="," IsChecked="{Binding CommaBetween}" AutomationProperties.Name="{x:Static res:Strings.CommaBetweenWords}" ToolTip.Tip="{x:Static res:Strings.CommaBetweenWords}" />
-                    <RadioButton Name="OtherBetween" GroupName="between" Classes="generator-chip" Content="{Binding OtherSeparator}" IsVisible="{Binding HasOtherSeparator}" IsChecked="{Binding OtherBetween}" AutomationProperties.Name="{x:Static res:Strings.OtherBetweenWords}" ToolTip.Tip="{x:Static res:Strings.OtherBetweenWords}" />
-                  </UniformGrid>
-                </Grid>
-                <Grid Classes="generator-row" ColumnDefinitions="Auto,*,*">
-                  <TextBlock />
-                  <CheckBox Grid.Column="1" Name="CapitaliseWords" Classes="generator-check" Content="{x:Static res:Strings.FirstCapital}" IsChecked="{Binding Capitalize}" />
-                  <CheckBox Grid.Column="2" Name="AddNumberToWords" Classes="generator-check" Content="{x:Static res:Strings.AddANumber}" IsChecked="{Binding AddNumber}" />
-                </Grid>
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Between}" IsVisible="{Binding UseWords}">
+                <ComboBox Name="SeparatorBetween" Classes="quiet" ItemsSource="{Binding Separators}" SelectedItem="{Binding ChosenSeparator}" AutomationProperties.Name="{x:Static res:Strings.Between}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SeparatorChoice">
+                      <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Include}" IsVisible="{Binding UseWords}">
+                <StackPanel Classes="generator-checks">
+                  <CheckBox Name="CapitaliseWords" Content="{x:Static res:Strings.FirstCapital}" IsChecked="{Binding Capitalize}" />
+                  <CheckBox Name="AddNumberToWords" Content="{x:Static res:Strings.ANumber}" IsChecked="{Binding AddNumber}" />
+                </StackPanel>
+              </ctl:FieldRow>
+            </ctl:GroupedRows>
+          </ctl:BoxedTable>
         </StackPanel>
       </ScrollViewer>
 
-      <Border Grid.Row="2" Classes="generator-foot">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button Name="OpenHistoryFromGenerator" Classes="link" Content="{x:Static res:Strings.History}" IsVisible="{Binding OffersHistory}" Command="{Binding OpenHistoryCommand}" />
-          <TextBlock Grid.Column="1" Name="GeneratorNote" Classes="generator-note" Classes.problem="{Binding HasProblem}" Text="{Binding Note}" ToolTip.Tip="{Binding Note}" />
-          <StackPanel Grid.Column="2">
-            <Button Name="CloseGenerator" Content="{x:Static res:Strings.Close}" Command="{Binding CancelCommand}" />
-            <Button Name="UseGenerated" Classes="primary" Content="{x:Static res:Strings.Apply}" IsVisible="{Binding Uses}" Command="{Binding UseCommand}" />
-          </StackPanel>
-        </Grid>
-      </Border>
+      <Grid Grid.Row="2" Classes="sheet-foot generator-foot" ColumnDefinitions="*,Auto">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Name="OpenHistoryFromGenerator" Classes="link" Content="{x:Static res:Strings.History}" IsVisible="{Binding OffersHistory}" Command="{Binding OpenHistoryCommand}" />
+          <Panel>
+            <TextBlock Name="StrengthWord" Classes="generator-note" IsVisible="{Binding !HasNote}" Text="{Binding Strength}" ToolTip.Tip="{Binding StrengthTip}" AutomationProperties.HelpText="{Binding StrengthTip}" />
+            <TextBlock Name="GeneratorNote" Classes="generator-note" Classes.problem="{Binding HasProblem}" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
+          </Panel>
+        </DockPanel>
+        <StackPanel Grid.Column="1">
+          <Button Name="CloseGenerator" Content="{Binding CloseWord}" Command="{Binding CancelCommand}" />
+          <Button Name="UseGenerated" Classes="primary" Content="{x:Static res:Strings.Apply}" IsVisible="{Binding Uses}" Command="{Binding UseCommand}" />
+          <Button Name="CopyGenerated" Classes="primary" Content="{x:Static res:Strings.Copy}" IsVisible="{Binding !Uses}" Command="{Binding CopyCommand}" />
+        </StackPanel>
+      </Grid>
     </Grid>
   </ctl:SheetBox>
 </sheets:SheetWindow>

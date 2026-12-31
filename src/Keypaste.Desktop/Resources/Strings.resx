@@ -998,7 +998,7 @@
   <data name="GeneratedPasswordsYouUsedOrCopied" xml:space="preserve"><value>Generated passwords you used or copied.</value></data>
   <data name="DeleteAllGeneratedQuestion" xml:space="preserve"><value>Delete all {0}? Backups keep them until they roll over.</value></data>
   <data name="DeleteAllGeneratedQuestionOne" xml:space="preserve"><value>Delete it? Backups keep it until they roll over.</value></data>
-  <data name="AddANumber" xml:space="preserve"><value>Add a number</value></data>
+  <data name="ANumber" xml:space="preserve"><value>A number</value></data>
   <data name="CopyTheGeneratedValue" xml:space="preserve"><value>Copy the generated value</value></data>
   <data name="GeneratedPasswords" xml:space="preserve"><value>Generated passwords</value></data>
   <data name="GeneratorHistory" xml:space="preserve"><value>Generator history</value></data>
@@ -1604,15 +1604,16 @@
   <data name="WhatAgentsMayDoChanged" xml:space="preserve"><value>What agents may do changed while this was open, so nothing was removed. Look at it again.</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>
-  <data name="AvoidLookalikes" xml:space="preserve"><value>Avoid look-alikes, such as 0 and O</value></data>
+  <data name="AvoidLookalikes" xml:space="preserve"><value>Avoid look-alikes</value></data>
+  <data name="AvoidLookalikesTip" xml:space="preserve"><value>Leaves out characters that read alike, such as 0 and O</value></data>
   <data name="Between" xml:space="preserve"><value>Between</value></data>
-  <data name="FirstCapital" xml:space="preserve"><value>First Capital</value></data>
-  <data name="BitsCount" xml:space="preserve"><value>{0} bits</value></data>
-  <data name="BitsCountOne" xml:space="preserve"><value>{0} bit</value></data>
-  <data name="PointBetweenWords" xml:space="preserve"><value>A full stop between the words</value></data>
-  <data name="LineBetweenWords" xml:space="preserve"><value>An underscore between the words</value></data>
-  <data name="CommaBetweenWords" xml:space="preserve"><value>A comma between the words</value></data>
-  <data name="OtherBetweenWords" xml:space="preserve"><value>The saved separator between the words</value></data>
+  <data name="Dots" xml:space="preserve"><value>Dots</value></data>
+  <data name="Underscores" xml:space="preserve"><value>Underscores</value></data>
+  <data name="Commas" xml:space="preserve"><value>Commas</value></data>
+  <data name="SavedSeparatorValue" xml:space="preserve"><value>Saved ({0})</value></data>
+  <data name="Include" xml:space="preserve"><value>Include</value></data>
+  <data name="ChooseACharacterKind" xml:space="preserve"><value>Choose at least one kind of character</value></data>
+  <data name="FirstCapital" xml:space="preserve"><value>First capital</value></data>
   <data name="ValueMissing" xml:space="preserve"><value>Missing</value></data>
   <data name="UseOneFromALogin" xml:space="preserve"><value>Use one from a login…</value></data>
   <data name="FromALogin" xml:space="preserve"><value>From a login…</value></data>
@@ -2014,7 +2015,7 @@ A command already started can still finish.</value></data>
   <data name="SetUpPromptLines" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me these lines and ask me before you add them to {0}. Keep everything else in that file:</value></data>
   <data name="ThenTellMeToValue" xml:space="preserve"><value>Then tell me to {0}.</value></data>
   <data name="ThenTellMeItIsDone" xml:space="preserve"><value>Then tell me it&apos;s done.</value></data>
-  <data name="For" xml:space="preserve"><value>For</value></data>
+  <data name="For" xml:space="preserve"><value>for</value></data>
   <data name="ForValue" xml:space="preserve"><value>For {0}</value></data>
   <data name="UsedValuesAreKeptInValue" xml:space="preserve"><value>Used values are kept in {0}'s history</value></data>
   <data name="PasswordReady" xml:space="preserve"><value>A password is ready.</value></data>

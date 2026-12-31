@@ -360,7 +360,7 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.False(safe.Generator.Symbols);
         Assert.False(safe.Generator.UseWords);
         Assert.All(safe.Reveal()!, c => Assert.True(char.IsAsciiLetterOrDigit(c)));
-        Assert.Equal((".", false), (safe.Generator.Separator, safe.Generator.HasOtherSeparator));
+        Assert.Equal((".", 3), (safe.Generator.Separator, safe.Generator.Separators.Count));
         safe.CancelCommand.Execute(null);
         Assert.False(database.Password.HasValue);
         Assert.Equal(options, shell.Shell.Preferences.Current.Generator);
@@ -694,7 +694,7 @@ public sealed class GeneratorWindowTests : IDisposable
         // A random draw is usually Strong, but KeePass's estimate puts one with repeated characters at Good, so the level is the value's own.
         var level = PasswordStrength.LevelOf(popover.StrengthBits!.Value);
         Assert.NotEqual(PasswordStrengthLevel.Weak, level);
-        Assert.Equal((level == PasswordStrengthLevel.Strong, level == PasswordStrengthLevel.Good), (popover.IsStrong, popover.IsGood));
+        Assert.Equal(level == PasswordStrengthLevel.Strong ? "Strong" : "Good", popover.Strength);
         Assert.Equal($"About {popover.StrengthBits} bits on this value", popover.StrengthTip);
 
         var raised = new List<string?>();
@@ -706,9 +706,7 @@ public sealed class GeneratorWindowTests : IDisposable
 
         Assert.Equal(PasswordStrength.EstimateBits(popover.Reveal()), popover.StrengthBits);
         Assert.Equal("Weak", popover.Strength);
-        Assert.True(popover.IsWeak);
         Assert.Contains(nameof(GeneratorWindowViewModel.Strength), raised);
-        Assert.Contains(nameof(GeneratorWindowViewModel.StrengthShare), raised);
     }
 
     /// <summary>
@@ -726,7 +724,7 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.True(PasswordStrength.EstimateBits(popover.Reveal()) > popover.StrengthBits);
         Assert.Equal((uint)popover.Generator.Recipe!.Value.Bits, popover.StrengthBits);
         Assert.InRange(popover.StrengthBits!.Value, 77u, 78u);
-        Assert.True(popover.IsGood);
+        Assert.Equal("Good", popover.Strength);
     }
 
     /// <summary>A value keeps the rating of its own draw, whatever another field's generator was set to since.</summary>
@@ -1092,12 +1090,12 @@ public sealed class GeneratorWindowTests : IDisposable
         var note = shell.Front.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "GeneratorNote");
         Assert.Null(shell.Shell.Generators.Shown?.Note);
 
-        shell.Tap(shell.Named<RadioButton>("PassphraseKind"));
+        shell.Named<ComboBox>("GeneratorKind").SelectedIndex = 1;
         shell.Settle();
         Assert.NotNull(shell.Shell.Generators.Shown?.Note);
         Assert.Equal("This replaces the password rules saved on this item.", note.Text);
 
-        shell.Tap(shell.Named<RadioButton>("PasswordKind"));
+        shell.Named<ComboBox>("GeneratorKind").SelectedIndex = 0;
         shell.Settle();
         Assert.Null(shell.Shell.Generators.Shown?.Note);
 
@@ -1353,5 +1351,5 @@ public sealed class GeneratorWindowTests : IDisposable
     private static EditedFieldRow Edited(EntryDetailViewModel detail, string field) => detail.EditedFields.Single(row => row.OpenedName == field);
 
     private static GeneratorWindowViewModel Opened(ClipboardCountdown clipboard, SecretField field, Func<SecretField, Task<string?>> keep) =>
-        new(new Generators(), clipboard, keep, new GeneratorUse(new GeneratorPlace("globe", "github", "Password"), GeneratorUse.Into(field)) { Target = field, Choices = new GeneratorViewModel() });
+        new(new Generators(), clipboard, keep, new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field, Choices = new GeneratorViewModel() });
 }

@@ -536,15 +536,15 @@ internal abstract class PromptWindow : Window
             TakeKeyboard();
         }
 
-        if (!e.Handled && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && !IsOnButton(e.GetPosition(this)))
+        if (!e.Handled && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && !IsOnControl(e.GetPosition(this)))
         {
             StartMove(e);
         }
     }
 
     // A disabled button is skipped by the press's own hit test, which lands on the card behind it; a move started there leaves a window manager's grab to swallow the next press.
-    private bool IsOnButton(Point point) =>
-        this.InputHitTest(point, enabledElementsOnly: false) is Visual top && top.GetSelfAndVisualAncestors().OfType<Button>().Any();
+    private bool IsOnControl(Point point) =>
+        this.InputHitTest(point, enabledElementsOnly: false) is Visual top && top.GetSelfAndVisualAncestors().Any(at => at is Button or ComboBox);
 
     /// <summary>However the window closes, a request still open is refused, and an expired card leaves the line.</summary>
     protected override void OnClosed(EventArgs e)

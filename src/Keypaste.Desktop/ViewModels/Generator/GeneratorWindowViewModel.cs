@@ -19,9 +19,6 @@ namespace Keypaste.Desktop.ViewModels.Generator;
 /// </remarks>
 internal sealed partial class GeneratorWindowViewModel : ObservableObject, IRevealSource, IDisposable
 {
-    // The bar is full at this many bits, which a default 20-character password clears.
-    private const double _fullBarBits = 128;
-
     private readonly Generators _generators;
     private readonly ClipboardCountdown _clipboard;
     private readonly Func<SecretField, Task<string?>> _keep;
@@ -147,13 +144,19 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
     /// <summary>Where the value goes, or null with nothing to fill.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPlace))]
+    [NotifyPropertyChangedFor(nameof(HasPlace), nameof(Detail))]
     internal partial GeneratorPlace? Place { get; private set; }
 
     internal bool HasPlace => Place is not null;
 
+    /// <summary>The line under the title: what the value is there, or which vault keeps one with no place of its own.</summary>
+    internal string? Detail => Place?.Detail ?? (KeptIn is { } vault ? UseText.UsedValuesAreKeptIn(vault) : null);
+
     /// <summary>Whether Apply hands the value over; with nothing to fill, it is only copied.</summary>
     internal bool Uses => _use is not null;
+
+    /// <summary>What closing without the value is called.</summary>
+    internal string CloseWord => Uses ? Strings.Cancel : Strings.Close;
 
     /// <summary>Whether it was opened with no place to fill, which it stays; one whose place has gone isn't it.</summary>
     internal bool IsAlone { get; }
@@ -175,12 +178,17 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
     internal bool OffersHistory => _history is not null;
 
-    /// <summary>What the foot says: why there is no value, why it wasn't kept, that it was copied, that applying a passphrase replaces the item's saved rules, that a page lost the window to this one, or which vault keeps it.</summary>
+    /// <summary>
+    /// What the foot says in place of the strength: why there is no value, why it wasn't kept, that it was copied, what became of its place, that applying a
+    /// passphrase replaces the item's saved rules, or that a page lost the window to this one.
+    /// </summary>
     internal string? Note => Problem
         ?? (_copied && _clipboard.Message is { } copied ? string.Join(". ", ((string?[])[copied, _clipboard.Countdown]).OfType<string>()) : null)
+        ?? _lost
         ?? (_replacesRules && Uses && Generator.UseWords ? Strings.ReplacesSavedRules : null)
-        ?? (Earlier is { } earlier ? UseText.NothingFilledOn(earlier) : null)
-        ?? (KeptIn is { } vault ? UseText.UsedValuesAreKeptIn(vault) : null);
+        ?? (Earlier is { } earlier ? UseText.NothingFilledOn(earlier) : null);
+
+    internal bool HasNote => Note is not null;
 
     /// <summary>The vault whose history keeps a value with no place of its own, where several are open.</summary>
     internal string? KeptIn { get; init; }
@@ -194,11 +202,13 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     [ObservableProperty]
     internal partial string? Said { get; private set; }
 
+    // What became of the place, once it has gone.
+    private string? _lost;
+
     /// <summary>The place has gone, such as an agent's request that ended: the value stays, to copy.</summary>
     /// <param name="name">What has gone.</param>
     /// <param name="why">What became of it.</param>
-    /// <param name="isMachineName">Whether the name is a key's.</param>
-    internal void LosePlace(string name, string why, bool isMachineName = false)
+    internal void LosePlace(string name, string why)
     {
         if (_disposed || _use is null)
         {
@@ -206,25 +216,21 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         }
 
         _use = null;
-        Place = new GeneratorPlace("alert-triangle", name, why, isMachineName) { Lead = string.Empty, IsSite = Page is not null };
-        Said = $"{name} {why}";
+        Place = null;
+        Said = _lost = $"{name} {why}";
         OnPropertyChanged(nameof(Uses));
-        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(CloseWord));
+        TellNoteMoved();
         UseCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>The estimate of the value on screen, or null while there is none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStrength), nameof(Strength), nameof(StrengthCount), nameof(StrengthTip), nameof(StrengthShare), nameof(IsWeak), nameof(IsGood), nameof(IsStrong))]
+    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip))]
     internal partial uint? StrengthBits { get; private set; }
 
-    internal bool HasStrength => StrengthBits is not null;
-
-    /// <summary>The estimate in bits, beside the meter that says what it is of.</summary>
-    internal string StrengthCount => StrengthBits is { } bits ? UseText.Bits(bits) : string.Empty;
-
     /// <summary>How strong the value on screen is, in one word.</summary>
-    internal string Strength => Level switch
+    internal string Strength => (StrengthBits is { } bits ? PasswordStrength.LevelOf(bits) : (PasswordStrengthLevel?)null) switch
     {
         null => string.Empty,
         PasswordStrengthLevel.Strong => Strings.StrengthStrong,
@@ -232,22 +238,13 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         _ => Strings.StrengthWeak,
     };
 
-    // Core's one rule, which Recommendations' weak line and the command line share.
-    private PasswordStrengthLevel? Level => StrengthBits is { } bits ? PasswordStrength.LevelOf(bits) : null;
-
     /// <summary>The estimate in bits, said of the value rather than of the settings.</summary>
     internal string StrengthTip => StrengthBits is { } bits
         ? UseText.BitsOnThisValue(bits)
         : string.Empty;
 
-    /// <summary>How much of the meter is filled, from 0 to 1.</summary>
-    internal double StrengthShare => Math.Min(1, (StrengthBits ?? 0) / _fullBarBits);
-
-    internal bool IsWeak => Level == PasswordStrengthLevel.Weak;
-
-    internal bool IsGood => Level == PasswordStrengthLevel.Good;
-
-    internal bool IsStrong => Level == PasswordStrengthLevel.Strong;
+    /// <summary>What a passphrase's lines end after, so no word is cut in two, or null for a password, whose lines are full.</summary>
+    internal char? BreaksAfter { get; private set; }
 
     /// <inheritdoc/>
     public int MaskedLength => Value.MaskedLength;
@@ -336,7 +333,9 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         _shown++;
         KeepProblem = null;
         StrengthBits = Value.EstimateBits();
+        BreaksAfter = Generator is { UseWords: true, Separator: [var separator] } ? separator : null;
         OnPropertyChanged(nameof(MaskedLength));
+        OnPropertyChanged(nameof(BreaksAfter));
         TellNote();
         Changed?.Invoke(this, EventArgs.Empty);
         MakeAnotherCommand.NotifyCanExecuteChanged();
@@ -348,13 +347,19 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     {
         if (_copied)
         {
-            OnPropertyChanged(nameof(Note));
+            TellNoteMoved();
         }
+    }
+
+    private void TellNoteMoved()
+    {
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasNote));
     }
 
     private void TellNote()
     {
-        OnPropertyChanged(nameof(Note));
+        TellNoteMoved();
         OnPropertyChanged(nameof(HasProblem));
 
         if (Problem is not null || _copied)
@@ -437,7 +442,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
         if (!use.Apply(Value))
         {
-            LosePlace(use.Place.Name, Strings.PlaceChanged, use.Place.IsMachineName);
+            LosePlace(use.Place.Name, Strings.PlaceChanged);
             return;
         }
 

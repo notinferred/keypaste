@@ -178,10 +178,7 @@ internal static class UseText
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
 
-    /// <summary>The strength meter's bits beside it.</summary>
-    internal static string Bits(uint bits) => Plural(bits, Strings.BitsCountOne, Strings.BitsCount);
-
-    /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
+    /// <summary>The strength in bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
 
     internal static string FragileKeyFile(string name) => string.Format(CultureInfo.CurrentCulture, Strings.FragileKeyFileWarningValue, name);
@@ -433,6 +430,9 @@ internal static class UseText
     internal static string InVault(string what, string? vault) => vault is null ? what : $"{what} · {vault}";
 
     internal static string UsedValuesAreKeptIn(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.UsedValuesAreKeptInValue, vault);
+
+    /// <summary>A separator an item or this device remembers, which has no name of its own.</summary>
+    internal static string SavedSeparator(string separator) => string.Format(CultureInfo.CurrentCulture, Strings.SavedSeparatorValue, separator);
 
     internal static string InBrowser(string browser) => string.Format(CultureInfo.CurrentCulture, Strings.InBrowserValue, browser);
 

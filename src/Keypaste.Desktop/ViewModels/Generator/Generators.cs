@@ -57,7 +57,7 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
             clipboard,
             made => GeneratorHistoryViewModel.KeepAsync(session, made, null, pairing: page.Pairing),
             new GeneratorUse(
-                new GeneratorPlace("globe", page.Site, UseText.InVault(UseText.InBrowser(page.Browser), VaultName(session))) { IsSite = true },
+                new GeneratorPlace(page.Site, UseText.InVault(UseText.InBrowser(page.Browser), VaultName(session))) { IsSite = true },
                 value => value.GeneratedHistoryIds?.LastOrDefault() is { } kept && page.TryApply(value.Compose(), kept))
             {
                 Page = page,

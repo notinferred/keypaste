@@ -547,7 +547,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             Generators,
             _clipboard,
             value => GeneratorHistoryViewModel.KeepAsync(_vault, value, null),
-            new GeneratorUse(new GeneratorPlace(SelectedTemplate?.Icon ?? "key", title.Length > 0 ? title : Strings.NewItem, UseText.InVault(Strings.Password, Generators.VaultName(_vault))), GeneratorUse.Into(Password))
+            new GeneratorUse(new GeneratorPlace(title.Length > 0 ? title : Strings.NewItem, UseText.InVault(Strings.Password, Generators.VaultName(_vault))), GeneratorUse.Into(Password))
             {
                 Target = Password,
                 Choices = Generator,

@@ -131,24 +131,6 @@
       <SolidColorBrush x:Key="KpDangerTintPressed" Color="{StaticResource KpRed74A24}" />
       <!-- The ring of an outlined button, which its words and icon identify without it. -->
       <SolidColorBrush x:Key="KpOutline" Color="{StaticResource KpSlate34}" />
-      <SolidColorBrush x:Key="KpChosenRing" Color="{StaticResource KpBlue65A40}" />
-      <!-- macOS's own close button. -->
-      <SolidColorBrush x:Key="KpWindowClose" Color="{StaticResource KpRed67}" />
-      <!-- A generated value fades where its line goes on past the box. -->
-      <LinearGradientBrush x:Key="KpGeneratorFadeEnd" StartPoint="0%,0%" EndPoint="100%,0%">
-        <GradientStop Offset="0.88" Color="{StaticResource KpWhite}" />
-        <GradientStop Offset="1" Color="Transparent" />
-      </LinearGradientBrush>
-      <LinearGradientBrush x:Key="KpGeneratorFadeStart" StartPoint="0%,0%" EndPoint="100%,0%">
-        <GradientStop Offset="0" Color="Transparent" />
-        <GradientStop Offset="0.12" Color="{StaticResource KpWhite}" />
-      </LinearGradientBrush>
-      <LinearGradientBrush x:Key="KpGeneratorFadeBoth" StartPoint="0%,0%" EndPoint="100%,0%">
-        <GradientStop Offset="0" Color="Transparent" />
-        <GradientStop Offset="0.12" Color="{StaticResource KpWhite}" />
-        <GradientStop Offset="0.88" Color="{StaticResource KpWhite}" />
-        <GradientStop Offset="1" Color="Transparent" />
-      </LinearGradientBrush>
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>
@@ -779,7 +761,6 @@
   <Thickness x:Key="KpBackdropPad">24</Thickness>
   <Thickness x:Key="KpSheetFootMargin">0,4,0,0</Thickness>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
-  <x:Double x:Key="KpGeneratorWidth">600</x:Double>
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
   <x:Double x:Key="KpTypeMenuWidth">440</x:Double>
   <x:Double x:Key="KpTypeMenuColumnSpacing">8</x:Double>
@@ -827,39 +808,26 @@
   <GridLength x:Key="KpNewItemTitleRest">*</GridLength>
   <Thickness x:Key="KpEyeRoom">0,0,5,0</Thickness>
   <x:Double x:Key="KpRowActionHeight">26</x:Double>
-  <!-- The generator's window (Theme/Patterns/Generator.axaml): 600 wide; a bar 44 high with its round close button 13 across and 16 in; the line naming
-       where the value goes 14 over and under; the body 28 in; the value and its two buttons 44 high, 10 apart; its meter 4 high and 12
-       under; the tabs 28 under with 24 between; each setting's row 34 high and 24 under the last, its label in a 104 column; the foot 16 in. -->
-  <Thickness x:Key="KpGeneratorBarPadding">16,0</Thickness>
-  <x:Double x:Key="KpGeneratorDotSize">13</x:Double>
-  <Thickness x:Key="KpGeneratorPlacePadding">28,14</Thickness>
-  <x:Double x:Key="KpGeneratorPlaceGap">6</x:Double>
-  <Thickness x:Key="KpGeneratorPlaceIconGap">0,0,6,0</Thickness>
-  <Thickness x:Key="KpGeneratorPlaceDetailGap">6,0,0,0</Thickness>
-  <x:Double x:Key="KpGeneratorPlaceNameMost">260</x:Double>
-  <Thickness x:Key="KpGeneratorBodyPadding">28</Thickness>
-  <x:Double x:Key="KpGeneratorGap">10</x:Double>
-  <x:Double x:Key="KpGeneratorValueHeight">44</x:Double>
-  <x:Double x:Key="KpGeneratorValueFontSize">14</x:Double>
+  <!-- The generator's window (Theme/Patterns/Generator.axaml): 480 wide and 20 in; its head 16 over and 12 under, the × 30 square and 16 from the end; the value's
+       box 66 high, two lines of 23 at 16; the table 12 under it, a count 16 after its slider and the choices 16 apart; the foot 16 over and 18 under. -->
+  <x:Double x:Key="KpGeneratorWidth">480</x:Double>
+  <Thickness x:Key="KpGeneratorHeadPadding">20,16,16,12</Thickness>
+  <x:Double x:Key="KpGeneratorForGap">10</x:Double>
+  <x:Double x:Key="KpGeneratorNameGap">4</x:Double>
+  <Thickness x:Key="KpGeneratorBodyMargin">20,0</Thickness>
   <x:Double x:Key="KpGeneratorIconSize">18</x:Double>
-  <CornerRadius x:Key="KpGeneratorValueRadius">9</CornerRadius>
+  <x:Double x:Key="KpGeneratorValueHeight">66</x:Double>
   <Thickness x:Key="KpGeneratorValuePadding">14,0,8,0</Thickness>
-  <Thickness x:Key="KpGeneratorStrengthMargin">0,12,0,0</Thickness>
-  <x:Double x:Key="KpGeneratorStrengthSpacing">9</x:Double>
-  <x:Double x:Key="KpGeneratorMeterHeight">4</x:Double>
-  <x:Double x:Key="KpGeneratorStrengthWordsHeight">16</x:Double>
-  <Thickness x:Key="KpGeneratorTabsMargin">0,28,0,0</Thickness>
-  <x:Double x:Key="KpGeneratorTabsGap">24</x:Double>
-  <Thickness x:Key="KpGeneratorTabPadding">2,0,2,10</Thickness>
-  <Thickness x:Key="KpGeneratorTabLine">0,0,0,2</Thickness>
-  <Thickness x:Key="KpGeneratorRowMargin">0,24,0,0</Thickness>
-  <x:Double x:Key="KpGeneratorRowHeight">34</x:Double>
-  <x:Double x:Key="KpGeneratorLabelWidth">104</x:Double>
-  <Thickness x:Key="KpGeneratorSliderMargin">0,0,20,0</Thickness>
-  <x:Double x:Key="KpGeneratorInputNumberWidth">72</x:Double>
-  <CornerRadius x:Key="KpGeneratorChipRadius">8</CornerRadius>
-  <Thickness x:Key="KpGeneratorFootPadding">28,16</Thickness>
-  <Thickness x:Key="KpGeneratorButtonPadding">18,0</Thickness>
+  <Thickness x:Key="KpGeneratorValueGap">0,0,8,0</Thickness>
+  <x:Double x:Key="KpGeneratorValueFontSize">16</x:Double>
+  <x:Double x:Key="KpGeneratorValueLineHeight">23</x:Double>
+  <x:Double x:Key="KpGeneratorValueLines">46</x:Double>
+  <Thickness x:Key="KpGeneratorTableMargin">0,12,0,0</Thickness>
+  <x:Double x:Key="KpGeneratorGap">16</x:Double>
+  <x:Double x:Key="KpGeneratorNumberWidth">34</x:Double>
+  <x:Double x:Key="KpGeneratorNumberHeight">26</x:Double>
+  <Thickness x:Key="KpGeneratorNumberPadding">4,0,0,0</Thickness>
+  <Thickness x:Key="KpGeneratorFootMargin">20,16,20,18</Thickness>
   <x:Double x:Key="KpGeneratorButtonIconSize">14</x:Double>
   <Thickness x:Key="KpHairlineBottom">0,0,0,1</Thickness>
   <!-- The generator history (A17): a 560 sheet, its sub line 8 under the title and the table 18 under that (the kit's 6 and 16 under its
