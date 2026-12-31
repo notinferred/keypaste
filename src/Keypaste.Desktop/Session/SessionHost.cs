@@ -313,6 +313,35 @@ internal sealed class SessionHost : IDisposable
         return hosted?.ChangeRules(agent, change) ?? new RulesChangeReply(false, _notAnswering);
     }
 
+    /// <summary>Lets any program that uses an agent's name have what is set for it, or no longer, recorded as keypaste app.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <param name="isAny">Whether any program does.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    internal RulesChangeReply LetAnyProgram(string agent, bool isAny)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.LetAnyProgram(agent, isAny) ?? new RulesChangeReply(false, _notAnswering);
+    }
+
+    /// <inheritdoc cref="Core.Ownership.SessionAuthority.StandingOf"/>
+    internal Core.Agents.AgentStanding? StandingOf(string agent)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.StandingOf(agent);
+    }
+
     /// <inheritdoc cref="Core.Ownership.SessionAuthority.MovedFrom"/>
     internal string? MovedFrom
     {
@@ -657,6 +686,10 @@ internal sealed class SessionHost : IDisposable
 
         internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) =>
             _server.Authority.ChangeRules(agent, change, Surface, out _);
+
+        internal RulesChangeReply LetAnyProgram(string agent, bool isAny) => _server.Authority.LetAnyProgram(agent, isAny, Surface);
+
+        internal Core.Agents.AgentStanding? StandingOf(string agent) => AnswersAgents ? _server.Authority.StandingOf(agent) : null;
 
         internal string? MovedFrom => _server.Authority.MovedFrom;
 

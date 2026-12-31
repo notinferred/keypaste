@@ -133,6 +133,17 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change) => new(Save(AgentNames.Any, change, connects: false));
 
     /// <inheritdoc/>
+    public ValueTask<string?> LetAnyProgramAsync(string agent, bool isAny)
+    {
+        var reply = _authority.LetAnyProgram(agent, isAny);
+        Refresh();
+        return new(reply.Changed ? null : Sentence(reply.Reason));
+    }
+
+    /// <inheritdoc/>
+    public bool CanCheckMaker(string agent) => ToolMaker.CheckedHere(agent) is not null;
+
+    /// <inheritdoc/>
     public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences?> change) => new(Save(agent, change, connects: true));
 
     /// <inheritdoc/>
@@ -247,6 +258,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
                 .Where(card => rules.Agents.Any(known => string.Equals(known.Name, card.Label, StringComparison.Ordinal)))
                 .Select(ConnectedAgent.From)
                 .OfType<ConnectedAgent>()
+                .Select(agent => agent with { Standing = _authority.StandingOf(agent.Name) })
                 .OrderBy(agent => agent.Title, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(agent => agent.Name, StringComparer.Ordinal),
         ];

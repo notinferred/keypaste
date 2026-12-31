@@ -52,6 +52,19 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <ItemsControl Name="PageFacts" Classes="page-notes" ItemsSource="{Binding Facts}" IsVisible="{Binding Facts.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AgentPageFact">
+              <ctl:Note Classes.warn="{Binding IsWarning}">
+                <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                  <ctl:KpIcon Classes="small muted" Icon="{Binding Icon}" />
+                  <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Words}" ctl:Announcer.Says="{Binding Words}" />
+                </Grid>
+              </ctl:Note>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <ctl:Note Name="LoadNote" IsVisible="{Binding AwaitsLoad}">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="small muted" Icon="info" />

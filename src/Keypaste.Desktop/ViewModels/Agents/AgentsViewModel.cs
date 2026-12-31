@@ -140,6 +140,13 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     }
 
     /// <inheritdoc/>
+    public async Task LetAnyProgramAsync(string agent, bool isAny)
+    {
+        _unsaved = await _access.LetAnyProgramAsync(agent, isAny) ?? string.Empty;
+        TellProblem();
+    }
+
+    /// <inheritdoc/>
     public Task LockAsync() => Lock();
 
     /// <inheritdoc/>
@@ -157,7 +164,14 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     public void Repair(ConnectedAgent agent)
     {
         Show(null);
-        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null), agent);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null), agent, isAgain: false);
+    }
+
+    /// <inheritdoc/>
+    public void ConnectAgain(ConnectedAgent agent)
+    {
+        Show(null);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null), agent, isAgain: true);
     }
 
     /// <inheritdoc/>

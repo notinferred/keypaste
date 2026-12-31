@@ -1390,6 +1390,39 @@ internal static class UseText
     /// <summary>The link that says when an agent asks and changes it.</summary>
     internal static string WhenItAsks(string when) => string.Format(CultureInfo.CurrentCulture, Strings.WhenItAsksValue, when);
 
+    /// <summary>That nobody can check a tool, and what that ends.</summary>
+    internal static string NobodyCanCheck(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AnyProgramCanUseTheNameEndsValue, tool);
+
+    /// <summary>That any program that uses a tool's name has what is set for it.</summary>
+    internal static string AnyProgramGets(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AnyProgramGetsWhatYouSetValue, tool);
+
+    /// <summary>That the person will be asked whether a tool is still theirs, and what waits for that.</summary>
+    internal static string AsksIfStillYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AsksIfStillYoursValue, tool);
+
+    /// <summary>What the person said of a tool that isn't theirs.</summary>
+    internal static string IsntYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.YouSaidThisIsntYourValue, tool);
+
+    /// <summary>The title of the sheet that connects a tool the person said isn't theirs.</summary>
+    internal static string ConnectToolAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectValueAgain, tool);
+
+    /// <summary>When a tool's run ends, after "Until".</summary>
+    internal static string Quits(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueQuits, tool);
+
+    /// <summary>The same after an answer.</summary>
+    internal static string UntilQuits(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.UntilValueQuits, tool);
+
+    /// <summary>Why nothing can be allowed for a tool that isn't connected.</summary>
+    internal static string StartFirst(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueFirst, tool);
+
+    /// <summary>Why nothing can be allowed for one with several runs.</summary>
+    internal static string QuitAllButOne(int runs) => string.Format(CultureInfo.CurrentCulture, Strings.QuitAllButOneValue, Count(runs));
+
+    /// <summary>Why nothing can be allowed for one the system says nothing of.</summary>
+    internal static string CantTellWhich(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.CantTellWhichProgramValue, tool);
+
+    /// <summary>Why nothing can be allowed for one the person hasn't been asked about.</summary>
+    internal static string SayFirstIfStillYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.SayFirstIfStillYoursValue, tool);
+
     /// <summary>A setting's end in its menu.</summary>
     internal static string Until(string end) => string.Format(CultureInfo.CurrentCulture, Strings.UntilValue, end);
 

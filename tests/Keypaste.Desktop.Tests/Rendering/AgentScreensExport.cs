@@ -17,6 +17,7 @@ using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
+using ToolQuestion = Keypaste.Core.Approval.ToolQuestion;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -75,6 +76,116 @@ public sealed class AgentScreensExport
         Cards("exact-picks", on => [("Rows alike", on.Card(on.PickAlike())), ("Two values of one item", on.Card(on.PickFields()))]);
         Cards("exact-rows", on => [("Too long for the row", on.Card(on.PickLong("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Clients of the agency"))), ("One title, one folder", on.Card(on.PickSame()))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
+    });
+
+    /// <summary>The question whether a tool is still the person's, for each thing a yes can tie it to, closed and with Details.</summary>
+    [Fact]
+    public Task The_question_whether_a_tool_is_still_the_persons_is_drawn_to_files() => Draws(() =>
+    {
+        try
+        {
+            Questions("still-the-same", ("Signed by its maker", ToolQuestionSample.Signed), ("A tool nobody can check", ToolQuestionSample.Unchecked), ("Nothing says which program", ToolQuestionSample.Untied));
+            Questions("still-the-same-details", ("Signed, Details open", ToolQuestionSample.Signed), ("Nobody can check it, Details open", ToolQuestionSample.Unchecked), ("Nothing says which, Details open", ToolQuestionSample.Untied));
+            Questions("still-the-same-long", ("A long name", ToolQuestionSample.LongName), ("In a line, a long name and folder", LongFolder), ("In a line", ToolQuestionSample.Signed));
+            InterfaceZoom.Set(200);
+            Questions("still-the-same-200", ("Signed by its maker", ToolQuestionSample.Signed));
+            Questions("still-the-same-details-200", ("Nobody can check it, Details open", ToolQuestionSample.Unchecked));
+            Questions("still-the-same-long-200", ("In a line, a long name and folder", LongFolder));
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
+        void Questions(string name, params (string Caption, ToolQuestion Question)[] cards) => Windows(
+            name,
+            [
+                .. cards.Select(each =>
+                {
+                    ToolQuestionViewModel card = new(each.Question);
+                    card.DetailsOpen |= each.Caption.Contains("Details", StringComparison.Ordinal);
+
+                    if (each.Caption.StartsWith("In a line", StringComparison.Ordinal))
+                    {
+                        card.InLine(2, 3);
+                    }
+
+                    card.IsInFront = true;
+                    return (each.Caption, (PromptWindow)new ToolQuestionWindow(card));
+                }),
+            ],
+            height: 620 * InterfaceZoom.Percent / 100);
+    });
+
+    private static ToolQuestion LongFolder => ToolQuestionSample.LongName with { Folder = string.Join('/', Enumerable.Repeat("~/code/customer-notifications-gateway", 4)) };
+
+    /// <summary>A tool's page by which program its settings are for, at the drawings' size and in the smallest window, and with a long name.</summary>
+    [Fact]
+    public Task Which_program_a_tools_settings_are_for_is_drawn_to_files() => Draws(() =>
+    {
+        const string longName = "customer-notifications-gateway-integration-testing-helper-number";
+
+        foreach (var (size, width, height) in new[] { ("1280", 1280, 800), ("smallest", 720, 520) })
+        {
+            Page("unsigned", new AgentsSample().WithHelper(), _ => { });
+            Page("unsigned-access", new AgentsSample().WithHelper(), on => on.OpenMenu("Development"));
+            Page("unsigned-allowed", new AgentsSample().WithHelper().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+            Page("unsigned-not-connected", new AgentsSample().WithHelper(AllowHolds.NotConnected), on => on.OpenMenu("Development"));
+            Page("unsigned-several", new AgentsSample().WithHelper(AllowHolds.SeveralConnected), on => on.OpenMenu("Development"));
+            Page("unsigned-not-asked", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.NotAsked).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+            Page("any-program-menu", new AgentsSample().WithHelper(), on =>
+            {
+                on.ScrollTo(260);
+                on.OpenMenu("Any program using this name");
+            });
+            Page("any-program", new AgentsSample().WithHelper(AllowHolds.ForAnyProgram).Keep(Who.AllAgents, "dev", AccessRule.Allow), _ => { });
+            Page("not-theirs", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.OpenMenu("Development"));
+            Page("not-theirs-connect", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.Screen.ConnectAgain(on.Screen.Page!.Agent!));
+            Page("signed", Signed(AgentConfirmation.Yes), on => on.OpenMenu("keypaste-services dev"));
+            Page("signed-not-asked", Signed(AgentConfirmation.NotAsked), _ => { });
+            Page("long-name", new AgentsSample().WithHelper(name: longName).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+            Page("beside-all", new AgentsSample().WithThree().WithHelper().Keep(Who.Agent("my-helper"), "dev", AccessRule.Allow), on => on.Screen.OpenAgent("my-helper"));
+            Page("add-an-override", new AgentsSample().WithThree().WithHelper(AllowHolds.NotConnected), on =>
+            {
+                on.Screen.OpenAgent("my-helper");
+                on.Screen.Page!.AddPlaceCommand.Execute(null);
+            });
+            Page("connect-unchecked", new AgentsSample { NotConnectedHere = ["gemini-cli"] }, on => on.Connect().Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true);
+            Page("connect-unchecked-command", new AgentsSample(), on =>
+            {
+                on.Connect().Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true;
+                on.Screen.Connect!.ContinueCommand.Execute(null);
+            });
+            Page("connect-another", new AgentsSample(), on =>
+            {
+                on.Connect().Tiles[^1].IsTaken = true;
+                on.Screen.Connect!.ContinueCommand.Execute(null);
+                on.Screen.Connect.Name = "my-helper";
+            });
+
+            void Page(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Screen(
+                $"which-program-{name}-{size}",
+                sample,
+                on =>
+                {
+                    on.Screen.ShowsDetail = on.Screen.HasPage;
+                    arrange(on);
+                },
+                width,
+                height);
+        }
+
+        static AgentsSample Signed(AgentConfirmation confirmed)
+        {
+            AgentsSample on = new();
+            on.Set(new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.InSession)
+            {
+                Folder = "~/code/keypaste-services",
+                Maker = new AgentMaker(MakerCheck.Matches, "Anthropic"),
+                Standing = new AgentStanding(AgentsSample.Claude, confirmed, confirmed == AgentConfirmation.Yes ? AllowHolds.ForItsMaker : AllowHolds.NotConfirmed) { Maker = confirmed == AgentConfirmation.Yes ? "Anthropic" : null, Connected = 1 },
+            });
+            return on.Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
+        }
     });
 
     [Fact]
@@ -387,7 +498,7 @@ public sealed class AgentScreensExport
         Assert.True(_failures.Count == 0, string.Join("\n\n", _failures));
     });
 
-    private void Screen(string name, AgentsSample sample, Action<DrawnScreen> arrange, int width = 1280)
+    private void Screen(string name, AgentsSample sample, Action<DrawnScreen> arrange, int width = 1280, int height = 800)
     {
         try
         {
@@ -396,7 +507,7 @@ public sealed class AgentScreensExport
             app.Clock.AdvanceWallOnly(AgentsSample.Now - app.Clock.GetUtcNow());
             app.Clock.Zone = TimeZoneInfo.Utc;
             app.Window.Width = width;
-            app.Window.Height = 800;
+            app.Window.Height = height;
             app.Window.SetRenderScaling(_scale);
             app.Shell.AgentsOf = _ => (sample, sample);
             DrawnScreen on = new(app, app.Show<AgentsViewModel>(DestinationKind.AgentActivity));
@@ -416,6 +527,21 @@ public sealed class AgentScreensExport
     private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null, int height = 800)
     {
         using AgentCardSample on = new();
+        Windows(
+            name,
+            [
+                .. cards(on).Select(each =>
+                {
+                    each.Card.Tick(AgentCardSample.Time * 0.7);
+                    return (each.Caption, (PromptWindow)new AgentCardWindow(each.Card));
+                }),
+            ],
+            menuOf,
+            height);
+    }
+
+    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int? menuOf = null, int height = 800)
+    {
         Canvas captions = new();
         Window desk = new() { Width = 1280, Height = height, Background = new SolidColorBrush(Color.Parse("#0e0e12")), Content = captions, WindowDecorations = WindowDecorations.None };
         List<TopLevel> windows = [];
@@ -424,15 +550,14 @@ public sealed class AgentScreensExport
 
         try
         {
-            foreach (var (index, (caption, card)) in cards(on).Index())
+            foreach (var (index, (caption, window)) in cards.Index())
             {
                 TextBlock heading = new() { Text = caption, FontSize = 13, FontWeight = FontWeight.SemiBold };
                 Canvas.SetLeft(heading, _columns[index] + 2);
                 Canvas.SetTop(heading, 52);
                 captions.Children.Add(heading);
-                card.Tick(AgentCardSample.Time * 0.7);
-
-                AgentCardWindow window = new(card) { WindowStartupLocation = WindowStartupLocation.Manual, Background = desk.Background };
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Background = desk.Background;
                 windows.Add(window);
                 window.Show();
                 window.SetRenderScaling(_scale);

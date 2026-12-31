@@ -7,7 +7,7 @@
              x:Class="Keypaste.Desktop.Views.Agents.ConnectSheetView"
              x:DataType="vm:ConnectAgentViewModel"
              ClipToBounds="False">
-  <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
+  <Grid RowDefinitions="*,Auto,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
     <ScrollViewer Classes="sheets-scroll">
     <StackPanel>
       <StackPanel Classes="sheet-title">
@@ -66,7 +66,14 @@
       <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
     </StackPanel>
     </ScrollViewer>
-    <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+    <!-- Beside the buttons rather than in what scrolls, so nobody connects a tool without it in sight. -->
+    <ctl:Note Grid.Row="1" Name="AnyProgramNote" Classes="warn sheets-warning" IsVisible="{Binding WarnsOfAnyProgram}">
+      <Grid ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Text="{Binding AnyProgramWarning}" ctl:Announcer.Says="{Binding AnyProgramWarning}" />
+      </Grid>
+    </ctl:Note>
+    <Grid Grid.Row="2" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
       <StackPanel Grid.Column="1">
         <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" />
         <Button Name="Continue" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding SetsUpNext}" />

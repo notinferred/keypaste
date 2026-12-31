@@ -51,6 +51,16 @@ internal interface IAgentAccess : IAccessReader
     /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
     ValueTask<string?> SettleMoveAsync(bool isMoved);
 
+    /// <summary>Lets any program that uses an agent's name have what is set for it, or no longer.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <param name="isAny">Whether any program does.</param>
+    /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
+    ValueTask<string?> LetAnyProgramAsync(string agent, bool isAny);
+
+    /// <summary>Whether this system can check who made the tool an agent is named after, so another program that uses its name is told apart.</summary>
+    /// <param name="agent">The agent's name.</param>
+    bool CanCheckMaker(string agent);
+
     /// <summary>Connects an agent in this vault, with what it sees kept in the same save; one that isn't connected gets nothing of it.</summary>
     /// <param name="agent">The name its requests carry.</param>
     /// <param name="change">Makes the new sentences, as for <see cref="SaveAsync"/>, or gives null where it would get more than the person was shown, which connects nothing.</param>

@@ -43,7 +43,7 @@ public sealed class AgentsViewModelTests
         on.Northwind();
         on.Northwind("Personal");
 
-        AddPlacesViewModel sheet = new("Add", on, DateTimeOffset.UnixEpoch, (_, _, _) => Task.FromResult<string?>(null), () => { });
+        AddPlacesViewModel sheet = new("Add", on, DateTimeOffset.UnixEpoch, AllowTerms.OfAllAgents, (_, _, _) => Task.FromResult<string?>(null), () => { });
 
         Assert.Equal(["Northwind in Work", "Northwind in Personal"], sheet.Rows.Select(row => row.Name).Where(name => name.StartsWith("Northwind", StringComparison.Ordinal)));
     }
@@ -650,7 +650,7 @@ public sealed class AgentsViewModelTests
         Assert.Empty(on.Connected);
         Assert.Null(clipboard.Content);
 
-        using ConnectAgentViewModel repair = new(on, on, countdown, on.Clock, () => { }, new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.NotLoaded));
+        using ConnectAgentViewModel repair = new(on, on, countdown, on.Clock, () => { }, new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.NotLoaded), isAgain: false);
         await repair.Looking;
         await repair.ConnectCommand.ExecuteAsync(null);
         Assert.Equal(["repair Claude Code"], on.Asked);

@@ -11,7 +11,8 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// The sheet that connects an AI tool: pick it, see exactly what that changes, then let keypaste do it or copy it. Nothing runs or is
 /// written before that. Where the vault would give it more than a new tool gets, the sheet says what, and it asks each time unless the person
 /// picks the same as the others. The rest is changed on its page.
-/// It also repairs a connection, which takes keypaste out of the tool and adds it again and changes nothing the vault keeps.
+/// It also repairs a connection, which takes keypaste out of the tool and adds it again and changes nothing the vault keeps, and connects
+/// again an agent the person said isn't theirs, which changes nothing but that.
 /// </summary>
 internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisposable
 {
@@ -25,6 +26,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     private readonly CancellationTokenSource _closed = new();
     private AgentTool? _tool;
     private readonly string? _repaired;
+    private readonly bool _isAgain;
     private bool _getsTheSame;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
@@ -50,21 +52,29 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         _access.Changed += OnAccessChanged;
     }
 
-    /// <summary>Repairs an agent's connection.</summary>
+    /// <summary>Repairs an agent's connection, or connects it again in the vault alone.</summary>
     /// <param name="access">What decides.</param>
     /// <param name="tools">The tools.</param>
     /// <param name="clipboard">Where Copy puts what to type, or null for none.</param>
     /// <param name="clock">Tells the time.</param>
     /// <param name="close">Closes the sheet.</param>
     /// <param name="agent">The agent.</param>
-    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, TimeProvider clock, Action close, ConnectedAgent agent)
+    /// <param name="isAgain">Whether it is connected again, since the person said that it isn't theirs.</param>
+    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, TimeProvider clock, Action close, ConnectedAgent agent, bool isAgain)
         : this(access, tools, clipboard, clock, close)
     {
-        _repaired = agent.Name;
+        (_isAgain, _repaired) = (isAgain, isAgain ? null : agent.Name);
 
         // keypaste's own command gives a tool its own name, so an agent under another was set up by hand and is again.
         _tool = tools.Tools.FirstOrDefault(tool => string.Equals(tool.Id, agent.Name, StringComparison.Ordinal));
         Name = _tool?.Name ?? agent.Name;
+
+        if (isAgain)
+        {
+            (Title, Mark, Icon, Step) = (UseText.ConnectToolAgain(ShownAs), Marks.OfTool(agent.Tool), "cpu", ConnectStep.Again);
+            return;
+        }
+
         Show(UseText.RepairTool(ShownAs), Marks.OfTool(agent.Tool), "cpu");
     }
 
@@ -89,7 +99,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>Where the sheet is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(NamesIt), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt), nameof(ConnectsHere), nameof(SetsUpNext), nameof(Runs))]
+    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(NamesIt), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt), nameof(ConnectsHere), nameof(HereWords), nameof(SetsUpNext), nameof(Runs), nameof(WarnsOfAnyProgram), nameof(AnyProgramWarning))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     internal partial ConnectStep Step { get; private set; }
 
@@ -103,13 +113,19 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     internal bool NamesIt => ShowsChanges && _tool is null && _repaired is null;
 
     /// <summary>Whether the tool taken is set up on this computer, so connecting it in this vault is all that is left.</summary>
-    internal bool ConnectsHere => ChoosesTool && _tool is { } tool && _access.NotConnectedHere.Contains(tool.Id, StringComparer.Ordinal);
+    internal bool ConnectsHere => _isAgain || (ChoosesTool && _tool is { } tool && _access.NotConnectedHere.Contains(tool.Id, StringComparer.Ordinal));
 
     /// <summary>Whether the tool taken has still to be set up.</summary>
     internal bool SetsUpNext => ChoosesTool && !ConnectsHere;
 
     /// <summary>What the vault does with a tool that is set up and not connected in it.</summary>
-    internal string HereWords => ConnectsHere ? UseText.IsSetUpNotHere(ShownAs) : string.Empty;
+    internal string HereWords => _isAgain ? Strings.ConnectAgainIfItsYours : ConnectsHere ? UseText.IsSetUpNotHere(ShownAs) : string.Empty;
+
+    /// <summary>Whether the sheet warns that any program using the tool's name gets what is allowed here, since nobody can check it.</summary>
+    internal bool WarnsOfAnyProgram => _repaired is null && (ConnectsHere || ShowsChanges) && !_access.CanCheckMaker(AgentName);
+
+    /// <summary>That warning, or empty.</summary>
+    internal string AnyProgramWarning => WarnsOfAnyProgram ? Strings.AnyProgramGetsWhatYouAllowHere : string.Empty;
 
     /// <summary>Whether keypaste can run what is shown; the lines of a tool it doesn't know are its person's to add.</summary>
     internal bool Runs => ShowsChanges && _tool is not null;
@@ -136,7 +152,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>The name its settings are kept under.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(WarnsOfAnyProgram), nameof(AnyProgramWarning))]
     internal partial string Name { get; set; } = string.Empty;
 
     /// <summary>Why it can't have that name, or empty.</summary>
@@ -241,6 +257,8 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         OnPropertyChanged(nameof(ConnectsHere));
         OnPropertyChanged(nameof(SetsUpNext));
         OnPropertyChanged(nameof(HereWords));
+        OnPropertyChanged(nameof(WarnsOfAnyProgram));
+        OnPropertyChanged(nameof(AnyProgramWarning));
         Weigh();
     }
 
@@ -276,7 +294,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     }
 
     // A name typed for another tool can be that of one connected already, which keeps what it has.
-    private bool IsConnected => _access.Agents.Any(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
+    private bool IsConnected => !_isAgain && _access.Agents.Any(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
 
     // Whether any other tool gets just what all agents get, so the same as they do is true of one.
     private bool FollowsOthers => _access.Agents.Any(agent => AgentNames.IsNamed(agent.Name)

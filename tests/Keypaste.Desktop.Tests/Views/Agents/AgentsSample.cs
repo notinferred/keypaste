@@ -129,6 +129,22 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         return new((string?)null);
     }
 
+    /// <summary>The tools whose maker the made-up computer can check.</summary>
+    internal HashSet<string> CheckedMakers { get; } = [Claude, "codex"];
+
+    public bool CanCheckMaker(string agent) => CheckedMakers.Contains(agent);
+
+    public ValueTask<string?> LetAnyProgramAsync(string agent, bool isAny)
+    {
+        if (SaveProblem is null)
+        {
+            var known = _agents.Single(each => each.Name == agent);
+            Set(known with { Standing = known.Standing! with { IsAnyProgram = isAny, Allows = isAny ? AllowHolds.ForAnyProgram : AllowHolds.NotConnected } });
+        }
+
+        return new(SaveProblem);
+    }
+
     public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences?> change)
     {
         if (change(Current) is not { } sentences)
@@ -265,6 +281,22 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         AccessPlace at = new() { Vault = Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) };
         Access.Keep(Current.With(new AccessSentence(AccessStatement.NewId(), who, AccessActions.Use, at, null, answer) { End = end }));
         Changed?.Invoke(this, EventArgs.Empty);
+        return this;
+    }
+
+    /// <summary>One agent whose maker nobody can check, as the vault's rules say of it.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="allows">What an Allow set now would hold for.</param>
+    /// <param name="confirmed">What the person said of it.</param>
+    internal AgentsSample WithHelper(AllowHolds allows = AllowHolds.ForThisRun, AgentConfirmation confirmed = AgentConfirmation.Yes, string name = "my-helper")
+    {
+        var runs = allows switch { AllowHolds.NotConnected => 0, AllowHolds.SeveralConnected => 2, _ => 1 };
+        Set(new ConnectedAgent(name, null, runs > 0 ? AgentPresence.InSession : AgentPresence.Seen)
+        {
+            Folder = "~/code/keypaste-services",
+            Maker = AgentMaker.Unknown,
+            Standing = new AgentStanding(name, confirmed, allows) { CanBeAnyProgram = true, IsAnyProgram = allows == AllowHolds.ForAnyProgram, Connected = runs, Run = allows == AllowHolds.ForThisRun ? 4001 : null },
+        });
         return this;
     }
 

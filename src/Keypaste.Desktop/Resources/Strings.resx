@@ -1967,6 +1967,26 @@
   <data name="ValueStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” stands in the way, so change that one first.</value></data>
   <data name="ValueOnAllAgentsStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” on the All agents page stands in the way, so change that one first.</value></data>
   <data name="AnotherSettingStandsInTheWay" xml:space="preserve"><value>Nothing changed. Another setting here stands in the way, so change that one first.</value></data>
+  <data name="AnyProgramCanUseTheNameEndsValue" xml:space="preserve"><value>keypaste can’t check who made this. Any program on this computer can use the name “{0}”, so Without asking ends when it quits.</value></data>
+  <data name="AnyProgramGetsWhatYouSetValue" xml:space="preserve"><value>Any program on this computer can use the name “{0}”, and gets what you set here.</value></data>
+  <data name="AsksIfStillYoursValue" xml:space="preserve"><value>At its next request, keypaste asks if this is still your {0}. Until you say yes, it uses nothing without asking.</value></data>
+  <data name="YouSaidThisIsntYourValue" xml:space="preserve"><value>You said this isn’t your {0}</value></data>
+  <data name="ItAsksEachTimeNeverStays" xml:space="preserve"><value>It asks each time. What you set to Never stays.</value></data>
+  <data name="ConnectAgainEllipsis" xml:space="preserve"><value>Connect again…</value></data>
+  <data name="ConnectValueAgain" xml:space="preserve"><value>Connect {0} again</value></data>
+  <data name="ConnectAgainIfItsYours" xml:space="preserve"><value>Connect it only if it’s yours. What you set to Never stays.</value></data>
+  <data name="AnyProgramUsingThisName" xml:space="preserve"><value>Any program using this name</value></data>
+  <data name="GetsWhatYouSet" xml:space="preserve"><value>Gets what you set</value></data>
+  <data name="AnyProgramThenGetsWhatYouSet" xml:space="preserve"><value>Any program on this computer that uses this name then gets what you set here.</value></data>
+  <data name="AnyProgramGetsWhatYouAllowHere" xml:space="preserve"><value>Any program using this name gets what you allow here.</value></data>
+  <data name="ValueQuits" xml:space="preserve"><value>{0} quits</value></data>
+  <data name="UntilValueQuits" xml:space="preserve"><value>until {0} quits</value></data>
+  <data name="StartValueFirst" xml:space="preserve"><value>Start {0} first, so keypaste knows which program you mean.</value></data>
+  <data name="QuitAllButOneValue" xml:space="preserve"><value>{0} runs of it are connected. Quit all but one first.</value></data>
+  <data name="CantTellWhichProgramValue" xml:space="preserve"><value>This computer doesn’t say which program {0} is.</value></data>
+  <data name="SayFirstIfStillYoursValue" xml:space="preserve"><value>First say if this is still your {0}. keypaste asks at its next request.</value></data>
+  <data name="FirstConnectItAgain" xml:space="preserve"><value>First connect it again.</value></data>
+  <data name="OrLetAnyProgram" xml:space="preserve"><value>Or set Any program using this name to Gets what you set.</value></data>
   <data name="LockAndTryAgain" xml:space="preserve"><value>Lock and try again</value></data>
   <data name="AgentsCantReachThisVault" xml:space="preserve"><value>Agents can’t reach this vault, because keypaste isn’t listening for them.</value></data>
   <data name="AgentsCantReachThisVaultValue" xml:space="preserve"><value>Agents can’t reach this vault, because {0}.</value></data>
