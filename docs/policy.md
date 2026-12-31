@@ -18,10 +18,7 @@ What an agent can find and ask for. It sees names, never values.
 |---|---|---|
 | Everything | Off | Every switch below except Read values, and what you add later |
 | Projects | On | The names, environments and keys of all projects, later ones included, or of those you choose |
-| Logins | Off | Logins, and items of no kind |
-| Notes | Off | Notes |
-| Cards | Off | Cards |
-| Other items | Off | API keys, databases, servers, identities and Wi-Fi |
+| Logins, Notes, Cards, Other items | Off | Items of that kind outside projects. Logins holds those of no kind, and Other items the rest, such as API keys and servers |
 | Private keys and passkeys | Off | SSH keys, and the private keys and passkeys other items hold |
 | Single folders and items | None | What you add. In a folder, private keys and passkeys need their own switch |
 | Read values | Off | It can ask for a value itself, which then reaches its AI provider |
@@ -45,10 +42,10 @@ What happens when an agent uses something.
 | Logins and the other kinds that are on, their folders and items | Commands that use them |
 | Private keys and passkeys | Commands that use one. No wider row allows it |
 | Read values | Giving the agent the value itself. Private keys, passkeys and setup keys have a row of their own, which starts at Never |
-| Values in one request | How many a request can ask for, up to six for a named agent and four for one without a name. Releasing several requires approval of the whole list |
+| Values in one request | How many a request can ask for. [Several always ask](approvals.md#linked-sets) |
 | Add and change items | Saving keys the agent was given, moving items to Trash, and deleting forever an item the agent created. Replacing a value and marking an item expired never go without asking |
 
-An agent can tag an item `needs-update`, or take the tag off, without asking, except where Move to Trash is Never. A program its settings [aren't for](#which-program-a-setting-is-for) asks. What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.
+An agent can tag an item `needs-update`, or take the tag off, without asking, except where Move to Trash is Never. A program its settings [aren't for](#which-program-a-setting-is-for) asks. A one-time code gives its current code only.
 
 ## Which setting decides
 
@@ -85,7 +82,7 @@ A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env
 
 ## Running commands
 
-Every connected agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says. A key that is Never, or that the agent can't find, refuses a command that names it and is left out of one that takes the whole environment. An agent whose tool was set up without a name runs nothing.
+Every connected agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says. A key that is Never, or that the agent can't find, refuses a command that names it and is left out of one that takes the whole environment.
 
 ## Disconnecting
 
