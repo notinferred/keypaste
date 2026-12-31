@@ -1462,7 +1462,8 @@ public sealed partial class SessionAuthority : IApproverHandler
 
                 if (broken is not null)
                 {
-                    (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} {broken}", AuditMethod.Unfillable);
+                    _environments?.Narrate?.Invoke($"refused a run: {EntryNameSanitizer.Sanitize(field).Text} {broken}");
+                    (refused, refusedMethod) = (ApproverHandler.NothingFound, AuditMethod.OutOfScope);
                     return false;
                 }
 

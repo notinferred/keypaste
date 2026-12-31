@@ -708,10 +708,14 @@ public sealed partial class ApproverHandler
 
             if (broken is not null)
             {
-                var shown = EntryName.Shown(name);
-                var reason = $"the item's {EntryNameSanitizer.Sanitize(request.Field).Text} {broken}";
-                _narrate?.Invoke($"refused {shown}: {reason}");
-                return Refused(AuditMethod.Unfillable, reason, shown) with { Item = _source.ItemId(name) };
+                // Any other words than for a source the agent can't see would say that that one is there.
+                _narrate?.Invoke($"refused {EntryName.Shown(name)}: the item's {EntryNameSanitizer.Sanitize(request.Field).Text} {broken}");
+                return Refused(AuditMethod.OutOfScope, NothingFound);
+            }
+
+            if (source is not null && !Reaches(sight, source))
+            {
+                return Refused(AuditMethod.OutOfScope, NothingFound);
             }
 
             if (source is { Field: "title" })
@@ -722,12 +726,6 @@ public sealed partial class ApproverHandler
             if (source is not null)
             {
                 var through = new Referred(name, request.Field, source);
-
-                if (!Reaches(sight, source))
-                {
-                    return Refused(AuditMethod.OutOfScope, NothingFound);
-                }
-
                 var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.

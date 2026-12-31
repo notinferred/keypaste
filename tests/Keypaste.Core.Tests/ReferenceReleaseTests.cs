@@ -189,10 +189,12 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         var reply = await RequestAsync("work/demo", field);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Unfillable, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Contains(why, reply.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(ApproverHandler.NothingFound, reply.Reason);
         Assert.Equal(0, _channel.Asked);
         var source = new VaultCredentialSource(() => _vault, _clock);
+        Assert.True(source.TryFollow(_demo, field, out _, out var refusal, out _));
+        Assert.Contains(why, refusal, StringComparison.Ordinal);
         Assert.False(source.TryRead(_demo, field, ReleaseForm.Value, out _, out var failure, out _));
         Assert.Equal(CredentialFailure.Unfilled, failure);
     }
@@ -206,8 +208,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var eleven = await RequestAsync("deep/d0", "NEXT");
 
         Assert.Equal("SENTINEL-REF-END", ten.Value);
-        Assert.Equal((AuditMethod.Unfillable, null), (eleven.Method, eleven.Value));
-        Assert.Contains("more than 10 references", eleven.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, null), (eleven.Method, eleven.Value));
     }
 
     [Fact]
@@ -283,7 +284,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         foreach (var field in new[] { "password", "API_KEY" })
         {
             var reply = await RequestAsync("work/earlier", field);
-            Assert.Equal((AuditMethod.Unfillable, null), (reply.Method, reply.Value));
+            Assert.Equal((AuditMethod.OutOfScope, null), (reply.Method, reply.Value));
         }
 
         Assert.Equal(0, _channel.Asked);

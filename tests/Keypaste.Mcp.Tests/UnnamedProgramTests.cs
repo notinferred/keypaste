@@ -24,6 +24,7 @@ public sealed class UnnamedProgramTests : IDisposable
 {
     private const string _label = "claude-code";
     private const string _secret = "SENTINEL-UNNAMED-41f0";
+    private static readonly string[] _ways = ["ask", "ask by id", "ask together", "ask a key", "ask keys together", "save", "change", "tag", "untag", "run", "run by id"];
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-unnamed-").FullName;
 
@@ -37,15 +38,20 @@ public sealed class UnnamedProgramTests : IDisposable
 
         /// <summary>One without a name.</summary>
         NoName,
+
+        /// <summary>The one the person means, whatever program uses its name.</summary>
+        Chosen,
     }
+
+    public static TheoryData<string> EachWayAChosenToolAsks() => [.. _ways, "ask an attachment", "run through a link", "ask through a link"];
 
     public static TheoryData<Program, string> EachWay()
     {
         TheoryData<Program, string> each = [];
 
-        foreach (var program in Enum.GetValues<Program>())
+        foreach (var program in Enum.GetValues<Program>().Where(program => program != Program.Chosen))
         {
-            foreach (var way in new[] { "ask", "ask by id", "ask together", "ask a key", "ask keys together", "save", "change", "tag", "untag", "run", "run by id" })
+            foreach (var way in _ways)
             {
                 each.Add(program, way);
             }
@@ -103,6 +109,36 @@ public sealed class UnnamedProgramTests : IDisposable
         var allowed = await CallAsync(client, owner, way, "shown");
         Assert.False(allowed.IsError, TextOf(allowed));
         Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
+    }
+
+    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out and what is set to Never are one reply, and nobody is asked.</summary>
+    [Theory]
+    [MemberData(nameof(EachWayAChosenToolAsks))]
+    public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_and_missing(string way)
+    {
+        await using Owner owner = new(_directory, Program.Chosen, isTagged: way == "untag");
+        await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = _label };
+        var client = await harness.StartAsync("--expose", "**");
+        List<(string Text, bool? IsError, int Cards)> replies = [];
+
+        foreach (var place in new[] { "missing", "hidden", "never" })
+        {
+            (owner.Cards, owner.Answer) = (0, ApprovalAnswer.Denied);
+            var reply = await CallAsync(client, owner, way, place);
+            var id = place == "missing" ? $"k2_{new string('0', EntryHandle.DigestLength)}" : EntryHandle.For(owner.NameOf(place));
+            replies.Add((TextOf(reply).Replace(id, "an id", StringComparison.Ordinal).Replace(place, "a place", StringComparison.Ordinal), reply.IsError, owner.Cards));
+            owner.Clock.Advance(TimeSpan.FromMinutes(10));
+        }
+
+        // A key or field nothing has is one the person may add, so only that is put to them.
+        Assert.Equal(way is "ask a key" or "save" ? replies[2] : replies[0], replies[1]);
+        Assert.Equal(replies[1], replies[2]);
+        Assert.Equal(0, replies[1].Cards);
+        Assert.DoesNotContain(_secret, harness.Transcript, StringComparison.Ordinal);
+
+        owner.Answer = ApprovalAnswer.ApprovedOnce;
+        var allowed = await CallAsync(client, owner, way, "shown");
+        Assert.False(allowed.IsError, TextOf(allowed));
     }
 
     /// <summary>A run of a whole environment that went without a key says so to a program that is told no names, and doesn't name the key.</summary>
@@ -173,6 +209,9 @@ public sealed class UnnamedProgramTests : IDisposable
             "change" => new() { ["id"] = item, ["do"] = "trash" },
             "tag" => new() { ["id"] = item, ["do"] = "needs-update" },
             "untag" => new() { ["id"] = item, ["do"] = "clear" },
+            "ask an attachment" => new() { ["ids"] = new[] { $"{id}#attachment/notes.txt" } },
+            "ask through a link" => new() { ["ids"] = new[] { $"{owner.LinkTo(place)}#password" } },
+            "run through a link" => new() { ["command"] = Command, ["directory"] = _directory, ["env"] = new Dictionary<string, string> { ["LOGIN"] = $"{owner.LinkTo(place)}#password" } },
             "run" => new() { ["command"] = Command, ["directory"] = _directory, ["project"] = place, ["environment"] = "dev", ["keys"] = new[] { "API_KEY" } },
             _ => new() { ["command"] = Command, ["directory"] = _directory, ["env"] = new Dictionary<string, string> { ["LOGIN"] = $"{id}#password" } },
         };
@@ -209,8 +248,15 @@ public sealed class UnnamedProgramTests : IDisposable
                     _vault.AddTag(login, ItemChangeRules.NeedsUpdateTag);
                 }
 
+                using MemoryStream file = new("a made-up file"u8.ToArray());
+                _vault.AddAttachment(login, "notes.txt", file, out _);
                 ProjectVariables.Set(_vault, place, "API_KEY", _secret);
                 ProjectVariables.Set(_vault, place, "API_URL", "https://api.example");
+            }
+
+            foreach (var place in new[] { "shown", "hidden", "never", "missing" })
+            {
+                _vault.AddEntry(new VaultEntry { GroupPath = "links", Title = $"to {place}", Password = $"{{REF:P@I:{(place == "missing" ? new string('0', 32) : _vault.EntryUuid(new EntryName(place, "Login")))}}}" });
             }
 
             _vault.Save();
@@ -240,7 +286,7 @@ public sealed class UnnamedProgramTests : IDisposable
             // Shown to the asker, and what is hidden or refused said of the items themselves.
             AgentRules RulesFor(Who asker)
             {
-                var held = AgentRules.Defaults with { Agents = [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }] };
+                var held = AgentRules.Defaults with { Agents = [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic", IsAnyProgram = program == Program.Chosen }] };
                 held = held with { Sentences = LinkedAccess.Read(_vault, identity, held.Sentences).With(new AccessSentence("first", asker, AccessActions.Save, AccessPlace.Everywhere, null, AccessRule.Ask)) };
                 held = held.Seeing(new SightSentence("shown", asker, AccessPlace.Everywhere, Sight.Shown));
                 held = held with { Sentences = held.Sentences with { Reading = [new ReadingSentence("reading", asker, IsOn: true), new ReadingSentence("all-reading", Who.AllAgents, IsOn: true)] } };
@@ -275,6 +321,8 @@ public sealed class UnnamedProgramTests : IDisposable
         internal int Cards { get; set; }
 
         internal EntryName NameOf(string place) => new EntryName(place, "Login") is var name ? name with { Uuid = _vault.EntryUuid(name) } : name;
+
+        internal string LinkTo(string place) => EntryHandle.For(new EntryName("links", $"to {place}") { Uuid = _vault.EntryUuid(new EntryName("links", $"to {place}")) });
 
         internal void AddPrivateKey(string place, string name)
         {
