@@ -1,5 +1,7 @@
 using Keypaste.Core;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
@@ -138,6 +140,185 @@ public sealed class GeneratedValueKeptTests
         Assert.Equal(before, await File.ReadAllBytesAsync(fixture.Path_, Token));
     }
 
+    /// <summary>A value kept in one vault, whose turn never came before another vault took its place, is never written to that other one, and is said to be lost.</summary>
+    [Fact]
+    public async Task A_lock_never_writes_a_replaced_vaults_value_into_the_vault_that_replaced_it()
+    {
+        using var fixture = new TempVault();
+        using var other = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, dropped) => lost.Add(dropped);
+        var first = session.Identity!.Key;
+        using var release = new ManualResetEventSlim();
+        var busy = session.WritingAsync(() => release.Wait(_wait));
+        using var countdown = Countdown();
+        using var value = Generated(countdown);
+        var keeping = GeneratorHistoryViewModel.KeepAsync(session, value, itemUuid: null);
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(other.Path_, master.Value));
+        }
+
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        await session.LockFinished.WaitAsync(_wait, Token);
+        release.Set();
+        await busy.WaitAsync(_wait, Token);
+
+        Assert.NotNull(await keeping.WaitAsync(_wait, Token));
+        Assert.Equal(first, Assert.Single(lost).VaultKey);
+
+        foreach (var path in (string[])[fixture.Path_, other.Path_])
+        {
+            using var file = ClaimedVault.Open(path, TempVault.Password);
+            Assert.Empty(file.ReadGeneratorHistory());
+        }
+    }
+
+    /// <summary>A lock asks a hardware key for no touch, so a value it would have needed one for is lost, and the notice says that is why.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_keep_that_needs_a_touch_is_lost_to_a_lock_which_says_so(bool begun)
+    {
+        using var fixture = new TempVault();
+        var path = Path.Combine(fixture.Home, "touched.kdbx");
+        using var device = new TouchedKey(new SoftwareYubiKey(RandomSecret()));
+
+        using (var attached = new HardwareKey(device, 2))
+        using (var created = ClaimedVault.CreateWith(path, TempVault.Password, null, attached))
+        {
+            created.AddEntry(new VaultEntry { Title = "example", Password = "x" });
+            created.Save();
+        }
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: device);
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value, null, 2));
+        }
+
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, dropped) => lost.Add(dropped);
+        var before = await File.ReadAllBytesAsync(path, Token);
+        device.Holds = true;
+        using var release = new ManualResetEventSlim(begun);
+        _ = session.WritingAsync(() => release.Wait(_wait));
+        using var countdown = Countdown();
+        using var value = Generated(countdown);
+        var keeping = GeneratorHistoryViewModel.KeepAsync(session, value, itemUuid: null);
+
+        if (begun)
+        {
+            Assert.True(device.Waiting.Wait(_wait, Token), "the key was never asked");
+        }
+
+        var asked = device.Asked;
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        release.Set();
+
+        Assert.NotNull(await keeping.WaitAsync(_wait, Token));
+        Assert.Equal(asked, device.Asked);
+        Assert.Equal("The generated password wasn’t kept in the generator history. The vault locked before your YubiKey was touched.", Said(Assert.Single(lost)));
+        await session.KeyDropped.WaitAsync(_wait, Token);
+        Assert.Equal(before, await File.ReadAllBytesAsync(path, Token));
+    }
+
+    /// <summary>A lock merges nothing, so a value waiting as another program saves the file is lost, that program's save stays, and the notice says that is why.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_keep_overtaken_by_another_programs_save_is_lost_to_a_lock_which_says_so(bool begun)
+    {
+        using var fixture = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, dropped) => lost.Add(dropped);
+        using var release = new ManualResetEventSlim(begun);
+        using var held = begun ? Held.At(session.Unlocked!, "making") : null;
+        _ = session.WritingAsync(() => release.Wait(_wait));
+        using var countdown = Countdown();
+        using var value = Generated(countdown);
+        var keeping = GeneratorHistoryViewModel.KeepAsync(session, value, itemUuid: null);
+
+        if (begun)
+        {
+            held!.WaitUntilReached();
+            await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        }
+
+        AnotherProgramSaves(fixture);
+        var theirs = await File.ReadAllBytesAsync(fixture.Path_, Token);
+
+        if (!begun)
+        {
+            await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        }
+
+        release.Set();
+        held?.Release();
+
+        Assert.NotNull(await keeping.WaitAsync(_wait, Token));
+        Assert.Equal("The generated password wasn’t kept in the generator history. Another program had changed the vault when it locked.", Said(Assert.Single(lost)));
+        await session.KeyDropped.WaitAsync(_wait, Token);
+        Assert.Equal(theirs, await File.ReadAllBytesAsync(fixture.Path_, Token));
+    }
+
+    /// <summary>What a lock owes is made one by one, so one that throws leaves the others kept and nothing of its own.</summary>
+    [Fact]
+    public async Task A_write_that_throws_at_the_lock_loses_only_itself()
+    {
+        using var fixture = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        using var release = new ManualResetEventSlim();
+        _ = session.WritingAsync(() => release.Wait(_wait));
+        using var countdown = Countdown();
+        using var value = Generated(countdown);
+        using var after = Generated(countdown);
+        var first = GeneratorHistoryViewModel.KeepAsync(session, value, itemUuid: null);
+        var throws = session.WriteThroughLockAsync<bool>(
+            vault =>
+            {
+                vault.AddTag(_example, "half");
+                throw new VaultException("This one can't be made.");
+            },
+            made => made);
+        var second = GeneratorHistoryViewModel.KeepAsync(session, after, itemUuid: null);
+
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        await session.LockFinished.WaitAsync(_wait, Token);
+        release.Set();
+
+        Assert.Null(await first.WaitAsync(_wait, Token));
+        Assert.Null(await second.WaitAsync(_wait, Token));
+        Assert.Equal(WriteOutcome.Locked, (await throws.WaitAsync(_wait, Token)).Outcome);
+        using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        Assert.Equal(2, file.ReadGeneratorHistory().Count);
+        Assert.DoesNotContain("half", file.Tags(_example) ?? []);
+    }
+
+    /// <summary>Between a vault's lock and its generator's window going, nothing leaves the window that nobody would keep.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Nothing_leaves_a_window_whose_vault_has_just_locked(bool copies)
+    {
+        using var fixture = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        using var generator = new GeneratorWindowViewModel(new Generators(), countdown, made => GeneratorHistoryViewModel.KeepAsync(session, made, null), new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field });
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+
+        await (copies ? generator.CopyCommand : generator.UseCommand).ExecuteAsync(null).WaitAsync(_wait, Token);
+
+        Assert.Equal((0, false), (clipboard.SetCount, field.HasValue));
+        Assert.Equal("The generated password wasn’t kept in the generator history. The vault locked first. It wasn’t copied or applied.", generator.Note);
+    }
+
     [Fact]
     public async Task Quitting_waits_for_a_keep_that_still_waits_its_turn()
     {
@@ -250,6 +431,8 @@ public sealed class GeneratedValueKeptTests
             "nothing said that the value wasn't kept");
         Assert.Equal("The generated password wasn’t kept in the generator history. There is not enough space on the disk.", shell.Shell.Toasts.Lost[0].Message);
     });
+
+    private static string Said(DroppedEdit lost) => lost.Said!;
 
     /// <summary>The vault's file keeps that one value; gives back the example item's tags in it.</summary>
     private static IReadOnlyList<string>? AssertHolds(TempVault fixture, string value)

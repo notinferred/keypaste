@@ -267,6 +267,7 @@ public static class Strings
     public static string ChangedOtherDetails => Manager.GetString("ChangedOtherDetails", CultureInfo.CurrentUICulture)!;
     public static string ChangedSinceEditedValue => Manager.GetString("ChangedSinceEditedValue", CultureInfo.CurrentUICulture)!;
     public static string ChangedValue => Manager.GetString("ChangedValue", CultureInfo.CurrentUICulture)!;
+    public static string ChangedWhenItLocked => Manager.GetString("ChangedWhenItLocked", CultureInfo.CurrentUICulture)!;
     public static string ChangedWithinDays => Manager.GetString("ChangedWithinDays", CultureInfo.CurrentUICulture)!;
     public static string Changes => Manager.GetString("Changes", CultureInfo.CurrentUICulture)!;
     public static string ChangesFromAnotherDevice => Manager.GetString("ChangesFromAnotherDevice", CultureInfo.CurrentUICulture)!;
@@ -719,6 +720,8 @@ public static class Strings
     public static string GeneratePassword => Manager.GetString("GeneratePassword", CultureInfo.CurrentUICulture)!;
     public static string GeneratePasswordXf22f07 => Manager.GetString("GeneratePasswordXf22f07", CultureInfo.CurrentUICulture)!;
     public static string GenerateValueLabel => Manager.GetString("GenerateValueLabel", CultureInfo.CurrentUICulture)!;
+    public static string GeneratedPassphraseName => Manager.GetString("GeneratedPassphraseName", CultureInfo.CurrentUICulture)!;
+    public static string GeneratedPassphraseNotKept => Manager.GetString("GeneratedPassphraseNotKept", CultureInfo.CurrentUICulture)!;
     public static string GeneratedPasswords => Manager.GetString("GeneratedPasswords", CultureInfo.CurrentUICulture)!;
     public static string GeneratedPasswordsYouUsedOrCopied => Manager.GetString("GeneratedPasswordsYouUsedOrCopied", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValue => Manager.GetString("GeneratedValue", CultureInfo.CurrentUICulture)!;
@@ -1027,6 +1030,7 @@ public static class Strings
     public static string LockThisVault => Manager.GetString("LockThisVault", CultureInfo.CurrentUICulture)!;
     public static string LockWhenTheScreenLocks => Manager.GetString("LockWhenTheScreenLocks", CultureInfo.CurrentUICulture)!;
     public static string Locked => Manager.GetString("Locked", CultureInfo.CurrentUICulture)!;
+    public static string LockedBeforeTheTouch => Manager.GetString("LockedBeforeTheTouch", CultureInfo.CurrentUICulture)!;
     public static string LockedVault => Manager.GetString("LockedVault", CultureInfo.CurrentUICulture)!;
     public static string Locking => Manager.GetString("Locking", CultureInfo.CurrentUICulture)!;
     public static string LockingAndPrivacy => Manager.GetString("LockingAndPrivacy", CultureInfo.CurrentUICulture)!;
@@ -1137,6 +1141,7 @@ public static class Strings
     public static string NewMenuProject => Manager.GetString("NewMenuProject", CultureInfo.CurrentUICulture)!;
     public static string NewOfKindValue => Manager.GetString("NewOfKindValue", CultureInfo.CurrentUICulture)!;
     public static string NewOnesIncluded => Manager.GetString("NewOnesIncluded", CultureInfo.CurrentUICulture)!;
+    public static string NewPassphraseReady => Manager.GetString("NewPassphraseReady", CultureInfo.CurrentUICulture)!;
     public static string NewPasswordReady => Manager.GetString("NewPasswordReady", CultureInfo.CurrentUICulture)!;
     public static string NewProject => Manager.GetString("NewProject", CultureInfo.CurrentUICulture)!;
     public static string NewProjectInValue => Manager.GetString("NewProjectInValue", CultureInfo.CurrentUICulture)!;
@@ -1304,6 +1309,7 @@ public static class Strings
     public static string PartsHidden => Manager.GetString("PartsHidden", CultureInfo.CurrentUICulture)!;
     public static string PartsShow => Manager.GetString("PartsShow", CultureInfo.CurrentUICulture)!;
     public static string Passphrase => Manager.GetString("Passphrase", CultureInfo.CurrentUICulture)!;
+    public static string PassphraseReady => Manager.GetString("PassphraseReady", CultureInfo.CurrentUICulture)!;
     public static string Password => Manager.GetString("Password", CultureInfo.CurrentUICulture)!;
     public static string PasswordFactor => Manager.GetString("PasswordFactor", CultureInfo.CurrentUICulture)!;
     public static string PasswordForThisFile => Manager.GetString("PasswordForThisFile", CultureInfo.CurrentUICulture)!;
@@ -1815,6 +1821,7 @@ public static class Strings
     public static string TheSignInLinkExpiredSendAnother => Manager.GetString("TheSignInLinkExpiredSendAnother", CultureInfo.CurrentUICulture)!;
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
+    public static string TheVaultLockedFirst => Manager.GetString("TheVaultLockedFirst", CultureInfo.CurrentUICulture)!;
     public static string TheirItemsStay => Manager.GetString("TheirItemsStay", CultureInfo.CurrentUICulture)!;
     public static string ThenConnectYourToolsAgain => Manager.GetString("ThenConnectYourToolsAgain", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheApp => Manager.GetString("ThenDeleteTheApp", CultureInfo.CurrentUICulture)!;

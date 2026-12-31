@@ -435,7 +435,11 @@ internal static class UseText
     internal static string SavedSeparator(string separator) => string.Format(CultureInfo.CurrentCulture, Strings.SavedSeparatorValue, separator);
 
     /// <summary>A used or copied value the generator history doesn't hold, and why where that is known.</summary>
-    internal static string GeneratedNotKept(string? why) => string.IsNullOrEmpty(why) ? Strings.GeneratedValueNotKept : $"{Strings.GeneratedValueNotKept} {why}";
+    internal static string GeneratedNotKept(bool isPassphrase, string? why)
+    {
+        var said = isPassphrase ? Strings.GeneratedPassphraseNotKept : Strings.GeneratedValueNotKept;
+        return string.IsNullOrEmpty(why) ? said : $"{said} {why}";
+    }
 
     internal static string InBrowser(string browser) => string.Format(CultureInfo.CurrentCulture, Strings.InBrowserValue, browser);
 

@@ -7,7 +7,7 @@
 - **Scope and Access.** A tool's page now says what it can find, and what happens when it uses something. Outside your projects a tool has to search. Reading values into the conversation is off for every tool until you turn it on. [How they work](docs/policy.md#scope).
 - **Never on a field** now also holds where another field includes it, such as a database address with its password.
 - **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
-- **The password generator** is smaller, and shows a long password or passphrase on two lines. Its length slider gives most of its room to 8 to 64 characters. Press or drag anywhere in a slider's row. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
+- **The password generator** is smaller, and shows a long password or passphrase on two lines. Its length slider gives most of its room to 8 to 64 characters. Press or drag anywhere beside a slider's label. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
 - What's new now closes the “Updated to…” notice when it opens the release notes.
 - Clear history puts the keyboard on Cancel. Escape cancels the question and leaves the history open.

@@ -2253,12 +2253,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <typeparam name="T">What the edit returns.</typeparam>
     /// <param name="edit">The edit, given the open vault or the copy a lock finishes with; it runs once.</param>
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
-    /// <param name="about">What the notice after a lock names when the write is lost even so; the vault when null.</param>
-    /// <returns>What happened.</returns>
-    internal async Task<WriteResult<T>> WriteThroughLockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
+    /// <param name="lost">What the notice after a lock says when the write is lost even so, from why it was; the vault when null.</param>
+    /// <returns>What happened. With no vault open it has ended as this returns, and nothing says so but the answer.</returns>
+    internal async Task<WriteResult<T>> WriteThroughLockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, Func<WriteResult<T>, DroppedEdit?>? lost = null)
     {
         SessionLifetime lifetime;
-        var owed = new OwedWrite<T>(edit, changed);
+        OwedWrite<T> owed;
 
         lock (_gate)
         {
@@ -2268,7 +2268,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             }
 
             lifetime = now;
-            _owed.Add(owed);
+            _owed.Add(owed = new OwedWrite<T>(now, edit, changed));
         }
 
         var written = await WritingAsync(() =>
@@ -2296,7 +2296,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return owed.AtLock.GetAwaiter().GetResult();
         }).ConfigureAwait(true);
 
-        SayIfNotSaved(written.Outcome, lifetime, about);
+        SayIfNotSaved(written.Outcome, lifetime, lost?.Invoke(written));
         return written;
     }
 
@@ -2304,18 +2304,21 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private readonly List<OwedWrite> _owed = [];
 
     /// <summary>A write a lock makes itself where its turn had not come. It is made under the edit gate, so only once.</summary>
-    private abstract class OwedWrite
+    private abstract class OwedWrite(SessionLifetime unlock)
     {
+        /// <summary>The unlock it was asked under, whose vault alone it may reach.</summary>
+        internal SessionLifetime Unlock => unlock;
+
         /// <summary>Whether it was made, in its turn or by the lock.</summary>
         internal bool IsMade { get; private protected set; }
 
         /// <summary>Makes it on the copy a lock finishes with, and says whether that changed anything.</summary>
         internal abstract bool MakeAtLock(Vault vault);
 
-        internal abstract void End(bool saved);
+        internal abstract void End(bool saved, VaultException? why = null);
     }
 
-    private sealed class OwedWrite<T>(Func<Vault, T> edit, Func<T, bool> changed) : OwedWrite
+    private sealed class OwedWrite<T>(SessionLifetime unlock, Func<Vault, T> edit, Func<T, bool> changed) : OwedWrite(unlock)
     {
         private readonly TaskCompletionSource<WriteResult<T>> _atLock = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private T? _value;
@@ -2336,59 +2339,74 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return _changed = changed(value);
         }
 
-        internal override void End(bool saved) => _atLock.TrySetResult(new WriteResult<T>(!saved ? WriteOutcome.Locked : _changed ? WriteOutcome.Saved : WriteOutcome.NothingToSave, _value));
+        internal override void End(bool saved, VaultException? why = null) =>
+            _atLock.TrySetResult(new WriteResult<T>(!saved ? WriteOutcome.Locked : _changed ? WriteOutcome.Saved : WriteOutcome.NothingToSave, _value) { Refusal = why });
     }
 
-    /// <summary>Makes the writes a lock found waiting for their turn, on the copy it finishes with, and saves them once.</summary>
+    /// <summary>Makes the writes a lock found waiting for their turn, on the copy it finishes with, and saves them once. One that throws takes only itself back.</summary>
     private void FinishOwed(Vault vault, IReadOnlyList<OwedWrite> owed)
     {
         lock (_editGate)
         {
             List<OwedWrite> waiting = [.. owed.Where(write => !write.IsMade)];
+            VaultException? why = null;
             var saved = false;
 
             try
             {
-                if (waiting.Count > 0)
+                VaultCheckpoint? before = null;
+                var changed = false;
+
+                foreach (var write in waiting.ToArray())
                 {
-                    var before = vault.Checkpoint();
+                    var held = vault.Checkpoint();
+                    before ??= held;
 
                     try
                     {
-                        var changed = false;
-
-                        foreach (var write in waiting)
-                        {
-                            changed |= write.MakeAtLock(vault);
-                        }
-
-                        if (changed)
-                        {
-                            vault.Save();
-                        }
-
-                        saved = true;
+                        changed |= write.MakeAtLock(vault);
                     }
-                    finally
+                    catch (Exception ex) when (IsRefusalAtLock(ex))
                     {
-                        // No later save of the lock's writes what is told as lost.
-                        if (!saved)
-                        {
-                            vault.Restore(before);
-                        }
+                        waiting.Remove(write);
+                        write.End(saved: false, WhyAtLock(ex, vault));
+                        vault.Restore(held);
+                    }
+                }
+
+                try
+                {
+                    if (changed)
+                    {
+                        vault.Save();
+                    }
+
+                    saved = true;
+                }
+                finally
+                {
+                    // No later save of the lock's writes what is told as lost.
+                    if (!saved && before is not null)
+                    {
+                        vault.Restore(before);
                     }
                 }
             }
-            catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
+            catch (Exception ex) when (IsRefusalAtLock(ex))
             {
-                // Said as lost once the vault is unlocked again.
+                why = WhyAtLock(ex, vault);
             }
             finally
             {
-                waiting.ForEach(write => write.End(saved));
+                waiting.ForEach(write => write.End(saved, why));
             }
         }
     }
+
+    private static bool IsRefusalAtLock(Exception ex) => ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException;
+
+    // A copy closed by the lock's own limit refuses for that alone.
+    private static VaultException? WhyAtLock(Exception ex, Vault vault) => vault.IsClosed ? null : ex as VaultException;
 
     /// <summary>
     /// Runs <paramref name="work"/>, which saves through <see cref="Write{T}(Func{Vault, T}, Func{T, bool}, DroppedEdit)"/> one or more times,
@@ -2791,13 +2809,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             vault.Save();
             return new WriteResult<T>(WriteOutcome.Saved, value);
         }
-        catch (VaultChangedOnDiskException)
+        catch (VaultChangedOnDiskException e)
         {
-            return new WriteResult<T>(WriteOutcome.ChangedOnDisk, value);
+            return new WriteResult<T>(WriteOutcome.ChangedOnDisk, value) { Refusal = e };
         }
         catch (Exception e) when (LostToTheLock(e, lifetime, vault))
         {
-            return new WriteResult<T>(WriteOutcome.Locked, value);
+            return new WriteResult<T>(WriteOutcome.Locked, value) { Refusal = e as HardwareKeyException };
         }
         catch (VaultException e)
         {
@@ -3422,7 +3440,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _claim = null;
             siteIcons = _siteIcons;
             _siteIcons = null;
-            owed = [.. _owed];
+            owed = [.. _owed.Where(write => ReferenceEquals(write.Unlock, ended))];
+
+            // One asked of a vault this one took the place of has nothing left to reach.
+            foreach (var stranded in _owed.Except(owed))
+            {
+                stranded.End(saved: false);
+            }
+
             _owed.Clear();
 
             if (vault is not null)

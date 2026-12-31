@@ -903,7 +903,7 @@ public sealed class GeneratorWindowTests : IDisposable
         using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
         using var field = new SecretField(countdown);
         var keeps = 0;
-        using var popover = Opened(countdown, field, _ => Task.FromResult<KeepFailure?>(++keeps == 1 ? new("The disk is full.", Unsaid: null) : null));
+        using var popover = Opened(countdown, field, KeptOnTheSecondTry);
 
         await popover.CopyCommand.ExecuteAsync(null);
         Assert.Equal(popover.Reveal(), clipboard.Content);
@@ -912,6 +912,12 @@ public sealed class GeneratorWindowTests : IDisposable
         await popover.CopyCommand.ExecuteAsync(null);
         await popover.CopyCommand.ExecuteAsync(null);
         Assert.Equal((2, false), (keeps, popover.HasProblem));
+
+        async Task<KeepFailure?> KeptOnTheSecondTry(SecretField value)
+        {
+            await Task.Yield();
+            return ++keeps == 1 ? new KeepFailure("The disk is full.", Unsaid: null) : null;
+        }
     }
 
     /// <summary>A keep that fails once its value has left and its window is gone, or shows another value, is said by the notice; one whose value never left is not.</summary>

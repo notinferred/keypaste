@@ -82,7 +82,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             Regenerate();
         }
 
-        Said = string.Join(' ', ((string?[])[Place is { } at ? $"{UseText.For(at.Name)}, {at.Detail}." : null, Strings.PasswordReady]).OfType<string>());
+        Said = string.Join(' ', ((string?[])[Place is { } at ? $"{UseText.For(at.Name)}, {at.Detail}." : null, Generator.UseWords ? Strings.PassphraseReady : Strings.PasswordReady]).OfType<string>());
     }
 
     private void Start(GeneratorUse? use, bool holdsGenerated)
@@ -190,6 +190,12 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         ?? (_replacesRules && Uses && Generator.UseWords ? Strings.ReplacesSavedRules : null)
         ?? (Earlier is { } earlier ? UseText.NothingFilledOn(earlier) : null);
 
+    /// <summary>What the value is called.</summary>
+    internal string ValueName => Generator.UseWords ? Strings.GeneratedPassphraseName : Strings.GeneratedValueName;
+
+    /// <summary>What the value is called after "Reveal" or "Hide".</summary>
+    internal string ValueObject => Generator.UseWords ? Strings.ThePassphraseAsAnObject : Strings.ThePasswordAsAnObject;
+
     internal bool HasNote => Note is not null;
 
     /// <summary>The vault whose history keeps a value with no place of its own, where several are open.</summary>
@@ -239,6 +245,10 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         PasswordStrengthLevel.Good => Strings.StrengthGood,
         _ => Strings.StrengthWeak,
     };
+
+    /// <summary>The word whose room the foot keeps while a long value has no strength yet, so nothing beside it moves; it is never drawn.</summary>
+    [ObservableProperty]
+    internal partial string StrengthRoom { get; private set; } = string.Empty;
 
     /// <summary>The estimate in bits, said of the value rather than of the settings.</summary>
     internal string StrengthTip => StrengthBits is { } bits
@@ -334,6 +344,8 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         BreaksAfter = Generator is { UseWords: true, Separator: [var separator] } ? separator : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(BreaksAfter));
+        OnPropertyChanged(nameof(ValueName));
+        OnPropertyChanged(nameof(ValueObject));
         TellNote();
         Changed?.Invoke(this, EventArgs.Empty);
         MakeAnotherCommand.NotifyCanExecuteChanged();
@@ -357,9 +369,15 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         {
             StrengthBits = Value.EstimateBits();
         }
-        else if (!_isEstimating)
+        else
         {
-            _ = EstimateLongAsync();
+            StrengthRoom = Strength.Length > 0 ? Strength : StrengthRoom;
+            StrengthBits = null;
+
+            if (!_isEstimating)
+            {
+                _ = EstimateLongAsync();
+            }
         }
     }
 
@@ -419,17 +437,19 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     internal partial string? KeepProblem { get; private set; }
 
     // Each value is kept once however often it leaves: a press while it is being kept, or after, shares that keep, and one that failed is tried again.
-    private Keeping Keep(bool leaves)
+    private Keeping Keep()
     {
         if (_keeping is not { } current || current.Ended is { IsCompleted: true } and not { IsCompletedSuccessfully: true, Result: true })
         {
-            _keeping = current = new Keeping { HasLeft = leaves };
+            _keeping = current = new Keeping();
             current.Ended = KeepAsync(current);
         }
 
-        current.HasLeft |= leaves;
         return current;
     }
+
+    // Refused as it was asked, by a vault that locked an instant ago, so nothing may leave that nobody would keep.
+    private static bool WasRefused(Keeping keeping) => keeping.Ended is { IsCompletedSuccessfully: true, Result: false };
 
     // The value's bytes are copied before this first waits, so the window can clear its own at once.
     private async Task<bool> KeepAsync(Keeping keeping)
@@ -465,7 +485,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
         var waits = _use is { WaitsForKeep: true };
         var reveal = _reveal;
-        var keeping = Keep(leaves: !waits);
+        var keeping = Keep();
 
         // The person can hide the value, change it or close the window while the vault saves.
         if (waits && (!await keeping.Ended.ConfigureAwait(true) || _disposed || !ReferenceEquals(keeping, _keeping) || (reveal is not null && !ReferenceEquals(reveal, _reveal))))
@@ -473,7 +493,13 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return;
         }
 
-        await _clipboard.CopyAsync(Value.Compose(), Strings.GeneratedValueName).ConfigureAwait(true);
+        if (WasRefused(keeping))
+        {
+            return;
+        }
+
+        keeping.HasLeft = true;
+        await _clipboard.CopyAsync(Value.Compose(), ValueName).ConfigureAwait(true);
 
         if (!_disposed && ReferenceEquals(keeping, _keeping))
         {
@@ -495,7 +521,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return;
         }
 
-        var keeping = Keep(leaves: !use.WaitsForKeep);
+        var keeping = Keep();
 
         // The place can go, and the value change, while the vault saves.
         if (use.WaitsForKeep && (!await keeping.Ended.ConfigureAwait(true) || _disposed || !ReferenceEquals(keeping, _keeping) || !ReferenceEquals(use, _use)))
@@ -503,6 +529,12 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return;
         }
 
+        if (WasRefused(keeping))
+        {
+            return;
+        }
+
+        keeping.HasLeft = true;
         use.Choices?.TakeChoicesFrom(Generator, withRules: true);
 
         if (!use.Apply(Value))
@@ -528,7 +560,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     {
         Regenerate();
         Said = null;
-        Said = Strings.NewPasswordReady;
+        Said = Generator.UseWords ? Strings.NewPassphraseReady : Strings.NewPasswordReady;
     }
 
     [RelayCommand]

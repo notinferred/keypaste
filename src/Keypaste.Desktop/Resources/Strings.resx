@@ -1008,9 +1008,14 @@
   <data name="SavedRulesNotMet" xml:space="preserve"><value>the rules saved on this item can't be met with these settings; change the length or the kinds of character</value></data>
   <data name="ReplacesSavedRules" xml:space="preserve"><value>This replaces the password rules saved on this item.</value></data>
   <data name="GeneratedValueName" xml:space="preserve"><value>Generated password</value></data>
+  <data name="GeneratedPassphraseName" xml:space="preserve"><value>Generated passphrase</value></data>
   <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
   <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
   <data name="GeneratedValueNotKept" xml:space="preserve"><value>The generated password wasn’t kept in the generator history.</value></data>
+  <data name="GeneratedPassphraseNotKept" xml:space="preserve"><value>The generated passphrase wasn’t kept in the generator history.</value></data>
+  <data name="TheVaultLockedFirst" xml:space="preserve"><value>The vault locked first.</value></data>
+  <data name="LockedBeforeTheTouch" xml:space="preserve"><value>The vault locked before your YubiKey was touched.</value></data>
+  <data name="ChangedWhenItLocked" xml:space="preserve"><value>Another program had changed the vault when it locked.</value></data>
   <data name="GeneratedValueNotGiven" xml:space="preserve"><value>It wasn’t copied or applied.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyWithKeysValue" xml:space="preserve"><value>Copy password ({0}), username ({1}) or one-time code ({2})</value></data>
@@ -2020,7 +2025,9 @@ A command already started can still finish.</value></data>
   <data name="ForValue" xml:space="preserve"><value>For {0}</value></data>
   <data name="UsedValuesAreKeptInValue" xml:space="preserve"><value>Used values are kept in {0}'s history</value></data>
   <data name="PasswordReady" xml:space="preserve"><value>A password is ready.</value></data>
+  <data name="PassphraseReady" xml:space="preserve"><value>A passphrase is ready.</value></data>
   <data name="NewPasswordReady" xml:space="preserve"><value>New password ready</value></data>
+  <data name="NewPassphraseReady" xml:space="preserve"><value>New passphrase ready</value></data>
   <data name="Characters" xml:space="preserve"><value>Characters</value></data>
   <data name="MoreKinds" xml:space="preserve"><value>More</value></data>
   <data name="PlaceChanged" xml:space="preserve"><value>changed, so nothing was filled.</value></data>

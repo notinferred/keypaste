@@ -975,6 +975,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(dropped);
 
+        if (dropped.Said is { } said)
+        {
+            SayLost(said);
+            return;
+        }
+
         if (dropped.ImportedFrom is { } file)
         {
             SayLost(Resources.UseText.ImportNotSavedAtLock(file));
@@ -1739,7 +1745,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (failure.Unsaid is { } lost)
         {
-            Toasts.ShowLost(lost, failure.Problem, offer: null, () => { });
+            // Kept as what a lock loses is, so a lock before anyone saw the notice leaves it for the next unlock.
+            Keep(lost);
+            ShowDroppedEdits();
         }
     }
 

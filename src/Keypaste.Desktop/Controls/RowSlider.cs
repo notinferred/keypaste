@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
@@ -9,11 +10,12 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// A row's slider, which answers the pointer over all of its room: a press moves the thumb there and goes on as a drag until it is let go, and a thumb that is
-/// caught stays under the pointer where it was caught.
+/// caught stays under the pointer where it was caught. A press on its row's label gives it the keyboard.
 /// </summary>
 [PseudoClasses(":pressed")]
 internal class RowSlider : Slider
 {
+    private FieldRow? _row;
     private IPointer? _drag;
 
     // How far from the thumb's middle it was caught.
@@ -27,6 +29,20 @@ internal class RowSlider : Slider
         AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _row = this.FindAncestorOfType<FieldRow>();
+        _row?.AddHandler(PointerPressedEvent, OnRowPressed);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _row?.RemoveHandler(PointerPressedEvent, OnRowPressed);
+        _row = null;
+    }
+
     protected override Type StyleKeyOverride => typeof(Slider);
 
     /// <summary>Takes a place along the travel, from 0 to 1.</summary>
@@ -37,6 +53,16 @@ internal class RowSlider : Slider
         base.OnPointerCaptureLost(e);
         _drag = null;
         PseudoClasses.Set(":pressed", false);
+    }
+
+    // The label is the slider's own, as a caption is its checkbox's; the number and the slider answered their presses already.
+    private void OnRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.Handled && IsEffectivelyEnabled && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            Focus(NavigationMethod.Pointer);
+            e.Handled = true;
+        }
     }
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)

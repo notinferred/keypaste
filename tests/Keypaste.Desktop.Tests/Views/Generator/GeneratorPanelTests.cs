@@ -134,6 +134,33 @@ public sealed class GeneratorPanelTests
         Assert.Equal(left + 1, Set(shell, name));
     });
 
+    /// <summary>The label belongs to the slider: a press on it, or anywhere in the row that isn't the slider or the number, gives the slider the keyboard and changes nothing.</summary>
+    [Theory]
+    [InlineData("LengthSlider", 16, 19)]
+    [InlineData("LengthSlider", 90, 1)]
+    [InlineData("LengthSlider", 438, 19)]
+    [InlineData("WordsSlider", 16, 19)]
+    [InlineData("WordsSlider", 2, 36)]
+    public Task A_press_on_the_label_gives_the_slider_the_keyboard(string name, double x, double y) => HeadlessSession.On(() =>
+    {
+        using var shell = OpenedOn(name);
+        var slider = shell.Named<Slider>(name);
+        var row = slider.FindAncestorOfType<FieldRow>()!;
+        var moves = 0;
+        Assert.IsType<GeneratorWindow>(shell.Front).StartMove = _ => moves++;
+        var before = Set(shell, name);
+        var at = row.TranslatePoint(new Point(x, y), shell.Front)!.Value;
+
+        shell.Front.MouseDown(at, MouseButton.Left);
+        shell.Front.MouseMove(At(shell, slider, 0.9), RawInputModifiers.LeftMouseButton);
+        shell.Front.MouseUp(At(shell, slider, 0.9), MouseButton.Left);
+
+        Assert.True(slider.IsFocused);
+        Assert.Equal((before, 0), (Set(shell, name), moves));
+        Tap(shell, PhysicalKey.ArrowRight);
+        Assert.Equal(before + 1, Set(shell, name));
+    });
+
     [Theory]
     [InlineData("LengthSlider", 256, 8)]
     [InlineData("WordsSlider", 32, 6)]
@@ -290,6 +317,45 @@ public sealed class GeneratorPanelTests
         shell.Tap(shell.Named<ComboBox>("GeneratorKind"));
         Assert.Equal(1, moves);
         Assert.True(shell.Named<ComboBox>("GeneratorKind").IsDropDownOpen);
+    });
+
+    /// <summary>A strength is only ever the shown value's: none is said while a long one is estimated, and what stands beside it stays where it was.</summary>
+    [Fact]
+    public Task No_strength_shows_while_a_long_value_is_estimated() => HeadlessSession.On(() =>
+    {
+        using var shell = Opened("keypaste-panel-estimate-");
+        var shown = shell.Shell.Generators.Shown!;
+        var history = shell.Named<Button>("OpenHistoryFromGenerator");
+        double Left() => history.TranslatePoint(default, shell.Front)!.Value.X;
+        shown.Generator.Uppercase = shown.Generator.Lowercase = shown.Generator.Symbols = false;
+        shown.Generator.Length = 8;
+        shell.Settle();
+        Assert.Equal("Weak", shown.Strength);
+        var left = Left();
+
+        shown.Generator.Length = 200;
+        Assert.Equal((null, string.Empty, string.Empty), (shown.StrengthBits, shown.Strength, shown.StrengthTip));
+        shell.Front.UpdateLayout();
+        Assert.Equal(left, Left());
+        Assert.Empty(shell.Named<TextBlock>("StrengthWord").Text ?? string.Empty);
+    });
+
+    /// <summary>The window calls a passphrase one, on screen, to a screen reader and on the clipboard's countdown.</summary>
+    [Fact]
+    public Task A_passphrase_is_called_one() => HeadlessSession.On(() =>
+    {
+        using var shell = Opened("keypaste-panel-named-");
+        var shown = shell.Shell.Generators.Shown!;
+        var value = shell.Named<SelectableReveal>("GeneratedValue");
+        Assert.Equal("Generated password", ControlAutomationPeer.CreatePeerForElement(value).GetName());
+        shown.Generator.UseWords = true;
+        shell.Settle();
+        Assert.Equal("Generated passphrase", ControlAutomationPeer.CreatePeerForElement(value).GetName());
+        Assert.Equal("Hide the passphrase", ControlAutomationPeer.CreatePeerForElement(shell.Named<RevealButton>("RevealGenerated")).GetName());
+        shown.MakeAnotherCommand.Execute(null);
+        Assert.Equal("New passphrase ready", shown.Said);
+        shell.Tap(shell.Named<Button>("CopyGenerated"));
+        Assert.StartsWith("Generated passphrase copied", shown.Note, StringComparison.Ordinal);
     });
 
     /// <summary>The foot says the strength in one word, its bits in its tooltip, until there is something to say in its place.</summary>

@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -42,33 +43,44 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(value);
 
-        var about = DroppedEdit.Of(session.Identity, Strings.GeneratedValueName);
+        var (vault, isPassphrase) = (session.Identity, value.IsPassphrase);
 
         if (!value.HasValue)
         {
-            return new KeepFailure(Strings.GeneratedValueNotKept, about);
+            return new KeepFailure(UseText.GeneratedNotKept(isPassphrase, why: null), Unsaid: null);
         }
 
         var ids = value.GeneratedHistoryIds;
         using var copy = value.Copied();
-        var kept = await session.WriteThroughLockAsync(Keep, added => added, about).ConfigureAwait(true);
+        var kept = await session.WriteThroughLockAsync(Keep, added => added, Lost).ConfigureAwait(true);
         return kept.Outcome switch
         {
             WriteOutcome.Saved or WriteOutcome.NothingToSave => null,
-            // The session names it itself, once the vault is unlocked again.
-            WriteOutcome.Locked => new KeepFailure(UseText.GeneratedNotKept(kept.Problem("try again")), Unsaid: null),
-            _ => new KeepFailure(UseText.GeneratedNotKept(kept.Problem("try again")), about),
+            // The session names one it took itself, once the vault is unlocked again.
+            WriteOutcome.Locked => new KeepFailure(Why(kept), Unsaid: null),
+            _ => new KeepFailure(Why(kept), Lost(kept)),
         };
 
-        // A form can reopen a value kept already, or still waiting to be, and one whose history was deleted since is kept anew.
-        bool Keep(Vault vault)
+        DroppedEdit? Lost(WriteResult<bool> failed) => vault is null ? null : DroppedEdit.Of(vault, isPassphrase ? Strings.GeneratedPassphraseName : Strings.GeneratedValueName) with { Said = Why(failed) };
+
+        string Why(WriteResult<bool> failed) => UseText.GeneratedNotKept(isPassphrase, (failed.Outcome, failed.Refusal) switch
         {
-            if (ids is { IsEmpty: false } && vault.ReadGeneratorHistory().Any(row => ids.Contains(row.Id, StringComparer.Ordinal) && row.ItemUuid == itemUuid && row.Field == field))
+            (WriteOutcome.Locked, HardwareKeyException) => Strings.LockedBeforeTheTouch,
+            (WriteOutcome.Locked, VaultChangedOnDiskException) => Strings.ChangedWhenItLocked,
+            (WriteOutcome.Locked, { } refused) => refused.Message,
+            (WriteOutcome.Locked, null) => Strings.TheVaultLockedFirst,
+            _ => failed.Problem("try again"),
+        });
+
+        // A form can reopen a value kept already, or still waiting to be, and one whose history was deleted since is kept anew.
+        bool Keep(Vault open)
+        {
+            if (ids is { IsEmpty: false } && open.ReadGeneratorHistory().Any(row => ids.Contains(row.Id, StringComparer.Ordinal) && row.ItemUuid == itemUuid && row.Field == field))
             {
                 return false;
             }
 
-            var id = pairing is null ? vault.KeepGenerated(copy, itemUuid, field) : vault.KeepGeneratedForBrowser(copy, pairing);
+            var id = pairing is null ? open.KeepGenerated(copy, itemUuid, field) : open.KeepGeneratedForBrowser(copy, pairing);
             ids?.Enqueue(id);
             return true;
         }

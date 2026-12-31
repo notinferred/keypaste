@@ -68,6 +68,48 @@ public sealed class DroppedEditTests
             AssertOpensOnly(Current(main), Current(main).Anchor);
         });
 
+    /// <summary>A copied value the vault could not keep is named until it was seen, through a lock that came before anyone was in the window, and once.</summary>
+    [Fact]
+    public Task A_generated_value_that_was_not_kept_is_named_through_a_lock_until_it_was_seen() =>
+        HeadlessSession.On(async () =>
+        {
+            const string said = "The generated passphrase wasn’t kept in the generator history. There is not enough space on the disk.";
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var shell = Current(main);
+            shell.Toasts.IsInView = false;
+
+            using (var held = LockDuringASaveTests.Held.At(shell.Anchor.Unlocked!, "making", new VaultException("There is not enough space on the disk.")))
+            {
+                held.Release();
+                shell.OpenGeneratorCommand.Execute(null);
+                var generator = shell.Generators.Shown!;
+                generator.Generator.UseWords = true;
+                generator.CopyCommand.Execute(null);
+                generator.CancelCommand.Execute(null);
+                await ClosingTheMainWindowTests.Until(() => shell.Toasts.Lost.Count > 0);
+            }
+
+            Assert.Equal(said, shell.Toasts.Lost[0].Message);
+            await app.Vaults!.LockAllAsync(VaultLockReason.Idle);
+            await ClosingTheMainWindowTests.Until(() => Root(main) is UnlockView);
+            await UnlockAsync(main, fixture.Path_);
+            var notice = Assert.Single(Current(main).Toasts.Lost);
+            Assert.Equal(said, notice.Message);
+
+            notice.CloseCommand.Press();
+            await app.Vaults!.LockAllAsync(VaultLockReason.Manual);
+            await ClosingTheMainWindowTests.Until(() => Root(main) is UnlockView);
+            await UnlockAsync(main, fixture.Path_);
+            Assert.Empty(Current(main).Toasts.Lost);
+        });
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]

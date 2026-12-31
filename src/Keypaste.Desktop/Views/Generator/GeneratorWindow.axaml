@@ -38,11 +38,11 @@
                                       Source="{Binding}"
                                       MaskedLength="{Binding MaskedLength}"
                                       BreaksAfter="{Binding BreaksAfter}"
-                                      AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
+                                      AutomationProperties.Name="{Binding ValueName}"
                                       WrapsShownValue="True"
                                       FillsLines="True" />
               </ScrollViewer>
-              <ctl:RevealButton Grid.Column="1" Name="RevealGenerated" Classes="icon ghost" Target="{Binding #GeneratedValue}" Subject="{x:Static res:Strings.ThePasswordAsAnObject}" />
+              <ctl:RevealButton Grid.Column="1" Name="RevealGenerated" Classes="icon ghost" Target="{Binding #GeneratedValue}" Subject="{Binding ValueObject}" />
               <Button Grid.Column="2" Name="RegenerateGenerated" Classes="icon ghost" ToolTip.Tip="{x:Static res:Strings.NewValue}" AutomationProperties.Name="{x:Static res:Strings.NewValue}" Command="{Binding MakeAnotherCommand}">
                 <ctl:KpIcon Icon="refresh-cw" />
               </Button>
@@ -106,6 +106,7 @@
         <DockPanel>
           <Button DockPanel.Dock="Right" Name="OpenHistoryFromGenerator" Classes="link" Content="{x:Static res:Strings.History}" IsVisible="{Binding OffersHistory}" Command="{Binding OpenHistoryCommand}" />
           <Panel>
+            <TextBlock Classes="generator-note" Opacity="0" IsHitTestVisible="False" IsVisible="{Binding !HasNote}" Text="{Binding StrengthRoom}" AutomationProperties.AccessibilityView="Raw" />
             <TextBlock Name="StrengthWord" Classes="generator-note" IsVisible="{Binding !HasNote}" Text="{Binding Strength}" ToolTip.Tip="{Binding StrengthTip}" AutomationProperties.HelpText="{Binding StrengthTip}" />
             <TextBlock Name="GeneratorNote" Classes="generator-note" Classes.problem="{Binding HasProblem}" IsVisible="{Binding HasNote}" Text="{Binding Note}" />
           </Panel>

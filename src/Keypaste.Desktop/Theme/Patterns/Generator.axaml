@@ -94,6 +94,9 @@
     <Setter Property="Margin" Value="{StaticResource KpGeneratorTableMargin}" />
   </Style>
   <!-- The slider takes all the row has between the label's column and the number, so its line needs no aim; its room keeps the line off both. -->
+  <Style Selector="ctl|FieldRow.boxed.generator-slid">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector="ctl|FieldRow.boxed.generator-slid /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Margin" Value="0" />
   </Style>
