@@ -26,7 +26,8 @@ die() { echo "::error::$*; the list stays as it was" >&2; exit 1; }
 # A later attempt lists the jobs it did not repeat under new IDs with the same end, so an end counts once, by its first ID.
 jobs_of() {
   local all
-  all="$(gh api --paginate "$API/actions/runs/$1/jobs?filter=all&per_page=100")" || die "could not ask for the jobs of run $1"
+  # GitHub answers 502 for a page of 100 once a run has had several attempts.
+  all="$(gh api --paginate "$API/actions/runs/$1/jobs?filter=all&per_page=30")" || die "could not ask for the jobs of run $1"
   jq -rs '
     if (map(.jobs | length) | add) != .[0].total_count or .[0].total_count == 0 then error("not every job") else . end
     | [.[].jobs[] | select(.name != "nothing to fix" and .name != "rerun")] | group_by(.name)[] | sort_by(.run_attempt)

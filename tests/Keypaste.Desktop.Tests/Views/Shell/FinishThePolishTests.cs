@@ -105,7 +105,7 @@ public sealed class FinishThePolishTests
         var pressable = controls.Where(control => control is ToggleSwitch or RadioButton or CheckBox or ToggleButton or Button).ToList();
 
         Assert.NotEmpty(pressable);
-        Assert.All(pressable.Where(control => !control.Classes.Contains("link")), control => Assert.Null(control.Cursor));
+        Assert.All(pressable.Where(control => !control.Classes.Contains("link")), control => Assert.Equal(Pointers.Arrow, control.Cursor?.ToString() ?? Pointers.Arrow));
     });
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class FinishThePolishTests
         shell.Window.Content = link;
         shell.Frame();
 
-        Assert.NotNull(link.Cursor);
+        Assert.Equal(Pointers.Hand, Pointers.Over(shell.Window, link));
     });
 
     [Theory]

@@ -76,12 +76,14 @@ public sealed class ReadOnlyProjectTests : IDisposable
             table.RemoveKey(cell.Row);
             Assert.False(table.HasChanges);
 
+            Assert.Equal(Pointers.Arrow, Pointers.Over(shell.Window, shell.Window.TableCell("API_KEY", "dev")));
             Assert.Equal("made-up-dev", cell.Reveal());
             await table.CopyAsync(cell);
             Assert.Equal("made-up-dev", shell.Clipboard.Content);
         }
 
         Look(shell);
+        Assert.Equal(Pointers.Beam, Pointers.Over(shell.Window, shell.Window.TableCell("API_KEY", "dev")));
         table.BeginEdit(table.Find("PORT")!["prod"]);
         Assert.NotNull(table.Editing);
     });
