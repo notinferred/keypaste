@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
-using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -14,7 +13,7 @@ namespace Keypaste.Desktop.Controls;
 /// and the rest reach <see cref="Most"/> in what is left. The arrow keys move by one, so every length can be reached.
 /// </summary>
 /// <remarks>Its own <see cref="RangeBase.Value"/> is the thumb's place from 0 to 1; assistive technology is told the length.</remarks>
-internal sealed class LengthSlider : Slider
+internal sealed class LengthSlider : RowSlider
 {
     // Between the least and the most, where the steps grow narrower.
     private static readonly (int Length, double Place)[] _bends = [(20, 0.36), (64, 0.82)];
@@ -52,8 +51,6 @@ internal sealed class LengthSlider : Slider
         set => SetValue(MostProperty, value);
     }
 
-    protected override Type StyleKeyOverride => typeof(Slider);
-
     /// <summary>Where the thumb stands for <paramref name="length"/>, from 0 to 1.</summary>
     internal double PlaceOf(int length)
     {
@@ -85,6 +82,8 @@ internal sealed class LengthSlider : Slider
 
         return (from, (Most, 1));
     }
+
+    protected override void MoveTo(double place) => SetCurrentValue(LengthProperty, LengthAt(place));
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

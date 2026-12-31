@@ -2,8 +2,11 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Generator;
@@ -97,6 +100,103 @@ public sealed class GeneratorPanelTests
         shell.Front.MouseMove(At(-20), RawInputModifiers.LeftMouseButton);
         Assert.Equal(8, generator.Length);
         shell.Front.MouseUp(At(-20), MouseButton.Left);
+    });
+
+    /// <summary>Anywhere in the row's height between the label and the number moves the thumb there at once, with the keyboard, and never the window.</summary>
+    [Theory]
+    [InlineData("LengthSlider", -15)]
+    [InlineData("LengthSlider", 15)]
+    [InlineData("WordsSlider", -15)]
+    [InlineData("WordsSlider", 15)]
+    public Task A_press_off_the_line_moves_the_thumb_there_and_goes_on_as_a_drag(string name, double off) => HeadlessSession.On(() =>
+    {
+        using var shell = OpenedOn(name);
+        var slider = shell.Named<Slider>(name);
+        var window = Assert.IsType<GeneratorWindow>(shell.Front);
+        var moves = 0;
+        window.StartMove = _ => moves++;
+        var before = Set(shell, name);
+
+        shell.Front.MouseDown(At(shell, slider, 0.6, off), MouseButton.Left);
+        Assert.NotEqual(before, Set(shell, name));
+        Assert.Equal(At(shell, slider, 0.6).X, Centre(shell, slider), slider is LengthSlider ? 2.0 : 5.0);
+        Assert.True(slider.IsFocused);
+        Assert.Equal(0, moves);
+
+        shell.Front.MouseMove(At(shell, slider, 0.2, off), RawInputModifiers.LeftMouseButton);
+        Assert.Equal(At(shell, slider, 0.2).X, Centre(shell, slider), slider is LengthSlider ? 4.0 : 5.0);
+        shell.Front.MouseUp(At(shell, slider, 0.2, off), MouseButton.Left);
+        var left = Set(shell, name);
+        shell.Front.MouseMove(At(shell, slider, 0.9, off));
+        Assert.Equal(left, Set(shell, name));
+
+        Tap(shell, PhysicalKey.ArrowRight);
+        Assert.Equal(left + 1, Set(shell, name));
+    });
+
+    [Theory]
+    [InlineData("LengthSlider", 256, 8)]
+    [InlineData("WordsSlider", 32, 6)]
+    public Task A_drag_goes_on_past_the_window_until_the_release(string name, int most, int least) => HeadlessSession.On(() =>
+    {
+        using var shell = OpenedOn(name);
+        var slider = shell.Named<Slider>(name);
+        shell.Front.MouseDown(At(shell, slider, 1), MouseButton.Left);
+        Assert.Equal(most, Set(shell, name));
+        shell.Front.MouseMove(new Point(shell.Front.Width + 300, -200), RawInputModifiers.LeftMouseButton);
+        Assert.Equal(most, Set(shell, name));
+        shell.Front.MouseMove(new Point(At(shell, slider, 0.5).X, -200), RawInputModifiers.LeftMouseButton);
+        Assert.InRange(Set(shell, name), least + 1, most - 1);
+        shell.Front.MouseMove(new Point(-300, shell.Front.Height + 300), RawInputModifiers.LeftMouseButton);
+        Assert.Equal(least, Set(shell, name));
+        shell.Front.MouseUp(new Point(-300, shell.Front.Height + 300), MouseButton.Left);
+        shell.Front.MouseMove(At(shell, slider, 0.5));
+        Assert.Equal(least, Set(shell, name));
+    });
+
+    /// <summary>A thumb caught off its centre stays under the pointer where it was caught.</summary>
+    [Theory]
+    [InlineData("LengthSlider", 5)]
+    [InlineData("LengthSlider", -5)]
+    [InlineData("WordsSlider", 5)]
+    [InlineData("WordsSlider", -5)]
+    public Task A_thumb_caught_off_its_centre_never_jumps(string name, double caught) => HeadlessSession.On(() =>
+    {
+        using var shell = OpenedOn(name);
+        var slider = shell.Named<Slider>(name);
+        var before = Set(shell, name);
+        var from = new Point(Centre(shell, slider) + caught, At(shell, slider, 0).Y);
+
+        shell.Front.MouseDown(from, MouseButton.Left);
+        shell.Front.MouseMove(from, RawInputModifiers.LeftMouseButton);
+        Assert.Equal(before, Set(shell, name));
+
+        shell.Front.MouseMove(from + new Vector(60, 0), RawInputModifiers.LeftMouseButton);
+        Assert.Equal(from.X + 60 - caught, Centre(shell, slider), slider is LengthSlider ? 2.0 : 5.0);
+        shell.Front.MouseMove(from, RawInputModifiers.LeftMouseButton);
+        Assert.Equal(before, Set(shell, name));
+        shell.Front.MouseUp(from, MouseButton.Left);
+    });
+
+    /// <summary>The slider's room is the row's whole height and all there is between the label's column and the number, which the row's height does not grow for.</summary>
+    [Theory]
+    [InlineData("LengthSlider", "LengthNumber")]
+    [InlineData("WordsSlider", "WordsNumber")]
+    public Task The_whole_row_between_the_label_and_the_number_answers(string name, string number) => HeadlessSession.On(() =>
+    {
+        using var shell = OpenedOn(name);
+        var slider = shell.Named<Slider>(name);
+        var row = slider.FindAncestorOfType<FieldRow>()!;
+        Assert.Equal((38, 38), (row.Bounds.Height, slider.Bounds.Height));
+        var start = slider.TranslatePoint(default, row)!.Value.X;
+        Assert.Equal(14 + 110, start, 1.0);
+        Assert.Equal(shell.Named<Control>(number).TranslatePoint(default, row)!.Value.X, start + slider.Bounds.Width, 0.5);
+
+        foreach (var at in (Point[])[new(1, 1), new(slider.Bounds.Width - 1, 1), new(1, 36), new(slider.Bounds.Width - 1, 36)])
+        {
+            var hit = shell.Front.InputHitTest(slider.TranslatePoint(at, shell.Front)!.Value) as Visual;
+            Assert.True(hit is not null && (hit == slider || slider.IsVisualAncestorOf(hit)), $"{at} is not the slider's");
+        }
     });
 
     /// <summary>Each line of a passphrase ends after a separator, and a password's lines are full.</summary>
@@ -227,6 +327,67 @@ public sealed class GeneratorPanelTests
         Assert.Equal("Cancel", shell.Named<Button>("CloseGenerator").Content);
         Assert.True(shell.Named<Button>("CopyBesideGenerated").IsEffectivelyVisible);
     });
+
+    /// <summary>A long value's strength comes after the value, which never waits for it, and is the last value's however fast the slider passed the others.</summary>
+    [Theory]
+    [InlineData("LengthSlider")]
+    [InlineData("WordsSlider")]
+    public Task A_long_values_strength_follows_the_slider(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = OpenedOn(name);
+        var shown = shell.Shell.Generators.Shown!;
+
+        foreach (var along in (double[])[0.7, 0.9, 1])
+        {
+            shell.Front.MouseDown(At(shell, shell.Named<Slider>(name), along), MouseButton.Left);
+            shell.Front.MouseUp(At(shell, shell.Named<Slider>(name), along), MouseButton.Left);
+        }
+
+        Eventually.Holds(
+            () =>
+            {
+                RenderedShell.Drain();
+                return shown.StrengthBits == shown.Value.EstimateBits();
+            },
+            TimeSpan.FromSeconds(20),
+            "the strength never followed");
+        Assert.Equal("Strong", shown.Strength);
+    });
+
+    private static RenderedShell OpenedOn(string slider)
+    {
+        var shell = Opened("keypaste-panel-pointer-");
+        var generator = shell.Shell.Generators.Shown!.Generator;
+        generator.UseWords = slider == "WordsSlider";
+        generator.WordCount = 12;
+        shell.Settle();
+
+        // A press is found by what was last drawn.
+        using var drawn = shell.Front.CaptureRenderedFrame();
+        return shell;
+    }
+
+    private static int Set(RenderedShell shell, string slider)
+    {
+        shell.Settle();
+        var generator = shell.Shell.Generators.Shown!.Generator;
+        return slider == "WordsSlider" ? generator.WordCount : generator.Length;
+    }
+
+    // A place along the thumb's travel, from 0 to 1, and how far off the line.
+    private static Point At(RenderedShell shell, Slider slider, double along, double off = 0)
+    {
+        var track = slider.GetVisualDescendants().OfType<Track>().Single();
+        var thumb = track.Thumb!.Bounds.Width;
+        return track.TranslatePoint(new Point((thumb / 2) + (along * (track.Bounds.Width - thumb)), (track.Bounds.Height / 2) + off), shell.Front)!.Value;
+    }
+
+    private static double Centre(RenderedShell shell, Slider slider)
+    {
+        shell.Settle();
+        var thumb = slider.GetVisualDescendants().OfType<Track>().Single().Thumb!;
+        return thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, 0), shell.Front)!.Value.X;
+    }
 
     private static RenderedShell Opened(string prefix)
     {

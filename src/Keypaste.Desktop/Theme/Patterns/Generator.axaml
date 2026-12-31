@@ -9,7 +9,7 @@
       SheetBox.generator           the window's sheet: generator-width, its parts inset by their own
       Grid.generator-head          the title, for and the name the value goes to, and the × at the end; the detail under them
       Border.generator-value       the value on two lines in a box of its own, its actions beside it
-      Grid.generator-count         a slider and its number, which can be typed: NumericUpDown.generator-number, on a field's face only while pointed at or typed in
+      FieldRow.generator-slid      a row with a slider: Grid.generator-count, the slider over the row's whole height and its number, which can be typed: NumericUpDown.generator-number, on a field's face only while pointed at or typed in
       StackPanel.generator-checks  a row's checkboxes, 16 apart; mono for the ranges of characters
       TextBlock.generator-note     the strength's word, or the note in its place, read whole; problem in the danger colour
       SheetBox.generator-history   the history's sheet, 560 wide
@@ -93,8 +93,15 @@
   <Style Selector="ctl|BoxedTable.generator-table">
     <Setter Property="Margin" Value="{StaticResource KpGeneratorTableMargin}" />
   </Style>
+  <!-- The slider takes all the row has between the label's column and the number, so its line needs no aim; its room keeps the line off both. -->
+  <Style Selector="ctl|FieldRow.boxed.generator-slid /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="0" />
+  </Style>
   <Style Selector="Grid.generator-count">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorNameGap}" />
+    <Setter Property="Height" Value="{StaticResource KpFieldHeight}" />
+  </Style>
+  <Style Selector="Grid.generator-count > :is(Slider)">
+    <Setter Property="Padding" Value="{StaticResource KpGeneratorSliderRoom}" />
   </Style>
   <Style Selector="StackPanel.generator-checks">
     <Setter Property="Orientation" Value="Horizontal" />

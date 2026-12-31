@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -27,6 +29,15 @@ internal static partial class ScreenDrawing
 
         using var alone = Open(null, generators.Close);
         Save("no-place");
+        var window = windows.Window!;
+        var slider = window.GetVisualDescendants().OfType<Slider>().Single(slider => slider.Name == "LengthSlider");
+        WindowInput.Hover(window, slider);
+        Save("slider-under-the-pointer");
+        var held = slider.TranslatePoint(new Point(slider.Bounds.Width * 0.7, 2), window)!.Value;
+        window.MouseDown(held, MouseButton.Left);
+        Save("slider-dragged");
+        window.MouseUp(held, MouseButton.Left);
+        window.MouseMove(default);
         Button("CloseGeneratorCross").Focus(NavigationMethod.Tab);
         Save("focus-on-close");
         alone.Generator.Length = 64;

@@ -330,7 +330,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         _copied = false;
         _keeping = null;
         KeepProblem = null;
-        StrengthBits = Value.EstimateBits();
+        Estimate();
         BreaksAfter = Generator is { UseWords: true, Separator: [var separator] } ? separator : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(BreaksAfter));
@@ -339,6 +339,54 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         MakeAnotherCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         UseCommand.NotifyCanExecuteChanged();
+    }
+
+    // KeePass's estimate takes up to half a second for a long value, so only one this short is estimated as the slider moves.
+    private const int _estimatedAtOnce = 64;
+
+    // The value a long estimate is of, by a mark of its own.
+    private object _estimated = new();
+
+    private bool _isEstimating;
+
+    private void Estimate()
+    {
+        _estimated = new object();
+
+        if (Value.MaskedLength <= _estimatedAtOnce)
+        {
+            StrengthBits = Value.EstimateBits();
+        }
+        else if (!_isEstimating)
+        {
+            _ = EstimateLongAsync();
+        }
+    }
+
+    // One at a time off the window's thread, each of the value then on screen, until the value it was of is still there.
+    private async Task EstimateLongAsync()
+    {
+        _isEstimating = true;
+
+        try
+        {
+            while (!_disposed && Value.MaskedLength > _estimatedAtOnce)
+            {
+                var estimated = _estimated;
+                using var copy = Value.Copied();
+                var bits = await Task.Run(() => PasswordStrength.EstimateBits(copy.Value)).ConfigureAwait(true);
+
+                if (!_disposed && ReferenceEquals(estimated, _estimated))
+                {
+                    StrengthBits = Value.Rated(bits);
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            _isEstimating = false;
+        }
     }
 
     private void OnClipboardChanged(object? sender, PropertyChangedEventArgs e)

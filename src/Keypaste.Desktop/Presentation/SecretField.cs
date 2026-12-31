@@ -130,9 +130,11 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     private uint? _wordBits;
 
     /// <summary>KeePass's estimate of the value's bits, no higher than a passphrase's own draw, or null when it is empty.</summary>
-    internal uint? EstimateBits()
+    internal uint? EstimateBits() => Rated(_disposed ? null : PasswordStrength.EstimateBits(_buffer.Value));
+
+    /// <summary>What <see cref="EstimateBits"/> says for KeePass's estimate <paramref name="bits"/> of this value, made elsewhere.</summary>
+    internal uint? Rated(uint? bits)
     {
-        var bits = _disposed ? null : PasswordStrength.EstimateBits(_buffer.Value);
         return _wordBits is { } drawn && HasValue ? Math.Min(bits ?? drawn, drawn) : bits;
     }
 

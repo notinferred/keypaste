@@ -58,7 +58,7 @@
                 <ComboBox Name="GeneratorKind" Classes="quiet" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" AutomationProperties.Name="{x:Static res:Strings.Type}" />
               </ctl:FieldRow>
 
-              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Length}" IsVisible="{Binding UseCharacters}">
+              <ctl:FieldRow Classes="boxed generator-slid" Label="{x:Static res:Strings.Length}" IsVisible="{Binding UseCharacters}">
                 <Grid Classes="generator-count" ColumnDefinitions="*,Auto">
                   <ctl:LengthSlider x:Name="LengthSlider" Least="{Binding MinimumLength}" Most="{Binding MaximumLength}" Length="{Binding Length}" AutomationProperties.Name="{x:Static res:Strings.Length}" />
                   <NumericUpDown Grid.Column="1" Name="LengthNumber" Classes="generator-number" ClipValueToMinMax="True" Minimum="{Binding MinimumLength}" Maximum="{Binding MaximumLength}" Value="{Binding Length}" AutomationProperties.Name="{x:Static res:Strings.Length}" />
@@ -76,9 +76,9 @@
                 <ToggleSwitch Name="AvoidLookalikes" HorizontalAlignment="Right" IsChecked="{Binding AvoidsLookalikes}" AutomationProperties.Name="{x:Static res:Strings.AvoidLookalikes}" AutomationProperties.HelpText="{x:Static res:Strings.AvoidLookalikesTip}" ToolTip.Tip="{x:Static res:Strings.AvoidLookalikesTip}" />
               </ctl:FieldRow>
 
-              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Words}" IsVisible="{Binding UseWords}">
+              <ctl:FieldRow Classes="boxed generator-slid" Label="{x:Static res:Strings.Words}" IsVisible="{Binding UseWords}">
                 <Grid Classes="generator-count" ColumnDefinitions="*,Auto">
-                  <Slider Name="WordsSlider" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Words}" Value="{Binding WordCount}" />
+                  <ctl:RowSlider x:Name="WordsSlider" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Words}" Value="{Binding WordCount}" />
                   <NumericUpDown Grid.Column="1" Name="WordsNumber" Classes="generator-number" ClipValueToMinMax="True" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" Value="{Binding WordCount}" AutomationProperties.Name="{x:Static res:Strings.Words}" />
                 </Grid>
               </ctl:FieldRow>
