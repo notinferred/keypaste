@@ -146,12 +146,12 @@ public sealed class ProjectScreensExport
             on.Table.Open("staging");
             Type(on.Table, "SENTRY_AUTH_TOKEN", "staging", "made-up-7");
             on.Project.BeginRemoveEnvironment("staging");
-        }, also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Allow, TestRules.Environment(vault, ProjectTableSample.Shopfront, "staging"), "Claude Code")));
+        }, also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Use, AccessRule.Allow, TestRules.Environment(vault, ProjectTableSample.Shopfront, "staging"), "Claude Code")));
         Draw("EN11-delete-wider-rule", on =>
         {
             on.Table.Open("staging");
             on.Project.BeginRemoveEnvironment("staging");
-        }, also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Allow, TestRules.Environment(vault, ProjectTableSample.Shopfront, "staging") with { Stage = null }, "Claude Code")));
+        }, also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Use, AccessRule.Allow, TestRules.Environment(vault, ProjectTableSample.Shopfront, "staging") with { Stage = null }, "Claude Code")));
         Draw("EN11-save-waits", on =>
         {
             on.Table.Open("staging");
@@ -467,7 +467,7 @@ public sealed class ProjectScreensExport
             on.Files.Edits = _ => Edits();
             Drawn.Wait(on.Project.Files.HoldAsync(on.Project.Files.Folders[0], "staging"));
         }, folders: [Folder("shopfront", stop: EnvFileStop.ChangedByHand)]);
-        Draw("PR7-on-this-computer-agents", on => on.Project.ShowPage(ProjectPage.Agents), also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Block, TestRules.Environment(vault, ProjectTableSample.Shopfront, "prod"), "Cursor")));
+        Draw("PR7-on-this-computer-agents", on => on.Project.ShowPage(ProjectPage.Agents), also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Use, AccessRule.Block, TestRules.Environment(vault, ProjectTableSample.Shopfront, "prod"), "Cursor")));
     }
 
     private static ProjectFolder Folder(string name, string environment = "dev", EnvFileStop stop = EnvFileStop.None, bool keeps = true) =>
