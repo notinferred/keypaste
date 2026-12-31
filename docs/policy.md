@@ -6,7 +6,7 @@ An agent gets nothing from a vault until its tool is connected there, which one 
 
 ## Who a setting is for
 
-**All agents**, at the top of Agents once there is more than one, holds what every agent follows. An agent's own page holds only what differs for it. While only one agent is connected, its page sets what all agents follow.
+**All agents**, at the top of Agents once there is more than one, holds what every agent follows. An agent's own page holds what is set for it alone. While only one agent is connected and nothing is, its page sets what all agents follow.
 
 When you connect a tool and All agents gives more than a new tool gets, Connect lists it. **Ask each time** is chosen at first: that tool then finds and gets only what a new one does, whatever All agents gives later. **Same as your other tools** makes it follow All agents. What is Never for all agents stays Never either way. A tool you connect again keeps the asks and Nevers it had.
 
@@ -26,7 +26,7 @@ What an agent can find and ask for. It sees names, never values.
 | Single folders and items | None | What you add. In a folder, private keys and passkeys need their own switch |
 | Read values | Off | It can ask for a value itself, which then reaches its AI provider |
 
-Outside your projects, an agent gets only what matches the words it searches for. What is off gets the answer a missing item gets. An item in a project goes by Projects, whatever its kind.
+Outside your projects, an agent gets only what matches the words it searches for. What is off gets the answer a missing item gets, except that with Read values off the agent is told so. An item in a project goes by Projects, whatever its kind.
 
 ## Access
 
@@ -34,13 +34,13 @@ What happens when an agent uses something.
 
 | Answer | What it does |
 |---|---|
-| Asks | Puts each request to you ([How approvals work](developers/how-approvals-work.md)). It holds where you set nothing |
-| Without asking | Gives it and records it in the [audit log](audit-log.md), until you change it, keypaste locks or a time you choose |
-| Never | Refuses without asking and hides it, until you change it |
+| Asks | Puts each request to you ([How approvals work](developers/how-approvals-work.md)). It holds where you set nothing, unless the row says otherwise |
+| Without asking | Gives it and records it in the [audit log](audit-log.md), until you change it, keypaste locks or a time you choose. For a tool nobody can check it also [ends when that quits](#which-program-a-setting-is-for) |
+| Never | Refuses without asking, until you change it. What an agent may never use is hidden from it too |
 
 | Row | What it covers |
 |---|---|
-| Everything | Commands that use anything the agent can find |
+| Everything | Commands that use anything the agent can find, except private keys and passkeys |
 | All projects, Production in every project, a project, an environment | Commands that use their keys, and those you add later |
 | Logins and the other kinds that are on, their folders and items | Commands that use them |
 | Private keys and passkeys | Commands that use one. No wider row allows it |
@@ -48,7 +48,7 @@ What happens when an agent uses something.
 | Values in one request | How many a request can ask for, up to six for a named agent and four for one without a name. Releasing several requires approval of the whole list |
 | Add and change items | Saving keys the agent was given, moving items to Trash, and deleting forever an item the agent created. Replacing a value and marking an item expired never go without asking |
 
-A tool can tag an item `needs-update`, or take the tag off, without asking, except where Move to Trash is Never. What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.
+An agent can tag an item `needs-update`, or take the tag off, without asking, except where Move to Trash is Never. A program its settings [aren't for](#which-program-a-setting-is-for) asks. What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.
 
 ## Which setting decides
 
@@ -109,7 +109,7 @@ The first time this keypaste opens a vault, it turns each Block of an earlier ve
 
 ## From 1.1.0, 1.1.1 or 1.1.2
 
-The first time this keypaste can write to a vault, it converts the agents' settings and keeps the earlier file as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. Every Never, Asks and limit stays. Read values starts off, and what an agent could see becomes its Scope. What a tool uses without asking stays for running commands, once you say it [is still yours](#which-program-a-setting-is-for). An earlier keypaste refuses the new file, also with the old one put back. To go back, start the settings over there.
+The first time this keypaste can write to a vault, it converts the agents' settings and keeps the earlier file as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. Every Never, Asks and limit stays. Read values starts off, and what an agent could see becomes its Scope. Where a setting has no exact match, the agent asks. What a tool uses without asking stays for running commands, once you say it [is still yours](#which-program-a-setting-is-for). An earlier keypaste refuses the new file, also with the old one put back. To go back, start the settings over there.
 
 ## Limits
 

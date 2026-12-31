@@ -33,7 +33,7 @@ A key file goes to the app, never to the bridge.
 
 ## What the agent can see
 
-An agent with a `--client-label`, as `setup` and Connect register, finds what its [Scope](policy.md#scope) allows: the title, group, tags and website of each item. Its [Access](policy.md#access) decides each request.
+An agent with a `--client-label`, as `setup` and Connect register, finds the names its [Scope](policy.md#scope) allows. Its [Access](policy.md#access) decides each request.
 
 An agent without one is told no names. It can ask for what it names itself, within All agents' Scope. `--expose` can limit it to less:
 
