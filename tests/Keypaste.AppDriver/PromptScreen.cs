@@ -79,7 +79,7 @@ internal sealed class PromptScreen : IDisposable
 
     /// <summary>
     /// Answers the prompt on screen: <c>once</c>, <c>always</c> (Always allow, then what it starts with),
-    /// <c>allow</c> (a change's confirmation, or a fill's Fill), <c>deny</c> or <c>close</c>.
+    /// <c>allow</c> (a change's confirmation, or a fill's Fill), <c>yes</c> or <c>no</c> (whether a tool is still the person's), <c>deny</c> or <c>close</c>.
     /// </summary>
     internal Task AnswerAsync(string answer) =>
         Dispatcher.UIThread.InvokeAsync(
@@ -96,6 +96,10 @@ internal sealed class PromptScreen : IDisposable
                     case "always":
                         await AllowAsync(window, "Always").ConfigureAwait(true);
                         await AllowAsync(window, "Keep").ConfigureAwait(true);
+                        break;
+
+                    case "yes" or "no":
+                        await AllowAsync(window, answer == "yes" ? "Yes" : "No").ConfigureAwait(true);
                         break;
 
                     case "deny":
@@ -195,6 +199,8 @@ internal sealed class PromptScreen : IDisposable
                 $"agent-card client={((window.DataContext as AgentCardViewModel)?.RequesterAgent)} question={Text(window, "Question")} " +
                 $"says={Line(window, "FirstLine")}; {Line(window, "SecondLine")} always={window.FindControl<Button>("Always")?.IsEffectivelyVisible == true} " +
                 $"maker={(window.DataContext as AgentCardViewModel)?.Maker} reason={Line(window, "ReasonText")}",
+            ToolQuestionWindow =>
+                $"tool-question title={Text(window, "Question")} about={Text(window, "About")} yes={Text(window, "YesWords")}",
             TerminalEditWindow =>
                 $"edit-prompt command={Text(window, "CommandText")} title={Text(window, "TitleText")} " +
                 $"warning={Text(window, "WarningText")} changes={string.Join("; ", Changes(window))}",
@@ -211,6 +217,7 @@ internal sealed class PromptScreen : IDisposable
             PairingWindow => "pair-prompt",
             FrameTrustWindow => "frame-prompt",
             AgentCardWindow => "agent-card",
+            ToolQuestionWindow => "tool-question",
             _ => "prompt",
         };
 
