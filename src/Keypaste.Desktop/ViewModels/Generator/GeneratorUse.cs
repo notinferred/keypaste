@@ -29,6 +29,9 @@ internal sealed record GeneratorUse(GeneratorPlace Place, Func<SecretField, bool
     /// <summary>The page that waits for the value in a browser, or null for a place in keypaste.</summary>
     internal PageGenerator? Page { get; init; }
 
+    /// <summary>Whether the value leaves only once the history holds it: a page or an agent's request may use it where keypaste never sees it again.</summary>
+    internal bool WaitsForKeep => FromCard || Page is not null;
+
     /// <summary>Fills a form's own field, which goes only with its form and the window with it.</summary>
     internal static Func<SecretField, bool> Into(SecretField field) => value =>
     {

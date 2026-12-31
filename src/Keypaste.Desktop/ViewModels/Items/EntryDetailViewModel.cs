@@ -987,16 +987,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private EditedFieldRow? EditedRowOf(SecretField field) => AllEditedFields.FirstOrDefault(row => row.Holds(field));
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.
-    private async Task<string?> KeepGeneratedAsync(SecretField field, SecretField value)
+    private async Task<KeepFailure?> KeepGeneratedAsync(SecretField field, SecretField value)
     {
-        var problem = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, EditedRowOf(field)?.Name).ConfigureAwait(true);
+        var failure = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, EditedRowOf(field)?.Name).ConfigureAwait(true);
 
         if (!_disposed)
         {
             ReadGeneratedPasswords();
         }
 
-        return problem;
+        return failure;
     }
 
     private bool UseGenerated(SecretField field, SecretField value)

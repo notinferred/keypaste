@@ -30,6 +30,11 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
     /// <summary>Brings the app's own window forward, for what the generator opens in it.</summary>
     internal Action? ShowApp { get; init; }
 
+    /// <summary>A value that was used or copied isn't in the generator history, and its window is gone or shows another.</summary>
+    internal event Action<KeepFailure>? NotKept;
+
+    internal void SayNotKept(KeepFailure failure) => NotKept?.Invoke(failure);
+
     /// <summary>Asks the open window to come forward as it is.</summary>
     internal event Action? CameForward;
 

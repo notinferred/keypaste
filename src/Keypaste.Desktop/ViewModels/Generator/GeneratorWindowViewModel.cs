@@ -21,33 +21,32 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 {
     private readonly Generators _generators;
     private readonly ClipboardCountdown _clipboard;
-    private readonly Func<SecretField, Task<string?>> _keep;
+    private readonly Func<SecretField, Task<KeepFailure?>> _keep;
     private readonly Action? _history;
     private readonly bool _replacesRules;
     private GeneratorUse? _use;
     private GeneratorOptions? _lastValid;
     private bool _disposed;
 
-    // Whether the value on screen is in the generator history already, so copying it again keeps no second entry.
-    private bool _kept;
-
     private bool _copied;
 
-    // Counts the values shown, so a keep that ends after the value changed neither marks nor lets out the new one.
-    private int _shown;
+    // The last keep of the value shown, or null.
+    private Keeping? _keeping;
 
-    // A copy started while visible expires if the value is hidden before the history save finishes.
-    private object? _reveal;
+    private sealed class Keeping
+    {
+        internal Task<bool> Ended { get; set; } = Task.FromResult(false);
 
-    // The keep under way for the value shown, or null.
-    private Task<bool>? _keeping;
+        /// <summary>Whether the value left meanwhile, so losing it is said wherever the person is.</summary>
+        internal bool HasLeft { get; set; }
+    }
 
     /// <param name="generators">The window this is shown in.</param>
     /// <param name="clipboard">The clipboard that clears itself.</param>
     /// <param name="keep">Keeps a value used or copied in the generator history, and says what stopped it, or null once kept.</param>
     /// <param name="use">Where the value goes, or null for one that is only copied.</param>
     /// <param name="history">Opens the generator history in the window's place.</param>
-    internal GeneratorWindowViewModel(Generators generators, ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, GeneratorUse? use = null, Action? history = null)
+    internal GeneratorWindowViewModel(Generators generators, ClipboardCountdown clipboard, Func<SecretField, Task<KeepFailure?>> keep, GeneratorUse? use = null, Action? history = null)
     {
         ArgumentNullException.ThrowIfNull(generators);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -179,7 +178,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     internal bool OffersHistory => _history is not null;
 
     /// <summary>
-    /// What the foot says in place of the strength: why there is no value, why it wasn't kept, that it was copied, what became of its place, that applying a
+    /// What the foot says in place of the strength: why there is no value, that it wasn't kept, that it was copied, what became of its place, that applying a
     /// passphrase replaces the item's saved rules, or that a page lost the window to this one.
     /// </summary>
     internal string? Note => Problem
@@ -252,17 +251,13 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     /// <inheritdoc/>
     public string? Reveal()
     {
-        if (_disposed || !Value.HasValue)
-        {
-            return null;
-        }
-
-        _reveal ??= new object();
-        return Value.Compose();
+        return _disposed || !Value.HasValue ? null : Value.Compose();
     }
 
     /// <inheritdoc/>
-    public void Conceal() => _reveal = null;
+    public void Conceal()
+    {
+    }
 
     public void Dispose()
     {
@@ -274,7 +269,6 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         _disposed = true;
         Generator.PropertyChanged -= OnOptionsChanged;
         _clipboard.PropertyChanged -= OnClipboardChanged;
-        Conceal();
         Value.Dispose();
         StrengthBits = null;
         if (_lastValid is { } options)
@@ -326,11 +320,8 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
     private void ValueMoved()
     {
-        Conceal();
-        _kept = false;
         _copied = false;
         _keeping = null;
-        _shown++;
         KeepProblem = null;
         StrengthBits = Value.EstimateBits();
         BreaksAfter = Generator is { UseWords: true, Separator: [var separator] } ? separator : null;
@@ -368,76 +359,83 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         }
     }
 
-    /// <summary>What stopped the value from being kept in the generator history, or null; nothing leaves the window until it is kept.</summary>
+    /// <summary>What stopped the value from being kept in the generator history, or null.</summary>
     [ObservableProperty]
     internal partial string? KeepProblem { get; private set; }
 
-    // A value leaves the window only once the history holds it, and is kept once however often it leaves.
-    private Task<bool> KeepAsync()
+    // Each value is kept once however often it leaves: a press while it is being kept, or after, shares that keep, and one that failed is tried again.
+    private Keeping Keep(bool leaves)
     {
-        if (_kept)
+        if (_keeping is not { } current || current.Ended is { IsCompleted: true } and not { IsCompletedSuccessfully: true, Result: true })
         {
-            return Task.FromResult(true);
+            _keeping = current = new Keeping { HasLeft = leaves };
+            current.Ended = KeepAsync(current);
         }
 
-        // Copy and Use pressed while one keep is saving share it, so the history holds the value once.
-        if (_keeping is null || _keeping.IsCompleted)
-        {
-            _keeping = KeepOnceAsync();
-        }
-
-        return _keeping;
+        current.HasLeft |= leaves;
+        return current;
     }
 
-    private async Task<bool> KeepOnceAsync()
+    // The value's bytes are copied before this first waits, so the window can clear its own at once.
+    private async Task<bool> KeepAsync(Keeping keeping)
     {
-        var shown = _shown;
-        var problem = await _keep(Value).ConfigureAwait(true);
+        var failure = await _keep(Value).ConfigureAwait(true);
 
-        if (shown != _shown)
+        if (_disposed || !ReferenceEquals(keeping, _keeping))
         {
-            return false;
+            if (failure is not null && keeping.HasLeft)
+            {
+                _generators.SayNotKept(failure);
+            }
+
+            return failure is null;
         }
 
-        KeepProblem = problem;
-        _kept = problem is null;
+        KeepProblem = failure is null || keeping.HasLeft ? failure?.Problem : $"{failure.Problem} {Strings.GeneratedValueNotApplied}";
         TellNote();
-        return _kept && !_disposed;
+        return failure is null;
     }
 
-    /// <summary>Copies the value through the clearing clipboard, first keeping it in the generator history, since a copied value may be used anywhere.</summary>
-    [RelayCommand(CanExecute = nameof(CanGenerate))]
+    /// <summary>Copies the value at once through the clearing clipboard, and keeps it in the generator history, since a copied value may be used anywhere.</summary>
+    [RelayCommand(CanExecute = nameof(CanGenerate), AllowConcurrentExecutions = true)]
     private async Task CopyAsync()
     {
-        var reveal = _reveal;
-        var shown = _shown;
-        if (_disposed || !Value.HasValue || !await KeepAsync().ConfigureAwait(true) ||
-            _disposed || shown != _shown || (reveal is not null && !ReferenceEquals(reveal, _reveal)))
+        if (_disposed || !Value.HasValue)
         {
             return;
         }
 
+        var keeping = Keep(leaves: true);
         await _clipboard.CopyAsync(Value.Compose(), Strings.GeneratedValueName).ConfigureAwait(true);
 
-        if (!_disposed && shown == _shown)
+        if (!_disposed && ReferenceEquals(keeping, _keeping))
         {
             _copied = true;
             TellNote();
         }
+
+        await keeping.Ended.ConfigureAwait(true);
     }
 
     private bool CanUse() => _use is not null && CanGenerate();
 
-    /// <summary>Keeps the value, then hands it to its place with the settings it was made by, and closes.</summary>
+    /// <summary>Hands the value to its place with the settings it was made by, keeps it and closes; a page or an agent's request gets it only once it is kept.</summary>
     [RelayCommand(CanExecute = nameof(CanUse))]
     private async Task UseAsync()
     {
-        if (_disposed || _generators.IsSettling || !Value.HasValue || !await KeepAsync().ConfigureAwait(true) || _use is not { } use)
+        if (_disposed || _generators.IsSettling || !Value.HasValue || _use is not { } use)
         {
             return;
         }
 
-        // Keeping the value saves the vault, and another change can arrive meanwhile, so the place is looked at again here.
+        var keeping = Keep(leaves: !use.WaitsForKeep);
+
+        // The place can go, and the value change, while the vault saves.
+        if (use.WaitsForKeep && (!await keeping.Ended.ConfigureAwait(true) || _disposed || !ReferenceEquals(keeping, _keeping) || !ReferenceEquals(use, _use)))
+        {
+            return;
+        }
+
         use.Choices?.TakeChoicesFrom(Generator, withRules: true);
 
         if (!use.Apply(Value))
@@ -454,6 +452,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
 
         _use = null;
         Cancel();
+        await keeping.Ended.ConfigureAwait(true);
     }
 
     /// <summary>New value: another one, with the same settings.</summary>

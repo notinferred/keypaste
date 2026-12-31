@@ -723,6 +723,7 @@ public static class Strings
     public static string GeneratedPasswordsYouUsedOrCopied => Manager.GetString("GeneratedPasswordsYouUsedOrCopied", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValue => Manager.GetString("GeneratedValue", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValueName => Manager.GetString("GeneratedValueName", CultureInfo.CurrentUICulture)!;
+    public static string GeneratedValueNotApplied => Manager.GetString("GeneratedValueNotApplied", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValueNotKept => Manager.GetString("GeneratedValueNotKept", CultureInfo.CurrentUICulture)!;
     public static string GeneratedWord => Manager.GetString("GeneratedWord", CultureInfo.CurrentUICulture)!;
     public static string GeneratorHistory => Manager.GetString("GeneratorHistory", CultureInfo.CurrentUICulture)!;

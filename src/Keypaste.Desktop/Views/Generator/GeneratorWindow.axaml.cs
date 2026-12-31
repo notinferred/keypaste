@@ -283,12 +283,20 @@ internal sealed partial class GeneratorWindow : SheetWindow
             return;
         }
 
+        // Noted first, since what they do can close the window before this press has gone through it.
+        var uses = e.Key == Key.Enter && menu is null && e.Source is not Button;
+
+        if (uses || e.Key == Key.Escape)
+        {
+            _held.Add(e.Key);
+        }
+
         if (e.Key == Key.Escape)
         {
             shown.CancelCommand.Execute(null);
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && menu is null && e.Source is not Button)
+        else if (uses)
         {
             var action = shown.Uses ? shown.UseCommand : shown.CopyCommand;
 

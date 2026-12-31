@@ -206,7 +206,7 @@ public sealed class GeneratorPanelTests
         const string long_ = "The shared account of the whole design team and everyone who ever joins it";
         using var shell = new RenderedShell("keypaste-panel-name-");
         var generators = shell.Shell.Generators;
-        generators.Open(new GeneratorWindowViewModel(generators, shell.Shell.Clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace(long_, "Password · Work"), _ => true)));
+        generators.Open(new GeneratorWindowViewModel(generators, shell.Shell.Clipboard, _ => Task.FromResult<KeepFailure?>(null), new GeneratorUse(new GeneratorPlace(long_, "Password · Work"), _ => true)));
         shell.Settle();
         var name = shell.Named<TextBlock>("GeneratorPlaceName");
         Assert.True(name.TextLayout.TextLines[0].HasCollapsed);

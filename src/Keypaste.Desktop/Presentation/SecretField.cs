@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Keypaste.Core;
@@ -66,8 +67,8 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     [ObservableProperty]
     internal partial bool IsGenerated { get; private set; }
 
-    // The preview and the form share the history IDs returned by successful saves of this generated value.
-    internal HashSet<string>? GeneratedHistoryIds { get; private set; }
+    // The preview and the form share the history IDs this generated value was kept under. The write that keeps it adds one, off the window's thread, so a save queued after it finds it.
+    internal ConcurrentQueue<string>? GeneratedHistoryIds { get; private set; }
 
     /// <summary>A paste added what was on the clipboard, which a field that reads its value, such as a connection string, reads then.</summary>
     internal event EventHandler? Pasted;
@@ -83,7 +84,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         PasswordGenerator.Make(recipe, _buffer);
         Note = string.Empty;
         IsGenerated = true;
-        Changed(historyIds: new HashSet<string>(StringComparer.Ordinal), wordBits: recipe.Kind == SecretRecipeKind.Words ? (uint)recipe.Bits : null);
+        Changed(historyIds: new ConcurrentQueue<string>(), wordBits: recipe.Kind == SecretRecipeKind.Words ? (uint)recipe.Bits : null);
     }
 
     /// <summary>Takes <paramref name="source"/>'s value, character by character, as a generated one that is moved to the form that keeps it.</summary>
@@ -442,6 +443,19 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <remarks>The returned string cannot be wiped. See <see cref="SecretBuffer"/>.</remarks>
     internal string Compose() => _disposed ? string.Empty : new string(_buffer.Value);
 
+    /// <summary>Copies the value into memory of its own, for a write that outlasts this field. The caller wipes it.</summary>
+    internal SecretBuffer Copied()
+    {
+        var copy = new SecretBuffer();
+
+        if (!_disposed)
+        {
+            copy.Append(_buffer.Value);
+        }
+
+        return copy;
+    }
+
     /// <summary>Reads the value for a write to the vault, which a cleared field refuses, since its empty value would take the place of a real one.</summary>
     internal string ComposeForWrite()
     {
@@ -498,7 +512,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return true;
     }
 
-    private void Changed(bool loaded = false, HashSet<string>? historyIds = null, uint? wordBits = null)
+    private void Changed(bool loaded = false, ConcurrentQueue<string>? historyIds = null, uint? wordBits = null)
     {
         _wordBits = wordBits;
         GeneratedHistoryIds = historyIds;

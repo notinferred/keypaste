@@ -31,7 +31,7 @@ internal sealed partial class EnvProjectViewModel
     }
 
     // Kept under the field's name, so an item's Details never offers it as the password when it was made for another field.
-    private Task<string?> KeepGeneratedAsync(ProjectLogin? place, SecretField value)
+    private Task<KeepFailure?> KeepGeneratedAsync(ProjectLogin? place, SecretField value)
     {
         var uuid = place is null ? null : _session.Read(vault => vault.EntryUuid(place.Item), null);
         return GeneratorHistoryViewModel.KeepAsync(_session, value, uuid, place?.Field is "password" ? null : place?.Field);

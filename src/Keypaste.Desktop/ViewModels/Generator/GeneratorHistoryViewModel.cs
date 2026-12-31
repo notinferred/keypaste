@@ -30,46 +30,48 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>Keeps a value the generator made in the vault's generator history and saves it, so it is never lost before the form it went to is saved.</summary>
+    /// <summary>Keeps a value the generator made in the vault's generator history and saves it, once however often it is asked, even where the vault locks first.</summary>
     /// <returns>What stopped it, or null once kept.</returns>
     /// <param name="session">The vault in view.</param>
-    /// <param name="value">The value.</param>
+    /// <param name="value">The value, copied before this returns, since closing the window clears it.</param>
     /// <param name="itemUuid">The item it was generated for, or null.</param>
     /// <param name="field">The item's custom field it was generated for, or null for its password.</param>
     /// <param name="pairing">The browser pairing whose page it was generated for, or null.</param>
-    /// <remarks>Copy the value before the save leaves this thread, since closing the popover clears it.</remarks>
-    internal static async Task<string?> KeepAsync(AppVaultSession session, SecretField value, string? itemUuid, string? field = null, string? pairing = null)
+    internal static async Task<KeepFailure?> KeepAsync(AppVaultSession session, SecretField value, string? itemUuid, string? field = null, string? pairing = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(value);
 
+        var about = DroppedEdit.Of(session.Identity, Strings.GeneratedValueName);
+
         if (!value.HasValue)
         {
-            return Strings.GeneratedValueNotKept;
+            return new KeepFailure(Strings.GeneratedValueNotKept, about);
         }
 
-        // A form can reopen a kept value after its history was deleted.
-        var historyIds = value.GeneratedHistoryIds;
-        if (historyIds is { Count: > 0 })
+        var ids = value.GeneratedHistoryIds;
+        using var copy = value.Copied();
+        var kept = await session.WriteThroughLockAsync(Keep, added => added, about).ConfigureAwait(true);
+        return kept.Outcome switch
         {
-            using var read = session.Read();
-            if (read.Vault?.ReadGeneratorHistory().Any(row =>
-                historyIds.Contains(row.Id) && row.ItemUuid == itemUuid && row.Field == field) == true)
+            WriteOutcome.Saved or WriteOutcome.NothingToSave => null,
+            // The session names it itself, once the vault is unlocked again.
+            WriteOutcome.Locked => new KeepFailure(UseText.GeneratedNotKept(kept.Problem("try again")), Unsaid: null),
+            _ => new KeepFailure(UseText.GeneratedNotKept(kept.Problem("try again")), about),
+        };
+
+        // A form can reopen a value kept already, or still waiting to be, and one whose history was deleted since is kept anew.
+        bool Keep(Vault vault)
+        {
+            if (ids is { IsEmpty: false } && vault.ReadGeneratorHistory().Any(row => ids.Contains(row.Id, StringComparer.Ordinal) && row.ItemUuid == itemUuid && row.Field == field))
             {
-                return null;
+                return false;
             }
-        }
 
-        using SecretBuffer copy = new();
-        copy.Append(value.Compose());
-        var kept = await session.WriteAsync(vault => pairing is null ? vault.KeepGenerated(copy, itemUuid, field) : vault.KeepGeneratedForBrowser(copy, pairing), _ => true).ConfigureAwait(true);
-        if (kept.Outcome != WriteOutcome.Saved || kept.Value is not { } id)
-        {
-            return kept.Problem("generate it again") ?? Strings.GeneratedValueNotKept;
+            var id = pairing is null ? vault.KeepGenerated(copy, itemUuid, field) : vault.KeepGeneratedForBrowser(copy, pairing);
+            ids?.Enqueue(id);
+            return true;
         }
-
-        historyIds?.Add(id);
-        return null;
     }
 
     /// <summary>One item's kept values, newest first.</summary>

@@ -434,6 +434,9 @@ internal static class UseText
     /// <summary>A separator an item or this device remembers, which has no name of its own.</summary>
     internal static string SavedSeparator(string separator) => string.Format(CultureInfo.CurrentCulture, Strings.SavedSeparatorValue, separator);
 
+    /// <summary>A used or copied value the generator history doesn't hold, and why where that is known.</summary>
+    internal static string GeneratedNotKept(string? why) => string.IsNullOrEmpty(why) ? Strings.GeneratedValueNotKept : $"{Strings.GeneratedValueNotKept} {why}";
+
     internal static string InBrowser(string browser) => string.Format(CultureInfo.CurrentCulture, Strings.InBrowserValue, browser);
 
     internal static string UpdateIn(string browser) => string.Format(CultureInfo.CurrentCulture, Strings.UpdateInBrowserValue, browser);

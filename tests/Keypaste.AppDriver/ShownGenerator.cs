@@ -75,7 +75,7 @@ internal static class ShownGenerator
             generators.Open(new GeneratorWindowViewModel(
                 generators,
                 clipboard,
-                _ => Task.FromResult<string?>(null),
+                _ => Task.FromResult<KeepFailure?>(null),
                 new GeneratorUse(new GeneratorPlace(page.Site, "in Chrome"), _ => false) { Page = page }));
 #pragma warning restore CA2000
 

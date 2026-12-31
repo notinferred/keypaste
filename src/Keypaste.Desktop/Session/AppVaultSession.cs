@@ -2247,6 +2247,150 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>
+    /// Writes as <see cref="WriteAsync{T}"/> does, and a lock that comes first makes the write itself as it finishes, before the key goes: for a value that has
+    /// left the vault already and would be lost.
+    /// </summary>
+    /// <typeparam name="T">What the edit returns.</typeparam>
+    /// <param name="edit">The edit, given the open vault or the copy a lock finishes with; it runs once.</param>
+    /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
+    /// <param name="about">What the notice after a lock names when the write is lost even so; the vault when null.</param>
+    /// <returns>What happened.</returns>
+    internal async Task<WriteResult<T>> WriteThroughLockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
+    {
+        SessionLifetime lifetime;
+        var owed = new OwedWrite<T>(edit, changed);
+
+        lock (_gate)
+        {
+            if (_lifetime is not { } now || _vault is null)
+            {
+                return new WriteResult<T>(WriteOutcome.Locked);
+            }
+
+            lifetime = now;
+            _owed.Add(owed);
+        }
+
+        var written = await WritingAsync(() =>
+        {
+            var inTurn = false;
+            var result = WriteAndLook(
+                lifetime,
+                vault =>
+                {
+                    inTurn = true;
+                    return owed.Make(vault);
+                },
+                changed,
+                lockApart: false);
+
+            lock (_gate)
+            {
+                if (_owed.Remove(owed) || inTurn)
+                {
+                    return result;
+                }
+            }
+
+            // The lock took it, and always ends it.
+            return owed.AtLock.GetAwaiter().GetResult();
+        }).ConfigureAwait(true);
+
+        SayIfNotSaved(written.Outcome, lifetime, about);
+        return written;
+    }
+
+    // What a lock finishes before it lets go of its copy. Under _gate.
+    private readonly List<OwedWrite> _owed = [];
+
+    /// <summary>A write a lock makes itself where its turn had not come. It is made under the edit gate, so only once.</summary>
+    private abstract class OwedWrite
+    {
+        /// <summary>Whether it was made, in its turn or by the lock.</summary>
+        internal bool IsMade { get; private protected set; }
+
+        /// <summary>Makes it on the copy a lock finishes with, and says whether that changed anything.</summary>
+        internal abstract bool MakeAtLock(Vault vault);
+
+        internal abstract void End(bool saved);
+    }
+
+    private sealed class OwedWrite<T>(Func<Vault, T> edit, Func<T, bool> changed) : OwedWrite
+    {
+        private readonly TaskCompletionSource<WriteResult<T>> _atLock = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private T? _value;
+        private bool _changed;
+
+        internal Task<WriteResult<T>> AtLock => _atLock.Task;
+
+        internal T Make(Vault vault)
+        {
+            IsMade = true;
+            return edit(vault);
+        }
+
+        internal override bool MakeAtLock(Vault vault)
+        {
+            var value = Make(vault);
+            _value = value;
+            return _changed = changed(value);
+        }
+
+        internal override void End(bool saved) => _atLock.TrySetResult(new WriteResult<T>(!saved ? WriteOutcome.Locked : _changed ? WriteOutcome.Saved : WriteOutcome.NothingToSave, _value));
+    }
+
+    /// <summary>Makes the writes a lock found waiting for their turn, on the copy it finishes with, and saves them once.</summary>
+    private void FinishOwed(Vault vault, IReadOnlyList<OwedWrite> owed)
+    {
+        lock (_editGate)
+        {
+            List<OwedWrite> waiting = [.. owed.Where(write => !write.IsMade)];
+            var saved = false;
+
+            try
+            {
+                if (waiting.Count > 0)
+                {
+                    var before = vault.Checkpoint();
+
+                    try
+                    {
+                        var changed = false;
+
+                        foreach (var write in waiting)
+                        {
+                            changed |= write.MakeAtLock(vault);
+                        }
+
+                        if (changed)
+                        {
+                            vault.Save();
+                        }
+
+                        saved = true;
+                    }
+                    finally
+                    {
+                        // No later save of the lock's writes what is told as lost.
+                        if (!saved)
+                        {
+                            vault.Restore(before);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
+            {
+                // Said as lost once the vault is unlocked again.
+            }
+            finally
+            {
+                waiting.ForEach(write => write.End(saved));
+            }
+        }
+    }
+
+    /// <summary>
     /// Runs <paramref name="work"/>, which saves through <see cref="Write{T}(Func{Vault, T}, Func{T, bool}, DroppedEdit)"/> one or more times,
     /// as <see cref="WriteAsync{T}"/> runs one write: on the thread pool, after the writes started before it, with <see cref="IsWriting"/> set until it returns.
     /// </summary>
@@ -3205,9 +3349,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Locks the vault. Doing it twice is not an error.</summary>
     /// <remarks>
     /// Every lock follows one rule. The vault closes at once for the window, agents, the terminal and the browser (<see cref="CloseNow"/>);
-    /// only then does anything wait. The change being saved finishes on the copy nobody reaches any more, as do the uses still to save, and
+    /// only then does anything wait. The change being saved finishes on the copy nobody reaches any more, as do a generated value still to keep and the uses still to save, and
     /// the key is dropped after them, or after <see cref="LockSaveWait"/> (<see cref="FinishLock"/>). A change still waiting for its turn is
-    /// refused. This returns once the endpoint has stopped, which a connection's own save can hold up, and when quitting once all of it has ended.
+    /// refused, but for those. This returns once the endpoint has stopped, which a connection's own save can hold up, and when quitting once all of it has ended.
     /// </remarks>
     internal void Lock(VaultLockReason reason)
     {
@@ -3249,6 +3393,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         HardwareKey? waiting;
         VaultClaim? claim;
         SavedSiteIcons? siteIcons;
+        OwedWrite[] owed;
         TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         lock (_gate)
@@ -3277,6 +3422,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _claim = null;
             siteIcons = _siteIcons;
             _siteIcons = null;
+            owed = [.. _owed];
+            _owed.Clear();
 
             if (vault is not null)
             {
@@ -3345,9 +3492,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _editGate.Exit();
         }
 
-        void Finish() => FinishLock(ended, vault, reads, claim, siteIcons, savesUses: hardwareKey is null, finished);
+        void Finish() => FinishLock(ended, vault, reads, claim, siteIcons, owed, savesUses: hardwareKey is null, finished);
 
-        if (saving || siteIcons is { HasUnwritten: true } || (hardwareKey is null && (vault.UsesPending || Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))))
+        if (saving || owed.Length > 0 || siteIcons is { HasUnwritten: true } || (hardwareKey is null && (vault.UsesPending || Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))))
         {
             _ = OnItsOwnThread(Finish);
         }
@@ -3385,19 +3532,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal event EventHandler? EndpointEnds;
 
     /// <summary>
-    /// The last step of every lock: waits for the change being saved, saves the uses and the types seen, writes the website icons, then lets go of the copy, so its key is
+    /// The last step of every lock: waits for the change being saved, makes the writes it owes (<see cref="WriteThroughLockAsync{T}"/>), saves the uses and the types seen, writes the website icons, then lets go of the copy, so its key is
     /// dropped once the reads under way end, and gives back the claim, unless an unlock took it meanwhile.
     /// </summary>
     /// <remarks>
     /// No one is there to answer at a lock, so any refusal drops the uses (<see cref="TrySaveUses"/>), and a vault whose save would ask a hardware
     /// key's touch drops them too. Whatever is still running when <see cref="LockSaveWait"/> has passed finds its copy closed and writes nothing.
     /// </remarks>
-    private void FinishLock(SessionLifetime ended, Vault vault, VaultReads reads, VaultClaim claim, SavedSiteIcons? siteIcons, bool savesUses, TaskCompletionSource finished)
+    private void FinishLock(SessionLifetime ended, Vault vault, VaultReads reads, VaultClaim claim, SavedSiteIcons? siteIcons, IReadOnlyList<OwedWrite> owed, bool savesUses, TaskCompletionSource finished)
     {
         try
         {
-            _editGate.Enter();
-            _editGate.Exit();
+            // Waits for the change being saved.
+            FinishOwed(vault, owed);
 
             if (savesUses)
             {

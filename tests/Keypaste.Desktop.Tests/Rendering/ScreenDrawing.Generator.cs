@@ -66,7 +66,7 @@ internal static partial class ScreenDrawing
 
         GeneratorWindowViewModel Open(GeneratorUse? use, Action? history = null)
         {
-            var opened = new GeneratorWindowViewModel(generators, clipboard, _ => Task.FromResult<string?>(null), use, history);
+            var opened = new GeneratorWindowViewModel(generators, clipboard, _ => Task.FromResult<KeepFailure?>(null), use, history);
             generators.Open(opened);
             return opened;
         }

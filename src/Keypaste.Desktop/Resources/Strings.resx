@@ -1010,7 +1010,8 @@
   <data name="GeneratedValueName" xml:space="preserve"><value>Generated password</value></data>
   <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
   <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
-  <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
+  <data name="GeneratedValueNotKept" xml:space="preserve"><value>The generated password wasn’t kept in the generator history.</value></data>
+  <data name="GeneratedValueNotApplied" xml:space="preserve"><value>It wasn’t applied.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyWithKeysValue" xml:space="preserve"><value>Copy password ({0}), username ({1}) or one-time code ({2})</value></data>
   <data name="CopyOrOpenWithKeysValue" xml:space="preserve"><value>Copy password ({0}) or open the item ({1})</value></data>

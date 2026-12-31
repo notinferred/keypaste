@@ -73,6 +73,25 @@ public sealed class PageGeneratorTests
         Assert.Equal(_browser, shell.Keyboard.GivenTo);
     });
 
+    /// <summary>The page gets nothing while the vault still saves the value, though a copy of it leaves at once.</summary>
+    [Fact]
+    public Task A_page_waits_until_the_value_is_kept() => On((shell, open) =>
+    {
+        var page = open("https://shop.example/signup", null);
+        using var release = new ManualResetEventSlim();
+        _ = shell.Session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(20)));
+        var shown = shell.Shell.Generators.Shown!;
+        shown.UseCommand.Execute(null);
+        shown.CopyCommand.Execute(null);
+        Assert.Equal(shown.Reveal(), shell.Clipboard.Content);
+        Assert.Null(page.Ask());
+        Assert.Empty(History(shell));
+
+        release.Set();
+        shell.Settle();
+        Assert.Equal(Assert.Single(History(shell)).Id, page.Ask()?.Kept);
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

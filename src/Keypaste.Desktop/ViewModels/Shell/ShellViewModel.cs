@@ -106,6 +106,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Preferences = preferences ?? new DesktopPreferences(home);
         Generators = generators ?? new Generators(Preferences);
         Generators.PropertyChanged += OnGeneratorChanged;
+        Generators.NotKept += OnGeneratedNotKept;
         SidebarHidden = Preferences.Current.SidebarHidden;
         Tables = TableStates.Read(Preferences.Current.TableSorts);
         _clock = clock ?? TimeProvider.System;
@@ -1735,6 +1736,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnGeneratorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => OnPropertyChanged(nameof(HasGenerator));
 
+    private void OnGeneratedNotKept(KeepFailure failure)
+    {
+        if (failure.Unsaid is { } lost)
+        {
+            Toasts.ShowLost(lost, failure.Problem, offer: null, () => { });
+        }
+    }
+
     /// <summary>Whether the generator is open for the app, which waits behind it.</summary>
     internal bool HasGenerator => Generators.Shown is { IsOverApp: true };
 
@@ -3072,6 +3081,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseShare();
         CloseReceived();
         Generators.PropertyChanged -= OnGeneratorChanged;
+        Generators.NotKept -= OnGeneratedNotKept;
         Generators.Close();
         CloseGeneratorHistory();
 

@@ -107,7 +107,7 @@ public sealed class OneGeneratorTests
         using var shell = new RenderedShell("keypaste-one-generator-chords-");
         shell.OpenPane();
         var generators = shell.Shell.Generators;
-        generators.Open(new GeneratorWindowViewModel(generators, shell.Shell.Clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace("CRON_SECRET", "to shopfront dev"), _ => true) { FromCard = true }));
+        generators.Open(new GeneratorWindowViewModel(generators, shell.Shell.Clipboard, _ => Task.FromResult<KeepFailure?>(null), new GeneratorUse(new GeneratorPlace("CRON_SECRET", "to shopfront dev"), _ => true) { FromCard = true }));
         shell.Settle();
         Assert.False(shell.Shell.IsCovered);
 
@@ -313,7 +313,7 @@ public sealed class OneGeneratorTests
         Assert.Null(generators.Shown);
 
         void Open(Keypaste.Desktop.Presentation.SecretField field) =>
-            generators.Open(new GeneratorWindowViewModel(generators, clipboard, _ => Task.FromResult<string?>(null), new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field }));
+            generators.Open(new GeneratorWindowViewModel(generators, clipboard, _ => Task.FromResult<KeepFailure?>(null), new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field }));
     });
 
     private static (string? Name, string? Detail) Opened(RenderedShell shell)
