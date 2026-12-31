@@ -972,6 +972,82 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Single(notKept);
     }
 
+    /// <summary>
+    /// While the file that says which tools are connected can't be read, none is, and nothing set meanwhile takes away what they had: with the
+    /// file back each has its permissions, names and number of values, one nobody can check for the run that goes on. A tool disconnected stays so.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{\"claude-code\":")]
+    public async Task What_the_tools_had_is_kept_while_their_ids_cannot_be_read(string? left)
+    {
+        Set(rules => (rules with { Agents = [new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }, new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }, TestRules.Theirs("my-tool")] })
+            .Saying(AccessActions.Read, AccessRule.Allow));
+        Set(rules => Shown(rules).Saying(AccessActions.Save, AccessRule.Allow, agent: _agent).Saying(AccessActions.Save, AccessRule.Allow, agent: "my-tool") is var said
+            ? said with { Sentences = said.Sentences with { Together = [new TogetherSentence("most", Who.Agent(_agent), 6)] } } : rules);
+        var tool = await AttachAsync(_run, null, _uncheckable);
+        AllowInTheApp(AccessActions.Save, _uncheckable);
+        Assert.True(AgentConnections.In(_directory).TryDisconnect("my-tool", out var problem), problem);
+        var before = Read();
+        var ids = File.ReadAllBytes(ConnectionsPath);
+
+        File.Delete(ConnectionsPath);
+
+        if (left is not null)
+        {
+            File.WriteAllText(ConnectionsPath, left);
+        }
+
+        Assert.Equal((AuditMethod.NotConnected, 0), ((await ReadAsync(_run, _anthropic)).Method, Cards));
+        Assert.True(_server.Authority.ChangeRules("*", rules => rules.Saying(AccessActions.DeleteForever, AccessRule.Block), "keypaste app", out var said).Changed, said);
+        Assert.Empty(Read().Agents);
+
+        File.WriteAllBytes(ConnectionsPath, ids);
+        var after = Read();
+        Assert.Equal(before.Agents, after.Agents);
+        Assert.Equal(before.Sentences.Access.Select(sentence => sentence.Id).Order(), after.Sentences.Access.Where(sentence => sentence.Actions != AccessActions.DeleteForever || sentence.IsDefault).Select(sentence => sentence.Id).Order());
+        Assert.Equal((before.Sentences.Seen.Count, 6), (after.Sentences.Seen.Count, after.Sentences.MostTogether(Who.Agent(_agent))));
+        Assert.Equal(AuditMethod.Allowed, (await ReadAsync(_run, _anthropic)).Method);
+        Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(tool, "work/GitHub", _uncheckable)).Method);
+        Assert.Equal(AuditMethod.Allowed, (await SaveAsync(tool, _uncheckable, "work/GitHub", "API_TOKEN")).Method);
+    }
+
+    /// <summary>
+    /// A tool connected while the file can't be read starts anew and takes nothing from another: where it would have what all agents had, the
+    /// person is told which tools stand in the way, and once those are disconnected it is connected.
+    /// </summary>
+    [Fact]
+    public void Connecting_a_tool_while_the_ids_cannot_be_read_takes_nothing_from_another()
+    {
+        Set(rules => TestRules.Connecting(rules, "my-tool", "another-tool").Saying(AccessActions.Read, AccessRule.Allow, agent: "my-tool").Saying(AccessActions.Read, AccessRule.Allow, agent: "another-tool"));
+        var ids = File.ReadAllBytes(ConnectionsPath);
+        File.WriteAllText(ConnectionsPath, "{");
+
+        Assert.True(Connect("my-tool").Changed);
+        Assert.Equal(["my-tool"], Read().Agents.Select(agent => agent.Name));
+        Assert.DoesNotContain(Read().Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
+        File.WriteAllBytes(ConnectionsPath, ids);
+        Assert.Equal(["another-tool"], Read().Agents.Select(agent => agent.Name));
+        Assert.Equal([Who.Agent("another-tool")], Read().Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Allow).Select(sentence => sentence.Who));
+
+        Set(rules => TestRules.Connecting(rules, "my-tool").Saying(AccessActions.Read, AccessRule.Allow));
+        ids = File.ReadAllBytes(ConnectionsPath);
+        File.Delete(ConnectionsPath);
+        var kept = File.ReadAllBytes(RulesPath);
+        var refused = Connect("my-tool");
+        Assert.False(refused.Changed);
+        Assert.Contains("`keypaste agents rm` for each of these first: another-tool", refused.Reason, StringComparison.Ordinal);
+        Assert.Equal(kept, File.ReadAllBytes(RulesPath));
+        Assert.False(File.Exists(ConnectionsPath));
+
+        Assert.True(AgentConnections.In(_directory).TryDisconnect("another-tool", out var problem), problem);
+        Assert.True(Connect("my-tool").Changed);
+        File.WriteAllBytes(ConnectionsPath, ids);
+        Assert.DoesNotContain(Read().Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
+
+        RulesChangeReply Connect(string agent) => _server.Authority.ChangeRules(agent, rules => rules.ConnectingTool(agent, null), "keypaste app", out _);
+    }
+
     /// <summary>A maker verified once in a run is remembered for it, so a tool that updates its own file while open is not another, and one that never was is.</summary>
     [Fact]
     public async Task A_tool_that_updates_its_own_file_while_open_is_the_same()
@@ -1220,6 +1296,8 @@ public sealed class AskingAgentTests : IDisposable
     }
 
     private sealed record Attached(string Connection, string Session);
+
+    private string ConnectionsPath => Path.Combine(_directory, "agent-connections.json");
 
     private string RulesPath => AgentRulesFile.For(_directory, Identity).Path;
 

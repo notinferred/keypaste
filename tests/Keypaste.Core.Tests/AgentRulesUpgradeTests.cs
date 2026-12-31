@@ -229,6 +229,56 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.False(File.Exists(KeptPath));
     }
 
+    /// <summary>
+    /// While nobody can say which agents are connected here, none is, the file is left in the form it has, and what is set meanwhile takes
+    /// nothing of theirs away: with their IDs back every answer is as it was. The one that was disconnected stays so.
+    /// </summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData("{", false)]
+    [InlineData("{", true)]
+    [InlineData("{}", false)]
+    [InlineData("{}", true)]
+    public void With_the_agents_ids_lost_for_a_while_nothing_of_theirs_is(string? left, bool isSetMeanwhile)
+    {
+        var connections = Path.Combine(_directory, "agent-connections.json");
+        var ids = File.ReadAllBytes(connections);
+        var held = Read();
+        var vault = File.ReadAllBytes(_path);
+        File.Delete(connections);
+
+        if (left is not null)
+        {
+            File.WriteAllText(connections, left);
+        }
+
+        Assert.False(Upgrade(out _));
+        Assert.Equal(_earlier, File.ReadAllBytes(RulesFile.Path));
+        Assert.Equal(vault, File.ReadAllBytes(_path));
+        var lost = Read();
+        Assert.Empty(lost.Agents);
+        Assert.DoesNotContain(lost.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
+
+        if (isSetMeanwhile)
+        {
+            Assert.True(_rules.TryChange(rules => rules.Saying(AccessActions.DeleteForever, AccessRule.Block, agent: "a-tool"), out var problem), problem);
+            Assert.Empty(Read().Agents);
+            Assert.Equal(left, File.Exists(connections) ? File.ReadAllText(connections) : null);
+        }
+
+        File.WriteAllBytes(connections, ids);
+        Reopen();
+        Assert.Equal(!isSetMeanwhile, Upgrade(out _));
+
+        AnswersAsBefore(Read());
+        Assert.Equal(held.Agents.OrderBy(agent => agent.Name, StringComparer.Ordinal), Read().Agents.OrderBy(agent => agent.Name, StringComparer.Ordinal));
+        Assert.Equal(IdsOf(held).Order(StringComparer.Ordinal), IdsOf(Read()).Order(StringComparer.Ordinal));
+
+        static IEnumerable<string> IdsOf(AgentRules rules) => rules.Sentences.Access.Where(sentence => sentence.Who.Name != "a-tool").Cast<AccessStatement>().Concat(rules.Sentences.Seen).Select(sentence => sentence.Id)
+            .Concat(rules.Sentences.Together.Select(sentence => sentence.Id));
+    }
+
     /// <summary>A file that was changed by hand or can't be read is neither followed nor written over.</summary>
     [Theory]
     [InlineData("answer = \"block\"", "answer = \"allow\"", true)]

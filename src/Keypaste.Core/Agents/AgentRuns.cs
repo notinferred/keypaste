@@ -74,7 +74,11 @@ public sealed class AgentRuns(Func<InputPeer, bool>? isLive = null)
                 }
             }
 
-            _tied[vault] = new Tied(rules.Agents.Where(agent => agent is { IsForARun: true, Run: not null }).ToDictionary(agent => (agent.Name, agent.Connection), agent => agent.Run!), yeses);
+            // One that nobody can say is connected now is read without its run, and has it again once that can be said.
+            _tied[vault] = new Tied(
+                rules.Agents.Where(agent => agent.IsForARun).Select(agent => (Key: (agent.Name, agent.Connection), Run: agent.Run ?? before.Agents.GetValueOrDefault((agent.Name, agent.Connection))))
+                    .Where(tie => tie.Run is not null).ToDictionary(tie => tie.Key, tie => tie.Run!),
+                yeses);
         }
     }
 

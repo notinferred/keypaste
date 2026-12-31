@@ -872,7 +872,7 @@ public sealed class SealedAgentRules(
         // Only the first form didn't say which agents were connected.
         var used = from == AgentRulesUpgrade.FirstFormat ? agents() : [];
 
-        if ((earlier is null && used.Count == 0) || !mayWrite())
+        if ((earlier is null && used.Count == 0) || !_connections.Tells(earlier?.Rules) || !mayWrite())
         {
             return false;
         }

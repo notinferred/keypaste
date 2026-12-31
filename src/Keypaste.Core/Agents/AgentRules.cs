@@ -86,6 +86,9 @@ public sealed record AgentRules
     /// <summary>Whether all agents saw less than a newly connected one does when the vault last kept that, for as long as the rules that said so aren't used.</summary>
     internal bool AllSawLess { get; init; }
 
+    /// <summary>What is kept of agents nobody can say are connected, which nothing here follows, or null for none.</summary>
+    internal UntoldAgents? Untold { get; init; }
+
     /// <summary>The type this computer recorded for an item's field, or null; a Secret for any unrecorded field once <see cref="RecordsFull"/>.</summary>
     /// <param name="item">The item's UUID as hex.</param>
     /// <param name="field">The custom field's name.</param>
