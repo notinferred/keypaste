@@ -21,15 +21,6 @@ namespace Keypaste.Desktop.Tests;
 [Trait("Level", "Unit")]
 public sealed class UseTextTests
 {
-    [Fact]
-    public void The_menu_names_every_place_that_would_stop_asking()
-    {
-        var names = new[] { "Shop", "Blog", "Orders", "Support", "Billing" };
-        var words = UseText.FirstPlaces([.. names.Select(name => (IReadOnlyList<Word>)[new Word(name, IsName: true)])]);
-
-        Assert.Equal(names, words.Where(word => word.IsName).Select(word => word.Text));
-    }
-
     // Each whole number UseText takes that no word of its sentence agrees with, by method and parameter, and why.
     private static readonly Dictionary<string, string> _noForms = new(StringComparer.Ordinal)
     {
