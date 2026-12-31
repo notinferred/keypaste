@@ -66,7 +66,8 @@ public sealed class AgentAccessViewModelTests
         Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Decide(on, _claude, "dev"), Decide(on, _claude, "prod")));
         Assert.Equal(["Some ask", "Some ask", "Asks", "Some ask", "Without asking", "Asks", "Asks"], access.Everything.Concat(access.Projects).Select(each => each.Value));
         Assert.Equal((true, true, false), (access.Everything[0].Signs.IsFree, access.Everything[0].Signs.IsAsk, access.Everything[0].Signs.IsNo));
-        Assert.Equal(AccessRule.Ask, Decide(on, _cursor, "dev"));
+        // The only agent's page holds what all agents follow, one connected later too.
+        Assert.Equal(AccessRule.Allow, Decide(on, _cursor, "dev"));
 
         Assert.Equal(["Until keypaste locks", "Until 18:00 today", "Until you change it"], row.Choices.Where(choice => choice.Label.StartsWith("Until", StringComparison.Ordinal)).Select(choice => choice.Label));
         Assert.True(Choice(row, "Until you change it").IsChosen);
@@ -181,11 +182,11 @@ public sealed class AgentAccessViewModelTests
         Assert.Equal("Everything Claude Code can see now, prod included. A project you tick in Scope later asks", access.Everything[0].Choices[0].Label);
     }
 
-    /// <summary>What another setting gave says whose it is before anything is chosen, and a choice here is for this agent alone.</summary>
+    /// <summary>Where the only agent still has a setting of its own, its page changes it alone, and says what comes from all agents.</summary>
     [Fact]
     public void An_answer_from_all_agents_says_so_and_a_change_is_for_one_agent_alone()
     {
-        using var on = new AgentsSample().WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow);
+        using var on = new AgentsSample().WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow).Keep(_claude, "prod", AccessRule.Ask);
         using var screen = Screen(on);
         var access = screen.Page!.Access;
         Row(access.Projects, "keypaste-services").TurnCommand.Execute(null);
@@ -275,19 +276,19 @@ public sealed class AgentAccessViewModelTests
         Assert.Equal(["Several at once always ask you", "One at a time", "Up to 2", "Up to 3", "Up to 4", "Up to 5", "Up to 6"], row.Choices.Select(choice => choice.Label));
         Assert.Equal("Up to 4", row.Choices.Single(choice => choice.IsChosen).Label);
         Choose(row, "One at a time");
-        Assert.Equal(("One at a time", 1, 4), (row.Value, on.Current.Sentences.MostTogether(_claude), on.Current.Sentences.MostTogether(Who.AllAgents)));
+        Assert.Equal(("One at a time", 1, 1), (row.Value, on.Current.Sentences.MostTogether(_claude), on.Current.Sentences.MostTogether(Who.AllAgents)));
 
         on.WithThree();
         screen.OpenAgent("cursor");
         var access = screen.Page.Access;
         access.OverrideChoices[1].Command!.Execute(null);
-        Assert.Equal(["Values in one request: Up to 4"], Spoken(access.Own));
+        Assert.Equal(["Values in one request: One at a time"], Spoken(access.Own));
         Assert.Single(access.OverrideChoices);
         Choose(access.Own[0], "Up to 2");
         Assert.Equal(2, on.Current.Sentences.MostTogether(_cursor));
         Choose(access.Own[0], Strings.FollowAllAgents);
         Assert.False(access.HasOwn);
-        Assert.Equal(4, on.Current.Sentences.MostTogether(_cursor));
+        Assert.Equal(1, on.Current.Sentences.MostTogether(_cursor));
     }
 
     [Fact]

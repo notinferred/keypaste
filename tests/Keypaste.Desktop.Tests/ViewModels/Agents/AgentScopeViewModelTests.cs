@@ -72,7 +72,7 @@ public sealed class AgentScopeViewModelTests
         read.AskToTurnCommand.Execute(null);
         Assert.True(read.IsOn);
         Assert.True(on.Current.Reads(_claude).IsOn);
-        Assert.False(on.Current.Reads(_cursor).IsOn);
+        Assert.False(on.Current.HasOwnScope(_claude));
     }
 
     [Fact]

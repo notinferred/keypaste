@@ -19,6 +19,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     private readonly IAgentAccess _access;
     private readonly IAgentTools _tools;
+    private readonly TimeProvider _clock;
     private readonly IAgentPageOwner _owner;
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools, for what loads keypaste and the question a tool asks by itself.</param>
@@ -28,7 +29,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <param name="agent">Whose page it is, or null for all agents.</param>
     internal AgentPageViewModel(IAgentAccess access, IAgentTools tools, TimeProvider clock, IAgentPageOwner owner, AgentTabsViewModel tabs, ConnectedAgent? agent)
     {
-        (_access, _tools, _owner, Tabs, Agent) = (access, tools, owner, tabs, agent);
+        (_access, _tools, _clock, _owner, Tabs, Agent) = (access, tools, clock, owner, tabs, agent);
         Scope = new AgentScopeViewModel(access, owner, tabs, clock);
         Access = new AgentAccessViewModel(access, tools, clock, owner);
         tabs.PropertyChanged += OnTabChanged;
@@ -115,8 +116,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     // Only the page in view is read, since what each row gets is worked out from every item.
     private void FillShown()
     {
-        var who = Agent is { } agent ? Who.Agent(agent.Name) : Who.AllAgents;
         var isBesideAll = Agent is not null && _access.Agents.Count > 1;
+
+        // The only agent's page holds what all agents follow, unless settings of its own are left from when it wasn't.
+        var who = Agent is { } agent && (isBesideAll || HasOwn(agent)) ? Who.Agent(agent.Name) : Who.AllAgents;
 
         if (Tabs.ShowsAccess)
         {
@@ -127,6 +130,9 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             Scope.Fill(who, Title, isBesideAll);
         }
     }
+
+    private bool HasOwn(ConnectedAgent agent) =>
+        new AgentAccessTree(_access, Who.Agent(agent.Name), _access.Contents, _clock.GetLocalNow()).OwnCount > 0;
 
     private void Fill(ConnectedAgent? agent)
     {
