@@ -1232,6 +1232,7 @@ public sealed class SearchBarTests
         bar.Text = "tag:work tag:home title:git changed:7d changed:3d has:attachment folder:Work \"two words\"";
         bar.OpenFilter();
         Assert.Equal(("git", "work", "\"two words\""), (bar.FormTitle, bar.FormTag, bar.FormKeywords));
+        Assert.NotNull(bar.FormFolder);
         Assert.Equal((Strings.PastSevenDays, "Work", true, true), (bar.FormChanged.Label, bar.FormFolder.Label, bar.FormAttachment, bar.ShowsMoreOptions));
         Assert.Equal("title:git tag:work folder:Work changed:7d has:attachment tag:home changed:3d \"two words\"", bar.FormText());
 

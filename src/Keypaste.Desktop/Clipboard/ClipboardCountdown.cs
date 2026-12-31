@@ -184,9 +184,6 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <summary>The honest sentence when the copy did not happen, or null.</summary>
     internal string? Failure => _failure;
 
-    /// <summary>How many copies have reached the clipboard, so a caller can tell whether the one it started did.</summary>
-    internal int Landings { get; private set; }
-
     internal RelayCommand ClearNowCommand { get; }
 
     /// <summary>How long a copied secret stays, as Settings has it.</summary>
@@ -197,35 +194,35 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <param name="label">What it was — "Password", "STRIPE_KEY". Never a value.</param>
     /// <param name="source">Which item's field can confirm the copy, if any.</param>
     /// <param name="note">What the person should know about the copy besides its name, if anything. Never a value.</param>
-    /// <returns>A task that completes when the copy has been attempted.</returns>
+    /// <returns>Whether this write reached the clipboard, even if a lock took it back.</returns>
     /// <remarks>
     /// A second copy supersedes the first: the running countdown ends without clearing, because
     /// what is on the clipboard once this returns is the new secret and the new countdown owns it.
     /// </remarks>
-    internal Task CopyAsync(string secret, string label, CopySource? source = null, string? note = null)
+    internal Task<bool> CopyAsync(string secret, string label, CopySource? source = null, string? note = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         _copiedSinceQuit = true;
         var request = ++CopyRequests;
-        return Run(() => CopyCoreAsync(secret, label, request, source, note));
+        return RunCopyAsync(() => CopyCoreAsync(secret, label, request, source, note));
     }
 
     /// <summary>Copies something that is not a secret, with no countdown and no clear.</summary>
     /// <param name="text">The text.</param>
     /// <param name="label">What it was.</param>
     /// <param name="source">Which item's field can confirm the copy, if any.</param>
-    /// <returns>A task that completes when the copy has been attempted.</returns>
+    /// <returns>Whether this write reached the clipboard.</returns>
     /// <remarks>
     /// Taking a line with no secret in it back seconds after somebody asked for it would be a small hostility, and there is nothing to protect. It
     /// is not owned, so a lock arriving a moment later leaves it exactly where it landed.
     /// </remarks>
-    internal Task CopyPlainAsync(string text, string label, CopySource? source = null)
+    internal Task<bool> CopyPlainAsync(string text, string label, CopySource? source = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var request = ++CopyRequests;
-        return Run(() => PlainCoreAsync(text, label, request, source));
+        return RunCopyAsync(() => PlainCoreAsync(text, label, request, source));
     }
 
     /// <summary>
@@ -356,6 +353,13 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         await work().ConfigureAwait(true);
     }
 
+    private async Task<bool> RunCopyAsync(Func<Task<bool>> copy)
+    {
+        var landed = false;
+        await Run(async () => landed = await copy().ConfigureAwait(true)).ConfigureAwait(true);
+        return landed;
+    }
+
     /// <summary>
     /// Ends the current countdown, synchronously. What it copied stays owned until it is released.
     /// </summary>
@@ -431,7 +435,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         }
     }
 
-    private async Task CopyCoreAsync(string secret, string label, long request, CopySource? source, string? note)
+    private async Task<bool> CopyCoreAsync(string secret, string label, long request, CopySource? source, string? note)
     {
         EndCountdown();
         var epoch = _epoch;
@@ -450,17 +454,16 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
                 Fail(_owns ? StillThere : "Could not reach the clipboard. Reveal the value and copy it yourself.");
             }
 
-            return;
+            return false;
         }
 
-        Landings++;
         Disown();
         _owns = true;
 
         if (Stale(epoch))
         {
             await ReleaseAsync().ConfigureAwait(true);
-            return;
+            return true;
         }
 
         _label = label;
@@ -477,9 +480,10 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
         RaiseEverything();
         Landed?.Invoke(label, request, source);
+        return true;
     }
 
-    private async Task PlainCoreAsync(string text, string label, long request, CopySource? source)
+    private async Task<bool> PlainCoreAsync(string text, string label, long request, CopySource? source)
     {
         EndCountdown();
         var epoch = _epoch;
@@ -499,10 +503,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
                 Fail(_owns ? StillThere : "Could not reach the clipboard.");
             }
 
-            return;
+            return false;
         }
 
-        Landings++;
         Disown();
 
         if (!Stale(epoch))
@@ -511,6 +514,8 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
             RaiseEverything();
             Landed?.Invoke(label, request, source);
         }
+
+        return true;
     }
 
     private void EndPlain(long epoch)

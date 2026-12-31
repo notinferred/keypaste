@@ -11,7 +11,7 @@
   <ctl:SheetBox Name="GeneratorHistoryDialog"
                 Classes="sheet generator-history"
                 HasSingleTabStop="{Binding IsEmpty}"
-                ctl:FormKeys.Cancel="{Binding CloseCommand}"
+                ctl:FormKeys.Cancel="{Binding CancelKeyCommand}"
                 KeyboardNavigation.TabNavigation="Cycle">
     <StackPanel>
       <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.GeneratorHistory}" />
@@ -67,7 +67,7 @@
       <Grid Classes="generator-history-foot" ColumnDefinitions="Auto,*,Auto">
         <Button Name="ClearGeneratorHistory" Classes="ghost" Content="{x:Static res:Strings.ClearHistory}" Command="{Binding ClearCommand}" IsVisible="{Binding CanClear}" />
         <Button Grid.Column="2" Name="CloseGeneratorHistory" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsConfirmingClear}" />
-        <StackPanel Grid.Column="2" IsVisible="{Binding IsConfirmingClear}" ctl:FormKeys.Cancel="{Binding CancelClearCommand}">
+        <StackPanel Grid.Column="2" IsVisible="{Binding IsConfirmingClear}">
           <Button Name="CancelClearHistory" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelClearCommand}" />
           <Button Name="ConfirmClearHistory" Classes="danger" Content="{x:Static res:Strings.DeleteForGood}" Command="{Binding ConfirmClearCommand}" />
         </StackPanel>

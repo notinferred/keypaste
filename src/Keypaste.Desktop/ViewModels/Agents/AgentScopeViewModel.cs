@@ -51,6 +51,17 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
         _ => ScopeKind.Others,
     };
 
+    internal static string PickName(ScopePick pick)
+    {
+        if (pick.Name is not { } name)
+        {
+            return pick.IsFolder ? Strings.Folder : Strings.ItemLabel;
+        }
+
+        var projectOrFolder = pick.IsFolder || pick.Restriction?.Names is not null;
+        return ShownName.Of(name, projectOrFolder ? ShownName.WholeLength : AgentPageViewModel.LongestName);
+    }
+
     /// <summary>The switch for everything.</summary>
     internal IReadOnlyList<ScopeRow> Everything { get; }
 
@@ -177,7 +188,7 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     private void ShowProjects(bool isAll)
     {
         var projects = _page.Projects;
-        List<(string Name, bool IsOn, string? Id)> next = [(Strings.AllProjects, isAll, null), .. projects.Select(project => (ShownName.Of(project.Name, AgentPageViewModel.LongestName), project.IsOn, (string?)project.Id))];
+        List<(string Name, bool IsOn, string? Id)> next = [(Strings.AllProjects, isAll, null), .. projects.Select(project => (ShownName.Of(project.Name, ShownName.WholeLength), project.IsOn, (string?)project.Id))];
 
         for (var at = _projects.Count - 1; at >= 0; at--)
         {
@@ -258,7 +269,7 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     private ScopeRow RowOf(ScopePick pick, ContentItem? item, int inFolder)
     {
         var kind = item is null ? EntryKind.None : EntryKinds.Of(item.Kind);
-        return new ScopeRow(pick.IsFolder ? "folder" : EntryKinds.Icon(kind), pick.Name is { } name ? ShownName.Of(name, AgentPageViewModel.LongestName) : pick.IsFolder ? Strings.Folder : Strings.ItemLabel)
+        return new ScopeRow(pick.IsFolder ? "folder" : EntryKinds.Icon(kind), PickName(pick))
         {
             Key = pick.Key,
             About = pick switch

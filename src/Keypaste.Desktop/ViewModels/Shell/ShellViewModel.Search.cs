@@ -89,8 +89,12 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         }
     }
 
-    /// <summary>Any vault's lock forgets every vault's recent searches.</summary>
-    private void ForgetRecentSearches(object? sender, VaultLockReason reason) => _recentSearches.Clear();
+    private void OnSearchVaultLocked(object? sender, VaultLockReason reason)
+    {
+        _recentSearches.Clear();
+        // A single vault has no change of the vault list to refresh the filter.
+        Post(() => _searchBar?.ReadFilterChoicesAgain());
+    }
 
     /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one, and a vault that can't be changed takes none.</summary>
     internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults ? Strings.CannotSaveEveryVaultsSearch : _itemsVault.Session.Changes.ReadOnlyNote;
@@ -303,7 +307,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         var (command, missing) = what switch
         {
-            SearchCopy.Username => ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand?)detail.CopyUsernameCommand, Strings.ThisItemHasNoUsernameToCopy),
+            SearchCopy.Username => (detail.CopyUsernameCommand, Strings.ThisItemHasNoUsernameToCopy),
             SearchCopy.OneTimeCode => (detail.Totp?.CopyCommand, Strings.ThisItemHasNoOneTimeCode),
             _ => (detail.CopyPasswordCommand, Strings.ThisItemHasNoPasswordToCopy),
         };
@@ -315,9 +319,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         }
 
         detail.MatchCopyFeedback(EntriesInView?.Detail);
-        var landed = Clipboard.Landings;
-        await command.ExecuteAsync(null).ConfigureAwait(true);
-        return Clipboard.Landings > landed;
+        var landed = false;
+        await command.ExecuteAsync(success => landed = success).ConfigureAwait(true);
+        return landed;
     }
 
     void ISearchBarHost.HandBackAfterSearch() => HandBackFromSearch?.Invoke();

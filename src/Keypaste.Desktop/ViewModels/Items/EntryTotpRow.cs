@@ -64,6 +64,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         _label = label ?? Resources.Strings.TOTP;
         _fieldSource = fieldSource;
         MaskedLength = digits;
+        CopyCommand = EntryDetailViewModel.CreateCopyCommand(CopyAsync);
 
         Tick();
         _timer = clock.CreateTimer(_ => post(Tick), null, _tick, _tick);
@@ -147,14 +148,11 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     }
 
     /// <summary>Copies the current code, with the clipboard's clearing countdown.</summary>
-    [RelayCommand]
-    private async Task CopyAsync()
-    {
-        if (_read() is { } code)
-        {
-            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, _label, CopySource)).ConfigureAwait(true);
-        }
-    }
+    internal AsyncRelayCommand<Action<bool>> CopyCommand { get; }
+
+    private Task<bool> CopyAsync() => _read() is { } code
+        ? _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, _label, CopySource))
+        : Task.FromResult(false);
 
     /// <summary>A code split in the middle, or in threes when long, as authenticator apps show one.</summary>
     internal static string Grouped(string? code) => code switch
@@ -168,5 +166,5 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     public CopySource CopySource => _fieldSource ?? _owner.CodeField.CopySource;
 
     /// <inheritdoc/>
-    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);
+    public Task<bool> CopyCountedAsync(Func<Task<bool>> copy) => _owner.CopyCountedAsync(copy);
 }

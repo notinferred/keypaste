@@ -56,7 +56,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
         var contents = access.Contents;
         return
         [
-            (Strings.Folders, contents.Folders.Select(folder => new AddablePlace(ShownName.Of(folder.Name, AgentPageViewModel.LongestName), "folder", false, vault with { Folder = folder.Id, FolderName = folder.Name }))),
+            (Strings.Folders, contents.Folders.Select(folder => new AddablePlace(ShownName.Of(folder.Name, ShownName.WholeLength), "folder", false, vault with { Folder = folder.Id, FolderName = folder.Name }))),
             (Strings.Items, contents.Items.Select(item => new AddablePlace(ShownName.Of(item.Name.Title, AgentPageViewModel.LongestName) + Word.Join(SettingWords.InFolder(access.Current.FolderToTellApart(item.Id))), EntryKinds.Icon(EntryKinds.Of(item.Kind)), item.Projects.Count > 0 && EnvConvention.IsValidKey(item.Name.Title, out _), vault with { Item = item.Id }))),
         ];
     }

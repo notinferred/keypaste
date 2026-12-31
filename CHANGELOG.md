@@ -9,6 +9,11 @@
 - **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
 - **The password generator** is smaller, and shows a long password or passphrase on two lines. Its length slider gives most of its room to 8 to 64 characters. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
+- What's new now closes the “Updated to…” notice when it opens the release notes.
+- Clear history puts the keyboard on Cancel. Escape cancels the question and leaves the history open.
+- Scope and Access show and read out longer project and folder names so you can tell them apart.
+- When a vault locks, the search filter drops its folder and field names and keeps those in open vaults.
+- A copy that fails while another one succeeds no longer counts as a use, or sends you back to another app from search.
 
 Restart your AI tools after updating.
 

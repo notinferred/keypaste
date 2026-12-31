@@ -92,7 +92,8 @@ public sealed class DrawSeededStatesTests
                 Assert.True(rows[1].IsRecent);
             }
 
-            Assert.Equal(1, shell.Clipboard.Landings);
+            Assert.Equal(1, shell.Clipboard.CopyRequests);
+            Assert.True(shell.Clipboard.IsCounting);
             Assert.Equal(seconds, shell.Clipboard.SecondsLeft);
             Assert.Contains($"Clears in {seconds} s", ShownText.Runs(window));
             checkedFrame = true;

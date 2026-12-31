@@ -40,7 +40,7 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
         countdown.Dispose();
         clipboard.HoldWrites = false;
         clipboard.ReleaseWrites();
-        await copy;
+        Assert.True(await copy);
         await Settle(countdown);
 
         Assert.Null(clipboard.Content);
@@ -141,7 +141,7 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
         countdown.Dispose();
         clipboard.HoldWrites = false;
         clipboard.ReleaseWrites();
-        await copy;
+        Assert.True(await copy);
         await Settle(countdown);
 
         Assert.Equal(RunCommand, clipboard.Content);
@@ -212,7 +212,7 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
         await countdown.CopyAsync(Secret, "Password");
 
         clipboard.SetFails = true;
-        await countdown.CopyAsync("SENTINEL-OTHER-PASSWORD-1d7cc2", "STRIPE_KEY");
+        Assert.False(await countdown.CopyAsync("SENTINEL-OTHER-PASSWORD-1d7cc2", "STRIPE_KEY"));
 
         Assert.Null(clipboard.Content);
         Assert.False(countdown.IsCounting);
@@ -249,8 +249,8 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
 
         clipboard.HoldWrites = false;
         clipboard.ReleaseWrites();
-        await secret;
-        await plain;
+        Assert.True(await secret);
+        Assert.True(await plain);
 
         Assert.Equal(RunCommand, clipboard.Content);
         Assert.False(countdown.IsCounting);
@@ -273,8 +273,8 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
 
         clipboard.HoldWrites = false;
         clipboard.ReleaseWrites();
-        await plain;
-        await secret;
+        Assert.True(await plain);
+        Assert.True(await secret);
 
         Assert.Equal(Secret, clipboard.Content);
         Assert.True(countdown.IsCounting);

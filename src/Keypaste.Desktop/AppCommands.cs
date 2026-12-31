@@ -740,7 +740,7 @@ internal sealed class AppCommands : IShellMenus
         || (TextToCopy() is { } field ? text && field.CanCopy : OpenSearch() is { } search ? search.CanCopyChosen : ChosenPassword()?.CanExecute(null) == true);
 
     // Protected rows handle their own keys.
-    private AsyncRelayCommand? ChosenPassword() =>
+    private AsyncRelayCommand<Action<bool>>? ChosenPassword() =>
         (!InField() || SearchHoldsNoSelection()) && EntriesView.ProtectedRow(Focus() as Visual) is null
         && OnlyItem() is { } detail ? detail.CopyPasswordCommand : null;
 
@@ -792,7 +792,7 @@ internal sealed class AppCommands : IShellMenus
         {
             var label = value.FindAncestorOfType<FieldRow>()?.Label ?? Strings.Selection;
             _ = value.DataContext is ICountsCopies item
-                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(text, label))
+                ? item.CopyCountedAsync(() => clipboard.CopyAsync(text, label))
                 : clipboard.CopyAsync(text, label);
         }
     }
