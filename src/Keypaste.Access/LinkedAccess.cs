@@ -560,8 +560,8 @@ public sealed class LinkedAccess : IAccessReader
     }
 
     /// <summary>
-    /// Whether an asker finds what is in an environment by the project being on, and not only by having been shown one item or folder. An item
-    /// in two projects is named and used only through those.
+    /// Whether an asker finds an item through the project of an environment: by that being on, or, for an item in no other project, by having been
+    /// shown the item or a folder it is in. An item in two projects is named and used only through those that are on.
     /// </summary>
     /// <param name="who">The asker.</param>
     /// <param name="item">An item there.</param>
@@ -575,7 +575,8 @@ public sealed class LinkedAccess : IAccessReader
         // One that isn't in it is judged by what one added there would be.
         IReadOnlyList<JudgedItem> judged = there.Count > 0 ? there : Judged([new MappedItem(string.Empty, null, new AskedPlace(stage.Project, stage.Stage, string.Empty, string.Empty).Tags, [])], stage);
         AccessRequest request = new(this, who, AccessActions.Commands, judged, field, new RuledType(FieldType.Text));
-        List<PlacedSentence> through = [.. _seen.Where(placed => placed.Answer != AccessRule.Allow || (placed.Place.Item is null && placed.Place.Folder is null))];
+        var isElsewhere = _map.PlacesOf(item).Any(place => !string.Equals(place.Named.Project, stage.Project, StringComparison.Ordinal));
+        IReadOnlyList<PlacedSentence> through = isElsewhere ? [.. _seen.Where(placed => placed.Answer != AccessRule.Allow || (placed.Place.Item is null && placed.Place.Folder is null))] : _seen;
         return judged.All(each => SeenIn(new Case(request, request.Kind, each, now), through).Answer == AccessRule.Allow);
     }
 
