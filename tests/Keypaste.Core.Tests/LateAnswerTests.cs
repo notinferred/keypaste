@@ -101,6 +101,29 @@ public sealed class LateAnswerTests : IDisposable
     }
 
     /// <summary>A yes is for the value the card was about, so one put there since is asked about.</summary>
+    /// <summary>A yes given once the item left what the agent finds, was set to Never, or values stopped being read gives nothing, and the reply for the first two is the one for what isn't there.</summary>
+    [Theory]
+    [InlineData("off", AuditMethod.OutOfScope)]
+    [InlineData("never", AuditMethod.OutOfScope)]
+    [InlineData("not read", AuditMethod.Blocked)]
+    public async Task A_late_yes_gives_nothing_that_was_turned_off_since(string since, AuditMethod method)
+    {
+        Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("deploy"))).Method);
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+
+        _rules.Rules = since switch
+        {
+            "off" => _rules.Rules.Viewing("env/**"),
+            "never" => _rules.Rules.Saying(AccessActions.Read | AccessActions.Use, AccessRule.Block),
+            _ => _rules.Rules with { Sentences = _rules.Rules.Sentences with { Reading = [] } },
+        };
+        var refused = await AskAsync("deploy");
+
+        Assert.Equal((AuditDecision.Denied, method, null), (refused.Decision, refused.Method, refused.Value));
+        Assert.Equal(method == AuditMethod.OutOfScope, refused.Reason == ApproverHandler.NothingFound);
+        Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");
+    }
+
     [Fact]
     public async Task A_late_yes_is_not_for_a_value_put_there_since()
     {
