@@ -50,7 +50,7 @@ Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 
 
 You can allow a tool of the second kind something on its page only while exactly one run of it is connected and no other that holds its Allows is still open, since nothing else tells keypaste which one you mean. A request offers Always allow by the same rule.
 
-Where keypaste can check the maker, a program it can't tell is that maker's is told no names and asks each time, unless you let any program use the tool's name. That can be the tool itself after an update, so restart it.
+Where keypaste can check the maker, a program it can't tell is that maker's is told no names and asks each time. That can be Claude Code or Codex itself after an update, so restart it. On Windows it is also Cursor's command line, which runs on Node.js, so let any program use Cursor's name on its page under Agents.
 
 ## Until you set anything
 

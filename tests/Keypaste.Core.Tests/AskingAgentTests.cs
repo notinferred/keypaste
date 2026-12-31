@@ -81,6 +81,10 @@ public sealed class AskingAgentTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    /// <summary>What a program under the tool's name reads that isn't the tool: to restart it only where its maker is checked.</summary>
+    private static string NotRecognized =>
+        "keypaste can't tell that this program is the tool it says it is, so it shows it no names." + (ToolMaker.CheckedHere(_agent) is null ? string.Empty : " Ask the person to restart this tool, then call again.");
+
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
 
     private VaultIdentity Identity => VaultIdentity.Of(_directory, VaultPath);
@@ -132,7 +136,7 @@ public sealed class AskingAgentTests : IDisposable
         var listed = await _server.Authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
         got.Add($"list {(listed.Names.Any(entry => entry.Name.Title == "GitHub") ? "names" : "none")}");
         var found = await _server.Authority.FindAsync(new FindRequest(["**"], "GitHub", null, null, null) { ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
-        Assert.All([listed.Reason, found.Reason], reason => Assert.Equal(asker is Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker ? ApproverHandler.NotRecognized : string.Empty, reason));
+        Assert.All([listed.Reason, found.Reason], reason => Assert.Equal(asker is Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker ? NotRecognized : string.Empty, reason));
         got.Add($"find {(found.Found.Count > 0 ? "names" : "none")}{(found.Found.Any(item => item.Entry.Username is not null) ? ", value" : string.Empty)}");
         Assert.Equal(0, Cards);
 
@@ -154,6 +158,59 @@ public sealed class AskingAgentTests : IDisposable
             Assert.Equal(method == AuditMethod.Prompt ? 1 : 0, asked);
             return $"{method}";
         }
+    }
+
+    /// <summary>A program that isn't recognized as the tool it says reads in every refusal what the search tells it, in the same words whatever refused it.</summary>
+    [Theory]
+    [InlineData(Asker.UnknownMaker)]
+    [InlineData(Asker.Differs)]
+    [InlineData(Asker.AnyButDiffers)]
+    public async Task Every_refusal_says_what_an_unrecognized_program_can_do(Asker asker)
+    {
+        Assert.SkipWhen(asker == Asker.UnknownMaker && ToolMaker.CheckedHere(_agent) is null, "no maker can be checked here");
+        var (run, signer, agent) = Prepare(asker);
+        var on = await AttachAsync(run, signer, agent);
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        string[] reasons =
+        [
+            (await ReadOnAsync(on, "work/GitHub", agent)).Reason,
+            (await ReadOnAsync(on, "home/Bank", agent)).Reason,
+            (await ReadOnAsync(on, "work/Nothing", agent)).Reason,
+            (await _server.Authority.RequestValueAsync(new ValueRequest { Project = "acme", Stage = "dev", Variable = "API_KEY", Reason = "deploy", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Reason,
+            (await _server.Authority.RequestSetAsync(new SetRequest { Items = [new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password")], Reason = "push", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Reason,
+            (await RunAsync(on, agent)).Reason,
+            (await SaveAsync(on, agent, "work/GitHub", "API_TOKEN")).Reason,
+            (await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Reason,
+        ];
+
+        Assert.All(reasons, reason => Assert.Equal($"{UnnamedRefusal.Reason} {NotRecognized}", reason));
+    }
+
+    /// <summary>A tool that also runs on Node.js isn't told to restart, which changes nothing for it, but to be let through by its name, unless another maker signed the program, for which that changes nothing either.</summary>
+    [Theory]
+    [InlineData(MakerCheck.Unknown, " Ask the person to let any program use this tool's name, on its page in keypaste under Agents, then call again.")]
+    [InlineData(MakerCheck.Differs, "")]
+    public void A_tool_that_also_runs_on_Node_is_not_told_to_restart(MakerCheck check, string advice) =>
+        Assert.Equal($"keypaste can't tell that this program is the tool it says it is, so it shows it no names.{advice}", AgentAccess.NotRecognized("cursor", check));
+
+    /// <summary>The program of a tool that also runs on Node.js reads that advice from the search and from a refusal alike, and is told names once it is followed.</summary>
+    [Fact]
+    public async Task A_tool_on_Node_is_recognized_once_any_program_can_use_its_name()
+    {
+        Assert.SkipWhen(ToolMaker.CheckedHere("cursor") is null, "its maker can't be checked here");
+        Set(rules => Shown(rules.ConnectingTool("cursor", "anysphere")));
+        _channel.Answer = ApprovalAnswer.Denied;
+        var on = await AttachAsync(_run, null, "cursor", signature: CallerSignature.Unknown);
+
+        var advice = AgentAccess.NotRecognized("cursor", MakerCheck.Unknown);
+        Assert.Equal(advice, (await ListAsync()).Reason);
+        Assert.Equal($"{UnnamedRefusal.Reason} {advice}", (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
+
+        Set(rules => rules.LettingAnyProgram("cursor", isAny: true));
+        Assert.Equal((string.Empty, true), ((await ListAsync()).Reason, (await ListAsync()).Names.Count > 0));
+
+        ValueTask<NamesReply> ListAsync() => _server.Authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = "cursor", Vault = VaultPath, Session = on.Session }, on.Connection, Token);
     }
 
     /// <summary>A program the tool's yeses don't count for asks before it adds or removes the needs-update tag, and so does one without a name; the tool does it unasked.</summary>

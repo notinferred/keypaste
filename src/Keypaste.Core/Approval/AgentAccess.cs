@@ -79,6 +79,9 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>Whether the program can be the tool it says, or the person lets any program use that name.</summary>
     internal bool IsRecognized { get; }
 
+    /// <summary>What it is told in place of names, and with every <see cref="UnnamedRefusal"/>, while nothing shows that it is the tool it says; empty for any other.</summary>
+    internal string WhyNotRecognized => IsRecognized ? string.Empty : NotRecognized(Who.Name!, Asker.Maker.Check);
+
     /// <summary>Whether it is told names; one that isn't reads <see cref="UnnamedRefusal"/> for whatever it names itself and doesn't get.</summary>
     internal bool IsToldNames => Names == this;
 
@@ -128,6 +131,16 @@ public sealed class AgentAccess : IAgentSight
 
     /// <inheritdoc/>
     public bool Permits(EntryName name, IEnumerable<string> tags, string field) => Permits(Linked.Named(name, tags), name, tags, field);
+
+    /// <summary>Why a program that uses a tool's name isn't taken for it, and what the person can do where that would change it.</summary>
+    /// <param name="agent">The name it gives.</param>
+    /// <param name="check">What was found of its maker.</param>
+    /// <returns>It, as a sentence for the agent.</returns>
+    internal static string NotRecognized(string agent, MakerCheck check) =>
+        "keypaste can't tell that this program is the tool it says it is, so it shows it no names."
+        + (!ToolMaker.CanBeAnyProgram(agent) ? " Ask the person to restart this tool, then call again."
+            : check != MakerCheck.Differs ? " Ask the person to let any program use this tool's name, on its page in keypaste under Agents, then call again."
+            : string.Empty);
 
     private ExposureReach Reach(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags) =>
         Permits(items, name, tags, SaveRequestRules.Password) ? ExposureReach.Entry

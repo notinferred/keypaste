@@ -69,7 +69,9 @@ public sealed class UnnamedProgramTests : IDisposable
         var client = await harness.StartAsync("--expose", "**");
 
         // An agent without a name runs nothing, whatever it names.
-        var expected = program == Program.NoName && way.StartsWith("run", StringComparison.Ordinal) ? ToolText.RunOff : UnnamedRefusal.Reason;
+        var expected = program == Program.NoName && way.StartsWith("run", StringComparison.Ordinal) ? ToolText.RunOff
+            : program == Program.NoName ? UnnamedRefusal.Reason
+            : $"{UnnamedRefusal.Reason} {AgentAccess.NotRecognized(_label, program == Program.NotProven ? Core.Clients.MakerCheck.Unknown : Core.Clients.MakerCheck.Differs)}";
         var asksAnyway = way is "ask a key" or "save";
 
         foreach (var place in new[] { "missing", "hidden", "never" })

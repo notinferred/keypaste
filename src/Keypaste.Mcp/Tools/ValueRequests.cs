@@ -229,5 +229,5 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
         RequestRecords.SetRefused(asker.Client, null, _items, Reason, verdict.Method, verdict.Reason, [], asker.Exposure, verdict.Session, vaultKey);
 
     internal override string Refusal(Verdict verdict) =>
-        verdict.Method == AuditMethod.OutOfScope && verdict.Reason != UnnamedRefusal.Reason ? ToolText.NotTogether : base.Refusal(verdict);
+        verdict.Method == AuditMethod.OutOfScope && !UnnamedRefusal.Is(verdict.Reason) ? ToolText.NotTogether : base.Refusal(verdict);
 }

@@ -11,4 +11,18 @@ public static class UnnamedRefusal
 
     /// <summary>The reply.</summary>
     public const string Reason = "Nothing was given or done. keypaste doesn't tell this program which it was: nothing has that name, the person hasn't answered yet, or they or their settings said no. Tell the person what you need, and make the same call again only once they say they allowed it.";
+
+    /// <summary>The reply to a program that isn't taken for the tool it says, which depends on that alone and so says nothing of what it asked for.</summary>
+    /// <param name="whyNotRecognized">Why it isn't and what the person can do, or empty for any other program.</param>
+    /// <returns>The reply.</returns>
+    public static string ReasonFor(string whyNotRecognized) => string.IsNullOrEmpty(whyNotRecognized) ? Reason : $"{Reason} {whyNotRecognized}";
+
+    /// <summary>Whether a refusal's reason is this reply, to any program.</summary>
+    /// <param name="reason">The reason.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool Is(string reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return reason.StartsWith(Reason, StringComparison.Ordinal);
+    }
 }

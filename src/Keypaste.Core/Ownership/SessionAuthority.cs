@@ -523,8 +523,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused {delivered.Entry} for {client}: {_unrecordedNarration}");
         }
 
-        return answered.Decision == AuditDecision.Denied && IsUnnamed(asker, request.Exposure, answered.Method)
-            ? CredentialRefused(UnnamedRefusal.Method, UnnamedRefusal.Reason) with { Session = answered.Session, Recorded = answered.Recorded }
+        return answered.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
+            ? CredentialRefused(UnnamedRefusal.Method, unnamed) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
 
@@ -628,8 +628,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Too many values is said of the request alone, whatever the vault holds.
-        return answered.Decision == AuditDecision.Denied && request.Items.Count <= SetRequestRules.DefaultFields && IsUnnamed(asker, request.Exposure, answered.Method)
-            ? SetRefused(UnnamedRefusal.Method, UnnamedRefusal.Reason, []) with { Session = answered.Session, Recorded = answered.Recorded }
+        return answered.Decision == AuditDecision.Denied && request.Items.Count <= SetRequestRules.DefaultFields && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
+            ? SetRefused(UnnamedRefusal.Method, unnamed, []) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
 
@@ -969,8 +969,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
-        return finished.Decision == AuditDecision.Denied && IsUnnamed(asker, request.Exposure, finished.Method)
-            ? Refused(UnnamedRefusal.Method, UnnamedRefusal.Reason) with { Session = finished.Session, Recorded = finished.Recorded }
+        return finished.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, finished.Method) is { } unnamed
+            ? Refused(UnnamedRefusal.Method, unnamed) with { Session = finished.Session, Recorded = finished.Recorded }
             : finished;
 
         async ValueTask<SaveReply> DecidedAsync(CancellationToken stopped)
@@ -1045,8 +1045,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Reply = Refused(AuditMethod.TimedOut, reason).Reply with { Session = lifetime.Id } }, seen),
             cancellationToken).ConfigureAwait(false);
 
-        return finished.Decision == AuditDecision.Denied && IsUnnamed(asker, request.Exposure, finished.Method)
-            ? Refused(UnnamedRefusal.Method, UnnamedRefusal.Reason).Reply with { Session = finished.Session, Recorded = finished.Recorded }
+        return finished.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, finished.Method) is { } unnamed
+            ? Refused(UnnamedRefusal.Method, unnamed).Reply with { Session = finished.Session, Recorded = finished.Recorded }
             : finished;
 
         async ValueTask<ItemChangeReply> DecidedAsync(CancellationToken stopped)
@@ -1266,8 +1266,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             return answered with { LeftOut = [], LeavesOut = true, Reason = answered.Reason.Replace(Without(answered.LeftOut), ", without what agents may not use", StringComparison.Ordinal) };
         }
 
-        return answered.Set.Outcome != EnvOutcome.Resolved && IsUnnamed(asker, request.Exposure, answered.Method)
-            ? RunRefused(request, EnvOutcome.Declined, UnnamedRefusal.Method, UnnamedRefusal.Reason) with { Session = answered.Session, Recorded = answered.Recorded }
+        return answered.Set.Outcome != EnvOutcome.Resolved && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
+            ? RunRefused(request, EnvOutcome.Declined, UnnamedRefusal.Method, unnamed) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
 
@@ -2350,10 +2350,12 @@ public sealed partial class SessionAuthority : IApproverHandler
         return true;
     }
 
-    /// <summary>Whether a refused program reads <see cref="UnnamedRefusal"/> in place of why: it is told no names, and why depends on what the vault holds or on the person.</summary>
-    private bool IsUnnamed(AskingAgent asker, IReadOnlyList<string> exposure, AuditMethod method) =>
-        method is not (AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.NotConnected or AuditMethod.RunOff or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled)
-        && !IsToldNames(asker, exposure);
+    /// <summary>What a refused program that is told no names reads in place of why, which depends on what the vault holds or on the person; null where it reads why.</summary>
+    private string? UnnamedReason(AskingAgent asker, IReadOnlyList<string> exposure, AuditMethod method) =>
+        method is AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.NotConnected or AuditMethod.RunOff or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled ? null
+        : !_inner.TryAccess(asker, exposure, out var access, out _) ? UnnamedRefusal.Reason
+        : access.IsToldNames ? null
+        : UnnamedRefusal.ReasonFor(access.WhyNotRecognized);
 
     private bool IsToldNames(AskingAgent asker, IReadOnlyList<string> exposure) =>
         _inner.TryAccess(asker, exposure, out var access, out _) && access.IsToldNames;
