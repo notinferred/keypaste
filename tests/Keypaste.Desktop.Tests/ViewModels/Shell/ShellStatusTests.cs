@@ -301,7 +301,7 @@ public sealed class ShellStatusTests
         var reply = await client.ReleaseRunAsync(
             new RunRequest
             {
-                Program = "/usr/bin/deploy",
+                Program = Path.Combine(fixture.Home, "deploy"),
                 Command = ["deploy"],
                 Directory = fixture.Home,
                 Project = "app",
