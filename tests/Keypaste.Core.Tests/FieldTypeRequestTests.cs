@@ -182,7 +182,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     [MemberData(nameof(Values))]
     public async Task Each_asked_type_set_to_Block_is_refused_unasked_and_logged_as_blocked(FieldType type, string entry, string field)
     {
-        _rules.Rules = TestRules.Open.Saying(type, AccessRule.Block);
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block, type: type);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await RequestAsync(entry, field);
@@ -259,7 +259,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         _rules.Rules = TestRules.Open.Saying(FieldType.File, files);
 
         var asked = await RequestAsync("work/every type", "BUNDLE");
-        _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
+        _rules.Rules = _rules.Rules.Saying(AccessActions.Read, AccessRule.Block, type: FieldType.Secret);
         var blocked = await RequestAsync("work/every type", "BUNDLE");
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (asked.Decision, asked.Method));
@@ -343,7 +343,8 @@ public sealed class FieldTypeRequestTests : IDisposable
         var names = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
         var found = await _authority.FindAsync(new FindRequest(["**"], "github", null, null, null) { ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
 
-        var listed = Assert.Single(names.Names, entry => entry.Name == _github);
+        Assert.DoesNotContain(names.Names, entry => entry.Name == _github);
+        var listed = Assert.Single(found.Found, one => one.Entry.Listing.Name == _github).Entry.Listing;
         Assert.Contains("api key", listed.Fields);
         Assert.DoesNotContain(listed.Fields, field => field.StartsWith("HmacOtp-", StringComparison.Ordinal));
         var searched = Assert.Single(found.Found, result => result.Entry.Listing.Name == _github);
@@ -389,6 +390,8 @@ public sealed class FieldTypeRequestTests : IDisposable
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
 
+        Assert.True(_vault.AddTag(_github, "env:shop"));
+        _vault.Save();
         var names = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
 
         Assert.True(names.VaultUnlocked, names.Reason);
@@ -497,7 +500,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         _rules.Rules = TestRules.Open.Saying(FieldType.File, AccessRule.Allow);
         var allowed = await RequestAttachmentAsync("work/github", _key);
-        _rules.Rules = TestRules.Open.Saying(FieldType.File, AccessRule.Block);
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block, type: FieldType.File);
         var blocked = await RequestAttachmentAsync("work/github", _key);
 
         Assert.Equal((AuditMethod.Allowed, Convert.ToBase64String(_keyBytes)), (allowed.Method, allowed.Value));
@@ -512,7 +515,8 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         var reply = await RequestAttachmentAsync("work/github", "missing.pem");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Failed, "the item holds no attachment of that name"), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal(0, _channel.Asked);
     }
 
     /// <summary>An attachment over the cap another program wrote into the vault is refused, and one at the cap crosses the pipe whole.</summary>
@@ -640,7 +644,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         var never = await RunAsync();
 
         Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (asked.Set.Outcome, asked.Method));
-        Assert.Equal((EnvOutcome.Declined, AuditMethod.Blocked), (never.Set.Outcome, never.Method));
+        Assert.Equal((EnvOutcome.Declined, AuditMethod.OutOfScope), (never.Set.Outcome, never.Method));
         Assert.Equal(1, _channel.Asked);
         Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().First().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
@@ -653,7 +657,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         var reply = await RunAsync();
 
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
         Assert.Empty(reply.Set.Variables);
         Assert.Equal(0, _channel.Asked);
     }

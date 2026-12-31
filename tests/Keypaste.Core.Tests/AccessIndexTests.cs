@@ -125,7 +125,8 @@ public sealed class AccessIndexTests : IDisposable
     {
         var found = RelatedTo(Everything(), _github);
 
-        Assert.Equal([_gist, _database, _token], Names(found));
+        // One in no project is on its site too, and isn't named by what it is related to.
+        Assert.Equal([_gist, _database], Names(found));
     }
 
     [Fact]
@@ -143,7 +144,9 @@ public sealed class AccessIndexTests : IDisposable
 
         var links = Find(entries, new AccessQuery(Text: "password")).ToDictionary(found => found.Entry.Listing.Name, found => found.Links.Select(link => link.Name).ToList());
         Assert.Equal(entries.Count, links.Count);
-        Assert.All(links, pair => Assert.All(pair.Value, linked => Assert.Contains(pair.Key, links[linked])));
+        Assert.All(links.Where(pair => pair.Key != _token), pair => Assert.All(pair.Value, linked => Assert.Contains(pair.Key, links[linked])));
+        Assert.Equal([_gist, _github], links[_token].Order(Comparer<EntryName>.Create((one, other) => string.CompareOrdinal(one.Title, other.Title))));
+        Assert.DoesNotContain(links.Values, each => each.Contains(_token));
     }
 
     [Fact]
@@ -166,7 +169,7 @@ public sealed class AccessIndexTests : IDisposable
         var admitted = AccessIndex.Admitted(Everything(), work);
         var found = RelatedTo(admitted, _github);
 
-        Assert.Equal([_gist, _token], Names(found));
+        Assert.Equal([_gist], Names(found));
         Assert.DoesNotContain(found.SelectMany(one => one.Links), link => link.Name.GroupPath != "Work");
         Assert.Empty(Find(admitted, new AccessQuery(Text: "database")));
     }
@@ -225,8 +228,8 @@ public sealed class AccessIndexTests : IDisposable
         IndexedEntry[] entries =
         [
             Item("Work", "GitHub", username: "alex"),
-            Item("Work", "Gist", username: "alex"),
-            Item("Work", "GitLab", username: "Alex"),
+            InProject(Item("Work", "Gist", username: "alex"), "env:one"),
+            InProject(Item("Work", "GitLab", username: "Alex"), "env:two"),
             Item("Work", "Bitbucket"),
         ];
 
@@ -249,8 +252,8 @@ public sealed class AccessIndexTests : IDisposable
         const string secret = "FEDCBA9876543210FEDCBA9876543210";
         IndexedEntry[] entries =
         [
-            Item("Ops", "Deploy", references: [root.ToLowerInvariant(), secret, new string('A', 32)]),
-            Item("Ops", "Root", uuid: root),
+            InProject(Item("Ops", "Deploy", references: [root.ToLowerInvariant(), secret, new string('A', 32)]), "env:deploy"),
+            InProject(Item("Ops", "Root", uuid: root), "env:root"),
             Item("Personal", "Secret", uuid: secret),
         ];
         Assert.True(EntryExposure.TryCreate(["Ops/**"], out var ops, out var error), error);
@@ -333,8 +336,8 @@ public sealed class AccessIndexTests : IDisposable
     public void Two_items_of_one_name_keep_one_order_and_a_handle_two_share_relates_to_neither()
     {
         var first = Item("Work", "Mail", new string('A', 32), "alex");
-        var second = Item("Work", "Mail", new string('B', 32), "alex");
-        IndexedEntry[] entries = [second, first, Item("Work", "Forum", username: "alex")];
+        var second = InProject(Item("Work", "Mail", new string('B', 32), "alex"), "env:two");
+        IndexedEntry[] entries = [second, first, InProject(Item("Work", "Forum", username: "alex"), "env:one")];
         var related = new AccessQuery(RelatedTo: EntryHandle.For(first.Listing.Name));
 
         Assert.Equal([first.Listing.Name.Uuid, second.Listing.Name.Uuid], Find(entries, new AccessQuery(Text: "mail")).Select(found => found.Entry.Listing.Name.Uuid));
@@ -424,6 +427,8 @@ public sealed class AccessIndexTests : IDisposable
     private static EntryName[] Names(IEnumerable<FoundAccess> found) => [.. found.Select(one => one.Entry.Listing.Name)];
 
     private static (string, string, int) Shown(AccessProject project) => (project.Name, string.Join(", ", project.Environments), project.Items);
+
+    private static IndexedEntry InProject(IndexedEntry entry, string tag) => entry with { Listing = entry.Listing with { Tags = [tag] } };
 
     private static IndexedEntry Item(string group, string title, string? uuid = null, string? username = null, string[]? references = null, string[]? fields = null) =>
         new(new ListedEntry(new EntryName(group, title) { Uuid = uuid ?? Guid.NewGuid().ToString("N").ToUpperInvariant() }, fields ?? ["password"], []), ItemKind.Login, null, username)

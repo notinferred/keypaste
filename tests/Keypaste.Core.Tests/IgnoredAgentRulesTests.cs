@@ -29,7 +29,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = "SENTINEL-RULES-IGNORED" });
         _vault.Save();
         _rules = Over(_vault, _first);
-        Change(rules => rules.Connecting(_agent).Letting(FieldType.Secret).Saying(FieldType.Note, AccessRule.Block));
+        Change(rules => (rules with { Sentences = rules.Sentences.Shown() }).Connecting(_agent).Letting(FieldType.Secret).Saying(FieldType.Note, AccessRule.Block));
     }
 
     private string OldDirectory => Path.Combine(_directory, "agents", "old");
@@ -1473,6 +1473,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         var second = PathIn("second", "copy.kdbx");
         Reopen(second, () => File.Copy(_first, second));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
+        Change(rules => rules with { Sentences = rules.Sentences.Shown() });
         Say(AccessActions.DeleteForever, AccessRule.Allow);
         Assert.Equal(AccessRule.Allow, Answers().Delete);
         File.WriteAllText(RulesOf(second).HomeIdPath, "broken");

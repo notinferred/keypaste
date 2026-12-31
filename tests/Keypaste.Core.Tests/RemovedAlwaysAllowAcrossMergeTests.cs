@@ -73,7 +73,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_removed_always_allow_is_asked_after_the_older_file_replaces_the_vault()
+    public async Task A_removed_always_allow_gives_nothing_after_the_older_file_replaces_the_vault()
     {
         var item = await RemoveAnAlwaysAllowAfterSnapshotAsync();
         DeliverTheSnapshotHoldingTheRow(item);
@@ -82,8 +82,9 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
         var rules = Rules(reopened);
         var reply = await RequestAsync(reopened, rules);
 
-        Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
-        Assert.Equal(2, _channel.Asked);
+        // The rules it holds are another file's, so what is on again only once the person says so is off.
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(1, _channel.Asked);
     }
 
     private async Task<string> RemoveAnAlwaysAllowAfterSnapshotAsync()

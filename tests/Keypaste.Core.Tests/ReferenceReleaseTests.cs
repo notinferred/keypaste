@@ -171,7 +171,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal(AuditMethod.Prompt, code.Method);
         Assert.Matches("^[0-9]{6}$", code.Value);
         Assert.Equal((AuditMethod.Blocked, null), (signing.Method, signing.Value));
-        Assert.Equal((AuditMethod.Blocked, null), (blocked.Method, blocked.Value));
+        Assert.Equal((AuditMethod.OutOfScope, null), (blocked.Method, blocked.Value));
         Assert.Equal(1, _channel.Asked);
         Assert.DoesNotContain(_setupKey, _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain(_privateKey, _log.Text(), StringComparison.Ordinal);
@@ -449,7 +449,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
     /// <summary>What is said of an environment holds for a variable whose value is a reference, whatever is said of its source.</summary>
     [Theory]
-    [InlineData(AccessRule.Block, AuditMethod.Blocked, 0)]
+    [InlineData(AccessRule.Block, AuditMethod.OutOfScope, 0)]
     [InlineData(AccessRule.Ask, AuditMethod.Prompt, 1)]
     public async Task What_is_said_of_an_environment_holds_for_a_variable_that_is_a_reference(AccessRule said, AuditMethod expected, int asked)
     {

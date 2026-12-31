@@ -118,12 +118,12 @@ public sealed class AskingAgentTests : IDisposable
 
     /// <summary>Every way in, by who asks: what goes unasked, what asks one time and what is told no names. What refuses the tool refuses each of them.</summary>
     [Theory]
-    [InlineData(Asker.ItsMakers, "list names; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never Blocked")]
-    [InlineData(Asker.ItsRun, "list names; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never Blocked")]
-    [InlineData(Asker.AnyProgram, "list names; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never Blocked")]
-    [InlineData(Asker.AnotherRun, "list names; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
+    [InlineData(Asker.ItsMakers, "list none; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never OutOfScope")]
+    [InlineData(Asker.ItsRun, "list none; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never OutOfScope")]
+    [InlineData(Asker.AnyProgram, "list none; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never OutOfScope")]
+    [InlineData(Asker.AnotherRun, "list none; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.UnknownMaker, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
-    [InlineData(Asker.NotTheirs, "list names; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
+    [InlineData(Asker.NotTheirs, "list none; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.Differs, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.AnyButDiffers, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.NoName, "list none; find none; read Prompt; value Prompt; set Prompt; run RunOff; save Prompt; change Prompt; never Prompt")]
@@ -450,7 +450,7 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), await AnswerAsync(ReadOnAsync(stranger, "work/GitHub", _agent)));
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), await AnswerAsync(ReadOnAsync(stranger, "home/Bank", _agent)));
-        Assert.Equal("blocked", LoggedMethod());
+        Assert.Equal("out-of-scope", LoggedMethod());
         Assert.Equal((1, 0), (Cards, _channel.ToolQuestions.Count));
         Assert.Equal(rules, File.ReadAllText(RulesPath));
 
@@ -528,7 +528,7 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal((isConfirmed ? 1 : 2, AgentConfirmation.Yes), (_channel.ToolQuestions.Count, Read().Agents[0].Confirmed));
     }
 
-    /// <summary>What a program that is told no names reads of a refusal names no item it didn't name itself, and the log keeps which it was.</summary>
+    /// <summary>What a program that is told no names reads of a refusal names no item it didn't name itself, and neither does what the tool itself reads of one it can't find.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -546,8 +546,9 @@ public sealed class AskingAgentTests : IDisposable
         var run = await RunAsync(on, _agent);
 
         Assert.Equal((AuditMethod.OutOfScope, AuditMethod.OutOfScope), (read.Method, run.Method));
-        Assert.Equal((isTheTool, isTheTool, isTheTool), (read.Reason.Contains("work/Old", StringComparison.Ordinal), run.Reason.Contains("work/Old", StringComparison.Ordinal), run.Entries.Count > 0));
-        Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains("is a reference to work/Old", StringComparison.Ordinal)));
+        Assert.DoesNotContain("Old", read.Reason + run.Reason + read.Entry, StringComparison.Ordinal);
+        Assert.Equal((isTheTool, isTheTool), (run.Entries.Count > 0, read.Reason == Keypaste.Core.Approval.ApproverHandler.NothingFound));
+        Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString() == Keypaste.Core.Approval.ApproverHandler.NothingFound));
     }
 
     /// <summary>A run of a whole environment goes without what agents may not use, and a program that is told no names is told that something was left out and not what; the log keeps which it was.</summary>
@@ -1043,7 +1044,7 @@ public sealed class AskingAgentTests : IDisposable
     [Fact]
     public void Connecting_a_tool_while_the_ids_cannot_be_read_takes_nothing_from_another()
     {
-        Set(rules => TestRules.Connecting(rules, "my-tool", "another-tool").Saying(AccessActions.Read, AccessRule.Allow, agent: "my-tool").Saying(AccessActions.Read, AccessRule.Allow, agent: "another-tool"));
+        Set(rules => TestRules.Connecting(rules, "my-tool", "another-tool").Saying(AccessActions.Read, AccessRule.Allow, agent: "my-tool").Saying(AccessActions.Read, AccessRule.Allow, agent: "another-tool") is var said ? said with { Sentences = said.Sentences with { Reading = [] } } : rules);
         var ids = File.ReadAllBytes(ConnectionsPath);
         File.WriteAllText(ConnectionsPath, "{");
 
@@ -1306,7 +1307,7 @@ public sealed class AskingAgentTests : IDisposable
         await ChangeAsync(on, agent, ProjectItem, ItemChangeRules.MoveToRecycleBin);
         got.Add(LoggedMethod());
 
-        Assert.All(got, method => Assert.Equal("blocked", method));
+        Assert.All(got, method => Assert.Equal("out-of-scope", method));
         Assert.Equal((0, 0), (Cards, _channel.ToolQuestions.Count));
     }
 
@@ -1318,9 +1319,9 @@ public sealed class AskingAgentTests : IDisposable
         using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
         var on = await AttachAsync(_run, _anthropic, _agent);
 
-        Assert.Equal(AuditMethod.Blocked, (await ReadOnAsync(on, ProjectItem, _agent, field: "API_KEY")).Method);
-        Assert.Equal(AuditMethod.Blocked, (await ValueAsync(on, _agent)).Method);
-        Assert.Equal(AuditMethod.Blocked, (await RunAsync(on, _agent)).Method);
+        Assert.Equal(AuditMethod.OutOfScope, (await ReadOnAsync(on, ProjectItem, _agent, field: "API_KEY")).Method);
+        Assert.Equal(AuditMethod.OutOfScope, (await ValueAsync(on, _agent)).Method);
+        Assert.Equal(AuditMethod.OutOfScope, (await RunAsync(on, _agent)).Method);
         Assert.Equal((0, 0), (Cards, _channel.ToolQuestions.Count));
     }
 
@@ -1385,7 +1386,7 @@ public sealed class AskingAgentTests : IDisposable
     /// <summary>The item that holds the project's keys.</summary>
     private static string ProjectItem => ProjectVariables.Home("acme", "dev") is var name ? $"{name.GroupPath}/{name.Title}" : string.Empty;
 
-    private static AgentRules Shown(AgentRules rules) => rules.Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
+    private static AgentRules Shown(AgentRules rules) => rules with { Sentences = rules.Sentences.Reading().Shown() };
 
     private AgentRuns NewProcess() => new(run => !_ended.Contains(run));
 

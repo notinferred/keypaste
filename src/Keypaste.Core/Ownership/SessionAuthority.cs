@@ -1482,7 +1482,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (decisions.FirstOrDefault(entry => entry.Decided.Rule == AccessRule.Block) is { Decided.Rule: AccessRule.Block } blocked)
             {
-                (refused, refusedMethod) = ($"a variable of the set is blocked: {ApproverHandler.Blocked(blocked.Decided)}", AuditMethod.Blocked);
+                // What the person set to Never the agent isn't told of, so it reads as a key that isn't there.
+                (refused, refusedMethod) = blocked.Decided is { Level: RuleLevel.Rule } or { IsOutOfSight: true } ? (ApproverHandler.NothingFound, AuditMethod.OutOfScope)
+                    : ($"a variable of the set is blocked: {ApproverHandler.Blocked(blocked.Decided)}", AuditMethod.Blocked);
                 decider = AuditDeciders.Of(blocked.Decided);
                 return false;
             }

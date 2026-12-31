@@ -57,6 +57,8 @@ public sealed class ItemHandleTests : IDisposable
     [Fact]
     public async Task A_listing_gives_the_handles_a_search_gives()
     {
+        Assert.All(_vault.ReadEntries(), entry => _vault.AddTag(EntryName.Of(entry) with { Uuid = entry.Uuid }, "env:mail"));
+        _vault.Save();
         var listed = await _handler.ListAsync(new NamesRequest(["**"]) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         Assert.Equal(
@@ -143,7 +145,7 @@ public sealed class ItemHandleTests : IDisposable
         ForeignEdit.CloneKeepingItsUuid(path, EnvStoreTests.MasterPassword, "Mail", "Twin", "second-password");
         using var damaged = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
         var handler = new ApproverHandler(new VaultCredentialSource(() => damaged), new VaultEntryNameLister(() => damaged), _fixture.Gate, _fixture.Rules);
-        var handles = (await handler.ListAsync(new NamesRequest(["**"]) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token)).Names.Select(entry => EntryHandle.For(entry.Name)).ToList();
+        var handles = (await handler.FindAsync(new FindRequest(["**"], "services", null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token)).Found.Select(found => EntryHandle.For(found.Entry.Listing.Name)).ToList();
 
         var reply = await handler.RequestAsync(Request(handles[0], "password", "**"), "conn-1", Token);
         var related = await handler.FindAsync(new FindRequest(["**"], null, null, null, handles[0]) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);

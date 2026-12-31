@@ -13,7 +13,7 @@ public sealed class EntryEnvironmentTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-entry-environment-tests-").FullName;
     private readonly ManualClock _clock = new();
-    private static readonly AgentRules _allowing = AgentRules.Defaults.Letting(FieldType.Secret);
+    private static readonly AgentRules _allowing = (AgentRules.Defaults with { Sentences = AccessSentences.Defaults.Reading() }).Letting(FieldType.Secret);
 
     private readonly Vault _vault;
 
@@ -39,7 +39,7 @@ public sealed class EntryEnvironmentTests : IDisposable
 
         Assert.Equal(("billing", stage, (bool?)false), Line(_allowing));
         Assert.Equal(("billing", stage, (bool?)true), Line(AgentRules.Defaults));
-        Assert.Equal(("billing", stage, (bool?)false), Line(AgentRules.Defaults.Letting(FieldType.Secret, "cursor")));
+        Assert.Equal(("billing", stage, (bool?)false), Line((AgentRules.Defaults with { Sentences = AccessSentences.Defaults.Reading() }).Letting(FieldType.Secret, "cursor")));
         Assert.Equal(("billing", stage, (bool?)null), Line(null));
     }
 

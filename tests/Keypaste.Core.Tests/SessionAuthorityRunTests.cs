@@ -158,7 +158,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(("DEPLOY_KEY", true), (file.Key, file.IsFile));
         Assert.Equal(_deployKey, Convert.FromBase64String(file.Value));
         AssertNothingReleased(blocked);
-        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+        Assert.Equal(AuditMethod.OutOfScope, blocked!.Method);
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
@@ -183,7 +183,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var reply = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
 
         AssertNothingReleased(reply);
-        Assert.Equal((AuditMethod.Blocked, 0), (reply!.Method, _fixture.Channel.Asked));
+        Assert.Equal((AuditMethod.OutOfScope, 0), (reply!.Method, _fixture.Channel.Asked));
     }
 
     /// <summary>The same for a variable, whether the run names it or takes the whole environment.</summary>
@@ -211,7 +211,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var reply = await client.ReleaseRunAsync(isNamed ? Run(project: "twins") with { Keys = ["REGION"] } : Run(project: "twins"), Token);
 
         AssertNothingReleased(reply);
-        Assert.Equal((AuditMethod.Blocked, 0), (reply!.Method, _fixture.Channel.Asked));
+        Assert.Equal((AuditMethod.OutOfScope, 0), (reply!.Method, _fixture.Channel.Asked));
     }
 
     /// <summary>A whole environment runs without its private key, which the person and the agent are told by name; the key named alone is refused.</summary>
@@ -320,7 +320,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         Assert.Equal([new EnvVariable(word, text)], released!.Set.Variables);
         AssertNothingReleased(blocked);
-        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+        Assert.Equal(AuditMethod.OutOfScope, blocked!.Method);
     }
 
     /// <summary>An answer remembered for an item's current code decides the code alone, never a text variable called <c>totp</c>.</summary>
@@ -342,7 +342,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
 
         AssertNothingReleased(blocked);
-        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+        Assert.Equal(AuditMethod.OutOfScope, blocked!.Method);
         Assert.Equal([new EnvVariable(CredentialFields.Totp, text)], released!.Set.Variables);
     }
 
@@ -861,7 +861,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var named = await client.ReleaseRunAsync(Run(), Token);
 
         AssertNothingReleased(named);
-        Assert.Equal(AuditMethod.Blocked, named!.Method);
+        Assert.Equal(AuditMethod.OutOfScope, named!.Method);
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 

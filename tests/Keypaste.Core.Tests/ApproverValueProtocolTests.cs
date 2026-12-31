@@ -243,7 +243,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (reply.Decision, reply.Method));
         Assert.Empty(_channel.Questions);
         Assert.Equal(0, _channel.Asked);
     }
