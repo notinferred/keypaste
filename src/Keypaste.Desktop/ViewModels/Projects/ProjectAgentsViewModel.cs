@@ -1,11 +1,11 @@
-using Keypaste.Core.Agents;
+using Keypaste.Access;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
-/// <summary>What agents can read of a project in each environment, and which .env files they can read whatever that says.</summary>
+/// <summary>What happens when agents use a project in each environment, and which .env files they can read whatever that says.</summary>
 internal sealed partial class ProjectAgentsViewModel : ObservableObject
 {
     private readonly AppVaultSession _session;
@@ -43,8 +43,8 @@ internal sealed partial class ProjectAgentsViewModel : ObservableObject
             return new ProjectAgentRow(name, reading.Agent is null ? "users" : "bot", [.. reading.Answers.Select((answer, at) => new ProjectAgentColumn(
                 Environments[at],
                 WordsOf(answer),
-                answer is AgentAnswer.AsksOnce or AgentAnswer.AsksEachTime,
-                answer == AgentAnswer.Blocked,
+                answer is AgentAnswer.Asks or AgentAnswer.SomeAsk,
+                answer is AgentAnswer.Blocked or AgentAnswer.SomeNever,
                 answer == AgentAnswer.Same,
                 UseText.CellIs(name, Environments[at], [WordsOf(answer)])))]);
         })];
@@ -54,10 +54,11 @@ internal sealed partial class ProjectAgentsViewModel : ObservableObject
 
     private static string WordsOf(AgentAnswer answer) => answer switch
     {
-        AgentAnswer.AsksOnce => Strings.AsksOnce,
-        AgentAnswer.AsksEachTime => Strings.AsksEachTime,
-        AgentAnswer.Allowed => Strings.WithoutAsking,
-        AgentAnswer.Blocked => Strings.NeverGiven,
+        AgentAnswer.Asks => SettingWords.Answer(AccessRule.Ask),
+        AgentAnswer.Allowed => SettingWords.Answer(AccessRule.Allow),
+        AgentAnswer.Blocked => SettingWords.Answer(AccessRule.Block),
+        AgentAnswer.SomeAsk => Strings.SomeAsk,
+        AgentAnswer.SomeNever => Strings.SomeNever,
         _ => Strings.SameAnswer,
     };
 }

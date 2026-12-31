@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -377,8 +376,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var reply = await RunAsync();
 
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
-        Assert.Contains("to Never for this agent, for everything", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Method, reply.Reason));
         Assert.Empty(_channel.Questions);
     }
 

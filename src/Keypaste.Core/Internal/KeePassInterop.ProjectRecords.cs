@@ -2,7 +2,6 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
-using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Internal;
 
@@ -16,7 +15,7 @@ internal sealed partial class KeePassInterop
         return
         [
             .. InNamedGroups(ReservedGroups.Projects)
-                .Where(found => found.Entry.Strings.Get(ProjectRecords.IdField) is not null)
+                .Where(found => found.Entry.Strings.Get(ProjectRecordText.IdField) is not null)
                 .Select(found => new StoredProjectRecord(
                     new Guid(found.Entry.Uuid.UuidBytes, bigEndian: true),
                     found.Entry.CreationTime,
@@ -31,8 +30,8 @@ internal sealed partial class KeePassInterop
     /// <summary>A record entry's or history version's <c>keypaste.</c> fields, the seal key keypaste 1.0 kept there left out, which nothing reads.</summary>
     private static IReadOnlyDictionary<string, string> RecordFields(PwEntry entry) =>
         entry.Strings
-            .Where(field => field.Key.StartsWith(ProjectRecords.FieldPrefix, StringComparison.Ordinal)
-                && !string.Equals(field.Key, ProjectRecords.SealKeyField, StringComparison.Ordinal))
+            .Where(field => field.Key.StartsWith(ProjectRecordText.FieldPrefix, StringComparison.Ordinal)
+                && !string.Equals(field.Key, ProjectRecordText.SealKeyField, StringComparison.Ordinal))
             .ToDictionary(field => field.Key, field => field.Value.ReadString(), StringComparer.Ordinal);
 
     /// <summary>

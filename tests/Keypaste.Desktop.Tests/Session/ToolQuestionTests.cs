@@ -172,10 +172,11 @@ public sealed class ToolQuestionTests
         await asked;
         agents.Refresh();
         screen.OpenAgent(_helper);
+        screen.Tabs.Chosen = AgentTab.Access;
 
         var note = Assert.Single(screen.Page!.Notes);
         Assert.Equal("You said this isn’t your my-helper", note.Title);
-        Assert.DoesNotContain(screen.Page.Own, row => row.Words.Key == "any-program");
+        Assert.DoesNotContain(screen.Page.Access.Own, row => row.Words.Key == "any-program");
         note.Answers[0].Command!.Execute(null);
         Assert.Equal(("Connect my-helper again", true, true), (screen.Connect!.Title, screen.Connect.ConnectsHere, screen.Connect.WarnsUnchecked));
 
@@ -193,7 +194,7 @@ public sealed class ToolQuestionTests
             Assert.Equal((isAny, isAny ? "Gets what you set" : "Asks"), (app.Authority.StandingOf(_helper)!.IsAnyProgram, Row().Value));
         }
 
-        AgentSettingRow Row() => screen.Page!.Own.Single(row => row.Words.Key == "any-program");
+        AgentSettingRow Row() => screen.Page!.Access.Own.Single(row => row.Words.Key == "any-program");
     });
 
     private static async Task<PromptedApp> StartAsync()

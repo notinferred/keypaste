@@ -67,7 +67,7 @@ public sealed class AgentConnections
         var states = rules.Agents.ToLookup(agent => StateOf(read, agent), agent => agent.Name);
         var held = states[State.Disconnected].Aggregate(rules, (left, agent) => left.Disconnecting(agent));
         return !states.Contains(State.Untold) ? held
-            : states[State.Untold].Aggregate(held, (left, agent) => left.Disconnecting(agent)) is var left ? left with { Untold = UntoldAgents.Of(held, left) } : held;
+            : states[State.Untold].Aggregate(held, (left, agent) => left.Disconnecting(agent, isUntold: true)) is var left ? left with { Untold = UntoldAgents.Of(held, left) } : held;
     }
 
     /// <summary>Whether the file can be read and says of each agent of these rules whether it is connected.</summary>

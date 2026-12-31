@@ -10,7 +10,7 @@ internal sealed partial class KeePassInterop
 {
     private static readonly string[] _whatMarksReadFrom =
     [
-        ProjectRecords.IdField, ProjectRecords.NameField, ProjectRecords.NotSecretField, ProjectRecords.StagesField, ProjectRecords.SameField, ProjectRecords.EarlierField,
+        ProjectRecordText.IdField, ProjectRecordText.NameField, ProjectRecordText.NotSecretField, ProjectRecordText.StagesField, ProjectRecordText.SameField, ProjectRecordText.EarlierField,
     ];
 
     // The records' own strings, never changed in place, tell whether what was read of them still holds.
@@ -26,7 +26,7 @@ internal sealed partial class KeePassInterop
         if (read.Count != _marksReadFrom.Count || read.Zip(_marksReadFrom).Any(pair => !ReferenceEquals(pair.First, pair.Second)))
         {
             _marksReadFrom = read;
-            _markedIn = ProjectRecords.Parse(ReadProjectRecords());
+            _markedIn = ProjectRecordText.Parse(ReadProjectRecords());
             _notSecret.Clear();
         }
 

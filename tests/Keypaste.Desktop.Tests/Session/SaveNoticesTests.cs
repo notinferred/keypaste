@@ -136,7 +136,7 @@ public sealed class SaveNoticesTests
         }
     });
 
-    private static string Detail(Window window) => Core.Agents.Word.Join(window.FindControl<WordsText>("DetailText")!.Words!);
+    private static string Detail(Window window) => Access.Word.Join(window.FindControl<WordsText>("DetailText")!.Words!);
 
     private SaveNotices Notices() => new(_clock, new SharedPromptScreen(_clock), () => _opened++);
 }

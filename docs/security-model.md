@@ -14,7 +14,7 @@ By default, agents can find items in your projects. A search can reveal titles, 
 
 Connect a named tool in each vault it needs. An unnamed tool needs no connection, can't run commands and is told no names. It can ask for an item it names itself, at most what **All agents** can see. Its setup can narrow that further. A program under a tool's name is told no names either where keypaste can check the tool's maker and it doesn't match. Both get the same refusal whether an item exists or not, though a wait can show that a card is up.
 
-- **Read** and **Use** normally ask. A project key marked **not secret** can be read without asking unless a stricter rule applies. A reference must pass checks at both ends.
+- **Use** asks until you set otherwise, and **Read** starts off ([Access](policy.md#access)). A reference must pass checks at both ends.
 - A request for a one-time code normally returns the current code. Reading its setup key, a private key or a passkey starts at **Never**. Only a rule covering that kind of value can allow it.
 - A linked set needs approval of the whole list. The default limit is four values, also the maximum for unnamed tools. Named tools can request up to six if you raise the limit.
 - A timeout releases nothing on that call. A question can stay in **Waiting for you** for up to an hour from the first request. A late yes can answer the next identical request or complete a save.

@@ -200,7 +200,7 @@ public sealed class ApproverHandlerSetTests
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Note, AccessRule.Block);
+        fixture.Rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block, type: FieldType.Note);
 
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, "notes")), "conn-1", Token);
 
@@ -237,8 +237,7 @@ public sealed class ApproverHandlerSetTests
         var missing = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("personal/nothing", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
-        Assert.Equal("the item is outside what this agent can see", hidden.Reason);
-        Assert.Equal(AuditMethod.OutOfScope, missing.Method);
+        Assert.Equal((AuditMethod.OutOfScope, hidden.Reason), (missing.Method, missing.Reason));
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -252,8 +251,7 @@ public sealed class ApproverHandlerSetTests
 
         var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
-        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("sees only some of the item's fields", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Method, reply.Reason));
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -427,7 +425,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("work/github", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("outside what this agent can see", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains(ApproverHandler.NothingFound, reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 

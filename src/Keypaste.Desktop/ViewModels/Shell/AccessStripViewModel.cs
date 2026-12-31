@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Desktop.Resources;
 

@@ -1,5 +1,3 @@
-using Keypaste.Core.Agents;
-using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -79,7 +77,7 @@ public sealed class AccessVaultSequenceTests
     {
         private readonly Dictionary<string, VaultFile> _files = [];
         private readonly List<Known> _vaults = [];
-        private AccessSentences _kept = AccessSentences.Defaults;
+        private AccessSentences _kept = AccessSentences.Defaults.Reading().Shown();
 
         internal List<string> Told { get; } = [];
 

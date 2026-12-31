@@ -137,9 +137,9 @@ public sealed class AccessMapTests : IDisposable
         ProjectRecords.Ensure(_vault, "shop");
         _vault.WriteProjectRecord(null, "shop", new Dictionary<string, string>
         {
-            [ProjectRecords.IdField] = "second23",
-            [ProjectRecords.NameField] = "shop",
-            [ProjectRecords.StagesField] = """[{"id":"stage234","name":"prod"}]""",
+            [ProjectRecordText.IdField] = "second23",
+            [ProjectRecordText.NameField] = "shop",
+            [ProjectRecordText.StagesField] = """[{"id":"stage234","name":"prod"}]""",
         });
 
         Assert.Equal(2, ProjectRecords.Read(_vault).Count(record => record.Name == "shop"));
@@ -162,9 +162,9 @@ public sealed class AccessMapTests : IDisposable
     {
         _vault.WriteProjectRecord(null, "shop", new Dictionary<string, string>
         {
-            [ProjectRecords.IdField] = "second23",
-            [ProjectRecords.NameField] = "shop",
-            [ProjectRecords.StagesField] = stages,
+            [ProjectRecordText.IdField] = "second23",
+            [ProjectRecordText.NameField] = "shop",
+            [ProjectRecordText.StagesField] = stages,
         });
 
         var now = Follow(Written(Yes(AccessPlace.Everywhere)));
@@ -204,9 +204,10 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal((AccessRule.Block, AccessRule.Allow), (Decide(pointed, Home("blog")), Decide(pointed, Home("shop"))));
         Assert.Equal(AccessRule.Allow, Decide(Follow(now.Settled("never", null)), Home("blog")));
 
-        // So does one about what may be seen, which would have refused every action.
-        var unseen = Follow(Written(Yes(AccessPlace.Everywhere)) with { Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("unseen", Who.AllAgents, lost.Place, Sight.Never)] });
-        Assert.Equal(new AccessDecision(AccessRule.Ask, "unseen"), Asking(unseen, IdOf(_login)).Decide(default));
+        // So does one about what may be seen, which would have refused every action, so it isn't seen either.
+        var wide = Written(Yes(AccessPlace.Everywhere));
+        var unseen = Follow(wide with { Seen = [.. wide.Seen, new SightSentence("unseen", Who.AllAgents, lost.Place, Sight.Never)] });
+        Assert.Equal((AccessRule.Ask, (Sight.Unlisted, "unseen")), (Asking(unseen, IdOf(_login)).Decide(default).Answer, Asking(unseen, IdOf(_login)).Sees(default)));
 
         // The same loss leaves a yes covering nothing.
         Assert.Equal(AccessRule.Ask, Decide(Follow(Written(Yes(lost.Place))), Home("blog")));
@@ -263,7 +264,7 @@ public sealed class AccessMapTests : IDisposable
         var project = hadItems ? "shop" : "new";
         ProjectRecords.EnsurePlace(_vault, project, "prod");
         var place = PlaceOf(project);
-        var kept = Follow(Written(Yes(place), Yes(PlaceOf(project, "prod")) with { Id = "yes-prod" }) with { Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("seen", _agent, place, Sight.Shown)] }).Sentences;
+        var kept = Follow(Written(Yes(place), Yes(PlaceOf(project, "prod")) with { Id = "yes-prod" }).Reading(_agent) with { Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("seen", _agent, place, Sight.Shown)] }).Sentences;
         Empty(project);
         kept = Follow(kept).Sentences;
 
@@ -584,7 +585,7 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal([new AccessAttention("never", PlaceState.Unknown)], now.Attention);
 
         // Shown again, the item is what the person says; and one press ends the never.
-        var shown = Follow(now.With(new SightSentence("shown", _agent, yes.Place, Sight.Shown)));
+        var shown = Follow(now.With(new SightSentence("shown", Who.AllAgents, yes.Place, Sight.Shown)));
         Assert.Equal(AccessRule.Allow, Asking(shown, item).Decide(default).Answer);
         now = Follow(now.Settled("never", null));
         Assert.Equal((AccessRule.Allow, AccessRule.Allow), (Asking(now, item).Decide(default).Answer, Decide(now, Home("blog"))));
@@ -617,7 +618,7 @@ public sealed class AccessMapTests : IDisposable
         var now = Follow(kept);
         var expected = staysOnItems ? AccessRule.Block : AccessRule.Allow;
         Assert.Equal((expected, expected, AccessRule.Allow), (Asking(now, login).Decide(default).Answer, Asking(now, other).Decide(default).Answer, Decide(now, Home("blog"))));
-        Assert.Equal(staysOnItems ? Sight.Never : Sight.Unlisted, now.Request(Who.Agent("codex"), AccessActions.Read, login, "KEY", _secret)!.Sees(default).Sight);
+        Assert.Equal(staysOnItems ? Sight.Never : Sight.Shown, now.Request(Who.Agent("codex"), AccessActions.Read, login, "KEY", _secret)!.Sees(default).Sight);
         Assert.Empty(now.Attention);
     }
 
@@ -949,7 +950,7 @@ public sealed class AccessMapTests : IDisposable
 
     /// <summary>
     /// An ask or never on a field follows it through each rename in keypaste, however late the sentences are read: the item keeps the names.
-    /// A yes follows none, and a field made later under a name that is free again has no history.
+    /// A yes follows none, and a field made later under a name that is free again has no history, so it asks as one renamed in another app would.
     /// </summary>
     [Theory]
     [InlineData(AccessRule.Block)]
@@ -979,7 +980,7 @@ public sealed class AccessMapTests : IDisposable
 
         Edit(new FieldEdit("TOKEN", null));
         Edit(new(null, "TOKEN", "new"), new("OPEN", "SHUT"));
-        Assert.Equal(answer == AccessRule.Block ? AccessRule.Ask : AccessRule.Allow, Of(Follow(kept), "TOKEN"));
+        Assert.Equal(AccessRule.Ask, Of(Follow(kept), "TOKEN"));
         Assert.Contains(new AccessAttention("open", PlaceState.FieldGone), Follow(kept).Attention);
     }
 
@@ -1020,7 +1021,7 @@ public sealed class AccessMapTests : IDisposable
         string Own(string field) => items.Single(item => item.Subjects.Contains(RequestSubject.OfField(field))).Id;
         Assert.DoesNotContain(home, new[] { Own("BLOCKED"), Own("OTHER") });
         (string Item, RequestSubject Field)[] fields = [(Own("BLOCKED"), "BLOCKED"), (Own("OTHER"), "OTHER")];
-        var converted = LinkedAccess.Read(vault, identity, AccessConversion.Convert(rules, AccessMaps.Known(vault, Id, identity), items));
+        var converted = LinkedAccess.Read(vault, identity, AccessConversion.Convert(rules, AccessMaps.Known(vault, Id, identity), items).Reading());
 
         Assert.Equal([AccessRule.Block, AccessRule.Ask], fields.Select(field => converted.Request(_agent, AccessActions.Read, field.Item, field.Field, text)!.Decide(default).Answer));
         Assert.Empty(converted.Attention);
@@ -1067,7 +1068,7 @@ public sealed class AccessMapTests : IDisposable
 
     private static AccessSentence Yes(AccessPlace place) => new("yes", _agent, AccessActions.Read, place, null, AccessRule.Allow);
 
-    private AccessSentences Written(params AccessSentence[] written) => AccessMaps.Over([AccessMaps.Known(_vault, Id, Identity)], written);
+    private AccessSentences Written(params AccessSentence[] written) => AccessMaps.Over([AccessMaps.Known(_vault, Id, Identity)], written).Shown();
 
     private LinkedAccess Follow(AccessSentences sentences) => LinkedAccess.Read(_vault, Identity, sentences);
 
@@ -1119,7 +1120,7 @@ public sealed class AccessMapTests : IDisposable
     {
         foreach (var record in ProjectRecords.Read(_vault))
         {
-            _vault.WriteProjectRecord(record.Entry, record.Name, new Dictionary<string, string> { [ProjectRecords.IdField] = string.Empty });
+            _vault.WriteProjectRecord(record.Entry, record.Name, new Dictionary<string, string> { [ProjectRecordText.IdField] = string.Empty });
         }
     }
 }

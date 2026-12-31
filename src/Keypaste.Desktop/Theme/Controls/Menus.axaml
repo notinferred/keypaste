@@ -68,6 +68,11 @@
       <TextBlock Classes="caption" Text="{TemplateBinding Header}" TextWrapping="Wrap" MaxWidth="{StaticResource KpMenuWhyWidth}" Margin="{StaticResource KpMenuWhyMargin}" />
     </ControlTemplate>
 
+    <!-- A sentence of a setting's menu, with its names apart and the part that stands out. -->
+    <ControlTemplate x:Key="MenuSays" TargetType="MenuItem">
+      <ctl:WordsText Classes="caption" Words="{ReflectionBinding Words}" Strong="{ReflectionBinding Strong}" TextWrapping="Wrap" MaxWidth="{StaticResource KpAccessSaysWidth}" HorizontalAlignment="Left" Margin="{StaticResource KpMenuWhyMargin}" />
+    </ControlTemplate>
+
     <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
       <Style Selector="^ /template/ ContentControl#PART_IconPresenter">
         <Setter Property="Width" Value="{StaticResource KpMenuIconSize}" />
@@ -223,14 +228,15 @@
         <Border Classes="sign no" IsVisible="{ReflectionBinding IsNo}" />
       </StackPanel>
     </DataTemplate>
-    <!-- A line of a setting's menu: a choice with its answer's sign and a count at its end, why one is off, a heading, or the rule of a line that says "-". -->
+    <!-- A line of a setting's menu: a choice with its answer's sign and a count at its end, why one is off, a heading, a sentence, or the rule of a line that says "-". -->
     <ControlTheme x:Key="SettingChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}" x:DataType="presentation:IMenuChoice">
       <Setter Property="IsEnabled" Value="{ReflectionBinding IsChoice}" />
       <Setter Property="Focusable" Value="{ReflectionBinding IsRow}" />
       <Setter Property="Tag" Value="{ReflectionBinding Line}" />
+      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Help}" />
       <Setter Property="HeaderTemplate">
         <DataTemplate x:DataType="x:String">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource KpMenuRowGap}">
+          <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource KpMenuRowGap}">
             <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
               <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
             </Panel>
@@ -239,11 +245,26 @@
               <TextBlock Text="{Binding}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Grid.Column="2" Classes="place-count" Text="{ReflectionBinding $parent[MenuItem].DataContext.Count}" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Classes="may-answer" IsVisible="{ReflectionBinding $parent[MenuItem].DataContext.HasUnder}">
+              <Border Classes="sign" />
+              <TextBlock Classes="may-small may-under" Text="{ReflectionBinding $parent[MenuItem].DataContext.Under}" />
+            </StackPanel>
           </Grid>
         </DataTemplate>
       </Setter>
       <Style Selector="^[Tag=why]">
         <Setter Property="Template" Value="{StaticResource MenuWhy}" />
+      </Style>
+      <Style Selector="^[Tag=says]">
+        <Setter Property="Template" Value="{StaticResource MenuSays}" />
+      </Style>
+      <!-- What a sentence over it offers to do starts where the sentence does. -->
+      <Style Selector="^[Tag=link]">
+        <Setter Property="HeaderTemplate">
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="menu-link" Text="{Binding}" />
+          </DataTemplate>
+        </Setter>
       </Style>
       <!-- These rows have no shortcut, so a count reaches the row's end. -->
       <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
@@ -297,6 +318,14 @@
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
 
+  <Style Selector="TextBlock.may-under">
+    <Setter Property="Margin" Value="{StaticResource KpMenuRowSecondMargin}" />
+  </Style>
+  <Style Selector="TextBlock.menu-link">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+  </Style>
+
   <Style Selector="TextBlock.menu-heading">
     <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpMenuHeadingMaxWidth}" />
@@ -316,7 +345,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="Button.menu-row.two">
+  <Style Selector="Button.menu-row.two, MenuItem[Tag=two]">
     <Setter Property="Padding" Value="{StaticResource KpMenuRowTwoPadding}" />
   </Style>
   <Style Selector="Button.menu-row > Grid">

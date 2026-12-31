@@ -151,7 +151,7 @@ internal sealed partial class KeePassInterop
             DateTime.TryParseExact(ReadField(entry, PwDefs.TitleField), _generatedTitleFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)),
         (ReservedGroups.Imports, "A .env file an earlier keypaste converted to references, deleted 7 days after", entry => entry.CustomData.Get(_importRecord) is not null),
         (ReservedGroups.Projects, "A project's IDs: the project's, its stages' and each variable's, with the item and field that hold it", entry =>
-            entry.Strings.Get(Projects.ProjectRecords.IdField) is not null),
+            entry.Strings.Get(ProjectRecordText.IdField) is not null),
         (ReservedGroups.EnvItems, "What keypaste read of an old .env item, or a value of one that waits for your answer", entry => entry.Strings.Get(_envHome) is not null),
     ];
 

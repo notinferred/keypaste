@@ -1,7 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
-using Avalonia.Automation.Peers;
-using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
@@ -174,20 +171,9 @@ internal sealed class FoldedLinesArea : Decorator
 }
 
 /// <summary>Show all, then Show less: a link that also says to a screen reader whether what it opens is expanded.</summary>
-internal sealed class ShowAllButton : Button
+internal sealed class ShowAllButton : OpeningButton
 {
-    /// <summary>Whether what it opens is open.</summary>
-    internal static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<ShowAllButton, bool>(nameof(IsOpen));
-
     public ShowAllButton() => Say();
-
-    protected override Type StyleKeyOverride => typeof(Button);
-
-    internal bool IsOpen
-    {
-        get => GetValue(IsOpenProperty);
-        set => SetValue(IsOpenProperty, value);
-    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -197,39 +183,8 @@ internal sealed class ShowAllButton : Button
         if (change.Property == IsOpenProperty)
         {
             Say();
-            (ControlAutomationPeer.FromElement(this) as Peer)?.Moved(IsOpen);
         }
     }
-
-    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     private void Say() => Content = IsOpen ? Strings.ShowLess : Strings.ShowAll;
-
-    private sealed class Peer(ShowAllButton owner) : ButtonAutomationPeer(owner), IExpandCollapseProvider
-    {
-        public ExpandCollapseState ExpandCollapseState => State(owner.IsOpen);
-
-        public bool ShowsMenu => false;
-
-        public void Expand()
-        {
-            if (!owner.IsOpen)
-            {
-                Invoke();
-            }
-        }
-
-        public void Collapse()
-        {
-            if (owner.IsOpen)
-            {
-                Invoke();
-            }
-        }
-
-        internal void Moved(bool open) =>
-            RaisePropertyChangedEvent(ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty, State(!open), State(open));
-
-        private static ExpandCollapseState State(bool open) => open ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed;
-    }
 }

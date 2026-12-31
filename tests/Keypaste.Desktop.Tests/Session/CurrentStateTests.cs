@@ -310,7 +310,7 @@ public sealed class CurrentStateTests : IDisposable
     /// answers from what the file holds in the same session, asking again.
     /// </summary>
     [Fact]
-    public async Task Reload_serves_a_file_keypaste_would_not_merge_in_the_same_session_and_asks_again()
+    public async Task Reload_serves_a_file_keypaste_would_not_merge_in_the_same_session_and_reads_none_of_it_unset()
     {
         await using var agent = await Agent.AttachAsync(this);
         Assert.Equal((AuditMethod.Prompt, "v1"), await agent.RequestAsync(_token));
@@ -340,8 +340,10 @@ public sealed class CurrentStateTests : IDisposable
         Assert.False(shell.HasVaultChanged);
         Assert.Equal(session, _session.SessionId);
         _clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal((AuditMethod.Prompt, "another-vault"), await held);
-        Assert.Equal(2, _prompt.Asked);
+
+        // What was set, reading values among it, was set for the vault the file held before.
+        Assert.Equal((AuditMethod.Blocked, null), await held);
+        Assert.Equal(1, _prompt.Asked);
     }
 
     /// <summary>

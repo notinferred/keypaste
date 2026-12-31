@@ -62,6 +62,7 @@ public sealed class AccessMatcher
     private readonly AccessQuery _query;
     private readonly string? _exact;
     private readonly SearchText? _text;
+    private readonly SearchText? _named;
     private readonly WebOrigin? _host;
     private readonly WebOrigin? _textHost;
     private readonly string? _project;
@@ -86,6 +87,9 @@ public sealed class AccessMatcher
         {
             _exact = query.Text.Trim();
             _text = SearchText.OfWords(query.Text);
+
+            // Every item has a password, so the word for one narrows nothing and beside others is passed over.
+            _named = SearchText.OfWords(string.Join(' ', _text.Words.Where(word => !CredentialFields.IsRequestWord(word))));
             _textHost = _text.Words.Count == 1 && WebOrigin.TryReadItem(_exact, out var written) ? written : null;
         }
 
@@ -128,7 +132,9 @@ public sealed class AccessMatcher
             return new AccessMatch(reason, site, 0, null);
         }
 
-        if (SearchMatcher.Match(_text, AgentNames(entry)) is not { } hit)
+        var names = AgentNames(entry);
+
+        if ((SearchMatcher.Match(_text, names) ?? (_named is { Words.Count: > 0 } named && named.Words.Count < _text.Words.Count ? SearchMatcher.Match(named, names) : null)) is not { } hit)
         {
             return null;
         }
@@ -172,7 +178,7 @@ public sealed class AccessMatcher
 
         names.Add(new(SearchField.Group, name.GroupPath));
         names.AddRange(entry.Projects.Concat(entry.Listing.Stages).Select(projectPart => new SearchName(SearchField.Tag, projectPart)));
-        names.AddRange(entry.Listing.Fields.Concat(entry.Listing.WithoutValue).Select(field => new SearchName(SearchField.FieldName, field)));
+        names.AddRange(entry.Listing.Fields.Concat(entry.Listing.WithoutValue).Where(field => !CredentialFields.IsRequestWord(field)).Select(field => new SearchName(SearchField.FieldName, field)));
         return names;
     }
 }

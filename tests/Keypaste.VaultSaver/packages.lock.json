@@ -5,14 +5,23 @@
       "keepasslib": {
         "type": "Project"
       },
+      "keypaste.access": {
+        "type": "Project",
+        "dependencies": {
+          "Keypaste.Model": "[1.1.2, )",
+          "Keypaste.Projects": "[1.1.2, )"
+        }
+      },
       "keypaste.core": {
         "type": "Project",
         "dependencies": {
           "KeePassLib": "[1.0.0, )",
+          "Keypaste.Access": "[1.1.2, )",
           "Keypaste.Infrastructure": "[1.1.2, )",
           "Keypaste.Local": "[1.1.2, )",
           "Keypaste.Messages": "[1.1.2, )",
           "Keypaste.Model": "[1.1.2, )",
+          "Keypaste.Projects": "[1.1.2, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
@@ -36,6 +45,12 @@
       },
       "keypaste.model": {
         "type": "Project"
+      },
+      "keypaste.projects": {
+        "type": "Project",
+        "dependencies": {
+          "Keypaste.Model": "[1.1.2, )"
+        }
       },
       "Polly.Core": {
         "type": "CentralTransitive",

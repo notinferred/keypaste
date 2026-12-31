@@ -1,4 +1,4 @@
-using Keypaste.Core.Agents;
+using Keypaste.Access;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;

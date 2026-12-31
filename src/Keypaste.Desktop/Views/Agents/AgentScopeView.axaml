@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.AgentScopeView"
+             x:DataType="vm:AgentScopeViewModel"
+             ClipToBounds="False">
+  <StackPanel Classes="sections">
+    <WrapPanel Name="AllNever" Classes="page-line" IsVisible="{Binding IsAllNever}">
+      <TextBlock Text="{x:Static res:Strings.EverythingIsNeverSoNothingIsFound}" ctl:Announcer.Says="{x:Static res:Strings.EverythingIsNeverSoNothingIsFound}" />
+      <Button Name="ShowAccess" Classes="link label" Content="{x:Static res:Strings.ChangeInAccess}" Command="{Binding ShowAccessCommand}" />
+    </WrapPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding FollowsAll}">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{Binding OwnHeading}" />
+        <Button Grid.Column="1" Name="AddScope" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}" Command="{Binding AddOverrideCommand}" />
+      </Grid>
+      <Button Name="OpenAllScope" Classes="link rest" Content="{x:Static res:Strings.FollowsAllAgents}" Command="{Binding ShowAllCommand}" />
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding ShowsRows}">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WhatItCanSeeNamesNeverValues}" />
+        <Button Grid.Column="1" Name="FollowAll" Classes="link label" Content="{Binding FollowWords}" Command="{Binding FollowAllCommand}" IsVisible="{Binding CanFollowAll}"
+                AutomationProperties.HelpText="{x:Static res:Strings.ScopeLabel}" />
+      </Grid>
+      <StackPanel Classes="tables">
+        <agents:ScopeRowsView Name="EverythingSwitch" DataContext="{Binding Everything}" />
+        <agents:ScopeRowsView Name="KindSwitches" DataContext="{Binding Kinds}" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding ShowsRows}">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.SingleFoldersAndItems}" />
+        <Button Grid.Column="1" x:Name="AddPick" Classes="link label" Content="{x:Static res:Strings.AddAFolderOrItem}" Command="{Binding AddPickCommand}" />
+      </Grid>
+      <Panel IsVisible="{Binding HasPicked}">
+        <agents:ScopeRowsView Name="PickedRows" DataContext="{Binding Picked}" AfterLast="{Binding #AddPick}" />
+      </Panel>
+    </StackPanel>
+
+    <StackPanel Classes="section">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Values}" />
+        <Button Grid.Column="1" Name="AddReading" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}" Command="{Binding AddReadingOverrideCommand}" IsVisible="{Binding FollowsReading}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Values}" />
+        <Button Grid.Column="1" Name="FollowReading" Classes="link label" Content="{Binding FollowWords}" Command="{Binding FollowAllReadingCommand}" IsVisible="{Binding CanFollowReading}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Values}" />
+      </Grid>
+      <Panel IsVisible="{Binding ShowsReading}">
+        <agents:ScopeRowsView Name="ReadSwitch" DataContext="{Binding Values}" />
+      </Panel>
+      <Button Name="OpenAllReading" Classes="link rest" Content="{x:Static res:Strings.ReadValuesFollowsAllAgents}" Command="{Binding ShowAllCommand}" IsVisible="{Binding FollowsReading}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

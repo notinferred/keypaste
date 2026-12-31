@@ -279,6 +279,7 @@ public sealed class ShellStatusTests
 
         using (var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password))
         {
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "example"), [new FieldWrite("TOKEN", "made up")]));
             Assert.True(vault.AddTag(new EntryName(string.Empty, "example"), "env:app"));
             vault.Save();
         }
@@ -297,11 +298,13 @@ public sealed class ShellStatusTests
         Assert.NotNull(client);
         Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude", "1", "cc") }, Token))!.Attached);
 
-        var reply = await client.RequestAsync(
-            new CredentialRequest
+        var reply = await client.ReleaseRunAsync(
+            new RunRequest
             {
-                Entry = "example",
-                Field = "password",
+                Program = Path.Combine(fixture.Home, "deploy"),
+                Command = ["deploy"],
+                Directory = fixture.Home,
+                Project = "app",
                 Reason = "run the tests",
                 Exposure = ["**"],
                 ClientName = "claude",
@@ -311,7 +314,7 @@ public sealed class ShellStatusTests
             },
             Token);
 
-        Assert.NotNull(reply?.Value);
+        Assert.Equal(EnvOutcome.Resolved, reply?.Set.Outcome);
         await Eventually.HoldsAsync(
             () => shell.Toasts.Shown.Any(toast => toast.Message.Contains("Always allow wasn't kept", StringComparison.Ordinal)
                 && toast.Message.Contains(Core.Agents.SealedAgentRules.NewerText, StringComparison.Ordinal)),

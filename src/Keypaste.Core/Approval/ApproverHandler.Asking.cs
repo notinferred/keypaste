@@ -56,7 +56,7 @@ public sealed partial class ApproverHandler
             Key(field, kind, isNotSecret),
             .. field.IsAttachment || field.Name == CredentialFields.Totp
                 ? []
-                : _source.FilledFields(name, field.Name).Where(filled => FieldTypes.Of(filled.Type).Group != FieldMenuGroup.CanBeShown).Select(filled => Key(filled.Field, new RuledType(filled.Type), false)),
+                : _source.FilledFields(name, field.Name).Where(filled => filled.Field != "title").Select(filled => Key(filled.Field, new RuledType(filled.Type), false)),
         ];
 
         AskedKey Key(RequestSubject each, RuledType of, bool isMarked) => new(givenAs ?? each.Name, name.Title, item, each, of)
@@ -127,7 +127,7 @@ public sealed partial class ApproverHandler
         var problem = Remember(
             held => terms.Yes.RunOf is not null && held.Agents.Any(agent => agent.Name == yes.Question.Asker?.Name && !agent.IsForARun)
                 ? throw new InvalidOperationException("which program its settings are for changed meanwhile")
-                : held with { Sentences = terms.Sentences.Aggregate(held.Sentences, (sentences, said) => Allowing(sentences, terms, said, yes.Pick)) },
+                : held with { Sentences = terms.Sentences.Aggregate(held.Sentences, (sentences, said) => Allowing(sentences, yes.Question.Access.Current, terms, said, yes.Pick)) },
             yes.Question.Asker);
 
         if (problem is not null)
@@ -145,7 +145,7 @@ public sealed partial class ApproverHandler
         return (kept + Word.Join(YesWords.Logged(terms, _gate.Now)), lasting);
     }
 
-    private AccessSentences Allowing(AccessSentences sentences, YesTerms terms, AccessSentence said, string? pick)
+    private AccessSentences Allowing(AccessSentences sentences, LinkedAccess shown, YesTerms terms, AccessSentence said, string? pick)
     {
         if (!_source.TryLink(sentences, out var linked, out var failure))
         {
@@ -155,6 +155,11 @@ public sealed partial class ApproverHandler
         if (terms.Yes.Ask.Decide(linked, _gate.Now).Answer == AccessRule.Block)
         {
             throw new InvalidOperationException("the person said never to it meanwhile");
+        }
+
+        if (!linked.IsUnchanged(shown, said.Who, said.Place, said.Kind, said.Actions) || !linked.StillOn(shown, said.Who, said.Place, said.Actions))
+        {
+            throw new InvalidOperationException("the setting changed while the request was open");
         }
 
         var earlier = sentences.Access

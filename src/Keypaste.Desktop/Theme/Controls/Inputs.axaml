@@ -275,6 +275,7 @@
                     <Ellipse Name="Knob" Width="{StaticResource KpSwitchKnob}" Height="{StaticResource KpSwitchKnob}" />
                   </Grid>
                 </Canvas>
+                <Border Name="Partly" Width="{StaticResource KpCheckboxMixedWidth}" Height="{StaticResource KpCheckboxMixedHeight}" IsVisible="False" />
               </Panel>
               <ContentPresenter Grid.Column="1"
                                 Name="PART_ContentPresenter"
@@ -303,6 +304,17 @@
       </Style>
       <Style Selector="^:checked /template/ Ellipse#Knob">
         <Setter Property="Fill" Value="{DynamicResource KpOnAccent}" />
+      </Style>
+      <!-- Partly on, a line in the middle takes the knob's place, as in a box partly ticked, so it differs from on by its shape too. -->
+      <Style Selector="^:indeterminate /template/ Border#Track">
+        <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+      </Style>
+      <Style Selector="^:indeterminate /template/ Canvas#PART_SwitchKnob">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^:indeterminate /template/ Border#Partly">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Background" Value="{DynamicResource KpOnAccent}" />
       </Style>
       <!-- The track reaches the sides of the target. Its focus ring extends four pixels past them. -->
       <Style Selector="^:focus-visible">

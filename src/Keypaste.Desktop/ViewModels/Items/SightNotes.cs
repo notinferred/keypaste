@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Activity;
 
 namespace Keypaste.Desktop.ViewModels.Items;

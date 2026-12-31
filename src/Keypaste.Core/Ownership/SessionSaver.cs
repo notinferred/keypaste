@@ -118,13 +118,20 @@ public sealed partial class SessionSaver
         }
 
         // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
-        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, access) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
+        SaveReply Unsavable(string why) => SeesPlace(vault, request, access) ? Refused(AuditMethod.InvalidRequest, why) : Unfound.Save(Unfound.Missing(why));
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
-        if (check.Holder is not { } holder || !access.Permits(holder, check.HolderTags, request.Named))
+        if (check.Holder is not { } holder)
         {
-            return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see");
+            return Unfound.Save(Unfound.Missing("nothing in the vault holds that field"));
+        }
+
+        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
+
+        if (!access.Permits(holder, check.HolderTags, request.Named, place))
+        {
+            return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named, place));
         }
 
         if (check.Creates && SaveRequestRules.NameRefusal(holder) is { } named)
@@ -135,8 +142,12 @@ public sealed partial class SessionSaver
         // Whether it replaces a value is what the vault holds, whatever the agent says or leaves out.
         var asked = request.Supplied ? AskedFor.Save : AskedFor.Add;
         var item = check.Creates ? holder with { Uuid = null } : holder;
-        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
         var decided = decider.Decide(access, asked, item, RequestSubject.OfField(request.Named), place, check.Replaces);
+
+        if (decided.IsOutOfSight)
+        {
+            return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named, place));
+        }
 
         if (decided.Rule == AccessRule.Block)
         {
@@ -313,7 +324,7 @@ public sealed partial class SessionSaver
 
         // A path several items share says no one item's tags, so only the path itself can put it within reach.
         var shared = SessionValues.SharedNames(vault);
-        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named));
+        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named, request.ForProject ? sight.Linked.PlaceNamed(request.Project, request.Environment) : null));
     }
 
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>

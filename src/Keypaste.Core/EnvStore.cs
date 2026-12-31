@@ -237,7 +237,7 @@ public sealed class EnvStore(Vault vault)
         IReadOnlyDictionary<string, FieldType>? types)
     {
         var members = EnvResolution.Members(snapshot, project, environment, out _);
-        var notSecret = Projects.ProjectRecords.NotSecret(Projects.ProjectRecords.Parse(snapshot.Records), project);
+        var notSecret = Projects.ProjectRecords.NotSecret(ProjectRecordText.Parse(snapshot.Records), project);
         var where = $"'{project}/{environment}'";
         var taken = Taken(snapshot);
         List<KeyValuePair<string, string>> refusals = [];

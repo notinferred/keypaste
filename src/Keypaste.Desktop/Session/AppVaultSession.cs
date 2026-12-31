@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
@@ -390,8 +391,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>What is set for agents in the open vault, read against its items; null when keypaste can't say which vault it is.</summary>
     /// <param name="vault">The open vault.</param>
     /// <returns>It.</returns>
-    internal Core.Agents.LinkedAccess? ReadAccess(Vault vault) =>
-        Identity is { } identity ? Core.Agents.LinkedAccess.Read(vault, identity, ReadAgentRules(vault).Sentences) : null;
+    internal Access.LinkedAccess? ReadAccess(Vault vault) =>
+        Identity is { } identity ? Access.LinkedAccess.Read(vault, identity, ReadAgentRules(vault).Sentences) : null;
 
     /// <summary>The items agents may do more with once they are out of environments.</summary>
     /// <param name="vault">The open vault.</param>
@@ -399,7 +400,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>Those items.</returns>
     internal IReadOnlyList<EntryName> LooserOnceOut(Vault vault, IReadOnlyList<ProjectTagged> leaving) =>
         leaving.Count > 0 && ReadAccess(vault) is { } access
-            ? [.. leaving.Where(item => Core.Agents.AgentGain.IsByLeaving(access, vault, item, Clock.GetUtcNow())).Select(item => item.Entry)]
+            ? [.. leaving.Where(item => Access.AgentGain.IsByLeaving(access, vault, item, Clock.GetUtcNow())).Select(item => item.Entry)]
             : [];
 
     private Core.Agents.IAgentRules RulesOf(Vault vault) =>
@@ -446,7 +447,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
-        if (!rules.TryRecord(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
+        if (!rules.TryRecord(held => typed.Aggregate(held, (each, field) => each.Confirming(new Access.ConfirmedType(item, field.Field, field.Type))), out var problem))
         {
             return TypesUnrecorded(problem);
         }

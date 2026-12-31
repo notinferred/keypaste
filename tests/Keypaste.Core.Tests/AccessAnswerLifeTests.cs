@@ -1,5 +1,3 @@
-using Keypaste.Core.Agents;
-using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -39,7 +37,7 @@ public sealed class AccessAnswerLifeTests
         for (var round = 0; round < 600; round++)
         {
             List<AccessSentence> written = [.. Enumerable.Range(0, random.Next(1, 5)).Select(number => (AccessSentence)_before.Said(Any(random, $"{(char)random.Next('a', 'z')}{number}"), _vault))];
-            var start = _map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], written));
+            var start = _map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], written).Shown());
             var added = Any(random, $"{(char)random.Next('a', 'z')}9");
             var isShort = random.Next(2) == 0;
             var after = _map.Follow(start.With(isShort ? added with { End = AccessEnd.At(_now.AddHours(1)) } : added));
@@ -60,7 +58,8 @@ public sealed class AccessAnswerLifeTests
 
                             if (isShort)
                             {
-                                Check("not as before once it ended", was, Of(after, _later), holds: was == Of(after, _later));
+                                // A yes with an end takes the place of a lasting one, so what that gave asks then.
+                                Check("not as before once it ended", was, Of(after, _later), holds: was == Of(after, _later) || (added.Answer == AccessRule.Allow && was == AccessRule.Allow));
                             }
 
                             if (!added.Who.Includes(who))

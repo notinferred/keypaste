@@ -166,5 +166,5 @@ internal sealed record EnvAttachment(string Name, long Size, string? Base64)
 internal sealed record EnvSnapshot(IReadOnlyList<EnvEntry> Entries, IReadOnlyList<string> GroupPaths)
 {
     /// <summary>Each project record, read under the same lock, so an ID resolves against the entries read with it.</summary>
-    public IReadOnlyList<Projects.StoredProjectRecord> Records { get; init; } = [];
+    public IReadOnlyList<StoredProjectRecord> Records { get; init; } = [];
 }

@@ -140,7 +140,7 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(held);
 
         var snapshot = vault.ReadEnvSnapshot();
-        ProjectPlaces places = new(ProjectRecords.Parse(snapshot.Records));
+        ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         return
         [
             .. held.Distinct().GroupBy(cell => cell.Environment, StringComparer.Ordinal).SelectMany(environment =>

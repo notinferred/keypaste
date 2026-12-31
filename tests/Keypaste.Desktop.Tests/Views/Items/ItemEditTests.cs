@@ -490,6 +490,8 @@ public sealed class ItemEditTests
             {
                 Assert.True(vault.SetNoteHidden(_github, "Kept", hidden: true));
             }
+
+            TempVault.Sees(vault);
         });
         var detail = OpenGithub(shell).Detail!;
         detail.EditCommand.Press();
@@ -529,7 +531,11 @@ public sealed class ItemEditTests
     [Fact]
     public Task Refusing_the_question_and_cancelling_leaves_a_hidden_secret() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-secret-note-cancel-", vault => Assert.True(vault.AddField(_github, new FieldWrite("Kept", "SENTINEL-KEPT-4c1d", Type: FieldType.PrivateKey))));
+        using var shell = new RenderedShell("keypaste-secret-note-cancel-", vault =>
+        {
+            Assert.True(vault.AddField(_github, new FieldWrite("Kept", "SENTINEL-KEPT-4c1d", Type: FieldType.PrivateKey)));
+            TempVault.Sees(vault);
+        });
         var detail = OpenGithub(shell).Detail!;
         detail.EditCommand.Press();
         shell.Settle();
@@ -1671,7 +1677,11 @@ public sealed class ItemEditTests
     [InlineData(true)]
     public Task A_new_type_change_needs_its_own_confirmation_in_the_same_edit(bool reuseName) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("First", "example", Type: FieldType.PrivateKey), new FieldWrite("Second", "example", Type: FieldType.PrivateKey)]));
+        using var shell = new RenderedShell(seed: vault =>
+        {
+            vault.SetFields(_github, [new FieldWrite("First", "example", Type: FieldType.PrivateKey), new FieldWrite("Second", "example", Type: FieldType.PrivateKey)]);
+            TempVault.Sees(vault);
+        });
         var detail = OpenGithub(shell).Detail!;
         detail.EditCommand.Press();
         shell.Settle();

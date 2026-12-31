@@ -44,7 +44,7 @@ public sealed partial class SessionAuthorityMergeTests
 
         var pending = client.RequestAsync(Request(_github), Token).AsTask();
         await owner.HoldsAsync(1);
-        _settings.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
+        _settings.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block, type: FieldType.Secret);
         owner.Authority.Merge(_vault, Swap, _surface);
         var reply = await pending.WaitAsync(_wait, Token);
 

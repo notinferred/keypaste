@@ -101,6 +101,9 @@ public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, stri
     /// <summary>What refused it where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
     internal AuditDecider? Decided { get; init; }
 
+    /// <summary>What the person's log says in place of <see cref="Reason"/>, where that tells the program less; never sent.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>The stored value, only for <see cref="ValueOutcome.Released"/>; never a value the person typed.</summary>
     public string? Value { get; init; }
 

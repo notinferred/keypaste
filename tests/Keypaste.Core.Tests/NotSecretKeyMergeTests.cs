@@ -198,7 +198,7 @@ public sealed class NotSecretKeyMergeTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(1));
         ForeignEdit.InFile(path, _master, database =>
         {
-            foreach (var record in database.RootGroup.GetEntries(true).Where(entry => entry.Strings.Exists(ProjectRecords.IdField)))
+            foreach (var record in database.RootGroup.GetEntries(true).Where(entry => entry.Strings.Exists(ProjectRecordText.IdField)))
             {
                 record.History.Clear();
             }

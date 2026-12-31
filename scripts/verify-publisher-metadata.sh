@@ -190,6 +190,8 @@ for dir in "$@"; do
   check_library "$dir/Keypaste.Infrastructure.dll"
   check_library "$dir/Keypaste.Local.dll"
   check_library "$dir/Keypaste.Model.dll"
+  check_library "$dir/Keypaste.Projects.dll"
+  check_library "$dir/Keypaste.Access.dll"
   check_library "$dir/Keypaste.Messages.dll"
   check_vendored "$dir/KeePassLib.dll"
 

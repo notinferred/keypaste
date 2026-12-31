@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
@@ -29,6 +30,9 @@ internal sealed class ButtonMenu : MenuFlyout
     /// <summary>How far from its button the menu opens, where its place needs another distance than every menu's.</summary>
     internal double Gap { get; set; } = double.NaN;
 
+    /// <summary>What a screen reader says as it opens, or null for nothing more than its rows.</summary>
+    internal string? Says { get; set; }
+
     protected override bool ShowAtCore(Control placementTarget, bool showAtPointer = false)
     {
         var shown = base.ShowAtCore(placementTarget, showAtPointer);
@@ -51,6 +55,11 @@ internal sealed class ButtonMenu : MenuFlyout
     protected override void OnOpening(CancelEventArgs args)
     {
         base.OnOpening(args);
+
+        if (Popup.Child is { } menu)
+        {
+            AutomationProperties.SetName(menu, Says);
+        }
 
         // A reused presenter keeps the first list. Take the current choices on opening, never midway through a press.
         if (Popup.Child is MenuFlyoutPresenter presenter && ItemsSource is { } choices)

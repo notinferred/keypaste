@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Keypaste.Access;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
@@ -62,7 +63,7 @@ public sealed class ToolQuestionTests
         static AgentRules Connected(AgentRules held)
         {
             var connected = held.Connecting(_helper);
-            return connected with { Sentences = connected.Sentences with { Seen = [.. connected.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] } };
+            return connected with { Sentences = connected.Sentences with { Seen = [.. connected.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)], Reading = [new ReadingSentence(AccessStatement.NewId(), Who.AllAgents, IsOn: true)] } };
         }
     }
 }

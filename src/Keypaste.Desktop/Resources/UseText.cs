@@ -1,7 +1,7 @@
 using System.Globalization;
+using Keypaste.Access;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Install;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Presentation;
@@ -619,16 +619,6 @@ internal static class UseText
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
-    /// <summary>What still asks: <c>Private keys, passkeys and other changes still ask.</c></summary>
-    /// <param name="things">What does.</param>
-    internal static string StillAsk(IReadOnlyList<string> things) => string.Format(CultureInfo.CurrentCulture, Strings.TheseStillAsk, Capitalized(Listed(things)));
-
-    /// <summary>What to say where one setting keeps a change from being made.</summary>
-    /// <param name="setting">The setting and its answer, such as <c>Northwind: Asks</c>.</param>
-    /// <param name="isOfAllAgents">Whether it is on the page of all agents and not on this one.</param>
-    internal static string StandsInTheWay(string setting, bool isOfAllAgents) =>
-        string.Format(CultureInfo.CurrentCulture, isOfAllAgents ? Strings.ValueOnAllAgentsStandsInTheWay : Strings.ValueStandsInTheWay, setting);
-
     /// <summary>How many lines the Agents card lists under its summary.</summary>
     internal const int MaximumLines = 5;
 
@@ -746,6 +736,28 @@ internal static class UseText
     internal static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4
         ? Listed(names)
         : $"{string.Join(", ", names.Take(3))} {AndMore(names.Count - 3)}";
+
+    /// <summary>What <see cref="FirstNames"/> says, of places whose names are drawn apart.</summary>
+    /// <param name="places">The places, each by its name.</param>
+    internal static IReadOnlyList<Word> FirstPlaces(IReadOnlyList<IReadOnlyList<Word>> places)
+    {
+        List<Word> words = [];
+
+        var shown = places.Count <= 4 ? places.Count : 3;
+        var more = places.Count - shown;
+
+        foreach (var (index, place) in places.Take(shown).Index())
+        {
+            if (index > 0)
+            {
+                words.Add(new Word(more == 0 && index == shown - 1 ? string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Empty, string.Empty) : ", "));
+            }
+
+            words.AddRange(place);
+        }
+
+        return more == 0 ? words : [.. words, new Word(" " + AndMore(more))];
+    }
 
     /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
     internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
@@ -1260,8 +1272,54 @@ internal static class UseText
         [var first, var second, ..] => string.Format(CultureInfo.CurrentCulture, Strings.MoreStagesReadIt, ProjectStage(first), ProjectStage(second), stages.Count - 2),
     };
 
-    /// <summary>What the sheet asks before what an agent can see changes.</summary>
-    internal static string WhatCanItSee(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhatCanValueSee, agent);
+    /// <summary>The line under one switch of what an agent can find.</summary>
+    /// <param name="row">The switch.</param>
+    /// <param name="items">How many items the vault holds.</param>
+    internal static string About(ScopeSwitch row, int items) => row.Kind switch
+    {
+        ScopeKind.Everything => Plural(items, Strings.AllValueItemsAndLaterOne, Strings.AllValueItemsAndLater),
+        ScopeKind.Projects => row.State == SwitchState.Partly ? Plural(row.On, Strings.ValueProjectsNamesOne, Strings.ValueProjectsNames) : Strings.EveryProjectsNames,
+        ScopeKind.Others => Strings.OtherItemsSearchedByName,
+        ScopeKind.ReadValues => Strings.PutsAValueIntoTheConversation,
+        _ => Strings.SearchedByName,
+    };
+
+    /// <summary>A folder the person picked and how much is in it: <c>Folder, 8 items</c>.</summary>
+    internal static string FolderWith(int items) => string.Format(CultureInfo.CurrentCulture, Strings.FolderWithValue, Items(items));
+
+    /// <summary>What an answer for a row covers, as its menu says before it is chosen.</summary>
+    /// <param name="row">The row.</param>
+    /// <param name="cover">What a change of it is about.</param>
+    /// <param name="agent">What the agent is called, or null for all agents.</param>
+    /// <param name="maker">The company that made it, or null where nobody can say.</param>
+    internal static IReadOnlyList<Word> Covers(AccessNode row, AccessCover cover, string? agent, string? maker)
+    {
+        return row.Kind switch
+        {
+            AccessNodeKind.Everything when agent is null => Said(string.Format(CultureInfo.CurrentCulture, cover.IsForLater ? Strings.EverythingAgentsCanSee : Strings.EverythingAgentsCanSeeNow, Strings.ProdIncluded)),
+            AccessNodeKind.Everything => Said(string.Format(CultureInfo.CurrentCulture, cover.IsForLater ? Strings.EverythingValueCanSee : Strings.EverythingValueCanSeeNow, agent, Strings.ProdIncluded)),
+            AccessNodeKind.Projects => Said(cover.IsForLater ? string.Format(CultureInfo.CurrentCulture, Strings.EveryProjectAndLater, Strings.ProdIncluded) : Plural(cover.Projects, Strings.ProjectsTickedNowOne, Strings.ProjectsTickedNow, Strings.ProdIncluded)),
+            AccessNodeKind.Production => Said(cover.IsForLater ? Strings.ProductionAndLater : Strings.ProductionTickedNow),
+            AccessNodeKind.PrivateKeys when row.Place.InSight && row.Actions == AccessActions.Use => Said(Strings.EveryPrivateKeyAndPasskey),
+            AccessNodeKind.ReadValues => Said(maker is null ? Strings.ShowsValuesWhereItsCompanyGetsThem : string.Format(CultureInfo.CurrentCulture, Strings.ShowsValuesWhereValueGetsThem, maker)),
+            AccessNodeKind.Change when row.Place.InSight => [.. row.Name, new Word(Strings.InEverythingItCanSee)],
+            _ when row.Actions != AccessActions.Use => row.Name,
+            AccessNodeKind.Project => [.. row.Name, new Word(Strings.InCommandsAllEnvironments)],
+            AccessNodeKind.Environment => [.. SettingWords.Place(row.Place), new Word(Strings.InCommandsAndKeysAddedLater)],
+            AccessNodeKind.Outside => [.. row.Name, new Word(Strings.AndWhatYouAddLater)],
+            AccessNodeKind.Folder => [.. SettingWords.Place(row.Place), new Word(Strings.AndWhatYouAddLater)],
+            AccessNodeKind.Item or AccessNodeKind.Field => [.. row.Name, new Word(Strings.InCommands)],
+            _ => row.Name,
+        };
+
+        static IReadOnlyList<Word> Said(string words) => [new Word(words)];
+    }
+
+    /// <summary>That a row's answer was given for all agents, on the page of one.</summary>
+    internal static string SetForAllAgents(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.SetForAllAgentsValueAlone, agent);
+
+    /// <summary>What a tool about to be connected finds outside projects.</summary>
+    internal static string CanFind(IReadOnlyList<string> names) => string.Format(CultureInfo.CurrentCulture, Strings.ItCanFindValue, FirstNames(names));
 
     /// <summary>Over what is set for one agent alone.</summary>
     internal static string OnlyFor(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.OnlyForValue, agent);
@@ -1310,13 +1368,12 @@ internal static class UseText
     /// <summary>One thing a tool would get: <c>Use without asking: Development, until lock</c>.</summary>
     /// <param name="row">What it may do there.</param>
     /// <param name="end">When it ends, or nothing where that says nothing.</param>
-    internal static string Gets(AccessRow row, string end)
+    internal static string Gets(AccessNode row, string end)
     {
-        // A page's first row for reading or a change is headed by what is done, and is about everything.
-        var place = Word.Join(row is { IsGeneral: true, Kinds.Count: 0 } && row.Actions != AccessActions.Use ? SettingWords.Place(row.Place) : row.Name);
-        var way = row.Answer == AccessRule.Allow ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
-        var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : SettingWords.Action(row.Actions), place);
-        return string.Join(", ", new[] { words, row.Except, end }.Where(part => part.Length > 0));
+        var place = Word.Join(row.Kind is AccessNodeKind.ReadValues or AccessNodeKind.Changes or AccessNodeKind.Change or AccessNodeKind.Project or AccessNodeKind.Environment or AccessNodeKind.Folder ? SettingWords.Place(row.Place) : row.Name);
+        var way = row.Answers.Contains(AccessRule.Allow) ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
+        var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : row.Kind == AccessNodeKind.Changes ? Strings.AddAndChangeItems : SettingWords.Action(row.Actions), place);
+        return end.Length > 0 ? $"{words}, {end}" : words;
     }
 
     /// <summary>That a tool reads keys marked not secret.</summary>
@@ -1389,9 +1446,6 @@ internal static class UseText
             return [.. words, new Word(rest)];
         }
     }
-
-    /// <summary>The link that says when an agent asks and changes it.</summary>
-    internal static string WhenItAsks(string when) => string.Format(CultureInfo.CurrentCulture, Strings.WhenItAsksValue, when);
 
     /// <summary>That nobody can check a tool, and what that ends.</summary>
     internal static string NobodyCanCheck(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AnyProgramCanUseTheNameEndsValue, tool);

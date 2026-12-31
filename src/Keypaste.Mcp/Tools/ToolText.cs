@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 
@@ -36,7 +35,7 @@ internal static class ToolText
         """;
 
     internal const string FindDescription = """
-        Finds keys and items, never their values. Give project for its keys and which have a value, text for a host, item or key, or nothing for an overview. A project key's id is kp://project/environment/KEY; an item's field is k2_…#password.
+        Finds keys and items, never values. Give project for its keys and which have a value, text for a host, item or key, or nothing for projects. Logins need text. A key's id is kp://project/environment/KEY; an item's field is k2_…#password.
         """;
 
     internal const string RunDescription = """
@@ -58,13 +57,16 @@ internal static class ToolText
     // The answers to a lookup.
 
     // Said whether or not an item out of its view matches, so it tells nothing of one.
-    private const string _outOfView = "If the person keeps it in keypaste, they can put it in a project, or let this agent see more there, under Agents › Can see.";
+    private const string _outOfView = "If the person keeps it in keypaste, they can put it in a project, or let this agent find more there, under Agents › Scope.";
 
-    internal const string NoMatch = $"No visible match. Try other words, or call find with no arguments for an overview. If it isn't there, ask the person here what it's called. {_outOfView}";
+    internal const string NoMatch = $"No visible match. Try other words, or call find with no arguments for an overview of projects. If it isn't there, ask the person here what it's called. {_outOfView}";
 
     internal const string SameKey = "Several items hold this key. If their values differ, run uses the one the person picks or has picked, while ask is for the first by folder and name.";
 
-    internal const string NothingExposed = "This agent can see nothing in this vault yet. The person chooses what it sees in keypaste, under Agents.";
+    internal const string NothingExposed = "This agent can find nothing in this vault yet. The person chooses what it finds in keypaste, under Agents.";
+
+    /// <summary>The answer to an overview with nothing in it where something may be found by a word.</summary>
+    internal const string SearchByWord = "No project to show. Search with text for a word or website: items outside projects are found only that way.";
 
     internal const string TooLarge = "its names are too large to show; the person can find it in keypaste";
 
@@ -93,13 +95,15 @@ internal static class ToolText
 
     internal const string Blocked = "This is set to Never for agents. Only the person can change that, in keypaste, under Agents.";
 
+    internal const string ReadingOff = "Reading values into the conversation is off for this agent, so nobody was asked. Use run, which gives the value to a command, or ask the person to turn on Read values in keypaste, under Agents › Scope.";
+
     internal const string LeftOut = "agents may not use these, such as a private key, so the command ran without them";
 
-    internal const string LeavesOut = "something agents may not use, such as a private key, so the command ran without it; keypaste tells this program no names";
+    internal const string LeavesOut = "something agents may not use, such as a private key, so the command ran without it; keypaste doesn't say which";
 
     internal const string RunOff = "This tool has no name of its own in keypaste, so it can't run commands and nothing was started. Ask the person to connect it in keypaste, under Agents.";
 
-    internal const string OutOfScope = $"No visible match, so nobody was asked. Call find to see what this agent can see, or ask the person here which item to use. {_outOfView}";
+    internal const string OutOfScope = $"No visible match, so nobody was asked. Call find with a word or website from its name, or ask the person here which item to use. {_outOfView}";
 
     internal const string NotConnected = "This agent isn't connected in this vault, so nothing was given. Ask the person to connect it there, in keypaste under Agents.";
 
@@ -214,6 +218,7 @@ internal static class ToolText
     /// <summary>The denial, with the owner's reason where the request itself was wrong or came too soon after a refusal; its names are the vault's, so it travels as a JSON string.</summary>
     internal static string Refusal(AuditMethod method, string reason) =>
         UnnamedRefusal.Is(reason) ? reason
+        : method == AuditMethod.Blocked && ReadingOffRefusal.Is(reason) ? ReadingOff
         : method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
         : ToolResults.Json(writer =>
         {

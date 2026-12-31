@@ -2,7 +2,7 @@
 
 What keypaste adds to your agents.
 
-A request for a value asks you unless a setting answers it. An agent can read a project key you marked not secret unless a stricter setting applies. Each feature below says what you get, and its limits link to the [threat model](../THREATS.md), which says what each threat leaves open. The [security model](security-model.md) explains where these protections stop.
+A request for a value asks you unless a setting answers it. Each feature below says what you get, and its limits link to the [threat model](../THREATS.md), which says what each threat leaves open. The [security model](security-model.md) explains where these protections stop.
 
 ## Agents
 
@@ -18,7 +18,7 @@ In 1.1.0 the app shows one card at a time. It takes up to twelve requests, three
 
 ### Agent rules
 
-Set rules for all agents or for one. You can apply them to the whole vault, a project, an environment, a folder or an item. Reading even plain text asks by default. Private keys, passkeys and one-time code setup keys start at Never. Only a rule for that kind of value can allow access. A project key you mark not secret can be read without asking unless a stricter rule applies.
+Set rules for all agents or for one. You can apply them to the whole vault, a project, an environment, a folder or an item. Reading a value into the conversation starts off. Only a rule for private keys, passkeys or setup keys can allow those ([Scope and Access](policy.md#scope)).
 
 In 1.1.0 these [settings](policy.md) replace rules by category and the usernames switch.
 
@@ -32,9 +32,9 @@ Agents search titles, groups, projects, stages, hosts and field names. A search 
 
 ### Fields an agent can request
 
-An agent can ask for one field or a linked set. A set needs your approval of the whole list, up to four by default and at most six for named agents. A reference follows the stricter settings for the two fields. A [command](#commands-with-your-keys) can receive a whole stage's values.
+An agent can ask for one field or a linked set. A set needs your approval of the whole list, up to four by default and at most six for named agents. A field that links to another or includes one follows [the strictest setting](policy.md#which-setting-decides) of them. A [command](#commands-with-your-keys) can receive a whole stage's values.
 
-**Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8), [T-53](../THREATS.md#t-53), [T-56](../THREATS.md#t-56).
+**Limits →** [T-8](../THREATS.md#t-8), [T-53](../THREATS.md#t-53), [T-56](../THREATS.md#t-56).
 
 ### Values you type in keypaste
 

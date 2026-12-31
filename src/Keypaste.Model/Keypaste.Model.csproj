@@ -34,6 +34,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Keypaste.Projects" />
+    <InternalsVisibleTo Include="Keypaste.Access" />
     <InternalsVisibleTo Include="Keypaste.Core" />
     <InternalsVisibleTo Include="Keypaste.Messages" />
     <InternalsVisibleTo Include="Keypaste.Core.Tests" />

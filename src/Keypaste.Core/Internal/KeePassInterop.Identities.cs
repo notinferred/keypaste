@@ -13,7 +13,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return new ProjectMemberships(ProjectRecords.Parse(ReadProjectRecords()), ReadIdentifiedItems);
+        return new ProjectMemberships(ProjectRecordText.Parse(ReadProjectRecords()), ReadIdentifiedItems);
     }
 
     /// <summary>What says which projects each item outside keypaste's own groups is in, the recycle bin's among them.</summary>
@@ -32,7 +32,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         ProjectRecords.Repair(ReadProjectRecords(), () => ReadEnvEntries(), WriteConvertedRecord);
-        var plan = ProjectIdUpgrade.Plan(ProjectRecords.Parse(ReadProjectRecords()), seeds, ReadIdentifiedItems());
+        var plan = ProjectIdUpgrade.Plan(ProjectRecordText.Parse(ReadProjectRecords()), seeds, ReadIdentifiedItems());
         ProjectRecords.Write(plan.Records, WriteConvertedRecord);
 
         foreach (var entry in ItemEntries())

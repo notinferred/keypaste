@@ -67,8 +67,10 @@ public sealed class LargeVaultListingTests : IAsyncLifetime
             {
                 GroupPath = "env/dev/services",
                 Title = $"SERVICE_ACCOUNT_ACCESS_TOKEN_AB_{i:D4}",
+                Username = "service",
                 Password = $"not-the-sentinel-{i}",
             });
+            _vault.AddTag(new EntryName("env/dev/services", $"SERVICE_ACCOUNT_ACCESS_TOKEN_AB_{i:D4}"), "env:services");
         }
 
         // What an agent is answered from is the vault as saved.

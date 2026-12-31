@@ -95,11 +95,9 @@ public sealed record RulesSeal(string Mac, ulong? Count);
 /// <param name="Rules">The rules the file says, <see cref="AgentRules.Defaults"/> when there is no file.</param>
 /// <param name="Seal">The seal the file carries, or null.</param>
 /// <param name="Present">Whether there is a file at all.</param>
-public sealed record RulesFileRead(AgentRules Rules, RulesSeal? Seal, bool Present)
+/// <param name="Covered">The text the seal covers, as the keypaste that wrote the file rendered it.</param>
+public sealed record RulesFileRead(AgentRules Rules, RulesSeal? Seal, bool Present, string Covered)
 {
-    /// <summary>The text the seal covers, as the keypaste that wrote the file rendered it.</summary>
-    public string Covered { get; init; } = AgentRulesFile.Canonical(Rules);
-
     /// <summary>The form the file is in, this keypaste's or an earlier one's (<see cref="AgentRulesUpgrade"/>).</summary>
     internal int Format { get; init; } = AgentRulesFile.CurrentFormat;
 
@@ -161,14 +159,19 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     // How many field type records one [[types]] section holds, so its line stays within a line's length.
     private const int _recordsPerSection = 28;
 
-    // Room for this form's sections and an earlier one's.
+    private const int _earlierBytes = 1024 * 1024;
+
+    // One earlier file per agent plus the original, with room for each copy to name its agent in UTF-8.
+    internal const int MaximumBytes = (AgentRules.MaximumAgents + 1) * (_earlierBytes + (AccessSentenceSections.EarlierMaximum * AgentNames.MaximumLength * 3));
+    internal const int MaximumLines = 2048 + (AccessSentenceSections.Maximum * 2 * AccessSentenceSections.Keys) + (EarlierRulesFile.MaximumFills * 6) + (AgentRules.MaximumRecords / _recordsPerSection * 3);
+
     private static readonly TomlLimits _limits = TomlLimits.Policy with
     {
         Tables = AgentRules.MaximumAgents + EarlierRulesFile.MaximumRemembered + (AgentRules.MaximumRecords / _recordsPerSection) + EarlierRulesFile.MaximumFills + 3
-            + (AccessSentenceSections.Maximum * 4),
+            + (AccessSentenceSections.Maximum * 8),
         Pairs = AccessSentenceSections.Keys,
-        Lines = 2048 + (AccessSentenceSections.Maximum * AccessSentenceSections.Keys) + (EarlierRulesFile.MaximumFills * 6) + (AgentRules.MaximumRecords / _recordsPerSection * 3),
-        Bytes = 1024 * 1024,
+        Lines = MaximumLines,
+        Bytes = MaximumBytes,
         Items = _recordsPerSection,
         LineLength = 8192,
         StringLength = 8000,
@@ -343,7 +346,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         {
             if (ReadBounded(path) is not { } held)
             {
-                read = new RulesFileRead(AgentRules.Defaults, null, Present: false);
+                read = new RulesFileRead(AgentRules.Defaults, null, Present: false, Canonical(AgentRules.Defaults));
                 problem = string.Empty;
                 return true;
             }
@@ -365,16 +368,15 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         if (!Toml.TryDecode(bytes, _limits, out var text, out var error)
             || !Toml.TryParse(text, _limits, out var document, out error)
-            || !TryParse(document, out var rules, out var seal, out var covered, out var format, out var earlier, out error))
+            || !TryParse(document, bytes.Length, out var rules, out var seal, out var covered, out var format, out var earlier, out error))
         {
             read = null;
             problem = $"{path}: {error}";
             return false;
         }
 
-        read = new RulesFileRead(rules, seal, Present: true)
+        read = new RulesFileRead(rules, seal, Present: true, covered)
         {
-            Covered = covered,
             Format = format,
             Earlier = earlier,
             // An empty file also parses as the first form. Only a seal identifies it as one an earlier keypaste left.
@@ -386,7 +388,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     /// <summary>A file's bytes, no further than one past the most a rules file may hold, or null when there is none; another program can put anything there, however large, or a pipe.</summary>
     /// <exception cref="IOException">It is not a file, or can't be read.</exception>
-    private static byte[]? ReadBounded(string path)
+    private static byte[]? ReadBounded(string path, int limit = MaximumBytes)
     {
         try
         {
@@ -394,8 +396,9 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
             if (stream is not null)
             {
-                var bytes = new byte[(int)Math.Min(stream.Length, _limits.Bytes + 1)];
-                return bytes[..stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
+                var bytes = new byte[(int)Math.Min(stream.Length, limit + 1)];
+                var count = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+                return count == bytes.Length ? bytes : bytes[..count];
             }
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
@@ -432,7 +435,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         problem = string.Empty;
         try
         {
-            if (ReadBounded(HomeIdPath) is not { } bytes)
+            if (ReadBounded(HomeIdPath, _earlierBytes) is not { } bytes)
             {
                 return true;
             }
@@ -440,7 +443,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             using var input = new MemoryStream(bytes);
             using var reader = new StreamReader(input, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             var text = reader.ReadToEnd().Trim();
-            if (bytes.Length > _limits.Bytes || !IsHomeId(text))
+            if (bytes.Length > _earlierBytes || !IsHomeId(text))
             {
                 damaged = true;
                 problem = $"{HomeIdPath} does not hold a keypaste home identity";
@@ -526,10 +529,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        return Canonical(rules, CurrentFormat);
+        return Canonical(rules, CurrentFormat, []);
     }
 
-    private static string Canonical(AgentRules rules, int format) => Render(new TomlWriter(_limits), rules, format).ToString();
+    private static string Canonical(AgentRules rules, int format, IReadOnlyList<AccessSentenceSections.EarlierSuggestion> suggestions) => Render(new TomlWriter(_limits), rules, format, suggestions).ToString();
 
     /// <summary>Writes the rules in place of what the file holds, in one rename.</summary>
     /// <param name="rules">The rules.</param>
@@ -808,13 +811,19 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                 end.BlankLine().Table(SealTable).Text(_macKey, signed.Mac).Text(_countKey, count.ToString(CultureInfo.InvariantCulture));
             }
 
-            var bytes = Encoding.UTF8.GetBytes($"{header}{covered}{end}");
-            if (bytes.Length > _limits.Bytes)
+            var start = header.ToString();
+            var finish = end.ToString();
+            var length = Encoding.UTF8.GetByteCount(start) + Encoding.UTF8.GetByteCount(covered) + Encoding.UTF8.GetByteCount(finish);
+            if (length > _limits.Bytes)
             {
                 problem = string.Create(CultureInfo.InvariantCulture, $"these agent rules exceed the file's limit of {_limits.Bytes / 1024} KiB");
                 return null;
             }
 
+            var bytes = new byte[length];
+            var offset = Encoding.UTF8.GetBytes(start, bytes);
+            offset += Encoding.UTF8.GetBytes(covered, bytes.AsSpan(offset));
+            Encoding.UTF8.GetBytes(finish, bytes.AsSpan(offset));
             if (!TryReadBytes(path, bytes, out var read, out problem))
             {
                 return null;
@@ -839,7 +848,8 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="writer">Where they go.</param>
     /// <param name="rules">The rules.</param>
     /// <param name="format">The form, an earlier one only for the text its seal covers.</param>
-    private static TomlWriter Render(TomlWriter writer, AgentRules rules, int format)
+    /// <param name="suggestions">What only an earlier form says.</param>
+    private static TomlWriter Render(TomlWriter writer, AgentRules rules, int format, IReadOnlyList<AccessSentenceSections.EarlierSuggestion> suggestions)
     {
         writer.Table(_rulesTable).Number(_formatKey, format);
 
@@ -885,13 +895,13 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
-        AccessSentenceSections.Write(writer, rules.Sentences);
+        AccessSentenceSections.Write(writer, rules.Sentences, suggestions);
         return writer;
     }
 
     private static bool CanWrite(string value) => new TomlWriter(_limits).CanWrite(_nameKey, value);
 
-    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out RulesSeal? seal, out string covered, out int format, out EarlierRules? earlier, out string error)
+    private static bool TryParse(TomlDocument document, int bytes, [NotNullWhen(true)] out AgentRules? rules, out RulesSeal? seal, out string covered, out int format, out EarlierRules? earlier, out string error)
     {
         rules = null;
         covered = string.Empty;
@@ -904,14 +914,20 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
+        if (format < CurrentFormat && bytes > _earlierBytes)
+        {
+            error = $"these agent rules exceed the earlier file's limit of {_earlierBytes / 1024} KiB";
+            return false;
+        }
+
         if (format != AgentRulesUpgrade.FirstFormat)
         {
-            if (!TryVersioned(document, format, out rules, out error))
+            if (!TryVersioned(document, format, out rules, out var suggestions, out error))
             {
                 return false;
             }
 
-            covered = Canonical(rules, format);
+            covered = Canonical(rules, format, suggestions);
             rules = format == AgentRulesUpgrade.SecondFormat ? AgentRulesUpgrade.FromSecond(rules) : rules;
             return true;
         }
@@ -993,13 +1009,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryVersioned(TomlDocument document, int format, [NotNullWhen(true)] out AgentRules? rules, out string error)
+    private static bool TryVersioned(TomlDocument document, int format, [NotNullWhen(true)] out AgentRules? rules, out IReadOnlyList<AccessSentenceSections.EarlierSuggestion> suggestions, out string error)
     {
         rules = null;
+        suggestions = [];
         List<KnownAgent> agents = [];
         Dictionary<string, FieldType> records = new(StringComparer.Ordinal);
         var recordsFull = false;
-        AccessSentenceSections sections = new();
+        AccessSentenceSections sections = new(format);
         var sawRules = false;
 
         foreach (var table in document.Tables)
@@ -1036,7 +1053,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                     }
 
                     break;
-                case var name when AccessSentenceSections.Has(name):
+                case var name when AccessSentenceSections.Has(name, format):
                     if (!sections.TryAdd(table))
                     {
                         error = $"{At(table.Line)}: this [[{table.Name}]] section holds something keypaste can't read";
@@ -1068,6 +1085,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
+        suggestions = sections.Suggestions;
         rules = (AgentRules.Defaults with { Agents = agents, Sentences = sentences }).Read(records, recordsFull);
         error = string.Empty;
         return true;

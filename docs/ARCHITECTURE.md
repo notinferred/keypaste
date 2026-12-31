@@ -1,15 +1,17 @@
 # Code map
 
-Where each part of keypaste lives, so a change starts from the right files. Paths under `Core/`, `Model/`, `Messages/`, `Cli/`, `Mcp/`, `Browser/` and `Desktop/` are in `src/Keypaste.<Project>/`. The [security model](security-model.md#security-laws) explains the numbered laws cited in the code.
+Where each part of keypaste lives, so a change starts from the right files. A path that starts with a [project](#projects), such as `Core/`, is in `src/Keypaste.<Project>/`. The [security model](security-model.md#security-laws) explains the numbered laws cited in the code.
 
 ## Projects
 
 | Project | Owns | Start at |
 |---|---|---|
-| `src/Keypaste.Core` | Every rule about vaults, env sets, generation, the rules agents follow, approval, audit and release | [Where each concern lives](#where-each-concern-lives) |
+| `src/Keypaste.Core` | Vaults, edits to projects and agent settings, generation, approval, audit and release | [Where each concern lives](#where-each-concern-lives) |
 | `src/Keypaste.Infrastructure` | What knows nothing about vaults: strict TOML and CSV, newline-delimited frames, the shared command-line syntax over System.CommandLine, atomic file replacement, version ordering. References no project. Submodule of [keypaste-infrastructure](https://github.com/notinferred/keypaste-infrastructure). | `Toml.cs`, `Syntax.cs` |
 | `src/Keypaste.Local` | What the operating system says of this computer: its running programs, who is at the other end of a pipe or of a bridge's input, and code signatures. It decides nothing and never references Core. | `InputPeer.cs`, `RunningProgram.cs` |
-| `src/Keypaste.Model` | Names, identifiers, field types, decision codes, generator recipes and the calculations shared by Core and Messages. It reaches no vault, file, process, network or clock. | `EntryName.cs`, `FieldType.cs`, `PasswordRecipe.cs` |
+| `src/Keypaste.Model` | Names, identifiers, field types, decision codes, generator recipes and the calculations shared by the other projects. It reaches no vault, file, process, network or clock. | `EntryName.cs`, `FieldType.cs`, `PasswordRecipe.cs` |
+| `src/Keypaste.Projects` | Project records, environments and which projects and stages an item belongs to | `ProjectRecord.cs`, `ProjectMemberships.cs` |
+| `src/Keypaste.Access` | What an agent may see and do from the sentences and facts supplied about a vault, and what a change would allow | `AccessSentences.cs`, `LinkedAccess.cs` |
 | `src/Keypaste.Messages` | The requests and replies local programs exchange, their encoding and the pipe that carries them. It may reference Model, Local and Infrastructure. | `Requests/`, `Ipc/ApproverWire.cs`, `Ipc/ApproverProtocol.cs` |
 | `src/Keypaste.Cli` | The `keypaste` command. The binary also carries the bridge and the browser relay, which `Program.cs` dispatches to before any vault access. | `Program.cs`, `CliApp.cs` |
 | `src/Keypaste.Mcp` | The bridge, `keypaste mcp`: a vault-free MCP server over stdio, a library whose one public type is `BridgeEntry` | `BridgeEntry.cs` |
@@ -22,19 +24,19 @@ Each submodule is pinned to a commit, and a pin moves only in a commit of its ow
 
 | Solution | Builds |
 |---|---|
-| `keypaste.slnx` | Core, Infrastructure, Local, Model, Messages, CLI, MCP, the relay, their tests, the fake browser and KeePassLib |
-| `keypaste.app.slnx` | Core, Infrastructure, Local, Model, Messages, the desktop and its tests |
+| `keypaste.slnx` | Every project but the desktop, their tests, the fake browser and KeePassLib |
+| `keypaste.app.slnx` | The desktop, the projects it uses and its tests |
 | `tests/Keypaste.Consistency.Tests` | References both front ends, in neither solution ([README](../tests/Keypaste.Consistency.Tests/README.md)) |
 
 Both solutions write into `artifacts/`.
 
 ## Rules the build holds
 
-- **The one-core rule.** Core decides what a request may do and records the result. Model holds the facts these decisions use and Messages checks the shape of a request. The CLI, the desktop, the bridge and the relay adapt it and add none of their own.
+- **The one-core rule.** Core reads the vault, applies the decisions from Access and records the result. Projects supplies the memberships those decisions use. Messages checks the shape of a request. The CLI, the desktop, the bridge and the relay add no rules of their own.
 - **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](security-model.md#security-laws)).
 - **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account, crash, update and site icon clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](security-model.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists. Those clients send over a transport from `Core/Online/InternetAccess.cs`, which refuses each request while Offline mode is on; `InternetAccessRulesTests` finds a connection opened anywhere else in `src`.
 - **Project references.** `Directory.Build.targets` holds which project may reference which, and that only the CLI links libsodium.
-- **Culture.** In Core, Infrastructure, Local, Model, Messages and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh cultures` runs Core's tests under Turkish, German and Arabic.
+- **Culture.** In every `src` project but the CLI, the bridge and the relay, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh cultures` runs Core's tests under Turkish, German and Arabic.
 - **Source rule tests** (`*SourceRulesTests`, `DispatchOrderTests`) hold what the compiler cannot see, each saying why.
 
 ## Processes
@@ -65,7 +67,7 @@ Both solutions write into `artifacts/`.
 - All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`Desktop/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
 - Every lock runs the same steps in `AppVaultSession`: `CloseNow` detaches the copy and ends its lifetime, so nothing reads or asks from then on; `SayLocked` tells the window; `StopServing` closes the endpoint; and `FinishLock`, on a thread of its own, lets the write that has the edit gate finish on the detached copy, saves pending uses and seen types, then drops the key and the claim. `LockSaveWait`, 10 seconds, closes the copy whatever still runs, which also ends a save's wait for the process's one save gate and is all that does, and an unlock of that file or a quit waits as long for `LockFinished`. A write is bound to the unlock it was asked under, so one still waiting for the gate is refused, and what it would have changed reaches the person through `NotSavedAtLock` at that vault's next unlock. A share link's record, the app's or a terminal's, is such a write too. A change to agent rules, allowed folders or browser pairings can take more than one save, so the store that makes it says once, through its `notKept`, that it was not kept. A sync tool's conflicted copy merges under the edit gate too, and closing the vault closes the copies it merges or reloads.
 - A person's copy counts as use through `AppVaultSession.CountUse` into `Vault.CountUse`, from the item pane's copies (`EntryDetailViewModel.CopyCountedAsync`, which its field rows, one-time code and the search use) and a project's variables (`EnvProjectViewModel.CopyCountedAsync`). Selection copies reach them through `ICountsCopies`, the data context of the text copied. A lock saves the uses pending as it finishes (above); a reload and an unlock replacing the vault save them first.
-- Projects (`Views/Projects/EnvSetsView.axaml`, `ProjectView.axaml`, their patterns in `Theme/Patterns/Projects.axaml`): `ViewModels/Projects/EnvProjectViewModel.cs` holds a project's three pages. The table is `Core/Projects/ProjectTable.cs`, which reads every key and environment in one pass, and `ProjectTableViewModel.cs`, whose cells hold what is typed in a `SecretField` until Save writes every change through `Core/Projects/ProjectTableEdit.cs` in one edit; the edit's reverse is Undo's. Two values are told the same by `Core/Projects/ValueMarks.cs`, a keyed hash whose key lives as long as the open table. `Views/Projects/TableGrid.cs` draws it and builds only the rows in view. `ImportCheckViewModel.cs` checks a `.env` before it is saved, and `EnvCopyMenu.cs` copies an environment as a `.env` through `Core/EnvDotEnvCopy.cs`. What the screens ask of the `.env` files on this computer is `Session/IProjectFiles.cs`, which `KeptProjectFiles.cs` answers from the open vault's `EnvFileKeeper.cs`, off the window's thread; what agents can read of a project is `Core/Agents/AgentReading.cs`, by the rules kept beside the vault. The app starts no program.
+- Projects (`Views/Projects/EnvSetsView.axaml`, `ProjectView.axaml`, their patterns in `Theme/Patterns/Projects.axaml`): `ViewModels/Projects/EnvProjectViewModel.cs` holds a project's three pages. The table is `Core/Projects/ProjectTable.cs`, which reads every key and environment in one pass, and `ProjectTableViewModel.cs`, whose cells hold what is typed in a `SecretField` until Save writes every change through `Core/Projects/ProjectTableEdit.cs` in one edit; the edit's reverse is Undo's. Two values are told the same by `Core/Projects/ValueMarks.cs`, a keyed hash whose key lives as long as the open table. `Views/Projects/TableGrid.cs` draws it and builds only the rows in view. `ImportCheckViewModel.cs` checks a `.env` before it is saved, and `EnvCopyMenu.cs` copies an environment as a `.env` through `Core/EnvDotEnvCopy.cs`. What the screens ask of the `.env` files on this computer is `Session/IProjectFiles.cs`, which `KeptProjectFiles.cs` answers from the open vault's `EnvFileKeeper.cs`, off the window's thread; what agents can read of a project is `Access/AgentReading.cs`, by the rules kept beside the vault. The app starts no program.
 - Lock and the vault screen: `Views/Vaults/UnlockView` draws one column on the window's backdrop in `Controls/VaultScreen.cs`, styled by `Theme/Patterns/Flows.axaml` with Open a file… and the terms of use at its foot, `Views/Vaults/UnlockForm` the lock, create and open forms of `ViewModels/Vaults/UnlockViewModel.cs` (its column and create in `UnlockViewModel.Column.cs`). With no vault opened here, `ViewModels/Vaults/FirstRunViewModel.cs` lists the KeePass files found first (`Views/Vaults/FirstRunView`), or opens on the create form when there are none.
 - Suggestions: `ViewModels/Shell/ShellViewModel.Suggestions.cs` finds what isn't set up, from the parts that own each fact, and places the sidebar's row; `ViewModels/Suggestions/SuggestionsViewModel.cs` keeps the lines the person didn't hide, and `HiddenSuggestions.cs` what they did. `App` starts the look once the shell is composed, so a shell a test composes lists nothing until asked.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
@@ -90,7 +92,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 | MCP tool | Class in `Mcp/Tools/` | Does |
 |---|---|---|
-| `find` | `FindTool` | A project's keys, a search or an overview of what the bridge exposes, never a value |
+| `find` | `FindTool` | A project's keys, a search or an overview of projects, never a value; what is outside projects is found only by a word or website |
 | `ask` | `AskTool` | Asks for one or several values, or for one the person types |
 | `save` | `SaveTool` | Asks to save a value the person enters, or one the agent holds |
 | `change` | `ChangeTool` | Asks to trash, expire or delete an item, or marks it `needs-update` |
@@ -144,17 +146,17 @@ A browser request:
 
 ## Where each concern lives
 
-### Core, Model and Messages
+### Below the front ends
 
-Paths are in `src/Keypaste.Core/` unless they start with `Model/` or `Messages/`.
+Paths here start in `src/Keypaste.Core/` unless they name a [project](#projects).
 
 | Concern | Files |
 |---|---|
 | Open, save, items, fields, history, Trash; a whole item's edit as one revision | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `ItemEdit.cs`, `Model/FieldNameRules.cs`, `Model/EntryName.cs`, `Model/EntryHandle.cs`, `EntryRevision.cs`, `ItemVersion.cs`, `RecycledEntry.cs`, `RecycledItem.cs` |
-| A feature's upkeep of its own records at each open and save, which the feature attaches after the open (`Vault.AddOnOpen`, `AddBeforeEachWrite`, `VaultUpkeep.cs`; projects' in `Projects/ProjectUpkeep.cs`, which the app, the command line, `VaultCreation` and `VaultBackups` attach), so the vault calls no feature above it | `Vault.cs`, `VaultUpkeep.cs` |
+| A feature's upkeep of its own records at each open and save, which the feature attaches after the open (`Vault.AddOnOpen`, `AddBeforeEachWrite`, `VaultUpkeep.cs`; projects' in `Core/Projects/ProjectUpkeep.cs`, which the app, the command line, `VaultCreation` and `VaultBackups` attach), so the vault calls no feature above it | `Vault.cs`, `VaultUpkeep.cs` |
 | A field's type, how it shows and what a new one starts as, and the item's field order, kept in the item's CustomData as `keypaste.fields` | `Model/FieldType.cs`, `FieldDisplay.cs`, `FieldValueRules.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
 | What a login's own field counts as, decided from its name and whole value | `FieldTypeGuesser.cs` |
-| What of a project shows: nothing, but the keys a person marked "not secret", whose marks its record keeps; every other value is protected as the vault is saved | `Projects/NotSecretKeys.cs`, `Projects/ProjectKeyMark.cs`, `Internal/KeePassInterop.ProjectValues.cs` |
+| What of a project shows: nothing, but the keys a person marked "not secret", whose marks its record keeps; every other value is protected as the vault is saved | `Core/Projects/NotSecretKeys.cs`, `Projects/ProjectKeyMark.cs`, `Internal/KeePassInterop.ProjectValues.cs` |
 | What a guess becomes at a new value or name, and what a field another program or keypaste 1.0.2 left without a type counts as | `Internal/KeePassInterop.KeptTypes.cs` |
 | Every shape earlier releases wrote and the one step that converts it: the vault's format version (`VaultFormat.cs`), the upgrade at each unlock in the app, each reload and merge of another program's save, and each open by a command that can write (`VaultUpgrade.cs`, `Internal/KeePassInterop.Upgrades.cs`), its notice, the `.env` items of keypaste 1.0.2 it splits into one item per variable (`HomeItems.cs`, `SplitVariable.cs`, `Internal/KeePassInterop.SplitVariables.cs`), retired type tokens and the agent rules' earlier forms (`AgentRulesUpgrade.cs`) | `Upgrades/` |
 | Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `Model/VaultNameRules.cs`, `VaultSearch.cs`, `SearchMatcher.cs`, `AccessIndex.cs`, `Model/IndexedEntry.cs`, `FieldReferences.cs` |
@@ -170,7 +172,7 @@ Paths are in `src/Keypaste.Core/` unless they start with `Model/` or `Messages/`
 | Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
 | Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: capitals on any item, any shell name on the item titled with it), where a new key goes (`EnvStore.Plan`: its own item in `env/<project>`, typed), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `Model/EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]`, and which items are a variable's own (`Vault.ReadVariableItems`), which the app's All items leaves out | `TagRules.cs`, `Model/ProjectTag.cs`, `ProjectCatalog.cs`, `VariableItem.cs` |
-| The one answer to which projects and stages an item is in for an agent, by permanent IDs: an item's links (`ItemIdentity.cs`), every project by any of its IDs (`ProjectPlaces.cs`), and member, asks, left or not in it (`ProjectMemberships.cs`). A person's commands follow the tags alone | `Projects/`, `Internal/KeePassInterop.Identities.cs`, `Upgrades/ProjectIdUpgrade.cs` |
+| Which projects and stages an item belongs to for an agent, by permanent ID. A person's commands follow the tags alone. | `Projects/ItemIdentity.cs`, `Projects/ProjectPlaces.cs`, `Projects/ProjectMemberships.cs`, `Core/Projects/VaultProjectMemberships.cs`, `Internal/KeePassInterop.Identities.cs`, `Upgrades/ProjectIdUpgrade.cs` |
 | Stages, matrix, diffs | `Model/EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
 | `kp://` references | `Model/KpReference.cs`, `EnvReferenceResolution.cs` |
 | Reference fields: a whole-value `{REF:}` or `kp:///` item reference, followed to its source | `FieldReferences.cs`, `FollowedReference.cs`, `Internal/KeePassInterop.References.cs` |
@@ -186,12 +188,14 @@ Paths are in `src/Keypaste.Core/` unless they start with `Model/` or `Messages/`
 | The app and CLI read the same terms, including opening paragraphs and the addresses of web links. They share the agreement in `app.toml`. | `Terms/TermsOfUse.cs`, `Terms/LegalLinks.cs` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
 | Starting a program with a stage's variables, a File variable served from memory (`ServedFiles.cs`: `MemoryFile.cs` on Linux, `FifoFile.cs` on macOS, `PipeFile.cs` on Windows) | `Launch/` |
-| The `.env` files a chosen folder holds (`FolderEnvScan.cs`), the originals 1.0.1 and 1.0.2 kept in the vault, which only expire (`ImportRecords.cs`), `.gitignore` (`GitIgnore.cs`), and each project's IDs, kept through renames and matched back at unlock (`ProjectRecord.cs`, `Internal/KeePassInterop.ProjectRecords.cs`) | `Projects/` |
-| A folder's `.env` kept up to date from the open vault: what the screens call (`KeptEnvFiles.cs`, `KeptEnvState.cs`), the folders linked with or without a file (`KeptEnvFiles.Folders.cs`), the text with every untouched line kept (`KeptEnvText.cs`), the form a value is written in (`KeptEnvForm.cs`), what the folder suggests reads it (`FolderReaders.cs`), which values go in (`KeptEnvValues.cs`), the folders turned on, in the vault (`KeptEnvChoices.cs`), what this computer remembers, which confirms a choice and tells a change by hand (`KeptEnvMarks.cs`), replacing the file, by an exchange in one step on macOS and Linux and by two moves on Windows (`KeptEnvDisk.cs`), whether the folder is still the one chosen (`FolderIdentity.cs`). The app runs it (`Keypaste.Desktop/Session/EnvFileKeeper.cs`) | `Projects/` |
+| The `.env` files a chosen folder holds, the originals kept in the vault until they expire and what Git ignores | `Core/Projects/FolderEnvScan.cs`, `Core/Projects/ImportRecords.cs`, `Core/Projects/GitIgnore.cs` |
+| A project's IDs and the text that keeps them, including parts the reader does not recognise | `Projects/ProjectRecord.cs`, `Projects/ProjectRecordText.cs`, `Projects/LaterParts.cs` |
+| Keeping IDs through renames and matching them back at unlock | `Core/Projects/ProjectRecords.cs`, `Internal/KeePassInterop.ProjectRecords.cs` |
+| A folder's `.env` kept up to date from the open vault: what the screens call (`KeptEnvFiles.cs`, `KeptEnvState.cs`), the folders linked with or without a file (`KeptEnvFiles.Folders.cs`), the text with every untouched line kept (`KeptEnvText.cs`), the form a value is written in (`KeptEnvForm.cs`), what the folder suggests reads it (`FolderReaders.cs`), which values go in (`KeptEnvValues.cs`), the folders turned on, in the vault (`KeptEnvChoices.cs`), what this computer remembers, which confirms a choice and tells a change by hand (`KeptEnvMarks.cs`), replacing the file, by an exchange in one step on macOS and Linux and by two moves on Windows (`KeptEnvDisk.cs`), whether the folder is still the one chosen (`FolderIdentity.cs`). The app runs it (`Keypaste.Desktop/Session/EnvFileKeeper.cs`) | `Core/Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `Model/PasswordRecipe.cs`, `Model/PassphraseRecipe.cs`, `Model/WordList.cs` |
-| Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `DisplayTextSanitizer.cs`, `Model/EntryNameSanitizer.cs`, `Clipboard/` |
-| What an agent may name | `EntryExposure.cs` |
-| Request and reply records, their limits and a terminal's edit actions | `Messages/Requests/` |
+| Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `Model/DisplayTextSanitizer.cs`, `Model/EntryNameSanitizer.cs`, `Clipboard/` |
+| What an agent may name | `Model/EntryExposure.cs`, `Model/IAgentSight.cs` |
+| Request and reply records, checks on their arguments, how many values one may ask for and a terminal's edit actions | `Messages/Requests/`, `Model/SetRequestRules.cs` |
 | Checks that depend on the vault or the program to run | `Editing/`, `Launch/RunRequestRules.cs` |
 | Approval and release | `Approval/` |
 | The pipe protocol, message versions, kind names and limits (`ApproverWire.cs`), frames (`ApproverJsonContext.cs`), encoding (`ApproverProtocol*.cs`), client and listener | `Messages/Ipc/` |
@@ -199,7 +203,15 @@ Paths are in `src/Keypaste.Core/` unless they start with `Model/` or `Messages/`
 | Which app has a vault open, sessions, app endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): the connected agents, the field types this computer knows and the sentences below (`AgentRules.cs`, `AccessSentenceSections.cs`), under one seal, count and lock (`AgentRulesFile.cs`, `SealedAgentRules.cs`). What an earlier keypaste sealed becomes this form as it is read (`Upgrades/AgentRulesUpgrade.cs`), and is written once at an unlock; what 1.0.0 to 1.0.2 wrote is read by `Upgrades/EarlierRulesFile.cs`. A change under way is the unlock's, which `Ownership/SessionLifetime.cs` holds for every reader (`RulesWrite.cs`) | `Agents/` |
 | Which program an agent's settings are for: who asks (`Agents/AskingAgent.cs`), its runs (`Agents/AgentRuns.cs`), what counts for it (`Approval/AgentAccess.cs`), whether it is still the person's tool (`Approval/ApproverHandler.Confirming.cs`) and what its page says (`Agents/AgentStanding.cs`) | `Agents/`, `Approval/` |
-| Access sentences, which decide every request: what one says, naming a vault, project, stage and item by ID (`AccessSentence.cs`, `AccessSentences.cs`), what those IDs mean in the open vault now (`AccessMap.cs`), which one decides, and what waits for the person, such as a file that may be a copy or another vault, or a refusal for a project or folder found nowhere (`LinkedAccess.cs`), and what the rules by category that keypaste 1.0.2 sealed leave behind (`Upgrades/AccessConversion.cs`, which reads `Upgrades/EarlierRules.cs`). A request is one value (`AgentAsk.cs`), from which a card's words (`AskWords.cs`), what Always allow would keep (`AgentYes.cs`) and its rows and line in Activity (`YesWords.cs`) are made; an agent's page asks the same engine for its rows (`AgentAccessPage.cs`), and what one being connected would get beyond a new one, with the sentences that keep it to asking, is `ConnectingAccess.cs`'s. A vault is known by its path and its root group. For the same vault ID at two paths, only a higher sealed count can grant access (`SealedAgentRules.cs`). A stage read under a production name once stays production, whatever it is called later, until the person takes it out; one renamed before this computer ever read it goes by its new name (`AccessSentences.Stages`). | `Agents/` |
+| What access and sight sentences say about a vault, project, stage or item by ID | `Access/AccessSentence.cs`, `Access/AccessSentences.cs` |
+| How a vault's path and root group identify it and where the IDs in a sentence lead. For the same vault ID at two paths, only a higher sealed count can grant access. | `Agents/VaultAgentAccess.cs`, `Access/AccessMap.cs`, `Agents/SealedAgentRules.cs` |
+| Which sentence decides a request and what needs the person's answer, such as a possible copy of a vault or a refusal for a missing project or folder | `Access/LinkedAccess.cs` |
+| A stage recorded as production stays so through a rename until the person removes that setting. A rename before this computer first reads the stage leaves only the new name to go by. | `AccessSentences.Stages`, `LinkedAccess.WithProduction` |
+| Converting rules by category to sentences | `Upgrades/AccessConversion.cs`, `Upgrades/EarlierRules.cs` |
+| A request, its card, what Always allow would keep and what Activity says | `Agents/AgentAsk.cs`, `Agents/AskWords.cs`, `Agents/AgentYes.cs`, `Agents/YesWords.cs` |
+| What an agent may find, switch by switch, and what a change there writes | `Access/AgentScopePage.cs`, `Access/ScopeKind.cs`, `Access/SeenChoice.cs` |
+| The rows that say what an agent gets, and what a change of one writes and leaves | `Access/AgentAccessTree.cs`, `Agents/AccessRowWords.cs` |
+| What a newly connected agent would gain and the sentences that keep it to asking | `Access/ConnectingAccess.cs` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipes are named (`VaultIdentity.cs`), and a path as every front end writes it, the home folder as `~` (`HomeFolder.cs`) | `Home/` |
 | Audit log, the tool names its lines carry (`AuditTools.cs`), what the items and projects its lines hold by ID are called now (`AuditNames.cs`), and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | Each request's audit line, built in one place for every process that records one, above the request types and below their callers (`RequestRecords.cs`, `BrowserAct.cs`) | `AuditRecords/` |

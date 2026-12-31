@@ -437,7 +437,6 @@
   <data name="ThisVault" xml:space="preserve"><value>This vault</value></data>
   <data name="Browser" xml:space="preserve"><value>Browser</value></data>
   <data name="FragileKeyFileWarningValue" xml:space="preserve"><value>If {0} is changed or lost, this vault can't be opened. Keep an exact copy somewhere safe, and don't open it in an editor. A KeePass key file can be re-saved safely: choose one under Settings, This vault, Unlock methods.</value></data>
-  <data name="CanSee" xml:space="preserve"><value>Can see</value></data>
   <data name="KeypasteCantWriteItsAuditLog" xml:space="preserve"><value>keypaste is refusing agent requests because it can't write its audit log. Free some disk space or close the other keypaste, and the next request tries again. Agents says why.</value></data>
   <data name="KeypasteIsRefusingEveryAgentRequest" xml:space="preserve"><value>keypaste is refusing every agent request because its audit log won't open. Fix the log file, and the next request opens it again. Agents says why.</value></data>
   <data name="AnotherDevicesChangesWerentMerged" xml:space="preserve"><value>Another device's changes weren't merged. Review them in Security.</value></data>
@@ -1670,8 +1669,8 @@
   <data name="UnsavedCountedValueOne" xml:space="preserve"><value>{0} unsaved change</value></data>
   <data name="UnsavedCountedValue" xml:space="preserve"><value>{0} unsaved changes</value></data>
   <data name="FileStaysOnDiskValue" xml:space="preserve"><value>The file stays on disk with {0}’s values. keypaste stops updating it.</value></data>
-  <data name="UsedWithoutAskingValue" xml:space="preserve"><value>Reads {0} without asking. That ends.</value></data>
-  <data name="UsedWithoutAskingStaysValue" xml:space="preserve"><value>Reads {0} without asking, by a rule that isn’t only for {0}. That rule stays.</value></data>
+  <data name="UsedWithoutAskingValue" xml:space="preserve"><value>Uses {0} without asking. That ends.</value></data>
+  <data name="UsedWithoutAskingStaysValue" xml:space="preserve"><value>Uses {0} without asking, by a rule that isn’t only for {0}. That rule stays.</value></data>
   <data name="NothingInEnvironment" xml:space="preserve"><value>It has no values, and nothing here uses it.</value></data>
   <data name="ItsValuesAreInTrash" xml:space="preserve"><value>Its values are in Trash.</value></data>
   <data name="StillOnDiskValueOne" xml:space="preserve"><value>{0} is still on disk.</value></data>
@@ -1782,10 +1781,6 @@
   <data name="EnvironmentInEnv" xml:space="preserve"><value>Environment in .env</value></data>
   <data name="AnAgent" xml:space="preserve"><value>Agent</value></data>
   <data name="AllAgents" xml:space="preserve"><value>All agents</value></data>
-  <data name="AsksOnce" xml:space="preserve"><value>Asks once</value></data>
-  <data name="AsksEachTime" xml:space="preserve"><value>Asks each time</value></data>
-  <data name="WithoutAsking" xml:space="preserve"><value>Without asking</value></data>
-  <data name="NeverGiven" xml:space="preserve"><value>Never</value></data>
   <data name="SameAnswer" xml:space="preserve"><value>Same</value></data>
   <data name="ValuesAreInGit" xml:space="preserve"><value>These values are in this repository’s Git history.</value></data>
   <data name="MakeNewOnesAfterImport" xml:space="preserve"><value>Make new ones at each service after you import. Until you run git rm --cached .env, Git keeps saving this file.</value></data>
@@ -1890,35 +1885,24 @@
   <data name="GitAlreadySavesIt" xml:space="preserve"><value>Git already saves this file, so each commit takes the values. Run git rm --cached .env to stop that.</value></data>
   <data name="GitCouldntSay" xml:space="preserve"><value>Git didn’t say whether it would save this file.</value></data>
   <data name="NoEnvGetsItValue" xml:space="preserve"><value>{0}. No .env gets it until that is settled.</value></data>
-  <data name="CanUse" xml:space="preserve"><value>Can use</value></data>
   <data name="AlsoLabel" xml:space="preserve"><value>Also</value></data>
-  <data name="SuggestSettings" xml:space="preserve"><value>Suggest settings</value></data>
   <data name="AddAndChangeItems" xml:space="preserve"><value>Add and change items</value></data>
-  <data name="AddAProjectOrItem" xml:space="preserve"><value>Add a project or item</value></data>
   <data name="AddAnOverride" xml:space="preserve"><value>Add an override</value></data>
   <data name="OnlyForValue" xml:space="preserve"><value>Only for {0}</value></data>
   <data name="TheRestFollowsAllAgents" xml:space="preserve"><value>The rest follows All agents</value></data>
   <data name="FollowsAllAgents" xml:space="preserve"><value>Follows All agents</value></data>
   <data name="FollowAllAgents" xml:space="preserve"><value>Follow All agents</value></data>
-  <data name="WhenIBringItUp" xml:space="preserve"><value>When I bring it up</value></data>
-  <data name="Anytime" xml:space="preserve"><value>Anytime</value></data>
+  <data name="UseSharedSettings" xml:space="preserve"><value>Use shared settings</value></data>
   <data name="ValuesInOneRequest" xml:space="preserve"><value>Values in one request</value></data>
   <data name="SeveralAtOnceAlwaysAsk" xml:space="preserve"><value>Several at once always ask you</value></data>
-  <data name="HowManyValuesAtOnce" xml:space="preserve"><value>How many values at once</value></data>
   <data name="OneAtATime" xml:space="preserve"><value>One at a time</value></data>
   <data name="UpToValue" xml:space="preserve"><value>Up to {0}</value></data>
   <data name="ValueAskedForScroll" xml:space="preserve"><value>{0} value asked for. Scroll to see the rest.</value></data>
   <data name="ValuesAskedForScroll" xml:space="preserve"><value>{0} values asked for. Scroll to see the rest.</value></data>
   <data name="ScrollForTheRest" xml:space="preserve"><value>Scroll to see the rest.</value></data>
-  <data name="NamesNeverValues" xml:space="preserve"><value>Names, never secret values</value></data>
-  <data name="ProjectsEllipsis" xml:space="preserve"><value>Projects…</value></data>
-  <data name="YouPickEllipsis" xml:space="preserve"><value>You pick…</value></data>
-  <data name="YouPick" xml:space="preserve"><value>You pick</value></data>
-  <data name="AnyItem" xml:space="preserve"><value>Any item</value></data>
   <data name="AllProjects" xml:space="preserve"><value>All projects</value></data>
   <data name="AllLabel" xml:space="preserve"><value>All</value></data>
   <data name="XOfYLabel" xml:space="preserve"><value>{0} of {1}</value></data>
-  <data name="WhatCanValueSee" xml:space="preserve"><value>What can {0} see?</value></data>
   <data name="Another" xml:space="preserve"><value>Another</value></data>
   <data name="ConnectAnotherTool" xml:space="preserve"><value>Connect another tool</value></data>
   <data name="StartValueAgainToLoadIt" xml:space="preserve"><value>Start {0} again to load it.</value></data>
@@ -1928,9 +1912,6 @@
   <data name="OneOverride" xml:space="preserve"><value>{0} override</value></data>
   <data name="ValueOverrides" xml:space="preserve"><value>{0} overrides</value></data>
   <data name="InFolderWord" xml:space="preserve"><value>In </value></data>
-  <data name="WhenItAsksValue" xml:space="preserve"><value>When it asks: {0}</value></data>
-  <data name="WhenShouldItAskYou" xml:space="preserve"><value>When should it ask you?</value></data>
-  <data name="EveryTime" xml:space="preserve"><value>Every time</value></data>
   <data name="ACommandUsed" xml:space="preserve"><value>A command used</value></data>
   <data name="CommandsUsedValue" xml:space="preserve"><value>{0} commands used</value></data>
   <data name="SavedDeed" xml:space="preserve"><value>Saved</value></data>
@@ -1939,33 +1920,16 @@
   <data name="RefusedDeed" xml:space="preserve"><value>Refused</value></data>
   <data name="NotAnsweredDeed" xml:space="preserve"><value>Not answered</value></data>
   <data name="ReadDeed" xml:space="preserve"><value>Read</value></data>
-  <data name="PerProject" xml:space="preserve"><value>Per project</value></data>
-  <data name="DontAsk" xml:space="preserve"><value>Don’t ask</value></data>
-  <data name="EveryKeyItCanSee" xml:space="preserve"><value>Every key it can see.</value></data>
-  <data name="TheseStillAsk" xml:space="preserve"><value>{0} still ask.</value></data>
-  <data name="TheOnesYouSetToAsk" xml:space="preserve"><value>keys you set to ask</value></data>
-  <data name="PrivateKeysInAList" xml:space="preserve"><value>private keys</value></data>
-  <data name="PasskeysInAList" xml:space="preserve"><value>passkeys</value></data>
-  <data name="SetupKeysInAList" xml:space="preserve"><value>setup keys</value></data>
-  <data name="ReadingSecretValues" xml:space="preserve"><value>reading secret values</value></data>
-  <data name="SavingKeysItWasGiven" xml:space="preserve"><value>saving keys it was given</value></data>
-  <data name="MovingToTrash" xml:space="preserve"><value>moving to Trash</value></data>
-  <data name="DeletingForever" xml:space="preserve"><value>deleting forever</value></data>
-  <data name="OtherChanges" xml:space="preserve"><value>other changes</value></data>
-  <data name="WhatYouSetStays" xml:space="preserve"><value>What you set for one project or item stays as it is.</value></data>
-  <data name="AsTheRowsSay" xml:space="preserve"><value>As its page says, row by row.</value></data>
   <data name="SomeAsk" xml:space="preserve"><value>Some ask</value></data>
   <data name="SomeNever" xml:space="preserve"><value>Some never</value></data>
-  <data name="FollowsTheProject" xml:space="preserve"><value>Follows the project</value></data>
+  <data name="StillAsksBecauseYouChoseAsksThere" xml:space="preserve"><value>Still asks, because you chose Asks there:</value></data>
+  <data name="StopAskingThereToo" xml:space="preserve"><value>Stop asking there too</value></data>
+  <data name="ScopeLabel" xml:space="preserve"><value>Scope</value></data>
+  <data name="AccessLabel" xml:space="preserve"><value>Access</value></data>
   <data name="UntilValue" xml:space="preserve"><value>Until {0}</value></data>
   <data name="KeysMarkedNotSecret" xml:space="preserve"><value>Keys marked not secret</value></data>
   <data name="KeysMarkedNotSecretInAList" xml:space="preserve"><value>keys marked not secret</value></data>
-  <data name="ExceptWhereReadingIsNever" xml:space="preserve"><value>except where reading is Never</value></data>
-  <data name="ExceptWhereYouAddedAsks" xml:space="preserve"><value>except where you added Asks</value></data>
   <data name="ExceptWhereYouAddedAsksOrNever" xml:space="preserve"><value>except where you added Asks or Never</value></data>
-  <data name="ExceptWhereReadingIsNotNever" xml:space="preserve"><value>except where reading isn’t Never</value></data>
-  <data name="ValueStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” stands in the way, so change that one first.</value></data>
-  <data name="ValueOnAllAgentsStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” on the All agents page stands in the way, so change that one first.</value></data>
   <data name="AnotherSettingStandsInTheWay" xml:space="preserve"><value>Nothing changed. Another setting here stands in the way, so change that one first.</value></data>
   <data name="AnyProgramCanUseTheNameEndsValue" xml:space="preserve"><value>keypaste can’t check who made this. Any program on this computer can use the name “{0}”, so Without asking ends when it quits.</value></data>
   <data name="AnyProgramGetsWhatYouSetValue" xml:space="preserve"><value>Any program on this computer can use the name “{0}”, and gets what you set here.</value></data>
@@ -2006,16 +1970,10 @@
   <data name="AnswerLabel" xml:space="preserve"><value>Answer</value></data>
   <data name="Ticked" xml:space="preserve"><value>Ticked</value></data>
   <data name="NotTicked" xml:space="preserve"><value>Not ticked</value></data>
-  <data name="PartlyTicked" xml:space="preserve"><value>Partly ticked</value></data>
   <data name="TickedWithItsPlace" xml:space="preserve"><value>Ticked with the place it is in</value></data>
   <data name="NothingMatches" xml:space="preserve"><value>Nothing matches</value></data>
-  <data name="AProjectOrItemEllipsis" xml:space="preserve"><value>A project or item…</value></data>
-  <data name="WhenItAsksEllipsis" xml:space="preserve"><value>When it asks…</value></data>
-  <data name="WhatItCanSeeEllipsis" xml:space="preserve"><value>What it can see…</value></data>
-  <data name="WhereToLook" xml:space="preserve"><value>Where to look</value></data>
   <data name="PartsShow" xml:space="preserve"><value>{0}, its parts show</value></data>
   <data name="PartsHidden" xml:space="preserve"><value>{0}, opens its parts</value></data>
-  <data name="NeverLabel" xml:space="preserve"><value>Never</value></data>
   <data name="AddLabel" xml:space="preserve"><value>Add</value></data>
   <data name="ThisCommandAddsKeypasteToValue" xml:space="preserve"><value>This command adds keypaste to {0}. Run it yourself, or let keypaste run it.</value></data>
   <data name="ThisCommandAddsKeypasteToValueItself" xml:space="preserve"><value>This command adds keypaste to {0}.</value></data>
@@ -2193,4 +2151,57 @@ A command already started can still finish.</value></data>
   <data name="SslOptionNotTaken" xml:space="preserve"><value>{0} doesn't take {1}, so it is out of Other options and "{2}" is chosen. Check that it connects.</value></data>
   <data name="SavingTakesRows" xml:space="preserve"><value>Saving takes {0} out of the item, since keypaste can't read them in this address. The item's history keeps them.</value></data>
   <data name="SavingTakesRowsForGood" xml:space="preserve"><value>Saving takes {0} out of the item for good, since keypaste can't read them in this address and this vault keeps no history.</value></data>
+  <data name="Everything" xml:space="preserve"><value>Everything</value></data>
+  <data name="WhatItCanSeeNamesNeverValues" xml:space="preserve"><value>What it can see. Names, never values</value></data>
+  <data name="AllValueItemsAndLater" xml:space="preserve"><value>All {0} items, and what you add later</value></data>
+  <data name="AllValueItemsAndLaterOne" xml:space="preserve"><value>{0} item, and what you add later</value></data>
+  <data name="EveryProjectsNames" xml:space="preserve"><value>Every project’s name, environments and keys</value></data>
+  <data name="ValueProjectsNames" xml:space="preserve"><value>{0} projects’ names, environments and keys</value></data>
+  <data name="ValueProjectsNamesOne" xml:space="preserve"><value>{0} project’s name, environments and keys</value></data>
+  <data name="SearchedByName" xml:space="preserve"><value>Searched by name</value></data>
+  <data name="OtherItemsSearchedByName" xml:space="preserve"><value>API keys, databases, servers, identities and Wi-Fi. Searched by name</value></data>
+  <data name="PutsAValueIntoTheConversation" xml:space="preserve"><value>Puts a value into the conversation, where its AI company gets it</value></data>
+  <data name="NewOnesIncluded" xml:space="preserve"><value>New ones included</value></data>
+  <data name="SingleFoldersAndItems" xml:space="preserve"><value>Single folders and items</value></data>
+  <data name="AddAFolderOrItem" xml:space="preserve"><value>Add a folder or item</value></data>
+  <data name="FolderWithValue" xml:space="preserve"><value>Folder, {0}</value></data>
+  <data name="NoLongerInTheVault" xml:space="preserve"><value>No longer in the vault</value></data>
+  <data name="WhatHappensWhenItUsesSomething" xml:space="preserve"><value>What happens when it uses something</value></data>
+  <data name="AddAnItem" xml:space="preserve"><value>Add an item</value></data>
+  <data name="ProductionInEveryProject" xml:space="preserve"><value>Production, in every project</value></data>
+  <data name="ReadValuesIntoTheConversation" xml:space="preserve"><value>Read values into the conversation</value></data>
+  <data name="AProjectItemOrMoreEllipsis" xml:space="preserve"><value>A project, an item or more…</value></data>
+  <data name="UntilYouChangeIt" xml:space="preserve"><value>Until you change it</value></data>
+  <data name="UntilYouChangeItAfterAnAnswer" xml:space="preserve"><value>until you change it</value></data>
+  <data name="ProdIncluded" xml:space="preserve"><value>prod included</value></data>
+  <data name="EverythingValueCanSee" xml:space="preserve"><value>Everything {0} can see, {1}, and what you add later</value></data>
+  <data name="EverythingValueCanSeeNow" xml:space="preserve"><value>Everything {0} can see now, {1}. A project you tick in Scope later asks</value></data>
+  <data name="EverythingAgentsCanSee" xml:space="preserve"><value>Everything an agent can see, {0}, and what you add later</value></data>
+  <data name="EverythingAgentsCanSeeNow" xml:space="preserve"><value>Everything an agent can see now, {0}. A project you tick in Scope later asks</value></data>
+  <data name="EveryProjectAndLater" xml:space="preserve"><value>Every project, {0}, and those you add later</value></data>
+  <data name="ProjectsTickedNow" xml:space="preserve"><value>The {0} projects ticked in Scope now, {1}. One you tick later asks</value></data>
+  <data name="ProjectsTickedNowOne" xml:space="preserve"><value>The {0} project ticked in Scope now, {1}. One you tick later asks</value></data>
+  <data name="ProductionAndLater" xml:space="preserve"><value>Production in every project, and in those you add later</value></data>
+  <data name="ProductionTickedNow" xml:space="preserve"><value>Production in the projects ticked in Scope now. One you tick later asks</value></data>
+  <data name="InCommandsAndKeysAddedLater" xml:space="preserve"><value> in commands, and keys you add to it later</value></data>
+  <data name="InCommandsAllEnvironments" xml:space="preserve"><value> in commands, every environment, and keys you add to it later</value></data>
+  <data name="InCommands" xml:space="preserve"><value> in commands</value></data>
+  <data name="AndWhatYouAddLater" xml:space="preserve"><value>, and what you add later</value></data>
+  <data name="EveryPrivateKeyAndPasskey" xml:space="preserve"><value>Every private key and passkey, and what you add later. No other row lets one out.</value></data>
+  <data name="ShowsValuesWhereValueGetsThem" xml:space="preserve"><value>Shows values in the conversation, where {0} gets them</value></data>
+  <data name="ShowsValuesWhereItsCompanyGetsThem" xml:space="preserve"><value>Shows values in the conversation, where its AI company gets them</value></data>
+  <data name="InEverythingItCanSee" xml:space="preserve"><value> in everything it can see</value></data>
+  <data name="EverythingStaysOff" xml:space="preserve"><value>What’s off in Scope stays off, and starts on Asks if you turn it on later. What you set to Never stays. Private keys, passkeys, Read values and changes go without asking only by their own rows.</value></data>
+  <data name="StaysOnNever" xml:space="preserve"><value>Stays on Never, because you chose it there:</value></data>
+  <data name="StaysOnWithoutAsking" xml:space="preserve"><value>Stays on Without asking, because you chose it there:</value></data>
+  <data name="KeepsItsOwnAnswer" xml:space="preserve"><value>Keeps the answer you set for it alone:</value></data>
+  <data name="UseThisAnswerThereToo" xml:space="preserve"><value>Use this answer there too</value></data>
+  <data name="SetForAllAgentsValueAlone" xml:space="preserve"><value>Set for All agents. What you choose here is for {0} alone.</value></data>
+  <data name="ItCanFindValue" xml:space="preserve"><value>Find by a search: {0}</value></data>
+  <data name="ItemLabel" xml:space="preserve"><value>Item</value></data>
+  <data name="EverythingOutsideProjects" xml:space="preserve"><value>Everything outside projects</value></data>
+  <data name="OtherSettings" xml:space="preserve"><value>Other settings</value></data>
+  <data name="EverythingIsNeverSoNothingIsFound" xml:space="preserve"><value>Everything is set to Never, so nothing below is found.</value></data>
+  <data name="ChangeInAccess" xml:space="preserve"><value>Change it in Access</value></data>
+  <data name="ReadValuesFollowsAllAgents" xml:space="preserve"><value>Read values follows All agents</value></data>
 </root>

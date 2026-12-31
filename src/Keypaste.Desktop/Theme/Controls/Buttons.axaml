@@ -34,7 +34,7 @@
 
   <!-- In a button, menu row or tab with an icon and a word, the word moves half a pixel down: the face's capitals sit 0.034 em above the middle of
        their line, while the icon is centred. At 100% the text is drawn from whole pixels, so there it moves one. -->
-  <Style Selector=":is(Button) > StackPanel.icon-label > TextBlock, :is(Button) > StackPanel.icon-words > TextBlock, MenuItem:icon /template/ ContentPresenter#PART_HeaderPresenter">
+  <Style Selector=":is(Button) > StackPanel.icon-label > TextBlock, :is(Button) > StackPanel.icon-words > TextBlock, TabStripItem StackPanel.page-tab > TextBlock, MenuItem:icon /template/ ContentPresenter#PART_HeaderPresenter">
     <Setter Property="RenderTransform" Value="translateY(0.5px)" />
   </Style>
   <Style Selector="Button.outline.icon > StackPanel.icon-words > TextBlock">

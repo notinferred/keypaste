@@ -112,9 +112,9 @@ public sealed class SessionItemChanger
                 return failure switch
                 {
                     CredentialFailure.Ambiguous when seen.Count > 0 => Refused(AuditMethod.InvalidRequest, "more than one item answers to that path; name the item by the id find gives it"),
-                    CredentialFailure.Ambiguous => Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge"),
+                    CredentialFailure.Ambiguous => new(Unfound.ItemChange(Unfound.Missing("more than one item answers to that path, and the agent finds none of them"))),
                     CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
-                    CredentialFailure.NotFound => Refused(AuditMethod.OutOfScope, "no item answers to that handle or path"),
+                    CredentialFailure.NotFound => new(Unfound.ItemChange(Unfound.Missing("no item answers to that handle or path"))),
                     _ => Refused(AuditMethod.VaultChanged, "the vault could not be read as its file holds it"),
                 };
             }
@@ -124,10 +124,8 @@ public sealed class SessionItemChanger
         // shows only an item's project variables, which is not the item, so it changes nothing.
         switch (access.Reach(name, vault.Tags(name) ?? []))
         {
-            case ExposureReach.None:
-                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
-            case ExposureReach.ProjectFields:
-                return Refused(AuditMethod.OutOfScope, "this agent sees only some of the item's fields, so it can change nothing of it");
+            case ExposureReach.None or ExposureReach.ProjectFields or ExposureReach.SomeFields:
+                return new(Unfound.ItemChange(access.WhyUnseen(name, vault.Tags(name) ?? [], SaveRequestRules.Password)));
         }
 
         var zone = _clock.LocalTimeZone;
@@ -151,6 +149,12 @@ public sealed class SessionItemChanger
 
         var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, ItemChangeKind.ClearNeedsUpdate => AskedFor.ClearForUpdate, _ => AskedFor.MarkForUpdate };
         var decided = decider.DecideItem(access, what, name with { Uuid = item.Uuid });
+
+        // A change to the whole item is a change to what of it the agent can't find.
+        if (decided.IsOutOfSight)
+        {
+            return new(Unfound.ItemChange(access.WhyUnseen(name, vault.Tags(name) ?? [], decided.Asked!)));
+        }
 
         if (decided.Rule == AccessRule.Block)
         {

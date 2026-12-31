@@ -85,6 +85,9 @@ public sealed record SaveReply(AuditDecision Decision, AuditMethod Method, strin
     /// <summary>What settled it where no person did, for the owner's line alone, or null.</summary>
     internal AuditDecider? Decided { get; init; }
 
+    /// <summary>What the person's log says in place of <see cref="Reason"/>, where that tells the program less; never sent.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>Whether the value took the place of one that was there, for the audit line; never sent.</summary>
     internal bool Replaced { get; init; }
 

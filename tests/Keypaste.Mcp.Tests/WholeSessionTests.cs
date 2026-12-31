@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -89,11 +88,12 @@ public sealed class WholeSessionTests : IDisposable
         Assert.Equal("saved", typed.GetProperty("status").GetString());
         var id = typed.GetProperty("id").GetString()!;
 
-        // With commands set to Never, the answer names the one place the person changes it.
+        // With commands set to Never, the answer is the one for a key that holds nothing.
         _rules.Rules = TestRules.Open.Saying(AccessActions.Commands, AccessRule.Block);
         var off = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
         Assert.True(off.IsError);
-        Assert.Contains("in keypaste, under Agents", TextOf(off), StringComparison.Ordinal);
+        Assert.Contains("has no value for STRIPE_KEY", TextOf(off), StringComparison.Ordinal);
+        Assert.DoesNotContain("Never", TextOf(off), StringComparison.Ordinal);
         _rules.Rules = TestRules.Open;
 
         // A line break is named with the way around it, and nobody is asked about a command they can't be shown.

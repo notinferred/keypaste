@@ -8,20 +8,22 @@ namespace Keypaste.Core.Agents;
 /// <param name="Access">What they and, where no other agent is connected, all agents may do without asking.</param>
 /// <param name="Seen">What they were shown.</param>
 /// <param name="Together">How many values more than without a number of their own they may ask for in one request.</param>
-internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyList<AccessSentence> Access, IReadOnlyList<SightSentence> Seen, IReadOnlyList<TogetherSentence> Together)
+/// <param name="Reading">Whether they had values read into their conversation.</param>
+internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyList<AccessSentence> Access, IReadOnlyList<SightSentence> Seen, IReadOnlyList<TogetherSentence> Together, IReadOnlyList<ReadingSentence> Reading)
 {
     /// <summary>What rules hold that they don't without some agents, which count as disconnected.</summary>
     /// <param name="rules">The rules.</param>
     /// <param name="without">The rules without them.</param>
     internal static UntoldAgents Of(AgentRules rules, AgentRules without)
     {
-        var earlier = rules.Untold ?? new UntoldAgents([], [], [], []);
+        var earlier = rules.Untold ?? new UntoldAgents([], [], [], [], []);
         var (all, left) = (rules.Sentences, without.Sentences);
         return new UntoldAgents(
             [.. earlier.Agents, .. rules.Agents.ExceptBy(without.Agents.Select(agent => agent.Name), agent => agent.Name, StringComparer.Ordinal)],
             [.. earlier.Access, .. all.Access.ExceptBy(left.Access.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)],
-            [.. earlier.Seen, .. all.Seen.ExceptBy(left.Seen.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)],
-            [.. earlier.Together, .. all.Together.ExceptBy(left.Together.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)]);
+            [.. earlier.Seen, .. all.Seen.Except(left.Seen)],
+            [.. earlier.Together, .. all.Together.ExceptBy(left.Together.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)],
+            [.. earlier.Reading, .. all.Reading.ExceptBy(left.Reading.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal)]);
     }
 
     /// <summary>
@@ -36,7 +38,7 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
     {
         (whole, problem) = (rules, string.Empty);
         List<KnownAgent> agents = [.. Agents.Where(agent => !rules.Agents.Any(connected => string.Equals(connected.Name, agent.Name, StringComparison.Ordinal)))];
-        var isOfAll = Access.Any(sentence => sentence.Who == Who.AllAgents) || Seen.Any(sentence => sentence.Who == Who.AllAgents) || Together.Any(sentence => sentence.Who == Who.AllAgents);
+        var isOfAll = Access.Any(sentence => sentence.Who == Who.AllAgents) || Seen.Any(sentence => sentence.Who == Who.AllAgents) || Together.Any(sentence => sentence.Who == Who.AllAgents) || Reading.Any(sentence => sentence.Who == Who.AllAgents);
 
         if (isOfAll && rules.Agents.Count > 0 && agents.Count > 0)
         {
@@ -46,6 +48,7 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
         }
 
         var sentences = rules.Sentences;
+        var shown = Seen.Where(sentence => IsKept(sentence.Who)).ToList();
         whole = rules with
         {
             Untold = null,
@@ -53,8 +56,9 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
             Sentences = sentences with
             {
                 Access = [.. sentences.Access, .. Access.Where(sentence => IsKept(sentence.Who))],
-                Seen = [.. sentences.Seen, .. Seen.Where(sentence => IsKept(sentence.Who))],
+                Seen = [.. sentences.Seen.ExceptBy(shown.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal), .. shown],
                 Together = [.. sentences.Together, .. Together.Where(sentence => IsKept(sentence.Who))],
+                Reading = [.. sentences.Reading, .. Reading.Where(sentence => IsKept(sentence.Who))],
             },
         };
         return true;

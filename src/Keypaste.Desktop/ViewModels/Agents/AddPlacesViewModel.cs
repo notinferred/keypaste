@@ -1,48 +1,77 @@
 using System.Collections.ObjectModel;
+using Keypaste.Access;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>The sheet that gives projects, folders or items an answer of their own: what to tick, the answer, and until when.</summary>
+/// <summary>The sheet that adds places to a page: what to tick, and where they get an answer of their own, which and until when.</summary>
 internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
 {
-    private readonly Func<IReadOnlyList<AccessPlace>, AccessRule, AccessEnd?, Task<string?>> _save;
+    private readonly Func<IReadOnlyList<AddablePlace>, AccessRule, AccessEnd?, Task<string?>> _save;
     private readonly Action _close;
     private readonly HashSet<SeenRow> _ticked = [];
-    private readonly Dictionary<SeenRow, AccessPlace> _places = [];
+    private readonly Dictionary<SeenRow, AddablePlace> _places = [];
     private readonly List<SeenRow> _all = [];
     private readonly DateTimeOffset _now;
-    private AllowTerms _allow;
+    private AllowTerms _allow = AllowTerms.OfAllAgents;
     private AccessRule _answer;
     private AccessEnd? _end;
 
     /// <param name="title">Its title.</param>
-    /// <param name="access">The vault's environments and what it holds.</param>
-    /// <param name="now">The time, whose offset is the person's.</param>
-    /// <param name="allow">What Without asking comes to for whom it is about.</param>
-    /// <param name="save">Saves the answer for the places ticked.</param>
+    /// <param name="groups">What can be ticked, under the heading of each group.</param>
+    /// <param name="items">How many items the vault holds.</param>
+    /// <param name="answer">The time, whose offset is the person's, and what Without asking comes to for whom it is about; null where what is ticked gets no answer.</param>
+    /// <param name="save">Saves what is ticked, with its answer.</param>
     /// <param name="close">Closes it.</param>
-    internal AddPlacesViewModel(string title, IAgentAccess access, DateTimeOffset now, AllowTerms allow, Func<IReadOnlyList<AccessPlace>, AccessRule, AccessEnd?, Task<string?>> save, Action close)
+    internal AddPlacesViewModel(string title, IReadOnlyList<(string Heading, IEnumerable<AddablePlace> Places)> groups, int items, (DateTimeOffset Now, AllowTerms Allow)? answer, Func<IReadOnlyList<AddablePlace>, AccessRule, AccessEnd?, Task<string?>> save, Action close)
         : base(title, close)
     {
-        (_save, _close, _now, _allow) = (save, close, now, allow);
-        (_answer, _end) = allow.WhyNot is null ? (AccessRule.Allow, allow.FirstEnd) : (AccessRule.Ask, null);
-        AccessPlace vault = new() { Vault = access.Current.Vault };
+        (_save, _close, HasAnswer) = (save, close, answer is not null);
 
-        Group(Strings.Projects, access.Places.Select(place => (
-            $"{ShownName.Of(place.Project, AgentPageViewModel.LongestName)} {ShownName.Of(place.Environment)}",
-            "box",
-            true,
-            vault with { Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) })));
-        Group(Strings.Folders, access.Holds.Folders.Select(folder => (ShownName.Of(folder.Name, AgentPageViewModel.LongestName), "folder", false, vault with { Folder = folder.Id, FolderName = folder.Name })));
-        Group(Strings.Items, access.Holds.Items.Select(item => (ShownName.Of(item.Title, AgentPageViewModel.LongestName) + Word.Join(SettingWords.InFolder(access.Current.FolderToTellApart(item.Id))), item.Icon, item.IsName, vault with { Item = item.Id })));
+        if (answer is { } given)
+        {
+            (_now, _allow) = given;
+        }
 
-        FindWords = UseText.SearchItems(access.Holds.Items.Count);
+        // Every place can be ticked here, everything among them, so more than asking is only ever the person's choice.
+        _answer = AccessRule.Ask;
+
+        foreach (var (heading, places) in groups)
+        {
+            Group(heading, places);
+        }
+
+        FindWords = UseText.SearchItems(items);
         Answer = new AgentSettingRow(Said());
         List();
+    }
+
+    /// <summary>The vault's folders and items, which both pages can add.</summary>
+    internal static IReadOnlyList<(string Heading, IEnumerable<AddablePlace> Places)> FoldersAndItems(IAgentAccess access)
+    {
+        AccessPlace vault = new() { Vault = access.Current.Vault };
+        var contents = access.Contents;
+        return
+        [
+            (Strings.Folders, contents.Folders.Select(folder => new AddablePlace(ShownName.Of(folder.Name, AgentPageViewModel.LongestName), "folder", false, vault with { Folder = folder.Id, FolderName = folder.Name }))),
+            (Strings.Items, contents.Items.Select(item => new AddablePlace(ShownName.Of(item.Name.Title, AgentPageViewModel.LongestName) + Word.Join(SettingWords.InFolder(access.Current.FolderToTellApart(item.Id))), EntryKinds.Icon(EntryKinds.Of(item.Kind)), item.Projects.Count > 0 && EnvConvention.IsValidKey(item.Name.Title, out _), vault with { Item = item.Id }))),
+        ];
+    }
+
+    /// <summary>The vault's projects, each whole and by its environments.</summary>
+    internal static (string Heading, IEnumerable<AddablePlace> Places) Projects(IAgentAccess access)
+    {
+        AccessPlace vault = new() { Vault = access.Current.Vault };
+        return (Strings.Projects, access.Places.GroupBy(place => place.ProjectId, StringComparer.Ordinal).SelectMany(project => project.Select(place => Row(place, place.Environment)).Prepend(Row(project.First(), null))));
+
+        AddablePlace Row(AskedPlace place, string? environment)
+        {
+            var at = vault with { Project = place.ProjectId, Stage = environment is null ? null : place.EnvironmentId, Names = new ProjectNames(place.Project, environment) };
+            return new AddablePlace(Word.Join(SettingWords.Place(at)), "box", true, at);
+        }
     }
 
     /// <summary>What can be ticked, under headings.</summary>
@@ -57,6 +86,9 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
 
     /// <summary>Whether the search found nothing.</summary>
     internal bool FindsNothing => Rows.Count == 0;
+
+    /// <summary>Whether what is ticked gets an answer.</summary>
+    internal bool HasAnswer { get; }
 
     /// <summary>The answer they get, and until when.</summary>
     internal AgentSettingRow Answer { get; }
@@ -91,14 +123,14 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
         }
     }
 
-    private void Group(string heading, IEnumerable<(string Name, string Icon, bool IsName, AccessPlace Place)> places)
+    private void Group(string heading, IEnumerable<AddablePlace> places)
     {
         List<SeenRow> rows = [];
 
-        foreach (var (name, icon, isName, place) in places)
+        foreach (var place in places)
         {
             SeenRow row = null!;
-            row = new SeenRow(name, () => Tick(row)) { Icon = icon, IsName = isName, Holds = () => _ticked.Contains(row) };
+            row = new SeenRow(place.Name, () => Tick(row)) { Icon = place.Icon, IsName = place.IsName };
             _places.Add(row, place);
             rows.Add(row);
         }
@@ -117,7 +149,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
             _ticked.Add(row);
         }
 
-        row.Refresh(false, false);
+        row.IsOn = _ticked.Contains(row);
         OnPropertyChanged(nameof(CanAdd));
         AddCommand.NotifyCanExecuteChanged();
     }
@@ -163,7 +195,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
         Choices =
         [
             .. new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block }.SelectMany(answer => answer == AccessRule.Allow && _allow.WhyNot is { } why ? AllowTerms.Blocked(why, isChosen: false) :
-                [new AgentSettingChoice(SettingWords.Answer(answer), answer == _answer, new RelayCommand(() => Say(answer, answer != AccessRule.Allow ? null : _answer == answer ? _end : _allow.FirstEnd))) { Signs = AnswerSigns.Of([answer]) }]),
+                [new AgentSettingChoice(SettingWords.Answer(answer), answer == _answer, new RelayCommand(() => Say(answer, answer == _answer ? _end : null))) { Signs = AnswerSigns.Of([answer]) }]),
             .. _answer != AccessRule.Allow ? [] : (IEnumerable<AgentSettingChoice>)
             [
                 AgentSettingChoice.Rule,

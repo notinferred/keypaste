@@ -171,7 +171,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal(AuditMethod.Prompt, code.Method);
         Assert.Matches("^[0-9]{6}$", code.Value);
         Assert.Equal((AuditMethod.Blocked, null), (signing.Method, signing.Value));
-        Assert.Equal((AuditMethod.Blocked, null), (blocked.Method, blocked.Value));
+        Assert.Equal((AuditMethod.OutOfScope, null), (blocked.Method, blocked.Value));
         Assert.Equal(1, _channel.Asked);
         Assert.DoesNotContain(_setupKey, _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain(_privateKey, _log.Text(), StringComparison.Ordinal);
@@ -189,10 +189,12 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         var reply = await RequestAsync("work/demo", field);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Unfillable, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Contains(why, reply.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(ApproverHandler.NothingFound, reply.Reason);
         Assert.Equal(0, _channel.Asked);
         var source = new VaultCredentialSource(() => _vault, _clock);
+        Assert.True(source.TryFollow(_demo, field, out _, out var refusal, out _));
+        Assert.Contains(why, refusal, StringComparison.Ordinal);
         Assert.False(source.TryRead(_demo, field, ReleaseForm.Value, out _, out var failure, out _));
         Assert.Equal(CredentialFailure.Unfilled, failure);
     }
@@ -206,8 +208,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var eleven = await RequestAsync("deep/d0", "NEXT");
 
         Assert.Equal("SENTINEL-REF-END", ten.Value);
-        Assert.Equal((AuditMethod.Unfillable, null), (eleven.Method, eleven.Value));
-        Assert.Contains("more than 10 references", eleven.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, null), (eleven.Method, eleven.Value));
     }
 
     [Fact]
@@ -283,7 +284,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         foreach (var field in new[] { "password", "API_KEY" })
         {
             var reply = await RequestAsync("work/earlier", field);
-            Assert.Equal((AuditMethod.Unfillable, null), (reply.Method, reply.Value));
+            Assert.Equal((AuditMethod.OutOfScope, null), (reply.Method, reply.Value));
         }
 
         Assert.Equal(0, _channel.Asked);
@@ -449,7 +450,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
     /// <summary>What is said of an environment holds for a variable whose value is a reference, whatever is said of its source.</summary>
     [Theory]
-    [InlineData(AccessRule.Block, AuditMethod.Blocked, 0)]
+    [InlineData(AccessRule.Block, AuditMethod.OutOfScope, 0)]
     [InlineData(AccessRule.Ask, AuditMethod.Prompt, 1)]
     public async Task What_is_said_of_an_environment_holds_for_a_variable_that_is_a_reference(AccessRule said, AuditMethod expected, int asked)
     {

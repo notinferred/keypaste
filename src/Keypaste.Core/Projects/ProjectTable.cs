@@ -103,7 +103,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         var snapshot = vault.ReadEnvSnapshot();
         var matrix = EnvMatrix.Build(snapshot, project, clock.GetUtcNow());
         List<string> environments = [.. matrix.Profiles.Select(profile => profile.Name)];
-        var records = ProjectRecords.Parse(snapshot.Records);
+        var records = ProjectRecordText.Parse(snapshot.Records);
         var notSecret = ProjectRecords.NotSecret(records, project);
         ProjectPlaces places = new(records);
         List<string?> placed = [.. environments.Select(environment => ProjectCellVersion.PlaceOf(places, project, environment))];

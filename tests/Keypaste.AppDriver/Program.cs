@@ -1,7 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
+using Keypaste.Access;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
@@ -1389,11 +1389,16 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine("tools end");
         }
 
-        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and shows it every item, as the person can on its page.</summary>
+        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and lets it find every item and read values, as the person can on its page.</summary>
+        /// <remarks>All agents may read values too, since a program whose maker doesn't match gets only what both allow.</remarks>
         internal async Task ConnectHereAsync(string agent)
         {
             await SettledAsync().ConfigureAwait(true);
-            Console.Out.WriteLine(await _access!.ConnectAsync(agent, new AgentAccessPage(_access, Who.Agent(agent), isAlone: false, DateTimeOffset.UtcNow, _ => null).See(SeenChoice.Everything)).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
+            AgentScopePage own = new(_access!, Who.Agent(agent), _access!.Contents);
+            AgentScopePage all = new(_access, Who.AllAgents, _access.Contents);
+            Func<LinkedAccess, AccessSentences>[] turns = [all.Turn(ScopeKind.ReadValues, isOn: true), own.Turn(ScopeKind.Everything, isOn: true), own.Turn(ScopeKind.ReadValues, isOn: true)];
+            var problem = await _access.ConnectAsync(agent, access => turns.Aggregate(access, (held, turn) => _access.Read(turn(held))).Sentences).ConfigureAwait(true);
+            Console.Out.WriteLine(problem is null ? $"connected here {agent}" : $"not connected here: {problem}");
         }
 
         /// <summary>Opens the sheet that connects a tool, and prints what connecting runs or adds.</summary>
@@ -1432,7 +1437,7 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine($"message {(screen.Sheet is null ? "closed" : sheet.Problem)}");
         }
 
-        /// <summary>Prints each row of an agent's page as a screen reader says it.</summary>
+        /// <summary>Prints each row of an agent's Access page as a screen reader says it.</summary>
         internal async Task AnswersAsync(string agent)
         {
             foreach (var row in await RowsAsync(agent).ConfigureAwait(true))
@@ -1443,7 +1448,7 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine("answers end");
         }
 
-        /// <summary>Chooses an answer on a row of an agent's page, each named as the page names it, such as <c>Development=Never</c>; a row named alone is pressed, which opens its parts.</summary>
+        /// <summary>Chooses an answer on a row of an agent's Access page, each named as the page names it, such as <c>All projects=Never</c>; a row named alone is pressed, which opens its parts.</summary>
         internal async Task AnswerAsync(string agent, string change)
         {
             var (name, answer) = change.Split('=') is [var named, var chosen] ? (named, chosen) : (change, null);
@@ -1452,7 +1457,7 @@ internal sealed class Driver(string home)
 
             if (answer is null)
             {
-                row.PressCommand.Execute(null);
+                (row.Turns ? row.TurnCommand : row.PressCommand).Execute(null);
             }
             else
             {
@@ -1466,9 +1471,10 @@ internal sealed class Driver(string home)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
             screen.OpenAgent(agent);
+            screen.Page?.Tabs.Chosen = AgentTab.Access;
             await PageLookedAsync().ConfigureAwait(true);
 
-            return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Uses, .. page.Others] : throw new DriverException($"Agents lists no {agent}");
+            return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Access.Everything, .. page.Access.Projects, .. page.Access.Outside, .. page.Access.Also, .. page.Access.Own] : throw new DriverException($"Agents lists no {agent}");
         }
 
         private static void Preview(IEnumerable<string> lines, string problem)

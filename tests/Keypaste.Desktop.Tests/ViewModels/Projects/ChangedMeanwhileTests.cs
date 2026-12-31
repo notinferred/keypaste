@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
@@ -522,13 +521,13 @@ public sealed class ChangedMeanwhileTests : IDisposable
         using var on = new TableFixture(seed: vault =>
         {
             var place = TestRules.Environment(vault, "shopfront", "staging");
-            TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Allow, isItsOwn ? place : place with { Stage = null }, "Cursor"));
+            TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Use, AccessRule.Allow, isItsOwn ? place : place with { Stage = null }, "Cursor"));
         });
 
         on.Project.BeginRemoveEnvironment("staging");
 
         var said = on.Project.Removal!.Rows.Single(row => row.Name == "Cursor").Detail!;
-        Assert.StartsWith("Reads staging without asking", said, StringComparison.Ordinal);
+        Assert.StartsWith("Uses staging without asking", said, StringComparison.Ordinal);
         Assert.Equal(isItsOwn, said.EndsWith("That ends.", StringComparison.Ordinal));
     }
 

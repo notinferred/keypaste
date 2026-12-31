@@ -20,14 +20,14 @@ internal sealed record KeptEnvPlace(string ProjectId, string StageId)
 
     /// <summary>The place a project and stage are at, or null when either has no ID yet.</summary>
     internal static KeptEnvPlace? Find(EnvSnapshot snapshot, string project, string stage) =>
-        new ProjectPlaces(ProjectRecords.Parse(snapshot.Records)).LiveNamed(project)
+        new ProjectPlaces(ProjectRecordText.Parse(snapshot.Records)).LiveNamed(project)
             .SelectMany(place => place.LiveStages(stage).Select(found => new KeptEnvPlace(place.Id, found.Id)))
             .FirstOrDefault();
 
     /// <summary>The names the place goes by now, or null once it was deleted, here or in a copy merged since, whatever goes by its name now.</summary>
     internal (string Project, string Stage)? Names(EnvSnapshot snapshot)
     {
-        var places = new ProjectPlaces(ProjectRecords.Parse(snapshot.Records));
+        var places = new ProjectPlaces(ProjectRecordText.Parse(snapshot.Records));
         return places.Find(places.KeyOf(ProjectId)) is { } project
             && project.Stages.FirstOrDefault(each => string.Equals(each.Key, places.KeyOf(StageId), StringComparison.Ordinal)) is { IsLive: true } stage
             && snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project.Names[0], stage.Names[0]))
@@ -37,14 +37,14 @@ internal sealed record KeptEnvPlace(string ProjectId, string StageId)
     /// <summary>The project's name now, whether or not the stage is still there, or null once it was deleted or has no items.</summary>
     internal string? ProjectName(EnvSnapshot snapshot)
     {
-        var places = new ProjectPlaces(ProjectRecords.Parse(snapshot.Records));
+        var places = new ProjectPlaces(ProjectRecordText.Parse(snapshot.Records));
         return places.Find(places.KeyOf(ProjectId)) is { IsLive: true } project && EnvResolution.ProjectExists(snapshot, project.Names[0]) ? project.Names[0] : null;
     }
 
     /// <summary>The vault's entries without those of another project that goes by the same name, as two made on two computers do.</summary>
     internal EnvSnapshot Own(EnvSnapshot snapshot, Func<ProjectMemberships> memberships)
     {
-        if (Names(snapshot) is not var (project, _) || new ProjectPlaces(ProjectRecords.Parse(snapshot.Records)).LiveNamed(project).Count < 2)
+        if (Names(snapshot) is not var (project, _) || new ProjectPlaces(ProjectRecordText.Parse(snapshot.Records)).LiveNamed(project).Count < 2)
         {
             return snapshot;
         }

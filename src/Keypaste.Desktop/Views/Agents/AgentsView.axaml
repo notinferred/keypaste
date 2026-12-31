@@ -94,16 +94,6 @@
         <agents:ConnectSheetView DataContext="{Binding Connect}" />
       </ctl:SheetBox>
     </ctl:WindowSheet>
-    <ctl:WindowSheet Name="SeeSheet" TakesKeyboard="True" IsOpen="{Binding See, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ctl:SheetBox Classes="sheet">
-        <agents:SeeSheetView DataContext="{Binding See}" />
-      </ctl:SheetBox>
-    </ctl:WindowSheet>
-    <ctl:WindowSheet Name="WhenSheet" TakesKeyboard="True" IsOpen="{Binding When, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ctl:SheetBox Classes="sheet">
-        <agents:WhenSheetView DataContext="{Binding When}" />
-      </ctl:SheetBox>
-    </ctl:WindowSheet>
     <ctl:WindowSheet Name="AddPlacesSheet" TakesKeyboard="True" IsOpen="{Binding AddPlaces, Converter={x:Static ObjectConverters.IsNotNull}}">
       <ctl:SheetBox Classes="sheet">
         <agents:AddPlacesView DataContext="{Binding AddPlaces}" />

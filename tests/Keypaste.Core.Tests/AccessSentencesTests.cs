@@ -1,5 +1,3 @@
-using Keypaste.Core.Agents;
-using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -105,7 +103,7 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([item, Says(_claude, AccessActions.Commands, _everywhere, AccessRule.Block)], _inDev, _dev));
     }
 
-    /// <summary>What is in no project has answers of its own, which reach no stage, and a folder or item in it is more exact.</summary>
+    /// <summary>What is in no project has answers of its own, which reach no stage, and a kind of item, or an item in it, is more exact.</summary>
     [Fact]
     public void WhatIsInNoProject_IsAPlaceOfItsOwn()
     {
@@ -115,10 +113,12 @@ public sealed class AccessSentencesTests
         Assert.Equal((AccessRule.Block, AccessRule.Ask), (Decide([never], _login), Decide([free], _login)));
 
         // A yes reaches only what the agent can see.
-        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(With(Over(free), new SightSentence("shown", _claude, _bank, Sight.Shown))), _claude, AccessActions.Commands, _login, _secret).Answer);
+        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(With(Over(free), new SightSentence("shown", _all, _bank, Sight.Shown))), _claude, AccessActions.Commands, _login, _secret).Answer);
         Assert.All(new[] { never, free }, sentence => Assert.All(new[] { _inDev, _inProd, _inBoth }, item => Assert.Equal(AccessRule.Ask, Decide([sentence], item))));
         Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Allow)], _login));
-        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Folder = _work }, AccessRule.Allow)], _login));
+        // A folder can hold what is in a project too, so the two only overlap and the stricter holds.
+        Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Folder = _work }, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Folder = _work, Outside = OutsideKind.Logins }, AccessRule.Allow)], _login));
         Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, _bank, AccessRule.Allow)], _login));
         Assert.Equal(AccessRule.Block, Decide([Says(_all, AccessActions.Use, _bank, AccessRule.Block), free], _login));
     }
@@ -332,15 +332,19 @@ public sealed class AccessSentencesTests
         Assert.Equal(4, AccessSentences.OnlyRefusing([Said((_all, 6))]).MostTogether(_codex));
     }
 
+    /// <summary>No value is read where nothing is said. An agent goes by its own setting, then by all agents'; one with a scope of its own that says nothing of it reads none.</summary>
     [Fact]
-    public void SuggestingASetting_GoesByTheAgentsOwnChoiceThenAllAgents()
+    public void ReadingValues_GoesByTheAgentsOwnSettingThenAllAgents()
     {
-        var all = new SuggestSentence("all", _all, SuggestWhen.Never);
-        var mine = new SuggestSentence("mine", _claude, SuggestWhen.Anytime);
+        ReadingSentence all = new("all", _all, IsOn: true), mine = new("mine", _claude, IsOn: false);
+        LinkedAccess Said(IReadOnlyList<ReadingSentence> reading, params SightSentence[] seen) => _map.Follow(AccessSentences.Defaults with { Reading = reading, Seen = [.. AccessSentences.Defaults.Seen, .. seen] });
 
-        Assert.Equal((SuggestWhen.BroughtUp, null), _map.Follow(AccessSentences.Defaults).Suggests(_claude));
-        Assert.Equal((SuggestWhen.Anytime, "mine"), _map.Follow(AccessSentences.Defaults with { Suggestions = [all, mine] }).Suggests(_claude));
-        Assert.Equal((SuggestWhen.Never, "all"), _map.Follow(AccessSentences.Defaults with { Suggestions = [mine, all] }).Suggests(_codex));
+        Assert.Equal((false, null), Said([]).Reads(_claude));
+        Assert.Equal((true, "all"), Said([all]).Reads(_claude));
+        Assert.Equal((false, "mine"), Said([all, mine]).Reads(_claude));
+        Assert.Equal((true, "all"), Said([all, mine]).Reads(_codex));
+        Assert.True(Said([all], new SightSentence("own", _claude, AccessPlace.Everywhere, Sight.Shown)).Reads(_claude).IsOn);
+        Assert.True(Said([]).Reads(Who.Terminals).IsOn);
     }
 
     [Fact]
@@ -351,7 +355,7 @@ public sealed class AccessSentencesTests
 
         Assert.Equal(new AccessDecision(AccessRule.Allow, free.Id), Ask(map, _claude, AccessActions.Commands, _inDev, _secret, _dev));
         Assert.Equal(new AccessDecision(AccessRule.Ask, "default-ask"), Ask(map, _codex, AccessActions.Commands, _inDev, _secret, _dev));
-        Assert.Equal(new AccessDecision(AccessRule.Block, null), Ask(_map.Follow(new AccessSentences([], [], [])), _claude, AccessActions.Read, _inDev, _secret));
+        Assert.Equal(new AccessDecision(AccessRule.Block, null), Ask(_map.Follow(new AccessSentences([], [], [])), _claude, AccessActions.Commands, _inDev, _secret));
         Assert.Equal(AccessRule.Ask, AccessRequest.DecideAll([Request(map, _claude, AccessActions.Commands, _inDev, _secret, _dev), Request(map, _claude, AccessActions.Commands, _inDev, _private, _dev)], _now).Answer);
         Assert.Equal(AccessRule.Block, AccessRequest.DecideAll([], _now).Answer);
     }
@@ -374,23 +378,23 @@ public sealed class AccessSentencesTests
         Assert.Throws<ArgumentException>(() => _map.Follow(With(Over(), new SightSentence("seen", _all, _inSight, Sight.Shown))));
     }
 
-    /// <summary>Everything an agent can see grows with that, and lies inside everywhere and around every narrower place.</summary>
+    /// <summary>Everything an agent can see is everything, by whichever name an earlier keypaste kept it, and lies around every narrower place.</summary>
     [Fact]
     public void EverythingItCanSee_CoversWhatIsShownToThatAgent()
     {
         var free = Says(_claude, AccessActions.Use, _inSight, AccessRule.Allow);
         var never = free with { Id = "never", Answer = AccessRule.Block };
-        var shown = With(Over(free), new SightSentence("shown", _claude, _bank, Sight.Shown));
+        var shown = With(Over(free), new SightSentence("shown", _all, _bank, Sight.Shown));
 
         Assert.Equal(AccessRule.Allow, Decide([free], _inDev, _dev));
         Assert.Equal(AccessRule.Ask, Decide([free], _login));
         Assert.Equal(AccessRule.Allow, Ask(_map.Follow(shown), _claude, AccessActions.Commands, _login, _secret).Answer);
         Assert.Equal(AccessRule.Ask, Ask(_map.Follow(shown), _codex, AccessActions.Commands, _login, _secret).Answer);
 
-        Assert.Equal(AccessRule.Allow, Decide([free, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Block)], _inDev, _dev));
+        Assert.Equal(AccessRule.Block, Decide([free, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Block)], _inDev, _dev));
         Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Allow)], _inDev, _dev));
         Assert.All(
-            new[] { _shopfront, _production, new() { Vault = _vault }, new() { Vault = _vault, Item = _inProd }, new() { Pattern = "env/**" }, new() { Stages = StageKind.Any } },
+            new[] { _shopfront, _production, new() { Vault = _vault, Item = _inProd }, new() { Pattern = "env/**" }, new() { Stages = StageKind.Any } },
             place => Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, place, AccessRule.Allow)], _inProd, _prod)));
 
         // A never for all agents about one place isn't undone by a yes that doesn't name it.
@@ -427,7 +431,7 @@ public sealed class AccessSentencesTests
     {
         var never = new SightSentence("never", _claude, _shopfront, Sight.Never);
         var hour = never with { Id = "hour", Sight = Sight.Shown, End = AccessEnd.At(_now.AddHours(1)) };
-        var request = Request(_map.Follow(With(With(Over(), never), hour)), _claude, AccessActions.Read, _inDev, _secret);
+        var request = Request(_map.Follow(With(With(Over().Reading(_claude), never), hour)), _claude, AccessActions.Read, _inDev, _secret);
 
         Assert.Equal((Sight.Shown, "hour"), request.Sees(_now));
         Assert.Equal((Sight.Never, "never"), request.Sees(_now.AddHours(1)));

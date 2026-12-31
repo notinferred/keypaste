@@ -57,7 +57,7 @@ public sealed class VaultAgentsTests
             (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _unchecked, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
     });
 
-    /// <summary>What the only tool may do without asking reaches a second one only once the person picks it, and one that asks each time still does after a lock and whatever all agents get later.</summary>
+    /// <summary>What all agents may read without asking reaches a second tool only once the person picks it, and one that asks each time reads nothing, as a new one, also after a lock and whatever all agents get later.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -71,14 +71,14 @@ public sealed class VaultAgentsTests
         };
         using AgentTools tools = new(app.Authority.Session, new FakeTools(Path.Combine(app.Home, "computer")).Connector(), () => { });
         using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
-        AgentAccessPage alone = new(agents, Who.Agent(DesktopApprovalTests.Label), isAlone: true, app.Clock.GetUtcNow(), _ => null);
-        Assert.Null(await screen.SaveAsync(alone.Answer(alone.Doing(AccessActions.Read)[0], AccessRule.Allow, null)));
+        AgentAccessTree all = new(agents, Who.AllAgents, agents.Contents, app.Clock.GetUtcNow());
+        Assert.Null(await screen.SaveAsync(all.Change(all.Top().Single(row => row.Kind == AccessNodeKind.ReadValues), AccessRule.Allow).Write));
         Assert.NotNull((await app.Ask())!.Value);
 
         screen.OpenConnect(tool);
         var sheet = screen.Connect!;
         Assert.True(sheet.ConnectsHere);
-        Assert.Equal(["Read values without asking: Everything it can see, until Gemini CLI quits", "Can see: All items"], sheet.More);
+        Assert.Equal(["Read values without asking: Everything it can see, until Gemini CLI quits", "Find by a search: Everything outside projects", "Read values into the conversation"], sheet.More);
         Assert.True(sheet.MoreTiles[0].IsTaken);
         Assert.Contains("asks each time until you allow it something while it is open", sheet.UncheckedWarning, StringComparison.Ordinal);
         await using var bridge = await app.ConnectAsync(tool);
@@ -94,7 +94,7 @@ public sealed class VaultAgentsTests
         Assert.Contains(agents.Agents, agent => agent.Name == tool);
 
         // Nobody can check it, so it asks whatever was picked, as the sheet said, until the person says which program they mean.
-        await AsksAsync(bridge);
+        await (isTheSame ? AsksAsync(bridge) : ReadsAsync(bridge));
         Assert.Null(await agents.LetAnyProgramAsync(tool, isAny: true));
         await ReadsAsync(bridge);
 
@@ -110,14 +110,8 @@ public sealed class VaultAgentsTests
 
         async Task ReadsAsync(ApproverClient from)
         {
-            if (!isTheSame)
-            {
-                await AsksAsync(from);
-                return;
-            }
-
             var cards = app.Windows.Count;
-            Assert.NotNull((await AskAsync(from))!.Value);
+            Assert.Equal(isTheSame, (await AskAsync(from))!.Value is not null);
             Assert.Equal(cards, app.Windows.Count);
         }
 
@@ -370,7 +364,7 @@ public sealed class VaultAgentsTests
         Assert.Equal(Why, await agents.ConnectAsync("cursor", access => access.Sentences));
         Assert.Empty(agents.RulesProblem);
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == "cursor");
-        Assert.Equal(AuditMethod.Blocked, (await RunAsync()).Method);
+        Assert.Equal(AuditMethod.OutOfScope, (await RunAsync()).Method);
 
         Assert.Null(await agents.DisconnectAsync(_unchecked));
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == _unchecked);
@@ -397,10 +391,11 @@ public sealed class VaultAgentsTests
 
         using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
         screen.OpenAgent(name);
-        screen.Page!.AddPlaceCommand.Execute(null);
+        screen.Tabs.Chosen = AgentTab.Access;
+        screen.Page!.Access.OverrideChoices[0].Command!.Execute(null);
         var sheet = screen.AddPlaces!;
 
-        var places = sheet.Rows.Where(row => row.Name.StartsWith("ci ", StringComparison.Ordinal)).ToList();
+        var places = sheet.Rows.Where(row => row.Name.StartsWith("ci", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(places);
 
         foreach (var row in places)
@@ -412,12 +407,12 @@ public sealed class VaultAgentsTests
         sheet.AddCommand.Execute(null);
         Assert.Null(screen.Sheet);
         Assert.Empty(screen.Problem);
-        Assert.Equal(places.Count, screen.Page.Own.Count(row => row.Spoken.EndsWith(": Never", StringComparison.Ordinal)));
+        Assert.Equal(places.Count, screen.Page.Access.Own.Count(row => row.Spoken.EndsWith(": Never", StringComparison.Ordinal)));
 
         await using var bridge = await app.ConnectAsync(label);
         var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
 
-        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.Blocked : UnnamedRefusal.Method, reply!.Method);
+        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.OutOfScope : UnnamedRefusal.Method, reply!.Method);
         Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(app.Home), out var entries, out _, out var error), error);
         Assert.Equal((AuditTools.Run, "blocked"), (entries[^1].Tool, entries[^1].Method));
         Assert.Empty(reply.Set.Variables);

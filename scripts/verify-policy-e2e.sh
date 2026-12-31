@@ -5,7 +5,7 @@
 # owner follows them only while the seal it wrote with the vault's key for this home holds. This gate drives the
 # processes: the app's own authority holding the vault, as tests/Keypaste.AppDriver composes it with its prompt windows
 # drawn on a headless display, a bridge asking for a value, and an agent connected in the vault as the person does on
-# Agents. Every absence of a prompt is paired with a presence: the person answers exactly two prompts, both Deny, and
+# Agents. Every absence of a prompt is paired with a presence: the person answers exactly one prompt, with Deny, and
 # nothing else, so a prompt that did appear unanswered withholds its value and a release nobody should have made fails
 # the "nothing came back" checks too.
 #
@@ -131,11 +131,11 @@ grep -q '^\[\[seal\]\]' "$RULES" || die "the edit dropped the seal, so this phas
 
 before="$(prompts_drawn)"
 OUT="$WORK/edited.json"
-(WAIT_SECONDS=20 hold_answer '^agent-card client=' $((before + 1)) deny) &
 ask 4 OTHER_KEY "$OUT"
-wait $! || die "a hand-edited Allow was followed: the request did not reach a person"
 
-[ "$(prompts_drawn)" -eq $((before + 1)) ] || die "a hand-edited Allow was followed: the request did not reach a person"
+# Nothing the edited file says counts, reading values included, so the request is refused.
+refused 4 "$OUT" || die "a hand-edited Allow was followed: the request was not refused"
+[ "$(prompts_drawn)" -eq "$before" ] || die "a request under a hand-edited file reached a person, though it leaves reading values off"
 grep -q "$OTHER" "$OUT" && die "a hand-edited Allow released a value unasked"
 grep -q '^answer = "allow"$' "$RULES" || die "the owner rewrote the edited file instead of leaving it"
 

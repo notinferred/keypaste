@@ -6,7 +6,7 @@ internal static class AuditDeciders
     /// <summary>What settled a request the agent rules decided.</summary>
     /// <param name="decided">The rules' decision.</param>
     /// <returns>The sentence, or the default.</returns>
-    public static AuditDecider Of(Agents.DecidedRule decided) => decided is { Level: Agents.RuleLevel.Rule, Said: { } said } ? AuditDecider.OfRule(said.Id) : AuditDecider.Default;
+    public static AuditDecider Of(Access.DecidedRule decided) => decided is { Level: Access.RuleLevel.Rule, Said: { } said } ? AuditDecider.OfRule(said.Id) : AuditDecider.Default;
 
     /// <summary>What settled a request whose method alone says so.</summary>
     /// <param name="tool">The line's tool, since a browser's lookup goes by the page it is on and no bridge's exposure.</param>

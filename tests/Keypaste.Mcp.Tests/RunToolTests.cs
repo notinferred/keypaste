@@ -398,7 +398,7 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["text"] = text }, cancellationToken: Token);
 
         Assert.Equal(ToolText.NoMatch, TextOf(result));
-        Assert.EndsWith("or let this agent see more there, under Agents › Can see.", TextOf(result), StringComparison.Ordinal);
+        Assert.EndsWith("or let this agent find more there, under Agents › Scope.", TextOf(result), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -418,7 +418,7 @@ public sealed class RunToolTests : IDisposable
         Assert.True(result.IsError);
         Assert.Equal(ToolText.OutOfScope, TextOf(result));
         Assert.Equal(ToolText.OutOfScope, TextOf(missing));
-        Assert.Contains("under Agents › Can see", TextOf(missing), StringComparison.Ordinal);
+        Assert.Contains("under Agents › Scope", TextOf(missing), StringComparison.Ordinal);
         Assert.Equal(0, owner.Asked);
     }
 
@@ -569,9 +569,9 @@ public sealed class RunToolTests : IDisposable
         Assert.False(run.ProtocolTool.Annotations.IdempotentHint);
     }
 
-    /// <summary>A command from an agent whose run is off is refused before anybody is asked, and the agent is told who can turn it on.</summary>
+    /// <summary>A command whose value is set to Never is refused before anybody is asked, in the words for a value that isn't there.</summary>
     [Fact]
-    public async Task ARunTheAgentMayNotMake_IsRefused_NamingWhoCanAllowIt()
+    public async Task ARunTheAgentMayNotMake_IsRefused_AsIfTheValueWereNotThere()
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: TestSession.Sees.Saying(AccessActions.Commands, AccessRule.Block));
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
@@ -580,7 +580,7 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "DATABASE_URL"), cancellationToken: Token);
 
         Assert.True(result.IsError);
-        Assert.Equal(ToolText.Blocked, TextOf(result));
+        Assert.Equal(ToolText.OutOfScope, TextOf(result));
         Assert.Equal(0, owner.Asked);
         Assert.Equal("blocked", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
         Assert.Empty(harness.AuditLines());

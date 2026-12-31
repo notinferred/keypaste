@@ -30,13 +30,14 @@ public sealed class UnnamedAgentTests : IDisposable
     public async Task Only_a_line_that_shows_less_limits_a_tool_without_a_name(string? label, string? pattern, bool isSeen)
     {
         IReadOnlyList<string> line = pattern is null ? [] : [pattern];
+        _fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:home"];
 
         var listed = await _fixture.Handler.ListAsync(new NamesRequest(line) { ClientLabel = label }, "conn-1", TestContext.Current.CancellationToken);
         var found = await _fixture.Handler.FindAsync(new FindRequest(line, "bank", null, null, null) { ClientLabel = label }, "conn-1", TestContext.Current.CancellationToken);
         var asked = await _fixture.Handler.RequestAsync(Bank(line, label), "conn-1", TestContext.Current.CancellationToken);
 
         // Without a name it is told none, and asks for what it names itself.
-        Assert.Equal((label is not null, label is not null), (listed.Names.Any(entry => entry.Name.Title == "bank"), listed.Complete));
+        Assert.Equal((label is not null, false), (listed.Names.Any(entry => entry.Name.Title == "bank"), listed.Complete));
         Assert.Equal(label is not null, found.Found.Count > 0);
         Assert.Equal(isSeen ? AuditMethod.Prompt : AuditMethod.OutOfScope, asked.Method);
         Assert.Equal(isSeen ? 1 : 0, _fixture.Channel.Asked);
@@ -130,11 +131,11 @@ public sealed class UnnamedAgentTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, AccessRule.Allow)]
-    [InlineData(AccessRule.Allow, AccessRule.Allow)]
+    [InlineData(null, AccessRule.Ask)]
+    [InlineData(AccessRule.Allow, AccessRule.Ask)]
     [InlineData(AccessRule.Ask, AccessRule.Ask)]
     [InlineData(AccessRule.Block, AccessRule.Block)]
-    public void A_key_marked_not_secret_is_read_without_asking_unless_the_person_set_otherwise(AccessRule? set, AccessRule given)
+    public void A_key_marked_not_secret_is_asked_about_unless_it_is_refused(AccessRule? set, AccessRule given)
     {
         using VaultOnDisk on = new(_fixture);
         on.Set("PORT", "3000");

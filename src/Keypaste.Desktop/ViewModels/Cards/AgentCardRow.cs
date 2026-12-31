@@ -1,3 +1,4 @@
+using Keypaste.Access;
 using Keypaste.Core.Agents;
 
 namespace Keypaste.Desktop.ViewModels.Cards;

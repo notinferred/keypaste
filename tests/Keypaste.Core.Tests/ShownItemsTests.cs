@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core.Activity;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -94,6 +93,7 @@ public sealed class ShownItemsTests : IDisposable
             Add(new EntryName("work", $"SERVICE_ACCOUNT_ACCESS_TOKEN_{each:D4}"));
         }
 
+        PutAllInAProject();
         _vault.Save();
         await using var owner = Serve();
         await using var client = await AttachedAsync(owner);
@@ -120,6 +120,7 @@ public sealed class ShownItemsTests : IDisposable
             Add(new EntryName("work", $"service {each}"));
         }
 
+        PutAllInAProject();
         _vault.Save();
         await using var owner = Serve();
         await using var client = await AttachedAsync(owner);
@@ -308,6 +309,8 @@ public sealed class ShownItemsTests : IDisposable
     [Fact]
     public async Task Lookups_of_the_month_before_fold_to_how_many_items_they_showed_and_the_release_stays()
     {
+        PutAllInAProject();
+        _vault.Save();
         await using (var owner = Serve())
         {
             await using var client = await AttachedAsync(owner);
@@ -347,6 +350,9 @@ public sealed class ShownItemsTests : IDisposable
         Assert.True(AuditReader.TryRead(LogPath, out var entries, out _, out var error), error);
         return EntryActivity.Build(entries, Identity.Key, ApproverActivity.None, [], _clock.GetUtcNow());
     }
+
+    // A listing names only what is in a project; one of its own links it to no other.
+    private void PutAllInAProject() => Assert.All(_vault.ReadEntries().Select(EntryName.Of).ToList(), (name, at) => Assert.True(_vault.AddTag(name, $"env:p{at}")));
 
     private void Add(EntryName name, string url = "", string username = _username) =>
         _vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Username = username, Password = _value, Url = url });

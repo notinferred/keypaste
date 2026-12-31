@@ -187,7 +187,7 @@ public sealed class ItemPickerTests : IDisposable
         _vault.Save();
 
         var empty = await AskAsync("services/Forum", "EMPTY_KEY");
-        _fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
+        _fixture.Rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block, type: FieldType.Secret);
         var held = await AskAsync("services/Forum", "API_KEY");
         var missing = await AskAsync("services/Forum", "API_TOKEN");
         var several = await AskAsync("services/Mail");

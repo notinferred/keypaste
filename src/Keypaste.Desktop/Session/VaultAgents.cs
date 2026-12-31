@@ -1,3 +1,4 @@
+using Keypaste.Access;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
@@ -7,7 +8,6 @@ using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Messages.Requests;
 
@@ -80,21 +80,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public bool HasUnnamed => _lines.Exists(line => line.Actor == AuditActor.Agent && !AgentNames.IsNamed(line.Label));
 
     /// <inheritdoc/>
-    public VaultHoldings Holds => new(
-        Path.GetFileNameWithoutExtension(_authority.Session.VaultPath) ?? string.Empty,
-        [.. _contents.Places.DistinctBy(place => place.ProjectId, StringComparer.Ordinal).Select(place => new HeldPlace(place.ProjectId, place.Project))],
-        [.. _contents.Folders.Select(folder => new HeldPlace(folder.Id, folder.Name) { Around = folder.Within })],
-        [
-            .. _contents.Items.Select(item => new HeldItem(item.Id, item.Name.Title, EntryKinds.Icon(EntryKinds.Of(item.Kind)))
-            {
-                IsName = item.Projects.Count > 0 && EnvConvention.IsValidKey(item.Name.Title, out _),
-                Folders = item.Folders,
-                Projects = item.Projects,
-            }),
-        ]);
-
-    /// <inheritdoc/>
-    public int KeysNotSecret => _contents.KeysNotSecret;
+    public VaultContents Contents => _contents;
 
     /// <inheritdoc/>
     public string? WhyNotKept => _authority.Session.Unlocked?.WriteBlock is { } block ? Sentence(RulesChangeReply.NotChanged(VaultWriteBlocks.Why(block))) : null;
@@ -275,7 +261,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
         IReadOnlyList<object> shown =
         [
-            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.Sentences.Together, .. linked.MayBe,
+            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Reading, .. linked.Sentences.Together, .. linked.MayBe,
             RulesProblem, Refusal ?? (object)string.Empty, Moved ?? (object)string.Empty, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _vault, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);

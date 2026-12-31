@@ -331,8 +331,9 @@ public sealed class AgentToolsTests : IDisposable
 
     private static async Task<OwnQuestionViewModel> OpenQuestionAsync(AgentsViewModel screen)
     {
+        screen.Tabs.Chosen = AgentTab.Access;
         await screen.Page!.Looking;
-        screen.Page.Others[^1].PressCommand.Execute(null);
+        screen.Page.Access.Also[^1].PressCommand.Execute(null);
         await screen.Page.Looking;
         return screen.OwnQuestion!;
     }

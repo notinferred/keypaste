@@ -191,6 +191,7 @@ public sealed class ImportCheckTests : IDisposable
     {
         vault.SetFields(ProjectTableSample.Stripe, [new FieldWrite("STRIPE_TOKEN", "made-up-stripe-token")]);
         Assert.True(vault.AddTag(ProjectTableSample.Stripe, "env:shopfront:prod"));
+        TempVault.Sees(vault);
         TempVault.Refuses(vault, "shopfront", "prod");
     }
 

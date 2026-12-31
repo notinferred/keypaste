@@ -1237,6 +1237,8 @@ act_connect() {
   attempt connect drive invoke id:Connect || return 1
   attempt registered wait_registration 60 || return 1
   attempt closed-sheet drive wait-gone id:Connect 60 || return 1
+  # Reading a value starts off for every agent.
+  attempt read-values drive check 'Read values' on || return 1
   fact registration "$(registration_json)"
   attempt registration read_registration || return 1
   attempt client mcp_start connect || return 1

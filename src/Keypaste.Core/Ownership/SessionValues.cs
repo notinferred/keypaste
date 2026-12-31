@@ -15,6 +15,9 @@ public sealed record ValueSurvey
     /// <summary>How a refusal is recorded.</summary>
     public AuditMethod RefusalMethod { get; init; } = AuditMethod.InvalidRequest;
 
+    /// <summary>What the person's log says of a refusal that tells the agent less.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>The project, by its name now; empty for an item's field.</summary>
     public string Project { get; init; } = string.Empty;
 
@@ -44,6 +47,8 @@ public sealed record ValueSurvey
     /// <param name="reason">Why.</param>
     /// <returns>The survey.</returns>
     public static ValueSurvey Refused(AuditMethod method, string reason) => new() { Refusal = reason, RefusalMethod = method };
+
+    internal static ValueSurvey Unfound(LoggedAs log) => new() { Refusal = Approval.ApproverHandler.NothingFound, RefusalMethod = AuditMethod.OutOfScope, Logged = log };
 }
 
 /// <summary>Reads what a vault holds for a value an agent asks for by what it is for, and keeps which item answers for a key two of them hold.</summary>
@@ -54,8 +59,6 @@ public sealed partial class SessionValues
 {
     /// <summary>The most variables one run asks the person to pick an item for; more are refused, so one command cannot queue questions without end.</summary>
     public const int MaximumAskedPerRequest = 3;
-
-    private const string _unseen = "the variable is outside what this agent can see through this bridge";
 
     private readonly ApprovalGate _gate;
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
@@ -76,18 +79,18 @@ public sealed partial class SessionValues
     /// <param name="variableId">The variable's ID from its reference, or empty.</param>
     /// <param name="sight">What the asking agent may see.</param>
     /// <returns>The survey.</returns>
-    internal static ValueSurvey SurveyVariable(Vault vault, string project, string stage, string variable, string variableId, IAgentSight sight)
+    internal static ValueSurvey SurveyVariable(Vault vault, string project, string stage, string variable, string variableId, AgentAccess sight)
     {
         if (variableId.Length > 0)
         {
             var snapshot = vault.ReadEnvSnapshot();
-            var lookup = ProjectRecords.Locate(ProjectRecords.Parse(snapshot.Records), snapshot.Entries, variableId, project);
+            var lookup = ProjectRecords.Locate(ProjectRecordText.Parse(snapshot.Records), snapshot.Entries, variableId, project);
 
             switch (lookup.Kind)
             {
                 case VariableLookupKind.Refused:
                     // An agent isn't told where the ID leads, which can be outside what it sees (T-4).
-                    return ValueSurvey.Refused(AuditMethod.OutOfScope, $"the variable's ID cannot be followed: {lookup.Refusal}");
+                    return ValueSurvey.Unfound(Unfound.Missing($"the variable's ID cannot be followed: {lookup.Refusal}"));
                 case VariableLookupKind.Found:
                     (project, variable) = (lookup.Project!, lookup.Key!);
                     break;
@@ -97,24 +100,24 @@ public sealed partial class SessionValues
         var shared = SharedNames(vault);
 
         // A shared name says no one item's tags, so only its path can put it within reach.
-        bool Sees(EntryName item, string field) => sight.Permits(item, shared.Contains(item) ? [] : vault.Tags(item) ?? [], field);
+        bool Sees(EntryName item, string field, string at) => sight.Permits(item, shared.Contains(item) ? [] : vault.Tags(item) ?? [], field, sight.Linked.PlaceNamed(project, at));
 
         var survey = new ValueSurvey { Project = project, Stage = stage, Variable = variable };
         var held = Holder(vault, project, stage, variable);
 
         if (held is { } holder)
         {
-            return Sees(holder.Entry, holder.Field)
+            return Sees(holder.Entry, holder.Field, stage)
                 ? survey with { Holder = holder.Entry, HolderField = holder.Field }
-                : ValueSurvey.Refused(AuditMethod.OutOfScope, _unseen);
+                : ValueSurvey.Unfound(sight.WhyUnseen(holder.Entry, vault.Tags(holder.Entry) ?? [], holder.Field, sight.Linked.PlaceNamed(project, stage)));
         }
 
         ProjectTag.TryFor(project, stage, out var tag, out _);
         var home = new EnvStore(vault).NewItemFor(project, variable);
 
-        if (!sight.Permits(home, vault.Tags(home) ?? [tag], variable))
+        if (!sight.Permits(home, vault.Tags(home) ?? [tag], variable, sight.Linked.PlaceNamed(project, stage)))
         {
-            return ValueSurvey.Refused(AuditMethod.OutOfScope, _unseen);
+            return ValueSurvey.Unfound(sight.WhyUnseen(home, vault.Tags(home) ?? [tag], variable, sight.Linked.PlaceNamed(project, stage)));
         }
 
         // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
@@ -126,7 +129,7 @@ public sealed partial class SessionValues
                 .OrderBy(environment => string.Equals(environment.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? 0 : 1)
                 .ThenBy(environment => environment.Name, StringComparer.Ordinal))
             {
-                if (Holder(vault, project, other.Name, variable) is { } there && Sees(there.Entry, there.Field))
+                if (Holder(vault, project, other.Name, variable) is { } there && Sees(there.Entry, there.Field, other.Name))
                 {
                     survey = survey with { ReuseStage = other.Name };
                     break;
@@ -143,20 +146,20 @@ public sealed partial class SessionValues
     /// <param name="field">The field.</param>
     /// <param name="sight">What the asking agent may see.</param>
     /// <returns>The survey.</returns>
-    internal static ValueSurvey SurveyField(Vault vault, string item, string field, IAgentSight sight)
+    internal static ValueSurvey SurveyField(Vault vault, string item, string field, AgentAccess sight)
     {
         var name = EntryName.Parse(item);
 
         if (ReservedGroups.IsReserved(name.GroupPath))
         {
-            return ValueSurvey.Refused(AuditMethod.OutOfScope, "the item is in a group keypaste keeps for itself");
+            return ValueSurvey.Unfound(Unfound.Missing("the item is in a group keypaste keeps for itself"));
         }
 
         var entry = vault.Find(name);
 
         if (!sight.Permits(name, entry is null ? [] : vault.Tags(name) ?? [], field))
         {
-            return ValueSurvey.Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
+            return ValueSurvey.Unfound(sight.WhyUnseen(name, entry is null ? [] : vault.Tags(name) ?? [], field));
         }
 
         if (entry is null && SaveRequestRules.NameRefusal(name) is { } named)

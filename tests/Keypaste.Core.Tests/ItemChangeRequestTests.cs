@@ -354,7 +354,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate));
 
-        Assert.Contains("sees only some of the item's fields", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Method, reply.Reason));
     }
 
     [Fact]
@@ -389,7 +389,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         var alone = await Seeing("other/**", EntryHandle.For(_github with { Uuid = first }));
 
         Assert.Equal(AuditMethod.InvalidRequest, both.Method);
-        Assert.Contains("sees only some of the item's fields", one.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, alone.Reason), (one.Method, one.Reason));
         Assert.Equal((AuditMethod.OutOfScope, alone.Reason), (neither.Method, neither.Reason));
 
         async Task<ItemChangeReply> Seeing(string pattern, string entry = "work/github")

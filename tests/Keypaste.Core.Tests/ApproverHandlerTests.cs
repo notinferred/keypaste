@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
@@ -282,11 +281,15 @@ public sealed class ApproverHandlerTests
     {
         using var fixture = new ApproverFixture();
         fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
+        var untagged = await fixture.Handler.ListAsync(Listing(), "conn-1", Token);
+        fixture.Source.Tagged[new EntryName("env/dev", "STRIPE_KEY")] = ["env:shop"];
+        fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing"];
 
         var reply = await fixture.Handler.ListAsync(Listing(), "conn-1", Token);
 
-        Assert.True(reply.VaultUnlocked);
-        Assert.Equal([new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password", "STRIPE_SECRET_KEY"], [])], reply.Names);
+        // What is in no project is only found by a word, and that there may be some is said whether there is any or not.
+        Assert.Equal((true, 0, false), (untagged.VaultUnlocked, untagged.Names.Count, untagged.Complete));
+        Assert.Equal([new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password", "STRIPE_SECRET_KEY"], ["env:shop"])], reply.Names);
     }
 
     /// <summary>a tag lists its entry with only the variables it reaches, and an untagged entry not at all.</summary>
@@ -359,14 +362,18 @@ public sealed class ApproverHandlerTests
     private static FindRequest Search(string? text = null, ItemKind? kind = null, string? relatedTo = null) =>
         new(["**"], text, null, kind, relatedTo) { ClientLabel = ApproverFixture.Agent };
 
-    /// <summary>The control: with both items exposed, each found item links to the other on stripe.com's site.</summary>
+    /// <summary>The control: with both items exposed, a found item links to another on stripe.com's site that is in a project, and names none that isn't.</summary>
     [Fact]
     public async Task ASearchOfTheWholeVault_LinksItemsOnOneSite()
     {
         using var fixture = new ApproverFixture();
         fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
 
-        var reply = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
+        Assert.Empty((await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token)).Found);
+        Assert.Empty(Assert.Single((await fixture.Handler.FindAsync(Search("STRIPE_KEY"), "conn-1", Token)).Found).Links);
+        fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing"];
+
+        var reply = await fixture.Handler.FindAsync(Search("STRIPE_KEY"), "conn-1", Token);
 
         var found = Assert.Single(reply.Found);
         Assert.True(reply.VaultUnlocked && reply.Complete);
@@ -400,7 +407,7 @@ public sealed class ApproverHandlerTests
         using var fixture = new ApproverFixture();
         fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Text, AccessRule.Ask);
 
-        var reply = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
+        var reply = await fixture.Handler.FindAsync(Search("STRIPE_KEY"), "conn-1", Token);
 
         var found = Assert.Single(reply.Found);
         Assert.Null(found.Entry.Username);

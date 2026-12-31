@@ -123,12 +123,14 @@ internal sealed class AccessSequenceModel : IDisposable
         AccessSentence[] written = made.Yes
             ? [new("it", _agent, AccessActions.Read, place, null, AccessRule.Allow)]
             : [new("wide", _agent, AccessActions.Read, AccessPlace.Everywhere, null, AccessRule.Allow), new("it", Who.AllAgents, AccessActions.Read, place, null, AccessRule.Block)];
-        var sentences = AccessMaps.Over([known], written);
+        // All of the vault can be found, so only where the item is decides.
+        SightSentence all = new("all", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown);
+        var sentences = AccessMaps.Over([known], written) with { Seen = [.. AccessSentences.Defaults.Seen, all] };
 
         // The stage is refused as production, which its name says when it is first read or else the person, and no name after.
         if (made.Counted)
         {
-            sentences = AccessMaps.Over([known], [written[0], written[1] with { Place = new AccessPlace { Stages = StageKind.Production } }]) with { Stages = EnvProfileNames.IsProtected(stage!.Name) ? [] : [new KnownStage(place.Stage!, IsProduction: true)] };
+            sentences = AccessMaps.Over([known], [written[0], written[1] with { Place = new AccessPlace { Stages = StageKind.Production } }]) with { Seen = sentences.Seen, Stages = EnvProfileNames.IsProtected(stage!.Name) ? [] : [new KnownStage(place.Stage!, IsProduction: true)] };
         }
 
         told?.Add($"WRITE {(made.Yes ? "yes" : made.Counted ? "never in production + yes everywhere" : "never + yes everywhere")} {target.Name}/{stage?.Name}");

@@ -282,7 +282,7 @@ public sealed class MergeTests
         Assert.True(app.Rules.TryRead(out var rules, out var problem), problem);
         Assert.Equal(AccessRule.Block, rules.Answers(FieldType.Secret, ApproverFixture.Agent));
         var blocked = await app.RequestAsync(_stripe);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (blocked!.Decision, blocked.Method));
+        Assert.Equal((AuditDecision.Denied, null), (blocked!.Decision, blocked.Value));
 
         file.AssertKdbx4();
         var count = KeePassXcCli.Export(file.Path_).Descendants("Entry")

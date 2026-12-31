@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;

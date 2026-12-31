@@ -19,9 +19,16 @@ internal static class AccessMaps
     /// <summary>A real vault as sentences know it, under an ID a test can write down.</summary>
     internal static KnownVault Known(Vault vault, string id, Home.VaultIdentity identity) => new(id, identity.Key, vault.ReadAccessPlaces().Root, identity.Path);
 
-    /// <summary>The defaults, and what the person wrote in the vaults they know.</summary>
+    /// <summary>The defaults with values read, and what the person wrote in the vaults they know, each wide yes for everything.</summary>
     internal static AccessSentences Over(IReadOnlyList<KnownVault> vaults, IEnumerable<AccessSentence> written) =>
-        AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written], Vaults = vaults };
+        AccessSentences.Defaults.Reading() with { Access = [.. AccessSentences.Defaults.Access, .. written.Select(said => said is { Answer: AccessRule.Allow, Kept: null, Place.IsWide: true } ? said with { Kept = TestRules.Everything } : said)], Vaults = vaults };
+
+    /// <summary>The sentences with values read into the conversation, for a test about what is said of reading them.</summary>
+    internal static AccessSentences Reading(this AccessSentences sentences, params Who[] own) =>
+        sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true), .. own.Select(who => new ReadingSentence($"reading {who.Name}", who, IsOn: true))] };
+
+    /// <summary>The sentences with everything found by every agent, for a test about something else.</summary>
+    internal static AccessSentences Shown(this AccessSentences sentences) => sentences with { Seen = [.. sentences.Seen, new SightSentence("everything", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] };
 
     /// <summary>A live project or stage of a real vault, by its ID, as a sentence written there names it.</summary>
     internal static AccessPlace PlaceIn(Vault vault, string key, string project, string? stage = null)

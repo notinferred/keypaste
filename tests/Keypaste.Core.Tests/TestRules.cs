@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
@@ -5,7 +6,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Agent rules as a test sets them: its agents connected and seeing every item, so a test says only what differs.</summary>
+/// <summary>Agent rules as a test sets them: its agents connected, seeing every item and reading values, so a test says only what differs.</summary>
 internal static class TestRules
 {
     private static readonly string[] _agents = ["claude-code", "billing-bot", "ci-probe", "cc", "codex", "cursor", "other", "terminal-1", "test-label", "no-bridge", "n5", "f21"];
@@ -18,7 +19,7 @@ internal static class TestRules
 
     /// <summary>Rules with a test's agents connected in the vault and every item in view.</summary>
     internal static AgentRules Connected(AgentRules rules) =>
-        (rules with { Agents = [.. _agents.Select(Theirs)] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
+        (rules with { Agents = [.. _agents.Select(Theirs)], Sentences = rules.Sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true)] } }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
 
     /// <summary>The rules with more agents connected.</summary>
     internal static AgentRules Connecting(this AgentRules rules, params string[] agents) =>
@@ -49,9 +50,12 @@ internal static class TestRules
     internal static AgentRules Seeing(this AgentRules rules, SightSentence sentence) =>
         rules with { Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, sentence] } };
 
-    /// <summary>The rules with one more sentence.</summary>
+    /// <summary>The rules with one more sentence, and values read where it is about reading them and nothing is said of that.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, RuledType? kind, AccessPlace? place = null, string? agent = null) =>
-        rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer)] } };
+        rules with { Sentences = rules.Sentences with { Reading = rules.Sentences.Reading.Count > 0 || !actions.HasFlag(AccessActions.Read) ? rules.Sentences.Reading : [new ReadingSentence("reading", Who.AllAgents, IsOn: true)], Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer) { Kept = answer == AccessRule.Allow && place is null or { Project: null, Names: null, Folder: null, Item: null, Pattern: null } ? Everything : null }] } };
+
+    /// <summary>What a wide yes is for where everything was found when it was given.</summary>
+    internal static ScopeKept Everything { get; } = new([new AccessPlace { Stages = StageKind.Any }], Enum.GetValues<ItemKind>(), HasPrivateKeys: true);
 
     /// <summary>The rules with one more sentence for every type its actions reach unnamed, or one.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, AccessPlace? place = null, FieldType? type = null, string? agent = null) =>
@@ -95,4 +99,18 @@ internal static class TestRules
 
     /// <summary>The rules with one type's values read without asking.</summary>
     internal static AgentRules Letting(this AgentRules rules, FieldType type, string? agent = null) => rules.Saying(type, AccessRule.Allow, agent);
+}
+
+/// <summary>An owner's rules with values read whatever they say of that, for a test about what else holds while they aren't used.</summary>
+internal sealed class ReadingRules(IAgentRules rules) : IAgentRules
+{
+    public string? Ignored => rules.Ignored;
+
+    public bool TryRead([NotNullWhen(true)] out AgentRules? read, out string problem)
+    {
+        read = rules.TryRead(out var held, out problem) ? held with { Sentences = held.Sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true)] } } : null;
+        return read is not null;
+    }
+
+    public bool TryChange(Func<AgentRules, AgentRules> change, out string problem) => rules.TryChange(change, out problem);
 }

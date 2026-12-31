@@ -18,23 +18,6 @@ public sealed class AgentsViewModelTests
 {
     private static readonly Who _cursor = Who.Agent("cursor");
 
-    [Fact]
-    public void Of_one_agent_the_page_holds_every_setting()
-    {
-        using AgentsSample on = new();
-        on.WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
-        using var screen = Screen(on);
-        var page = screen.Page!;
-        Assert.Equal("Claude Code", page.Title);
-        Assert.False(screen.OffersAll);
-        Assert.Equal(
-            ["keypaste-services dev: Without asking, until lock", "Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"],
-            page.Uses.Select(row => row.Spoken));
-        Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), "Values in one request: Up to 4", UseText.WithParts("Add and change items: Asks", show: false)], page.Others.Select(row => row.Spoken));
-        Assert.True(page.ShowsToday);
-        Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
-    }
-
     /// <summary>What is added for good is chosen by its folder too where two items have one title.</summary>
     [Fact]
     public void Two_items_of_one_title_are_added_by_their_folders()
@@ -43,7 +26,7 @@ public sealed class AgentsViewModelTests
         on.Northwind();
         on.Northwind("Personal");
 
-        AddPlacesViewModel sheet = new("Add", on, DateTimeOffset.UnixEpoch, AllowTerms.OfAllAgents, (_, _, _) => Task.FromResult<string?>(null), () => { });
+        AddPlacesViewModel sheet = new("Add", AddPlacesViewModel.FoldersAndItems(on), 0, (DateTimeOffset.UnixEpoch, AllowTerms.OfAllAgents), (_, _, _) => Task.FromResult<string?>(null), () => { });
 
         Assert.Equal(["Northwind in Work", "Northwind in Personal"], sheet.Rows.Select(row => row.Name).Where(name => name.StartsWith("Northwind", StringComparison.Ordinal)));
     }
@@ -102,7 +85,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal(["It’s a copy", "It moved"], note.Answers.Select(answer => answer.Label));
         Assert.Empty(screen.Problem);
 
-        Choose(screen.Page.Uses[0], "Never");
+        Choose(screen.Page.Access.Everything[0], "Never");
         Assert.Equal(Strings.SayWhichVaultFirst, screen.Problem);
         Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
 
@@ -115,316 +98,6 @@ public sealed class AgentsViewModelTests
         note.Answers[0].Command!.Execute(null);
         Assert.Equal([true, false], on.SaidMoved);
         Assert.Empty(screen.Page.Notes);
-    }
-
-    [Fact]
-    public void Beside_others_an_agents_page_holds_only_its_own_and_its_row_counts_them()
-    {
-        using AgentsSample on = new();
-        on.WithThree().Keep(_cursor, "prod", AccessRule.Block);
-        using var screen = Screen(on);
-        Assert.True(screen.ShowsAll);
-        Assert.Equal(["In session", "1 override", "Recently seen"], screen.Agents.Select(row => row.State));
-
-        screen.Open(screen.Agents[1]);
-        Assert.Equal(["keypaste-services prod: Never"], screen.Page!.Own.Select(row => row.Spoken));
-        Assert.Empty(screen.Page.Uses);
-        Assert.Equal(Strings.TheRestFollowsAllAgents, screen.Page.RestWords);
-
-        screen.Open(screen.Agents[2]);
-        Assert.Empty(screen.Page.Own);
-        Assert.Equal(Strings.FollowsAllAgents, screen.Page.RestWords);
-        screen.Page.ShowAllCommand.Execute(null);
-        Assert.True(screen.ShowsAll);
-        Assert.Null(screen.Chosen);
-    }
-
-    [Fact]
-    public void An_answer_chosen_on_a_row_is_what_the_engine_answers_then_and_no_other_changes()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        var row = screen.Page!.Uses.Single(row => row.Spoken.StartsWith("Development", StringComparison.Ordinal));
-        Choose(row, "Without asking");
-        Assert.Same(row, screen.Page.Uses[0]);
-        Assert.Equal("Development: Without asking, until lock", row.Spoken);
-        Assert.Equal(AccessRule.Allow, Decide(on, "dev"));
-        Assert.Equal(AccessRule.Ask, Decide(on, "prod"));
-
-        Choose(row, "Until I remove it");
-        Assert.Equal("Development: Without asking, until you remove it", row.Spoken);
-        Choose(row, "Never");
-        Assert.Equal(AccessRule.Block, Decide(on, "dev"));
-        Choose(row, "Asks");
-        Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
-    }
-
-    [Fact]
-    public void A_change_that_isnt_kept_says_why_and_leaves_the_row()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        on.SaveProblem = "The vault is read only.";
-        Choose(screen.Page!.Uses[0], "Never");
-        Assert.Equal("The vault is read only.", screen.Problem);
-        Assert.Equal("Development: Asks once", screen.Page.Uses[0].Spoken);
-        on.SaveProblem = null;
-        Choose(screen.Page.Uses[0], "Never");
-        Assert.False(screen.HasProblem);
-    }
-
-    [Fact]
-    public async Task A_change_no_way_fits_says_so_and_keeping_what_the_rows_say_is_no_such_change()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        var before = on.Current.Sentences;
-        Assert.Equal(Strings.AnotherSettingStandsInTheWay, await screen.SaveAsync(access => access.Sentences));
-        Assert.Equal(Strings.AnotherSettingStandsInTheWay, screen.Problem);
-        Assert.Equal(before.Access, on.Current.Sentences.Access);
-
-        var kept = on.Current.Sentences;
-        screen.Page!.ChangeWhenCommand.Execute(null);
-        screen.When!.Tiles.Single(tile => tile.Name == Strings.YouPick).IsTaken = true;
-        screen.When.SaveCommand.Execute(null);
-        Assert.Null(screen.Sheet);
-        Assert.Same(kept, on.Current.Sentences);
-    }
-
-    [Fact]
-    public void How_many_values_it_may_ask_for_at_once_is_a_menu_of_what_a_card_can_show()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        var row = screen.Page!.Others.Single(each => each.Words.Key == "together");
-
-        Assert.Equal(["Several at once always ask you", "One at a time", "Up to 2", "Up to 3", "Up to 4", "Up to 5", "Up to 6"], row.Choices.Select(choice => choice.Label));
-        Assert.Equal("Up to 4", row.Choices.Single(choice => choice.IsChosen).Label);
-
-        Choose(row, "One at a time");
-        Assert.Equal(("One at a time", 1), (row.Value, on.Current.Sentences.MostTogether(Who.Agent(AgentsSample.Claude))));
-        Choose(row, "Up to 6");
-        Assert.Equal(6, on.Current.Sentences.MostTogether(Who.AllAgents));
-
-        on.SaveProblem = "not kept";
-        Choose(row, "Up to 2");
-        Assert.Equal((6, "Up to 6"), (on.Current.Sentences.MostTogether(Who.AllAgents), row.Value));
-    }
-
-    [Fact]
-    public void Adding_and_changing_opens_its_parts_and_each_has_its_own_answer()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        var whole = screen.Page!.Others.Single(row => row.Words.Key == "changing");
-        whole.PressCommand.Execute(null);
-        Assert.True(whole.IsOpen);
-        var parts = screen.Page.Others.Where(row => row.IsPart).ToList();
-        Assert.Equal(["Save keys it was given: Asks", "Move to Trash: Asks", "Delete forever: Asks"], parts.Select(row => row.Spoken));
-        Choose(parts[^1], "Never");
-        Assert.Equal("Delete forever: Never", screen.Page.Others.Last(row => row.IsPart).Spoken);
-        whole.PressCommand.Execute(null);
-        Assert.DoesNotContain(screen.Page.Others, row => row.IsPart);
-        Assert.True(whole.Signs.IsNo);
-    }
-
-    [Fact]
-    public void Reading_opens_what_has_to_be_named_and_the_keys_marked_not_secret()
-    {
-        using AgentsSample on = new() { KeysNotSecret = 2 };
-        on.WithClaude();
-        using var screen = Screen(on);
-        var whole = screen.Page!.Others.Single(row => row.Words.Key == "reading");
-        Assert.Equal(("Asks", "except private keys, passkeys, setup keys and keys marked not secret"), (whole.Value, whole.Except));
-        whole.PressCommand.Execute(null);
-        Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Without asking"], Parts());
-        Assert.False(screen.Page.Others.Last(row => row.IsPart).CanPress);
-
-        Choose(screen.Page.Others.First(row => row.IsPart), "Never");
-        Assert.Equal(["Everything it can see: Never", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Never"], Parts());
-        Assert.Equal(("Never", string.Empty), (whole.Value, whole.Except));
-
-        // Asks on this row is what holds without an answer, so the mark is one again.
-        Choose(screen.Page.Others.First(row => row.IsPart), "Asks");
-        Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Without asking"], Parts());
-        Assert.Equal(("Asks", "except private keys, passkeys, setup keys and keys marked not secret"), (whole.Value, whole.Except));
-
-        var place = on.Access.Place(AgentsSample.Services, "prod");
-        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }, null, AccessRule.Ask)));
-        on.Set(Assert.Single(on.Agents));
-        Assert.Equal("Keys marked not secret: Without asking, except where you added Asks", Parts().Last());
-
-        IEnumerable<string> Parts() => screen.Page!.Others.Where(row => row.IsPart).Select(row => row.Spoken);
-    }
-
-    /// <summary>What is Never inside reading is named on the closed row, whatever the row for everything answers.</summary>
-    [Theory]
-    [InlineData(AccessRule.Ask, "Asks")]
-    [InlineData(AccessRule.Allow, "Without asking")]
-    public void The_closed_row_for_reading_names_every_Never_inside_it(AccessRule answer, string says)
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        AccessPlace vault = new() { Vault = on.Current.Vault };
-        Say(vault with { InSight = true }, null, answer);
-        Say(vault with { Fields = FieldGroup.Passwords }, null, AccessRule.Block);
-        Say(vault with { Fields = FieldGroup.CardFields }, null, AccessRule.Block);
-        Say(vault, new RuledType(FieldType.Certificate), AccessRule.Block);
-        using var screen = Screen(on);
-        var whole = screen.Page!.Others.Single(row => row.Words.Key == "reading");
-        Assert.Equal(says, whole.Value);
-        var names = whole.Except["except ".Length..].Replace(" and ", ", ", StringComparison.Ordinal).Split(", ");
-        Assert.Equal(["card fields", "certificates", "passkeys", "passwords", "private keys", "setup keys"], names.Order(StringComparer.Ordinal));
-
-        void Say(AccessPlace place, RuledType? kind, AccessRule rule) =>
-            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, place, kind, rule)));
-    }
-
-    /// <summary>A tool without a name asks under what all agents get, so that page shows though no agent is listed.</summary>
-    [Fact]
-    public void A_tool_without_a_name_opens_the_page_of_all_agents()
-    {
-        using AgentsSample on = new() { HasUnnamed = true };
-        using var screen = Screen(on);
-        Assert.False(screen.IsEmpty);
-        Assert.True(screen.OffersAll);
-        Assert.True(screen.ShowsAll);
-        Assert.NotEmpty(screen.Page!.Uses);
-        Choose(screen.Page.Uses.Single(row => row.Spoken.StartsWith("Development", StringComparison.Ordinal)), "Never");
-        Assert.Equal(AccessRule.Block, Decide(on, "dev"));
-    }
-
-    [Fact]
-    public void Nothing_changes_until_the_person_says_which_vault_this_is()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        on.Access.Keep(on.Current.Sentences with { Vaults = [Assert.Single(on.Current.Sentences.Vaults) with { Root = "another" }] });
-        using var screen = Screen(on);
-        var before = on.Current.Sentences;
-        Choose(screen.Page!.Uses[0], "Never");
-        Assert.Equal(Strings.SayWhichVaultFirst, screen.Problem);
-        Assert.Same(before, on.Current.Sentences);
-    }
-
-    [Fact]
-    public void Every_time_and_dont_ask_change_every_project_and_per_project_brings_the_start_back()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        Assert.Equal("When it asks: Per project", screen.Page!.WhenWords);
-        When("Every time");
-        Assert.Equal("Development: Asks", screen.Page.Uses[0].Spoken);
-        When("Don’t ask");
-        Assert.Equal(AccessRule.Allow, Decide(on, "prod"));
-        Assert.Equal("Private keys and passkeys: Asks", screen.Page.Uses[^1].Spoken);
-        When("Per project");
-        Assert.Equal("Development: Asks once", screen.Page.Uses[0].Spoken);
-        Assert.Equal(AccessRule.Ask, Decide(on, "prod"));
-
-        void When(string name)
-        {
-            screen.Page!.ChangeWhenCommand.Execute(null);
-            screen.When!.Tiles.Single(tile => tile.Name == name).IsTaken = true;
-            Assert.Equal(name, Assert.Single(screen.When.Tiles, tile => tile.IsTaken).Name);
-            screen.When.SaveCommand.Execute(null);
-            Assert.Null(screen.Sheet);
-            Assert.Equal($"When it asks: {name}", screen.Page.WhenWords);
-        }
-    }
-
-    /// <summary>What a person set to ask, and what no setting frees, is named before Don't ask is saved, and nothing that doesn't ask is.</summary>
-    [Fact]
-    public void Dont_ask_names_only_what_still_asks_for_this_agent()
-    {
-        using AgentsSample on = new();
-        on.WithClaude();
-        using var screen = Screen(on);
-        Assert.Equal("Private keys, passkeys, reading secret values and other changes still ask.", StillAsk());
-        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read | AccessActions.Save, new AccessPlace { Vault = on.Current.Vault, InSight = true }, null, AccessRule.Allow)));
-        on.Keep(Who.AllAgents, "prod", AccessRule.Ask);
-        Assert.Equal("Keys you set to ask, private keys, passkeys, moving to Trash, deleting forever and other changes still ask.", StillAsk());
-        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Edit | AccessActions.DeleteForever, new AccessPlace { Vault = on.Current.Vault, InSight = true }, null, AccessRule.Block)));
-        on.Keep(Who.AllAgents, "prod", AccessRule.Block);
-        Assert.Equal("Private keys, passkeys and other changes still ask.", StillAsk());
-
-        string StillAsk()
-        {
-            screen.Page!.ChangeWhenCommand.Execute(null);
-            var sheet = screen.When!;
-            sheet.Tiles.Single(tile => tile.Name == Strings.DontAsk).IsTaken = true;
-            var said = sheet.SecondLine;
-            sheet.Tiles.Single(tile => tile.Name == Strings.EveryTime).IsTaken = true;
-            Assert.Empty(sheet.SecondLine);
-            sheet.CloseCommand.Execute(null);
-            return said;
-        }
-    }
-
-    /// <summary>All agents may use private keys unasked and one item asks, so one agent alone can't be set to ask every time.</summary>
-    [Fact]
-    public void A_setting_in_the_way_is_named_with_the_page_it_is_on()
-    {
-        using AgentsSample on = new();
-        on.WithThree();
-        AccessPlace all = new() { Vault = on.Current.Vault, InSight = true };
-
-        foreach (var kind in new[] { FieldType.PrivateKey, FieldType.Passkey })
-        {
-            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, all, new RuledType(kind), AccessRule.Allow)));
-        }
-
-        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Item = on.Database.Item }, null, AccessRule.Ask)));
-        using var screen = Screen(on);
-        screen.Open(screen.Agents[1]);
-        var kept = on.Current.Sentences.Access;
-        screen.Page!.ChangeWhenCommand.Execute(null);
-        screen.When!.Tiles.Single(tile => tile.Name == Strings.EveryTime).IsTaken = true;
-        screen.When.SaveCommand.Execute(null);
-        Assert.Matches("^Nothing changed\\. “.+: Asks” on the All agents page stands in the way, so change that one first\\.$", screen.When!.Problem);
-        Assert.Equal(kept, on.Current.Sentences.Access);
-    }
-
-    [Fact]
-    public void Places_ticked_get_the_answer_and_nothing_is_added_before_one_is()
-    {
-        using AgentsSample on = new("shopfront");
-        on.WithClaude();
-        using var screen = Screen(on);
-        screen.Page!.AddPlaceCommand.Execute(null);
-        var sheet = screen.AddPlaces!;
-        Assert.False(sheet.AddCommand.CanExecute(null));
-        sheet.Find = "SHOPF";
-        Assert.Equal(["Projects", "shopfront dev", "Items", "shopfront-1", "shopfront-2"], sheet.Rows.Select(row => row.Name));
-        sheet.Rows[1].Toggle();
-        sheet.Find = "nothing like it";
-        Assert.True(sheet.FindsNothing);
-        sheet.AddCommand.Execute(null);
-        Assert.Null(screen.Sheet);
-        Assert.Equal("shopfront dev: Without asking, until lock", screen.Page.Uses[0].Spoken);
-        Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
-    }
-
-    [Fact]
-    public void Never_chosen_while_adding_lasts_until_it_is_removed()
-    {
-        using AgentsSample on = new("shopfront");
-        on.WithClaude();
-        using var screen = Screen(on);
-        screen.Page!.AddPlaceCommand.Execute(null);
-        var sheet = screen.AddPlaces!;
-        sheet.Rows[1].Toggle();
-        Choose(sheet.Answer, "Never");
-        Assert.Equal(string.Empty, sheet.Answer.Until);
-        sheet.AddCommand.Execute(null);
-        Assert.All(on.Access.Current.Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Block && !sentence.IsDefault), sentence => Assert.Null(sentence.End));
-        Assert.Equal(AccessRule.Block, Decide(on, "dev"));
     }
 
     [Fact]
@@ -671,7 +344,7 @@ public sealed class AgentsViewModelTests
     public async Task A_second_tool_is_offered_what_the_first_has_and_asks_until_the_same_is_picked(string way, bool isTheSame)
     {
         using AgentsSample on = new() { NotConnectedHere = way == "here" ? ["cursor"] : [], KeysNotSecret = 1 };
-        on.WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
+        on.WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock).Scope(Who.AllAgents, page => page.Turn(ScopeKind.ReadValues, isOn: true));
         FakeClipboard clipboard = new();
         using ClipboardCountdown countdown = new(clipboard, on.Clock);
         using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
@@ -694,7 +367,7 @@ public sealed class AgentsViewModelTests
             sheet.Name = name;
         }
 
-        Assert.Equal(["Use keys without asking: keypaste-services dev, until lock", "Read values without asking: Keys marked not secret"], sheet.More);
+        Assert.Equal(["Use keys without asking: keypaste-services dev, until lock", "Read values without asking: Keys marked not secret", "Read values into the conversation"], sheet.More);
         Assert.EndsWith("would get what your other tools get:", sheet.MoreWords, StringComparison.Ordinal);
         Assert.Equal([("Ask each time", true), ("Same as your other tools", false)], sheet.MoreTiles.Select(tile => (tile.Name, tile.IsTaken)));
         var before = on.Current.Sentences;
@@ -721,7 +394,7 @@ public sealed class AgentsViewModelTests
     [Fact]
     public async Task What_changes_while_the_sheet_is_open_is_shown_and_never_given_untold()
     {
-        using AgentsSample on = new() { NotConnectedHere = ["cursor"] };
+        using AgentsSample on = new("shopfront") { NotConnectedHere = ["cursor"] };
         on.WithClaude();
         using var screen = Screen(on);
         screen.OpenConnect("cursor");
@@ -729,7 +402,8 @@ public sealed class AgentsViewModelTests
         Assert.False(sheet.OffersMore);
 
         // Said without the screen being told, as a card's answer a moment before the press is.
-        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = on.Current.Vault }, null, AccessRule.Allow)));
+        var place = on.Access.Place("shopfront", "dev");
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId }, null, AccessRule.Allow)));
         await sheet.ConnectHereCommand.ExecuteAsync(null);
         Assert.Empty(on.Connected);
         Assert.Equal(Strings.WhatItWouldGetHasChanged, sheet.Problem);
@@ -741,7 +415,7 @@ public sealed class AgentsViewModelTests
         Assert.True(sheet.MoreTiles[0].IsTaken);
         await sheet.ConnectHereCommand.ExecuteAsync(null);
         Assert.Equal(["cursor"], on.Connected);
-        Assert.False(new ConnectingAccess(on.Current, Who.Agent("cursor"), AgentsSample.Now, _ => null).IsMore);
+        Assert.False(new ConnectingAccess(on.Current, Who.Agent("cursor"), on.Contents, AgentsSample.Now).IsMore);
     }
 
     /// <summary>No other tool may follow all agents, and then the choice says whose settings they are; a repair chooses nothing.</summary>
@@ -844,7 +518,7 @@ public sealed class AgentsViewModelTests
         var stopped = AgentsSample.StoppedQuestion with { ChangeAsync = () => Change("asks", AgentsSample.OwnQuestion) };
         on.Question = AgentsSample.OwnQuestion with { ChangeAsync = () => Change("stopped", stopped) };
         using var screen = Screen(on);
-        var row = screen.Page!.Others[^1];
+        var row = screen.Page!.Access.Also[^1];
         Assert.Equal(("Claude Code’s own question", "Asks", true), (Word.Join(row.Name), row.Value, row.Words.Signs.IsAsk));
         row.PressCommand.Execute(null);
         var sheet = screen.OwnQuestion!;
@@ -855,15 +529,15 @@ public sealed class AgentsViewModelTests
 
         row.PressCommand.Execute(null);
         screen.OwnQuestion!.ChangeCommand.Execute(null);
-        Assert.Equal((null, "Doesn’t ask", true), (screen.Sheet, screen.Page.Others[^1].Value, screen.Page.Others[^1].Words.Signs.IsFree));
+        Assert.Equal((null, "Doesn’t ask", true), (screen.Sheet, screen.Page.Access.Also[^1].Value, screen.Page.Access.Also[^1].Words.Signs.IsFree));
 
-        screen.Page.Others[^1].PressCommand.Execute(null);
+        screen.Page.Access.Also[^1].PressCommand.Execute(null);
         sheet = screen.OwnQuestion!;
         Assert.Equal(("Claude Code’s own question", "Ask again", true), (sheet.Title, sheet.ChangeLabel, sheet.IsStopped));
         Assert.Equal("Take these lines out, and Claude Code may ask you again before finding and asking.", sheet.Offer);
         Assert.Equal("- \"mcp__keypaste__find\"\n- \"mcp__keypaste__ask\"", sheet.Lines);
         sheet.ChangeCommand.Execute(null);
-        Assert.Equal((null, "Asks"), (screen.Sheet, screen.Page.Others[^1].Value));
+        Assert.Equal((null, "Asks"), (screen.Sheet, screen.Page.Access.Also[^1].Value));
         Assert.Equal(["stopped", "asks"], changed);
 
         Task<string?> Change(string what, ToolQuestion then)
@@ -880,12 +554,12 @@ public sealed class AgentsViewModelTests
         using var on = new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude();
         using var screen = Screen(on);
         on.Question = AgentsSample.StoppedQuestion;
-        screen.Page!.Others[^1].PressCommand.Execute(null);
-        Assert.Equal((true, "Doesn’t ask"), (screen.OwnQuestion!.IsStopped, screen.Page.Others[^1].Value));
+        screen.Page!.Access.Also[^1].PressCommand.Execute(null);
+        Assert.Equal((true, "Doesn’t ask"), (screen.OwnQuestion!.IsStopped, screen.Page.Access.Also[^1].Value));
         screen.OwnQuestion.CloseCommand.Execute(null);
         on.Question = AgentsSample.OwnQuestion;
         on.WithClaude();
-        Assert.Equal("Asks", screen.Page.Others[^1].Value);
+        Assert.Equal("Asks", screen.Page.Access.Also[^1].Value);
     }
 
     [Theory]
@@ -896,9 +570,9 @@ public sealed class AgentsViewModelTests
         using var on = new AgentsSample().WithClaude();
         on.Question = (isStopped ? AgentsSample.StoppedQuestion : AgentsSample.OwnQuestion) with { ChangeAsync = () => Task.FromResult<string?>("It can’t be read.") };
         using var screen = Screen(on);
-        screen.Page!.Others[^1].PressCommand.Execute(null);
+        screen.Page!.Access.Also[^1].PressCommand.Execute(null);
         screen.OwnQuestion!.ChangeCommand.Execute(null);
-        Assert.Equal(("It can’t be read.", isStopped ? "Doesn’t ask" : "Asks"), (screen.OwnQuestion!.Problem, screen.Page.Others[^1].Value));
+        Assert.Equal(("It can’t be read.", isStopped ? "Doesn’t ask" : "Asks"), (screen.OwnQuestion!.Problem, screen.Page.Access.Also[^1].Value));
     }
 
     [Theory]
@@ -914,11 +588,11 @@ public sealed class AgentsViewModelTests
         }
 
         using var screen = Screen(on);
-        Assert.Empty(screen.Page!.Own);
-        Assert.DoesNotContain(screen.Page.Others, row => row.Words.Key == "own-question");
+        Assert.Empty(screen.Page!.Access.Own);
+        Assert.DoesNotContain(screen.Page.Access.Also, row => row.Words.Key == "own-question");
         screen.OpenAgent("codex");
-        Assert.Equal((hasOverride ? 2 : 1, "own-question"), (screen.Page.Own.Count, screen.Page.Own[^1].Words.Key));
-        Assert.Equal("The rest follows All agents", screen.Page.RestWords);
+        Assert.Equal((hasOverride ? 2 : 1, "own-question"), (screen.Page.Access.Own.Count, screen.Page.Access.Own[^1].Words.Key));
+        Assert.Equal("The rest follows All agents", screen.Page.Access.RestWords);
         Assert.Equal(hasOverride ? 1 : 0, screen.Chosen!.Overrides);
     }
 
@@ -933,7 +607,7 @@ public sealed class AgentsViewModelTests
         var page = screen.Page!;
         TaskCompletionSource<ToolQuestion?> reading = new();
         on.Reading = reading.Task;
-        page.Own[^1].PressCommand.Execute(null);
+        page.Access.Own[^1].PressCommand.Execute(null);
         on.Reading = null;
 
         if (closes)
@@ -947,7 +621,7 @@ public sealed class AgentsViewModelTests
 
         reading.SetResult(AgentsSample.StoppedQuestion);
         await page.Looking;
-        Assert.Equal((null, "Asks"), (screen.Sheet, page.Own[^1].Value));
+        Assert.Equal((null, "Asks"), (screen.Sheet, page.Access.Own[^1].Value));
     }
 
     /// <summary>The tool's file is read again at every change, and the page shows what the last reading found, whichever ends last.</summary>
@@ -965,11 +639,11 @@ public sealed class AgentsViewModelTests
         on.Question = AgentsSample.StoppedQuestion;
         page.Refresh(page.Agent);
         await page.Looking;
-        Assert.Equal("Doesn’t ask", page.Others[^1].Value);
+        Assert.Equal("Doesn’t ask", page.Access.Also[^1].Value);
 
         reading.SetResult(AgentsSample.OwnQuestion);
         await early;
-        Assert.Equal("Doesn’t ask", page.Others[^1].Value);
+        Assert.Equal("Doesn’t ask", page.Access.Also[^1].Value);
     }
 
     [Fact]
@@ -991,45 +665,6 @@ public sealed class AgentsViewModelTests
     }
 
     [Fact]
-    public void What_is_picked_counts_each_item_once_and_a_place_covers_what_it_holds()
-    {
-        using AgentsSample on = new();
-        SeenPickerViewModel picker = new(on.Holds, SeenChoice.EveryProject);
-        picker.Tiles[2].IsTaken = true;
-        Assert.Equal("3", picker.Tiles[2].Small);
-        var host = picker.Places.Single(row => row.Name == "Host");
-        host.Toggle();
-        Assert.Equal("11", picker.Tiles[2].Small);
-        picker.Find = "github";
-        Assert.Equal(["GitHub recovery codes", "github.com", "github-deploy"], picker.Items.Select(row => row.Name));
-        picker.Items[0].Toggle();
-        Assert.Equal("12", picker.Tiles[2].Small);
-        picker.Find = "Host 3";
-        var covered = Assert.Single(picker.Items);
-        Assert.True(covered is { IsIncluded: true, IsSolid: true, IsFaint: false });
-        Assert.True(picker.Places.Single(row => row.Name == AgentsSample.Services) is { IsIncluded: true, IsSolid: false, IsFaint: true });
-        picker.Items[0].Toggle();
-        Assert.Equal("12", picker.Tiles[2].Small);
-        Assert.True(picker.Places[1].IsPartly);
-        picker.Find = string.Empty;
-        picker.Place = host;
-        Assert.Equal(8, picker.Items.Count);
-        picker.Places[1].Toggle();
-        Assert.Same(SeenChoice.Everything, picker.Choice);
-    }
-
-    [Fact]
-    public void Under_the_projects_tile_each_project_has_its_own_tick_and_all_projects_only_says_all()
-    {
-        using AgentsSample on = new("shopfront", "mobile-api");
-        SeenPickerViewModel picker = new(on.Holds, SeenChoice.EveryProject);
-        Assert.All(picker.ProjectRows, row => Assert.Equal(row.Name, row.Spoken));
-        picker.ProjectRows[0].Toggle();
-        picker.ProjectRows[3].Toggle();
-        Assert.Equal([Strings.NotTicked, Strings.Ticked, Strings.Ticked, Strings.NotTicked], picker.ProjectRows.Select(row => row.Status));
-    }
-
-    [Fact]
     public void Names_from_agents_and_the_vault_are_shown_as_names_only()
     {
         using AgentsSample on = new();
@@ -1047,41 +682,6 @@ public sealed class AgentsViewModelTests
     }
 
     [Fact]
-    public void Following_all_agents_again_drops_the_override()
-    {
-        using AgentsSample on = new();
-        on.WithThree().Keep(_cursor, "prod", AccessRule.Block);
-        using var screen = Screen(on);
-        screen.Open(screen.Agents[1]);
-        Choose(screen.Page!.Own[0], Strings.FollowAllAgents);
-        Assert.False(screen.Page.HasOwn);
-        Assert.Equal("Recently seen", screen.Agents[1].State);
-    }
-
-    [Fact]
-    public void How_many_values_at_once_can_be_one_agents_own_and_follow_all_agents_again()
-    {
-        using AgentsSample on = new();
-        on.WithThree();
-        using var screen = Screen(on);
-        screen.Open(screen.Agents[1]);
-        Add().Command!.Execute(null);
-        Assert.Equal("Values in one request: Up to 4", Assert.Single(screen.Page!.Own).Spoken);
-        Assert.Equal(1, screen.Agents[1].Overrides);
-        Assert.DoesNotContain(screen.Page.OverrideChoices, choice => choice.Label == "How many values at once");
-
-        Choose(screen.Page.Own[0], "Up to 2");
-        Assert.Equal((2, 4), (on.Current.Sentences.MostTogether(_cursor), on.Current.Sentences.MostTogether(Who.Agent(AgentsSample.Claude))));
-
-        Choose(screen.Page.Own[0], Strings.FollowAllAgents);
-        Assert.False(screen.Page.HasOwn);
-        Assert.Equal(4, on.Current.Sentences.MostTogether(_cursor));
-        Assert.NotNull(Add());
-
-        AgentSettingChoice Add() => screen.Page!.OverrideChoices.Single(choice => choice.Label == "How many values at once");
-    }
-
-    [Fact]
     public void An_agent_that_goes_takes_its_page_with_it()
     {
         using AgentsSample on = new();
@@ -1093,7 +693,7 @@ public sealed class AgentsViewModelTests
         Assert.True(screen.ShowsAll);
         on.Drop("codex");
         Assert.Equal("Claude Code", screen.Page!.Title);
-        Assert.True(screen.Page.HoldsSettings);
+        Assert.False(screen.Page.Access.IsBesideAll);
         on.Drop(AgentsSample.Claude);
         Assert.True(screen.IsEmpty);
         Assert.Null(screen.Page);
@@ -1107,7 +707,12 @@ public sealed class AgentsViewModelTests
         return screen.Connect;
     }
 
-    private static AgentsViewModel Screen(AgentsSample on) => new(on, on, null, on.Clock, () => on.Asked.Add("log"));
+    private static AgentsViewModel Screen(AgentsSample on)
+    {
+        AgentsViewModel screen = new(on, on, null, on.Clock, () => on.Asked.Add("log"));
+        screen.Tabs.Chosen = AgentTab.Access;
+        return screen;
+    }
 
     private static void Choose(AgentSettingRow row, string label) => row.Choices.Single(choice => choice.Label == label).Command!.Execute(null);
 

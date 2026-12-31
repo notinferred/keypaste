@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>A made-up vault with projects in environments, and the sentences that decide in it, held in memory and read by the real engine.</summary>
+/// <summary>A made-up vault with projects in environments, and the sentences that decide in it with values read, held in memory and read by the real engine.</summary>
 internal sealed class AccessVault : IAccessReader, IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-access-vault-").FullName;
@@ -15,7 +15,7 @@ internal sealed class AccessVault : IAccessReader, IDisposable
     {
         Vault = ClaimedVault.Create(Path.Combine(_directory, "vault.kdbx"), "a made-up master password");
         _identity = VaultIdentity.Of(_directory, Vault.Path);
-        Keep(AccessSentences.Defaults);
+        Keep(AccessSentences.Defaults with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true)] });
     }
 
     internal Vault Vault { get; }

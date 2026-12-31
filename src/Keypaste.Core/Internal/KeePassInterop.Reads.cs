@@ -706,10 +706,10 @@ internal sealed partial class KeePassInterop
         var types = TypesOf(entry, name.GroupPath);
 
         IEnumerable<string> Custom(bool isEmpty) => entry.Strings.Where(field => field.Value.IsEmpty == isEmpty).Select(field => field.Key)
-            .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
+            .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || type is not (FieldType.File or FieldType.Reference)))
             .Order(StringComparer.Ordinal);
 
-        // Emptiness is read from the length KeePassLib keeps, so no value is decrypted; a field whose type never leaves is never offered.
+        // Emptiness is read from the length KeePassLib keeps, so no value is decrypted; a private key and a passkey are named as any other field, for who may see them to be decided by their type.
         List<string> fields =
         [
             .. _standardFields.Where(field => entry.Strings.Get(field.Value) is { IsEmpty: false }).Select(field => field.Key),

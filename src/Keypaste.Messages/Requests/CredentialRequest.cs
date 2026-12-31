@@ -116,6 +116,9 @@ public sealed record CredentialReply
     /// <summary>What settled the request where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
     internal AuditDecider? Decided { get; init; }
 
+    /// <summary>What the person's log says in place of <see cref="Reason"/>, where that tells the program less; never sent.</summary>
+    internal LoggedAs? Logged { get; init; }
+
     /// <summary>The ID a bridge asks by before it gives its agent the value (<see cref="HandOverRequest"/>); null when none was granted.</summary>
     public string? HandOver { get; init; }
 

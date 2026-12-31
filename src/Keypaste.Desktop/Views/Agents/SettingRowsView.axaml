@@ -7,7 +7,7 @@
              x:Class="Keypaste.Desktop.Views.Agents.SettingRowsView"
              x:DataType="collections:IEnumerable">
   <ctl:BoxedTable>
-    <ItemsControl ItemsSource="{Binding}">
+    <ItemsControl Name="Rows" Classes="long-table" ItemsSource="{Binding}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:AgentSettingRow">
           <Border Classes="may-line" Classes.part="{Binding IsPart}">

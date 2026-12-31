@@ -689,7 +689,7 @@ internal sealed class AppCommands : IShellMenus
 
         return
         [
-            .. vaults.Select(vault => new AppCommand(Core.DisplayTextSanitizer.Sanitize(Path.GetFileName(vault.Path)).Text, [], CanOpenVault, () => OpenVault(vault.Path))),
+            .. vaults.Select(vault => new AppCommand(Model.DisplayTextSanitizer.Sanitize(Path.GetFileName(vault.Path)).Text, [], CanOpenVault, () => OpenVault(vault.Path))),
             _line,
             clear,
         ];

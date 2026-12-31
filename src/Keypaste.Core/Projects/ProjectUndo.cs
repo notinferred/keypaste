@@ -43,7 +43,7 @@ public sealed class ProjectUndo
         var found = vault.FindItems();
         var snapshot = vault.ReadEnvSnapshot();
         var environments = ProjectTableEdit.EnvironmentsOf(snapshot, project);
-        ProjectPlaces places = new(ProjectRecords.Parse(snapshot.Records));
+        ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         var marked = Marked(vault, project);
         List<string> keys = [.. changes.Select(change => change.Key).Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
         var givers = Givers(snapshot, project);

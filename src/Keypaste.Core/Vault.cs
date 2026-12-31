@@ -136,7 +136,7 @@ public sealed class Vault : IDisposable
         _interop = interop;
         _interop.Clock = clock;
         Types = copyOf?.Types ?? new TypeLedger();
-        NewAccessId = copyOf?.NewAccessId ?? Agents.AccessStatement.NewId();
+        NewAccessId = copyOf?.NewAccessId ?? Access.AccessStatement.NewId();
         _interop.Effective = Types.Effective;
         _interop.Ledger = Types;
         _claim = claim;
@@ -1620,7 +1620,7 @@ public sealed class Vault : IDisposable
         return
         [
             .. read.Select(filled => (
-                filled switch { "UserName" => "username", "Password" => "password", "URL" => "url", "Notes" => "notes", "Title" => "title", _ => filled },
+                KeePassPlaceholders.Requested(filled),
                 FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))),
         ];
     }
@@ -3543,7 +3543,7 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Each project record (<see cref="Projects.ProjectRecords"/>) as this vault holds it now, saved or not.</summary>
-    internal IReadOnlyList<Projects.StoredProjectRecord> ReadProjectRecords()
+    internal IReadOnlyList<StoredProjectRecord> ReadProjectRecords()
     {
         lock (_state)
         {
@@ -3588,15 +3588,15 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
-    internal Projects.ProjectMemberships ReadMemberships()
+    /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.VaultProjectMemberships"/>).</summary>
+    internal ProjectMemberships ReadMemberships()
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             var items = _interop.ReadIdentifiedItems();
-            return new Projects.ProjectMemberships(Projects.ProjectRecords.Parse(_interop.ReadProjectRecords()), () => items);
+            return new ProjectMemberships(ProjectRecordText.Parse(_interop.ReadProjectRecords()), () => items);
         }
     }
 
@@ -3834,14 +3834,14 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder, and what each item is to each project, read together, for finding what an access sentence names.</summary>
-    internal (string Root, IReadOnlyList<Agents.MappedItem> Items, IReadOnlyDictionary<string, Agents.MappedFolder> Folders, Projects.ProjectMemberships Memberships) ReadAccessPlaces()
+    internal (string Root, IReadOnlyList<Access.MappedItem> Items, IReadOnlyDictionary<string, Access.MappedFolder> Folders, ProjectMemberships Memberships) ReadAccessPlaces()
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             var (items, folders) = _interop.ReadAccessPlaces();
-            return (_interop.RootGroupHex, items, folders, ReadMemberships());
+            return (_interop.RootGroupHex, [.. items.Select(item => item with { Types = item.Types.ToDictionary(field => field.Key, field => Types.Effective(item.Name?.Uuid, field.Key.Name, field.Value)) })], folders, ReadMemberships());
         }
     }
 

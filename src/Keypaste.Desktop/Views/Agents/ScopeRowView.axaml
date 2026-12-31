@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.ScopeRowView"
+             x:DataType="vm:ScopeRow">
+  <StackPanel VerticalAlignment="Center">
+    <Grid Classes="scope-row" ColumnDefinitions="Auto,*,Auto,Auto">
+      <ctl:KpIcon Icon="{Binding Icon}" />
+      <StackPanel Grid.Column="1" Classes="may-about">
+        <TextBlock Classes="may-name" Text="{Binding Name}" />
+        <TextBlock Classes="may-small may-except" Text="{Binding About}" IsVisible="{Binding About, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <ctl:MadeWhenShown Grid.Column="2" IsVisible="{Binding HasList}">
+        <ctl:OpeningButton Name="Opener" Classes="scope-opener" Classes.open="{Binding IsOpen}" IsOpen="{Binding IsOpen}" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding OpenerSpoken}">
+          <StackPanel>
+            <TextBlock Text="{Binding Count}" />
+            <ctl:KpIcon />
+          </StackPanel>
+        </ctl:OpeningButton>
+      </ctl:MadeWhenShown>
+      <ctl:MadeWhenShown Grid.Column="3" IsVisible="{Binding HasSwitch}">
+        <ctl:HeldSwitch Name="Switch" Held="{Binding IsOn}" Command="{Binding AskToTurnCommand}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding About}" />
+      </ctl:MadeWhenShown>
+      <ctl:MadeWhenShown Grid.Column="3" IsVisible="{Binding CanRemove}">
+        <Button Name="TakeOut" Classes="icon ghost sm" Command="{Binding TakeOutCommand}" ToolTip.Tip="{Binding Name, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveValue}}">
+          <ctl:KpIcon Classes="scope-remove" Icon="x" />
+        </Button>
+      </ctl:MadeWhenShown>
+    </Grid>
+    <ctl:MadeWhenShown IsVisible="{Binding ShowsList}">
+      <ctl:TickList Name="Ticks" Classes="tick-rows scope-list" ItemsSource="{Binding List}" AutomationProperties.Name="{Binding Name}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ctl:TickList.ItemTemplate>
+          <DataTemplate x:DataType="vm:SeenRow">
+            <agents:SeenRowView />
+          </DataTemplate>
+        </ctl:TickList.ItemTemplate>
+      </ctl:TickList>
+    </ctl:MadeWhenShown>
+  </StackPanel>
+</UserControl>

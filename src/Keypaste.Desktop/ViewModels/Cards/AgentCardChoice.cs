@@ -1,5 +1,5 @@
 using System.Windows.Input;
-using Keypaste.Core.Agents;
+using Keypaste.Access;
 using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Cards;

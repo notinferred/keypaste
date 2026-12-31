@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -22,9 +23,9 @@ public sealed class AgentStandingTests
     public void Where_nothing_can_be_allowed_each_row_says_why_and_offers_the_rest(AllowHolds allows, AgentConfirmation confirmed, string why)
     {
         using var on = new AgentsSample().WithHelper(allows, confirmed);
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
 
-        foreach (var row in screen.Page!.Uses)
+        foreach (var row in screen.Page!.Access.Everything.Concat(screen.Page.Access.Projects))
         {
             var allow = Allow(row);
             Assert.False(allow.IsChoice);
@@ -34,7 +35,7 @@ public sealed class AgentStandingTests
         }
 
         // The sheet that adds a place starts on what can be kept.
-        screen.Page.AddPlaceCommand.Execute(null);
+        screen.Page.Access.AddItemCommand.Execute(null);
         Assert.Equal("Asks", screen.AddPlaces!.Answer.Value);
         Assert.False(Allow(screen.AddPlaces.Answer).IsChoice);
     }
@@ -44,9 +45,9 @@ public sealed class AgentStandingTests
     {
         using var on = new AgentsSample().WithHelper(AllowHolds.NotConnected);
         on.Set(on.Agents[0] with { Standing = on.Agents[0].Standing! with { Connected = 1 } });
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
 
-        Assert.StartsWith("This computer doesn’t say which program my-helper is.", Allow(screen.Page!.Uses[0]).Off, StringComparison.Ordinal);
+        Assert.StartsWith("This computer doesn’t say which program my-helper is.", Allow(screen.Page!.Access.Projects[0]).Off, StringComparison.Ordinal);
     }
 
     /// <summary>A run that isn't connected any more still holds what was allowed, so that one is what to quit.</summary>
@@ -55,9 +56,9 @@ public sealed class AgentStandingTests
     {
         using var on = new AgentsSample().WithHelper(AllowHolds.SeveralConnected);
         on.Set(on.Agents[0] with { Standing = on.Agents[0].Standing! with { Connected = 1 } });
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
 
-        Assert.StartsWith("Another run of it still has what you allowed. Quit that one first.", Allow(screen.Page!.Uses[0]).Off, StringComparison.Ordinal);
+        Assert.StartsWith("Another run of it still has what you allowed. Quit that one first.", Allow(screen.Page!.Access.Projects[0]).Off, StringComparison.Ordinal);
     }
 
     /// <summary>A program that runs under the name of a tool whose maker can be checked, and that nothing shows to be the tool, is told no names: the page says so and what to do.</summary>
@@ -74,39 +75,67 @@ public sealed class AgentStandingTests
             Maker = new AgentMaker(check, "Anthropic"),
             Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic", IsChecked = true },
         });
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
 
         Assert.Equal(says ? [new AgentPageFact("keypaste can’t tell who made the Claude Code that is running, so it shows it no names. Restart Claude Code.", IsWarning: true)] : [], screen.Page!.Facts);
+    }
+
+    [Fact]
+    public void An_open_menu_names_the_run_it_showed_even_if_the_tool_restarts_before_the_press()
+    {
+        using var on = new AgentsSample().WithHelper();
+        using var screen = Screen(on);
+        var choice = Allow(screen.Page!.Access.Projects[0]);
+        var tool = on.Agents[0];
+        var shown = tool.Standing!;
+        on.Set(tool with { Standing = shown with { NextRun = new InputPeer(4002, 1, null) } });
+
+        choice.Command!.Execute(null);
+
+        Assert.Equal(shown.NextRun, on.Shown!.NextRun);
     }
 
     [Fact]
     public void Allowed_for_a_run_a_row_says_until_the_tool_quits()
     {
         using var on = new AgentsSample().WithHelper();
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
         Assert.Equal([_nobody], screen.Page!.Facts.Select(fact => fact.Words));
 
-        Allow(screen.Page.Uses[0]).Command!.Execute(null);
+        Allow(screen.Page.Access.Projects[0]).Command!.Execute(null);
 
-        var row = screen.Page.Uses[0];
+        var row = screen.Page.Access.Projects[0];
         Assert.Equal(("Without asking", "until my-helper quits"), (row.Value, row.Until));
         Assert.Equal("Until my-helper quits", row.Choices.Last(choice => choice.IsChosen).Label);
         Assert.Contains("until my-helper quits", row.Spoken, StringComparison.Ordinal);
-        Assert.DoesNotContain(row.Choices, choice => choice.Label.Contains("I remove it", StringComparison.Ordinal));
+        Assert.DoesNotContain(row.Choices, choice => choice.Label == Strings.UntilYouChangeIt);
+    }
+
+    [Fact]
+    public void All_agents_does_not_mark_an_answer_that_ends_with_one_tool_as_lasting_until_changed()
+    {
+        using var on = new AgentsSample().WithThree().WithHelper();
+        AccessPlace everything = new() { Vault = on.Current.Vault, InSight = true };
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Commands, everything, null, AccessRule.Allow) { EndsWithRunOf = "my-helper" }));
+        using var screen = Screen(on);
+
+        var row = screen.Page!.Access.Everything[0];
+        Assert.Equal("until my-helper quits", row.Until);
+        Assert.False(row.Choices.Single(choice => choice.Label == Strings.UntilYouChangeIt).IsChosen);
     }
 
     [Fact]
     public void Any_program_is_chosen_and_ended_on_its_row_with_a_warning_while_it_holds()
     {
         using var on = new AgentsSample().WithHelper();
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
         Assert.Contains(Row().Choices, choice => choice.Label == "Any program on this computer that uses this name then gets what you set here.");
 
         Row().Choices[1].Command!.Execute(null);
         Assert.True(on.Agents[0].Standing!.IsAnyProgram);
         Assert.Equal([new AgentPageFact("Any program on this computer can use the name “my-helper”, and gets what you set here.", IsWarning: true)], screen.Page!.Facts);
-        Allow(screen.Page.Uses[0]).Command!.Execute(null);
-        Assert.Equal("until lock", screen.Page.Uses[0].Until);
+        Allow(screen.Page.Access.Projects[0]).Command!.Execute(null);
+        Assert.Empty(screen.Page.Access.Projects[0].Until);
 
         Row().Choices[0].Command!.Execute(null);
         Assert.False(on.Agents[0].Standing!.IsAnyProgram);
@@ -116,7 +145,7 @@ public sealed class AgentStandingTests
         Row().Choices[1].Command!.Execute(null);
         Assert.Equal("The vault is read-only.", screen.Problem);
 
-        AgentSettingRow Row() => screen.Page!.Others.Single(row => row.Words.Key == "any-program");
+        AgentSettingRow Row() => screen.Page!.Access.Also.Single(row => row.Words.Key == "any-program");
     }
 
     /// <summary>A tool whose maker signed it says so as before, has no choice of any program and nothing to know first.</summary>
@@ -129,20 +158,20 @@ public sealed class AgentStandingTests
             Maker = new AgentMaker(MakerCheck.Matches, "Anthropic"),
             Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic", IsChecked = true },
         });
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
 
         Assert.StartsWith("Signed by Anthropic. ", Word.Join(screen.Page!.Where), StringComparison.Ordinal);
         Assert.Empty(screen.Page.Facts);
-        Assert.DoesNotContain(screen.Page.Others, row => row.Words.Key == "any-program");
-        Allow(screen.Page.Uses[0]).Command!.Execute(null);
-        Assert.Equal("until lock", screen.Page.Uses[0].Until);
+        Assert.DoesNotContain(screen.Page.Access.Also, row => row.Words.Key == "any-program");
+        Allow(screen.Page.Access.Projects[0]).Command!.Execute(null);
+        Assert.Empty(screen.Page.Access.Projects[0].Until);
     }
 
     [Fact]
     public void Connecting_warns_where_nobody_can_check_the_tool()
     {
         using AgentsSample on = new() { NotConnectedHere = ["gemini-cli"] };
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
         screen.OpenConnect(null);
         var sheet = screen.Connect!;
         Assert.False(sheet.WarnsUnchecked);
@@ -175,9 +204,9 @@ public sealed class AgentStandingTests
         };
         on.Set(cursor);
         on.Keep(Who.AllAgents, "dev", AccessRule.Allow);
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
         Assert.DoesNotContain(screen.Page!.Facts, fact => fact.Words.Contains("can’t check", StringComparison.Ordinal));
-        Assert.DoesNotContain("quits", screen.Page.Uses[0].Until, StringComparison.Ordinal);
+        Assert.DoesNotContain("quits", screen.Page.Access.Projects[0].Until, StringComparison.Ordinal);
 
         on.Set(cursor with { Presence = AgentPresence.InSession });
         Assert.Equal("keypaste can’t tell who made the Cursor that is running, so it shows it no names. Restart Cursor. Or set Any program using this name to Gets what you set.", screen.Page.Facts[0].Words);
@@ -188,7 +217,7 @@ public sealed class AgentStandingTests
     public void More_values_at_once_are_offered_only_where_the_tool_gets_them()
     {
         using var on = new AgentsSample().WithHelper();
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
         Assert.Equal(6, Most().Count(choice => choice.IsChoice));
 
         on.Set(on.Agents[0] with { Standing = on.Agents[0].Standing! with { Run = null } });
@@ -197,7 +226,7 @@ public sealed class AgentStandingTests
         Assert.Equal(["Up to 5", "Up to 6"], Most().Where(choice => choice.Off == why).Select(choice => choice.Label));
         Assert.Contains(Most(), choice => choice.Label == why && !choice.IsRow);
 
-        IReadOnlyList<AgentSettingChoice> Most() => screen.Page!.Others.Single(row => row.Words.Key == "together").Choices;
+        IReadOnlyList<AgentSettingChoice> Most() => screen.Page!.Access.Also.Single(row => row.Words.Key == "together").Choices;
     }
 
     /// <summary>The open sheet that adds a place follows the tool: it offers Without asking once the tool runs, and takes the choice back once another run would get it.</summary>
@@ -205,8 +234,8 @@ public sealed class AgentStandingTests
     public async Task The_sheet_that_adds_a_place_follows_the_tool()
     {
         using var on = new AgentsSample().WithHelper(AllowHolds.NotConnected);
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
-        screen.Page!.AddPlaceCommand.Execute(null);
+        using var screen = Screen(on);
+        screen.Page!.Access.AddItemCommand.Execute(null);
         var sheet = screen.AddPlaces!;
         Assert.False(Allow(sheet.Answer).IsChoice);
 
@@ -238,7 +267,7 @@ public sealed class AgentStandingTests
     public void The_sheet_that_connects_a_tool_follows_what_is_connected()
     {
         using AgentsSample on = new();
-        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        using var screen = Screen(on);
         screen.OpenConnect(null);
         var sheet = screen.Connect!;
         var tile = sheet.Tiles.Single(each => each.Name == "Gemini CLI");
@@ -259,6 +288,13 @@ public sealed class AgentStandingTests
 
         on.Drop("gemini-cli");
         Assert.Equal((true, true, string.Empty), (sheet.SetsUpNext, tile.CanTake, tile.Small));
+    }
+
+    private static AgentsViewModel Screen(AgentsSample on)
+    {
+        AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        screen.Tabs.Chosen = AgentTab.Access;
+        return screen;
     }
 
     private static AgentSettingChoice Allow(AgentSettingRow row) => row.Choices.Single(choice => choice.Label == "Without asking");

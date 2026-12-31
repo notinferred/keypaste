@@ -77,6 +77,14 @@ public sealed partial class ApproverHandler
         _narrate = narrate;
     }
 
+    /// <summary>Why a request for what the agent can't find is refused, the same whether it is there or not, so a refusal tells it nothing of the vault (THREATS.md T-4).</summary>
+    public const string NothingFound = "nothing this agent can find answers to that";
+
+    private const string _noAttachment = "the item holds no attachment of that name";
+
+    // No item has a field of this name, so what is said of it is what is said of a field that isn't there.
+    private const string _noField = "\u0001";
+
     /// <summary>keypaste's own sentence for a release an earlier version made and allowed until the vault locked, which the activity log reads.</summary>
     public const string ApprovedUntilLocked = "a person approved this request and allows this item's field to this agent until the vault locks";
 
@@ -411,6 +419,27 @@ public sealed partial class ApproverHandler
         return links.Count == source.Through.Count && links.Append((source.Item, source.Field)).All(link => access.Permits(link.Item, _source.Tags(link.Item), link.Field));
     }
 
+    /// <summary>Why an agent doesn't reach a reference's source, for the person's log alone.</summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="name">The item holding the reference.</param>
+    /// <param name="field">The field holding it.</param>
+    /// <param name="source">The source.</param>
+    internal LoggedAs WhyUnreached(AgentAccess access, EntryName name, string field, ReferenceSource source)
+    {
+        var hidden = Links(source).Append((source.Item, source.Field)).FirstOrDefault(link => !access.Permits(link.Item, _source.Tags(link.Item), link.Field));
+        var why = hidden.Item is null ? Unfound.Missing("an item on the way is gone") : access.WhyUnseen(hidden.Item, _source.Tags(hidden.Item), hidden.Field);
+        return About(why with { Reason = $"the item's {EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach: {why.Reason}" }, name);
+    }
+
+    /// <summary>What the person's log says of a reference that leads nowhere.</summary>
+    /// <param name="name">The item holding it.</param>
+    /// <param name="field">The field holding it.</param>
+    /// <param name="broken">Why it leads nowhere.</param>
+    internal LoggedAs WhyBroken(EntryName name, string field, string broken) =>
+        About(new LoggedAs(AuditMethod.Unfillable, $"the item's {EntryNameSanitizer.Sanitize(field).Text} {broken}"), name);
+
+    private LoggedAs About(LoggedAs log, EntryName name) => log with { Entries = [EntryName.Shown(name)], Items = _source.ItemId(name) is { } item ? [item] : [] };
+
     /// <summary>The references between a field asked for and its source, without one whose item is gone meanwhile.</summary>
     private List<(EntryName Item, string Field)> Links(ReferenceSource source) =>
         [.. source.Through.Select(step => (Item: _source.ItemNamed(step.Item), step.Field)).Where(link => link.Item is not null).Select(link => (link.Item!, link.Field))];
@@ -471,16 +500,11 @@ public sealed partial class ApproverHandler
                     : new NamesReply(false, [], Explain(failure), true));
         }
 
-        List<ListedEntry> seen =
-        [
-            .. names
-                .Select(entry => (Entry: entry, Reach: sight.Names.Reach(entry.Name, entry.Tags)))
-                .Where(listed => listed.Reach != ExposureReach.None)
-                .Select(listed => listed.Entry.Within(listed.Reach)),
-        ];
+        // What is outside projects is only ever found by a word or a website, so an older bridge's overview has none of it either.
+        List<ListedEntry> seen = [.. names.Where(AccessIndex.IsInProject).Select(entry => AccessIndex.Shown(entry, sight.Names)).OfType<ListedEntry>()];
 
         // A bridge that serves several vaults asks one whose names aren't all told, rather than say no vault holds what the agent named.
-        return ValueTask.FromResult(new NamesReply(true, seen, sight.WhyNotRecognized, Complete: sight.IsToldNames));
+        return ValueTask.FromResult(new NamesReply(true, seen, sight.WhyNotRecognized, Complete: sight.IsToldNames && !sight.MayFindOutside));
     }
 
     /// <summary>Searches the items its bridge's exposure reaches, linking each only to others it reaches.</summary>
@@ -613,6 +637,7 @@ public sealed partial class ApproverHandler
     {
         CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
         _ when IsStale(failure) => Refused(AuditMethod.VaultChanged, Stale(failure, "a request")),
+        CredentialFailure.NotFound or CredentialFailure.Ambiguous => Unfound.Credential(Unfound.Missing(Explain(failure))),
         _ => Refused(AuditMethod.OutOfScope, Explain(failure)),
     };
 
@@ -651,6 +676,22 @@ public sealed partial class ApproverHandler
             : $"the item has no value in that field; it has {string.Join(", ", named.Take(_maximumFieldsNamed))}{more}";
     }
 
+    /// <summary>Refuses a field of an item the agent sees that it doesn't see, as one the item doesn't have is refused.</summary>
+    private CredentialReply NoSuchField(AgentAccess sight, EntryName name, string field)
+    {
+        var display = EntryName.Shown(name);
+        var decided = Decide(sight, AskedFor.Read, name, _noField);
+        var why = sight.WhyUnseen(name, _source.Tags(name), field);
+        return decided.Rule == AccessRule.Block && !decided.IsOutOfSight ? Refused(AuditMethod.Blocked, Blocked(decided), display) with { Logged = why }
+            : Lacking(sight, [name], _noField) is { } lacking ? Refused(AuditMethod.InvalidRequest, lacking, display) with { Logged = why }
+            : Unfound.Credential(why);
+    }
+
+    /// <summary>Whether an item the agent sees has a file it may ask for; one it hasn't is refused as one it doesn't see.</summary>
+    private bool IsHeld(AgentAccess sight, EntryName name, string file) =>
+        !Decide(sight, AskedFor.Read, name, RequestSubject.OfAttachment(file)).IsOutOfSight
+        && (_source.ItemId(name) is not { } item || sight.Linked.AttachmentsOf(item).Contains(RequestSubject.OfAttachment(file)));
+
     /// <summary>Decides a request one item answers to, from the re-check of what the agent can see on.</summary>
     /// <remarks>
     /// A field whose whole value is a reference is decided as itself and as its source (<see cref="DecideReference"/>) and its source is read,
@@ -672,12 +713,18 @@ public sealed partial class ApproverHandler
 
         if (reach == ExposureReach.None)
         {
-            return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
+            return Unfound.Credential(sight.WhyUnseen(name, _source.Tags(name), Subject(request)));
         }
 
-        if (!sight.Permits(name, _source.Tags(name), request.Field))
+        if (request.Attachment is { } file && !IsHeld(sight, name, file))
         {
-            return Refused(AuditMethod.OutOfScope, _onlyPart);
+            var isOutOfSight = Decide(sight, AskedFor.Read, name, Subject(request)).IsOutOfSight;
+            return Unfound.Credential(isOutOfSight ? sight.WhyUnseen(name, _source.Tags(name), Subject(request)) : About(Unfound.Missing(_noAttachment), name));
+        }
+
+        if (request.Attachment is null && !sight.Permits(name, _source.Tags(name), request.Field))
+        {
+            return NoSuchField(sight, name, request.Field);
         }
 
         // The current code is no field, so a text field called totp that holds a reference never answers for it.
@@ -690,10 +737,15 @@ public sealed partial class ApproverHandler
 
             if (broken is not null)
             {
-                var shown = EntryName.Shown(name);
-                var reason = $"the item's {EntryNameSanitizer.Sanitize(request.Field).Text} {broken}";
-                _narrate?.Invoke($"refused {shown}: {reason}");
-                return Refused(AuditMethod.Unfillable, reason, shown) with { Item = _source.ItemId(name) };
+                // Any other words to the agent than for a source it can't see would say that that one is there.
+                var why = WhyBroken(name, request.Field, broken);
+                _narrate?.Invoke($"refused {EntryName.Shown(name)}: {why.Reason}");
+                return Unfound.Credential(why);
+            }
+
+            if (source is not null && !Reaches(sight, source))
+            {
+                return Unfound.Credential(WhyUnreached(sight, name, request.Field, source));
             }
 
             if (source is { Field: "title" })
@@ -704,16 +756,10 @@ public sealed partial class ApproverHandler
             if (source is not null)
             {
                 var through = new Referred(name, request.Field, source);
-
-                if (!Reaches(sight, source))
-                {
-                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
-                }
-
                 var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
-                return judged.Reply is { } reply ? reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) } : judged;
+                return judged.Reply is { Logged: null } reply ? reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) } : judged;
             }
         }
 
@@ -726,6 +772,11 @@ public sealed partial class ApproverHandler
         if (referred is not null)
         {
             display = referred.Display;
+        }
+
+        if (decided.IsOutOfSight)
+        {
+            return Unfound.Credential(sight.WhyUnseen(name, _source.Tags(name), subject));
         }
 
         if (decided.Rule == AccessRule.Block)
@@ -838,7 +889,7 @@ public sealed partial class ApproverHandler
                 var never = Decide(sight, AskedFor.Read, seen[0], subject);
                 return Refused(AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {Blocked(never)}") with { Decided = AuditDeciders.Of(never) };
             case 0:
-                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
+                return Unfound.Credential(items.Count > 0 ? sight.WhyUnseen(items[0], _source.Tags(items[0]), request.Field) : Unfound.Missing(Explain(CredentialFailure.NotFound)));
             case 1:
                 return await DecideAsync(request, sight, offered[0], allowed, cancellationToken).ConfigureAwait(false);
         }
@@ -1040,7 +1091,9 @@ public sealed partial class ApproverHandler
     /// <summary>Why a request a Block decides was refused.</summary>
     /// <param name="decided">The decision.</param>
     /// <returns>The reason.</returns>
-    public static string Blocked(DecidedRule decided) => decided.Level == RuleLevel.Rule
+    public static string Blocked(DecidedRule decided) => decided.IsOutOfSight ? NothingFound
+        : decided.IsReadingOff ? ReadingOffRefusal.Reason
+        : decided.Level == RuleLevel.Rule
         ? $"the person {SettingWords.Decided(decided)}"
         : $"{decided.Target.Shown} are never released unless the person allows them by name in the app";
 
@@ -1116,7 +1169,7 @@ public sealed partial class ApproverHandler
         {
             return Refused(
                 AuditMethod.Failed,
-                failure == CredentialFailure.NoSuchField && string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal) ? "the item holds no attachment of that name" : Explain(failure),
+                failure == CredentialFailure.NoSuchField && string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal) ? _noAttachment : Explain(failure),
                 display);
         }
 

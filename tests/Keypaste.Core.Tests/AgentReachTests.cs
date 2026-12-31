@@ -44,7 +44,7 @@ public sealed class AgentReachTests : IDisposable
     }
 
     [Fact]
-    public async Task An_agent_that_sees_everything_is_listed_and_finds_every_item_whole()
+    public async Task An_agent_that_sees_everything_is_listed_what_is_in_projects_and_finds_every_item_whole()
     {
         string[] seen =
         [
@@ -54,7 +54,7 @@ public sealed class AgentReachTests : IDisposable
             "Work/GitHub: password username url",
         ];
 
-        Assert.Equal(seen, await ListedAsync(_everything));
+        Assert.Equal(["Shop/Stripe: password username url STRIPE_SECRET_KEY"], await ListedAsync(_everything));
         Assert.Equal(seen, await FoundAsync(_everything));
     }
 
@@ -68,7 +68,7 @@ public sealed class AgentReachTests : IDisposable
             "Work/GitHub: password username url",
         ];
 
-        Assert.Equal(seen, await ListedAsync(_part));
+        Assert.Equal(["Shop/Stripe: STRIPE_SECRET_KEY"], await ListedAsync(_part));
         Assert.Equal(seen, await FoundAsync(_part));
     }
 
@@ -108,8 +108,8 @@ public sealed class AgentReachTests : IDisposable
                 "Personal/Bank GITHUB_TOKEN: OutOfScope",
                 "Personal/Bank STRIPE_SECRET_KEY: OutOfScope",
                 "Personal/Bank PIN: OutOfScope",
-                "Shop/Stripe password: OutOfScope",
-                "Shop/Stripe username: OutOfScope",
+                "Shop/Stripe password: InvalidRequest",
+                "Shop/Stripe username: InvalidRequest",
                 "Shop/Stripe GITHUB_TOKEN: InvalidRequest",
                 "Shop/Stripe STRIPE_SECRET_KEY: Stripe-STRIPE_SECRET_KEY",
                 "Shop/Stripe PIN: InvalidRequest",
@@ -152,7 +152,7 @@ public sealed class AgentReachTests : IDisposable
     private async Task<string[]> GottenAsync(string[] exposure)
     {
         List<string> gotten = [];
-        var handles = (await _handler.ListAsync(new NamesRequest(_everything) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token)).Names.ToDictionary(entry => PathOf(entry.Name), entry => EntryHandle.For(entry.Name));
+        var handles = _vault.ReadEntries().Select(entry => EntryName.Of(entry) with { Uuid = entry.Uuid }).ToDictionary(PathOf, EntryHandle.For);
 
         _fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text).Viewing(exposure);
 

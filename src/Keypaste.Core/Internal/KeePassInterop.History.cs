@@ -119,7 +119,7 @@ internal sealed partial class KeePassInterop
         if (saysNoSettings)
         {
             // The links to projects are settled below, and the types joined next.
-            foreach (KeyValuePair<string, string> item in replaced.CustomData.Where(item => item.Key is not (Projects.ItemIdentity.CustomDataKey or _fieldLayout)))
+            foreach (KeyValuePair<string, string> item in replaced.CustomData.Where(item => item.Key is not (ItemIdentity.CustomDataKey or _fieldLayout)))
             {
                 pwEntry.CustomData.Set(item.Key, item.Value);
             }
@@ -153,7 +153,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>Whether a version was kept without its custom data, as KeePassXC keeps one, whatever a merge has written on it since.</summary>
     private static bool HoldsNoCustomData(PwEntry version) =>
-        version.CustomData.All(item => item.Key is PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or Projects.ItemIdentity.CustomDataKey);
+        version.CustomData.All(item => item.Key is PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or ItemIdentity.CustomDataKey);
 
     /// <summary>
     /// Gives a restored entry the types of <paramref name="replaced"/>, the entry as it was: all of them where the restored version holds

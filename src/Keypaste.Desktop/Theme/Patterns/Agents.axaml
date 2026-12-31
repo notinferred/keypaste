@@ -9,17 +9,16 @@
       Button.place-row.all-agents   All agents, 10 over the agents
       StackPanel.agent-marks        the marks of all agents, 9 apart, under the title
       Button.link.rest              where everything else comes from, 12 under the table
-      StackPanel.section-links      a heading's links, 14 apart
+      WrapPanel.page-line           one quiet line over a page's sections, with the link it leads to
+      StackPanel.tables             tables of one section, 10 apart
       StackPanel.sheet-title        a sheet's tile and title, 12 apart
       TextBlock.sheet-item          one thing a tool would get, under the sentence over them
       ItemsControl.choice-tiles     large choices side by side, three in a row; two or four
       RadioButton.choice-tile       one of a few large choices, 78 high; tool, 104 with the tool's mark
       ctl:BoxedTable.command        the command or the lines that connect a tool, 14 under the sentence over them
-      Grid.seen-label               what the tiles ask and Names, never values, 18 under the title
-      ctl:BoxedTable.seen-list      what is ticked under the tiles, 10 under them; its Border.seen-find a search over it,
-                                    Border.seen-places the places beside the items
+      ctl:BoxedTable.seen-list      what can be ticked, 10 under the title; its Border.seen-find a search over it
       Grid.tick-row                 a row's tick, icon, name and count; inside, 24 further in
-      Border.tick                   a tick: on, partly, or included by a place that is ticked
+      Border.tick                   a tick: on, or included by the row over it that is ticked
   -->
 
   <Styles.Resources>
@@ -158,11 +157,19 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="Size" Value="{StaticResource KpIconSize}" />
   </Style>
-  <Style Selector="StackPanel.section-links">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpAccessRowGap}" />
+  <Style Selector="WrapPanel.page-line">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpAccessValueGap}" />
   </Style>
-  <Style Selector="StackPanel.section-links > Button.link, Grid.section-head > Button.link.label">
+  <Style Selector="WrapPanel.page-line > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.tables">
+    <Setter Property="Spacing" Value="{StaticResource KpAccessTablesGap}" />
+  </Style>
+  <Style Selector="Grid.section-head > Button.link.label">
     <Setter Property="Margin" Value="{StaticResource KpInlineLinkOutset}" />
   </Style>
   <Style Selector="StackPanel.place-actions.agent">
@@ -181,17 +188,6 @@
   <Style Selector="StackPanel.sheet-title > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpSheetSubtitleGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.seen-label">
-    <Setter Property="Margin" Value="{StaticResource KpSeenLabelMargin}" />
-  </Style>
-  <Style Selector="Grid.seen-label > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpCardIconGap}" />
-  </Style>
-  <Style Selector="Grid.seen-label ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="StackPanel.sheet-lines">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
@@ -257,18 +253,7 @@
     <Setter Property="Padding" Value="{StaticResource KpSeenFindPad}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Grid.seen-columns">
-    <Setter Property="Height" Value="{StaticResource KpSeenColumnsHeight}" />
-  </Style>
-  <Style Selector="Border.seen-places">
-    <Setter Property="Width" Value="{StaticResource KpSeenPlacesWidth}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineRight}" />
-  </Style>
-  <Style Selector="Border.seen-places > ListBox">
-    <Setter Property="Padding" Value="{StaticResource KpSeenPlacesPad}" />
-  </Style>
-  <Style Selector="Grid.seen-columns TextBlock.nothing, ctl|BoxedTable.seen-list TextBlock.nothing">
+  <Style Selector="ctl|BoxedTable.seen-list TextBlock.nothing">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
@@ -276,9 +261,6 @@
 
   <Style Selector="Grid.tick-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
-  </Style>
-  <Style Selector="ListBox.tick-places Grid.tick-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSeenPlaceGap}" />
   </Style>
   <Style Selector="Grid.tick-row.inside">
     <Setter Property="Margin" Value="{StaticResource KpSeenInsideMargin}" />
@@ -292,12 +274,6 @@
   </Style>
   <Style Selector="Grid.tick-row > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="ListBox.tick-places Grid.tick-row > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ListBox.tick-places ListBoxItem:selected Grid.tick-row > ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Border.tick">
     <Setter Property="Width" Value="{StaticResource KpCheckboxSize}" />
@@ -325,10 +301,5 @@
   </Style>
   <Style Selector="Border.tick.included ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-  </Style>
-  <Style Selector="Border.tick Border">
-    <Setter Property="Width" Value="{StaticResource KpCheckboxMixedWidth}" />
-    <Setter Property="Height" Value="{StaticResource KpCheckboxMixedHeight}" />
-    <Setter Property="Background" Value="{DynamicResource AccentButtonForeground}" />
   </Style>
 </Styles>

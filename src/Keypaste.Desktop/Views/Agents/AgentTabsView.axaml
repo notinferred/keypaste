@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.AgentTabsView"
+             x:DataType="vm:AgentTabsViewModel">
+  <!-- Its items are there whether or not an agent is, since tabs that go take the choice with them. -->
+  <TabStrip Name="Pages" Classes="page-tabs" ItemsSource="{x:Static vm:AgentTab.All}" SelectedItem="{Binding Chosen}">
+    <TabStrip.ItemTemplate>
+      <DataTemplate x:DataType="vm:AgentTab">
+        <StackPanel Classes="page-tab">
+          <ctl:KpIcon Icon="{Binding Icon}" />
+          <TextBlock Text="{Binding Name}" />
+        </StackPanel>
+      </DataTemplate>
+    </TabStrip.ItemTemplate>
+  </TabStrip>
+</UserControl>

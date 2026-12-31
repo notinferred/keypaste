@@ -41,6 +41,7 @@ public sealed class FieldTypeRowsTests : IDisposable
             new FieldWrite("Production", "true", Type: FieldType.Checkbox),
         ]);
         vault.Save();
+        TempVault.Sees(vault, _directory, []);
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);

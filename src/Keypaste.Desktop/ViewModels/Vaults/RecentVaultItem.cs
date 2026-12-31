@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.ViewModels.Vaults;
 
 /// <summary>One remembered vault, as the unlock screen shows it.</summary>

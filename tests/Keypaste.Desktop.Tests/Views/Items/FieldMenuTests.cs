@@ -403,6 +403,7 @@ public sealed class FieldMenuTests
         {
             Seed(vault);
             vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note), new FieldWrite("Deploy key", RenderedShell.FieldValue, Type: FieldType.PrivateKey)]);
+            TempVault.Sees(vault);
         });
         var detail = Open(shell).Detail!;
         OpenTypeWithKeys(shell, Row(shell, label));

@@ -166,6 +166,7 @@ public sealed class UseTextTests
         var type when type == typeof(string) => "acme",
         var type when type == typeof(bool) => false,
         var type when type == typeof(TimeSpan) => TimeSpan.FromHours(3),
+        var type when type == typeof(ScopeSwitch) => new ScopeSwitch(ScopeKind.Everything, SwitchState.On, 1, 1),
         var type => throw new InvalidOperationException($"{method.Name} takes a {type.Name} as {parameter.Name}, which this walk has no sample for; add one"),
     };
 }

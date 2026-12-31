@@ -1,3 +1,4 @@
+using Keypaste.Access;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -38,23 +39,28 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
         _ => Reason(standing),
     };
 
-    /// <summary>The end it is given first: the lock, or for a tool nobody can check none but its run's own.</summary>
-    internal AccessEnd? FirstEnd => EndsWithItsRun ? null : AccessEnd.AtLock;
+    /// <summary>How long it lasts as it is first given: until the person changes it, or for a tool nobody can check until it quits.</summary>
+    internal string LastsAtFirst => RunOf is { } tool ? UseText.Until(SettingWords.Until(null, default, tool)) : Strings.UntilYouChangeIt;
 
     /// <summary>When a row's answer ends, after it.</summary>
     /// <param name="row">The row.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
-    internal string EndWords(AccessRow row, DateTimeOffset now) => row.EndWords(now, RunOf);
+    internal string EndWords(AccessNode row, DateTimeOffset now) => Lasts(row.End) && row.EndsWithRunOf is null && row.Answers.Contains(AccessRule.Allow) && row.Source != AccessSource.Default
+        ? Strings.UntilYouChangeItAfterAnAnswer : row.EndWords(now, RunOf);
 
     /// <summary>When an end comes, after an answer.</summary>
     /// <param name="end">The end, or null for none.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
-    internal string EndWords(AccessEnd? end, DateTimeOffset now) => AccessRow.EndWords(end, now, RunOf);
+    internal string EndWords(AccessEnd? end, DateTimeOffset now) => Lasts(end) ? Strings.UntilYouChangeItAfterAnAnswer : SettingWords.EndWords(end, now, RunOf);
+
+    /// <summary>Whether an answer with this end stays until the person changes it.</summary>
+    /// <param name="end">The end, or null for none.</param>
+    internal bool Lasts(AccessEnd? end) => end is null && RunOf is null;
 
     /// <summary>The ends it can have, as a menu offers them.</summary>
     /// <param name="now">The time, whose offset is the person's.</param>
     internal IEnumerable<(AccessEnd? End, string Words)> Ends(DateTimeOffset now) =>
-        AgentCardViewModel.Ends(now).Select(end => (end, UseText.Until(SettingWords.Until(end, now, RunOf))));
+        AgentCardViewModel.Ends(now).Select(end => (end, Lasts(end) ? Strings.UntilYouChangeIt : UseText.Until(SettingWords.Until(end, now, RunOf))));
 
     /// <summary>The lines of a menu where Without asking can't be chosen: itself, and why.</summary>
     /// <param name="why">Why.</param>

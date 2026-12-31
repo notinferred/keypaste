@@ -1,6 +1,6 @@
 using System.Windows.Input;
+using Keypaste.Access;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;

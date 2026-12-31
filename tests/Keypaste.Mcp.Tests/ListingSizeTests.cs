@@ -147,8 +147,7 @@ public sealed class ListingSizeTests
         var call = await ListingCall.ReadAsync(client, harness, Token);
 
         Assert.False(call.Result.IsError, call.Report());
-        Assert.Empty(call.Overview.GetProperty("items").EnumerateArray());
-        Assert.Contains("search with text", call.Overview.GetProperty("more").GetString(), StringComparison.Ordinal);
+        Assert.Equal(ToolText.SearchByWord, call.Text);
     }
 
     /// <summary>

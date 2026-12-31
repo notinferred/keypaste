@@ -9,33 +9,33 @@ You'll have an agent that uses a project's development keys without asking, asks
 
 ## 1. Open its page
 
-In Agents, choose Claude Code. With one agent connected, its page holds every setting, and an agent you connect later asks each time unless you pick the same for it as you connect it. With several, All agents holds what they share, and an agent's page holds what is only for it.
+In Agents, choose Claude Code. With several agents, choose All agents for what they share, or an agent's page and **Add an override** for what is only for it.
 
-By default most reads ask. Private keys, passkeys and setup keys start at **Never**.
+## 2. Choose what it can find
 
-## 2. Let it use development keys
+On **Scope**, leave **Projects** on. Press **All** beside it to choose only some. Turn on another kind, such as **Logins**, when a task needs it.
 
-1. Under **Can use**, press **Development**. On an agent's page beside others, choose **Add an override**, then **A project or item…**, and pick the environment instead.
-2. Choose **Without asking**.
+## 3. Let it use development keys
 
-The row says **Without asking, until lock**. Choose **Until I remove it** to keep it longer. Each use is in the [audit log](../audit-log.md).
+1. On **Access**, open the project.
+2. Press **dev** and choose **Without asking**. The menu says what that covers. Press the row again to choose when it ends.
 
-A key linked to another item, such as a login, still asks every time. To end that, set the linked item to **Without asking** as well.
+Each use is in the [audit log](../audit-log.md). A key linked to another item still asks until that item is on **Without asking** as well.
 
-## 3. Refuse one item
+## 4. Refuse one item
 
-1. Choose **Add a project or item**, find the item and tick it.
+1. Choose **Add an item**, find it and tick it.
 2. Set the answer to **Never** and press **Add**.
 
-Commands that need its values are refused, and nothing asks you. A setting for an item wins over one for its project.
+Commands that need it are refused, and nothing asks you.
 
-## 4. Check what happened
+## 5. Check what happened
 
 The agent's page lists what it did **Today**, and **Security › Activity log** shows [decisions and refusals](../audit-log.md#limits-of-the-log) without the released values.
 
-## 5. Take it back
+## 6. Take it back
 
-Press the row again and choose **Asks**. On an agent's page beside others, **Follow all agents** removes what is set for it alone. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
+Open the row's menu and choose **Remove**, or **Follow All agents** on an agent's own list. The row then goes by the [wider answer](../policy.md#which-setting-decides), which might be **Without asking**. Choose **Asks** instead to be asked there. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
 
 ```sh
 keypaste agents rm claude-code

@@ -67,6 +67,7 @@ public sealed class SessionAuthorityTests : IDisposable
     public async Task AnAttachedListing_IsAnsweredFromTheVaultAndNamesTheSession()
     {
         _fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
+        _fixture.Source.Tagged[new EntryName("env/dev", "STRIPE_KEY")] = ["env:shop"];
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 

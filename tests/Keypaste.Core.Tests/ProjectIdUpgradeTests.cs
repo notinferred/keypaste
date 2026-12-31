@@ -1,4 +1,3 @@
-using Keypaste.Core.Projects;
 using Keypaste.Core.Upgrades;
 using Xunit;
 

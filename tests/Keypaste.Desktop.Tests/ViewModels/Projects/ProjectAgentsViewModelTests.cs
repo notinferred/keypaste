@@ -13,35 +13,41 @@ public sealed class ProjectAgentsViewModelTests
     private const string _project = ProjectTableSample.Shopfront;
 
     [Fact]
-    public void With_nothing_set_all_agents_ask_once_in_every_environment()
+    public void With_nothing_set_all_agents_ask_in_every_environment()
     {
         using TableFixture on = new();
         var row = Assert.Single(Rows(on));
         Assert.Equal(Strings.AllAgents, row.Name);
         Assert.Equal(on.Table.Environments.Count, row.Answers.Count);
-        Assert.All(row.Answers, answer => Assert.Equal(Strings.AsksOnce, answer));
+        Assert.All(row.Answers, answer => Assert.Equal("Asks", answer));
     }
 
     [Fact]
     public void An_agent_is_named_only_where_it_differs_and_says_the_same_elsewhere()
     {
         using TableFixture on = new(seed: vault => TestRules.Keep(vault, rules => rules
-            .SayingIn(vault, AccessActions.Read, AccessRule.Allow, TestRules.Environment(vault, _project, "dev"))
-            .SayingIn(vault, AccessActions.Read, AccessRule.Block, TestRules.Environment(vault, _project, "prod"), "Cursor")
-            .SayingIn(vault, AccessActions.Read, AccessRule.Allow, TestRules.Environment(vault, _project, "dev"), "codex")));
+            .SayingIn(vault, AccessActions.Use, AccessRule.Allow, TestRules.Environment(vault, _project, "dev"))
+            .SayingIn(vault, AccessActions.Use, AccessRule.Block, TestRules.Environment(vault, _project, "prod"), "Cursor")
+            .SayingIn(vault, AccessActions.Use, AccessRule.Allow, TestRules.Environment(vault, _project, "dev"), "codex")));
 
         var rows = Rows(on);
         Assert.Equal([Strings.AllAgents, "Cursor"], rows.Select(row => row.Name));
-        Assert.Equal([.. on.Table.Environments.Select(environment => environment == "dev" ? Strings.WithoutAsking : Strings.AsksOnce)], rows[0].Answers);
-        Assert.Equal([.. on.Table.Environments.Select(environment => environment == "prod" ? Strings.NeverGiven : Strings.SameAnswer)], rows[1].Answers);
+        Assert.Equal([.. on.Table.Environments.Select(environment => environment == "dev" ? "Without asking" : "Asks")], rows[0].Answers);
+        Assert.Equal([.. on.Table.Environments.Select(environment => environment == "prod" ? "Never" : Strings.SameAnswer)], rows[1].Answers);
     }
 
+    /// <summary>One key in an environment set by itself makes the environment's answer a mixed one, as its row on Agents says.</summary>
     [Fact]
-    public void An_Ask_set_for_the_whole_vault_asks_each_time()
+    public void An_environment_with_a_key_of_its_own_answer_says_some()
     {
-        using TableFixture on = new(seed: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Ask, new AccessPlace())));
+        using TableFixture on = new(seed: vault =>
+        {
+            var place = TestRules.Environment(vault, _project, "dev") with { Stage = null, Names = null };
+            var item = VaultContents.Read(vault).Items.First(item => item.Projects.Contains(place.Project!, StringComparer.Ordinal));
+            TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Use, AccessRule.Allow, place).SayingIn(vault, AccessActions.Use, AccessRule.Ask, new AccessPlace { Item = item.Id }));
+        });
 
-        Assert.All(Assert.Single(Rows(on)).Answers, answer => Assert.Equal(Strings.AsksEachTime, answer));
+        Assert.Contains("Some ask", Assert.Single(Rows(on)).Answers);
     }
 
     private static List<(string Name, IReadOnlyList<string> Answers)> Rows(TableFixture on)

@@ -47,7 +47,7 @@ internal sealed class TempVault : IDisposable
     /// <summary>The vault file.</summary>
     internal string Path_ { get; }
 
-    /// <summary>Connects agents in <c>agents.toml</c> beside a vault, the home the tests' sessions read, sealed with the vault's key as its owner seals it, with every item in view.</summary>
+    /// <summary>Connects agents in <c>agents.toml</c> beside a vault, the home the tests' sessions read, sealed with the vault's key as its owner seals it, with every item in view and values read into the conversation.</summary>
     /// <param name="vault">The vault, whose directory is the home.</param>
     /// <param name="agents">The agents' names.</param>
     internal static void Sees(Vault vault, params string[] agents) => Sees(vault, home: null, agents);
@@ -72,7 +72,7 @@ internal sealed class TempVault : IDisposable
         AgentRules Connected(AgentRules rules) => rules with
         {
             Agents = [.. rules.Agents, .. agents.Where(agent => rules.Agents.All(known => known.Name != agent)).Select(Theirs)],
-            Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] },
+            Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)], Reading = [new ReadingSentence(AccessStatement.NewId(), Who.AllAgents, IsOn: true)] },
         };
     }
 

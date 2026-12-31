@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using Keypaste.Access;
 using Keypaste.Core.Agents;
 
 namespace Keypaste.Desktop.ViewModels.Cards;

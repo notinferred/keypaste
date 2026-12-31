@@ -1,5 +1,4 @@
 using Keypaste.Core.Audit;
-using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;

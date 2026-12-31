@@ -178,6 +178,10 @@ public static partial class KeePassPlaceholders
             : PlaceholderFill.Refused(filling.Refusal!);
     }
 
+    /// <summary>A field by the name a request gives it, which for a standard one isn't the name the file keeps it under.</summary>
+    /// <param name="field">The name in the file.</param>
+    internal static string Requested(string field) => field switch { "UserName" => "username", "Password" => "password", "URL" => "url", "Notes" => "notes", "Title" => "title", _ => field };
+
     /// <summary>The item's fields <see cref="Fill"/> reads for a value, at any depth, up to the one that refuses it: a change to any of them changes what the value gives.</summary>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>

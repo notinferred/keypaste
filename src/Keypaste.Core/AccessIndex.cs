@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core;
 
 /// <summary>One page of a search.</summary>
@@ -56,7 +54,7 @@ public static class AccessIndex
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        var whole = reach == ExposureReach.Entry;
+        var whole = reach is ExposureReach.Entry or ExposureReach.SomeFields;
 
         return entry with
         {
@@ -64,6 +62,34 @@ public static class AccessIndex
             Origin = whole ? entry.Origin : null,
             Username = whole ? entry.Username : null,
             References = whole ? entry.References : [],
+        };
+    }
+
+    /// <summary>Whether an entry is in a project, by its own tags. One that isn't is found only by a word or a website.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsInProject(ListedEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.Tags.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
+    }
+
+    /// <summary>This entry with only the fields an agent may name, or null where it may name none.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="sight">What may be named.</param>
+    /// <returns>The entry.</returns>
+    public static ListedEntry? Shown(ListedEntry entry, IAgentSight sight)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(sight);
+
+        var reach = sight.Reach(entry.Name, entry.Tags);
+        var within = entry.Within(reach);
+        return reach == ExposureReach.None ? null : within with
+        {
+            Tags = sight.Shown(entry.Name, entry.Tags),
+            Fields = [.. within.Fields.Where(field => sight.Permits(entry.Name, entry.Tags, field))],
+            WithoutValue = [.. within.WithoutValue.Where(field => sight.Permits(entry.Name, entry.Tags, field))],
         };
     }
 
@@ -76,13 +102,19 @@ public static class AccessIndex
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(sight);
 
-        return
-        [
-            .. index
-                .Select(entry => (Entry: entry, Reach: sight.Reach(entry.Listing.Name, entry.Listing.Tags)))
-                .Where(admitted => admitted.Reach != ExposureReach.None)
-                .Select(admitted => admitted.Entry.Within(admitted.Reach)),
-        ];
+        return [.. index.Select(Seen).OfType<IndexedEntry>()];
+
+        // What decides a match is only what may be named, so a website or username kept back never confirms a guess.
+        IndexedEntry? Seen(IndexedEntry entry)
+        {
+            var (name, tags) = (entry.Listing.Name, entry.Listing.Tags);
+            return Shown(entry.Listing, sight) is not { } listing ? null : entry.Within(sight.Reach(name, tags)) with
+            {
+                Listing = listing,
+                Origin = sight.Permits(name, tags, "url") ? entry.Within(sight.Reach(name, tags)).Origin : null,
+                Username = sight.Permits(name, tags, "username") ? entry.Within(sight.Reach(name, tags)).Username : null,
+            };
+        }
     }
 
     /// <summary>The entries matching a query, best first, each with its links among <paramref name="entries"/>.</summary>
@@ -108,6 +140,9 @@ public static class AccessIndex
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
 
         var matcher = new AccessMatcher(query);
+
+        // Outside projects only what the search names by a word or a website is found, never what an item is related to.
+        var isNamed = string.IsNullOrWhiteSpace(query.RelatedTo) && (SearchText.OfWords(query.Text ?? string.Empty).Words.Count > 0 || !string.IsNullOrWhiteSpace(query.Host));
         var handle = string.IsNullOrWhiteSpace(query.RelatedTo) ? null : query.RelatedTo.Trim();
         IndexedEntry? related = null;
 
@@ -125,7 +160,7 @@ public static class AccessIndex
         [
             .. entries
                 .Select(entry => (Entry: entry, Match: matcher.Match(entry), Link: related is null ? null : Link(related, entry)))
-                .Where(found => found.Match is not null && (related is null || found.Link is not null))
+                .Where(found => found.Match is not null && (related is null || found.Link is not null) && (isNamed || IsInProject(found.Entry.Listing)))
                 .OrderByDescending(found => found.Match!.Rank)
                 .ThenByDescending(found => found.Link?.Strength ?? 0)
                 .ThenBy(found => found.Entry.Listing.Name.GroupPath, StringComparer.Ordinal)
@@ -137,7 +172,7 @@ public static class AccessIndex
 
         var passed = Math.Min(query.Skip, query.After is { } after ? matched.FindLastIndex(found => IsNamed(found.Entry, after)) + 1 : matched.Count);
 
-        return new AccessPage([.. matched.Skip(passed).Take(limit).Select(found => new FoundAccess(found.Entry, Linked(found.Entry, entries))
+        return new AccessPage([.. matched.Skip(passed).Take(limit).Select(found => new FoundAccess(found.Entry, Linked(found.Entry, [.. entries.Where(other => IsInProject(other.Listing))]))
         {
             SharedKeys = [.. KeysNamed(found.Entry, found.Variable).Where(shared.Contains).Select(key => key.ToString())],
         })], matched.Count, passed);

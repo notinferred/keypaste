@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Approval;
 
@@ -28,7 +27,7 @@ public interface ICredentialSource
     /// <param name="linked">What decides by them, or null.</param>
     /// <param name="failure">Why not.</param>
     /// <returns>Whether the vault could be read.</returns>
-    bool TryLink(Agents.AccessSentences sentences, [NotNullWhen(true)] out Agents.LinkedAccess? linked, out CredentialFailure failure);
+    bool TryLink(Access.AccessSentences sentences, [NotNullWhen(true)] out Access.LinkedAccess? linked, out CredentialFailure failure);
 
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>
     /// <param name="name">The entry.</param>
