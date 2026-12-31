@@ -24,7 +24,7 @@ public sealed class SessionAuthorityTests
         app.ConnectHere();
         using var bridge = McpBridge.Start(workspace);
 
-        var listing = bridge.Call("find");
+        var listing = bridge.Call("find", new JsonObject { ["text"] = "deploy" });
         var asked = bridge.Send("ask", Request());
         app.WaitFor("^agent-card client=");
         app.Send("deny");
@@ -37,9 +37,9 @@ public sealed class SessionAuthorityTests
         Assert.Equal(0, bridge.Close());
 
         // The person's connecting it comes first, and the line that says the vault is open.
-        List<JsonElement> lines = [.. Workspace.Lines(workspace.OwnerLog).SkipWhile(line => line.GetProperty("tool").GetString() != "list_entry_names")];
+        List<JsonElement> lines = [.. Workspace.Lines(workspace.OwnerLog).SkipWhile(line => line.GetProperty("tool").GetString() != "find_access")];
         Assert.Equal(2, lines.Count);
-        Assert.Equal(("list_entry_names", "granted", app.Session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("session").GetString()));
+        Assert.Equal(("find_access", "granted", app.Session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("session").GetString()));
         Assert.Equal(("request_credential", "denied", "prompt", app.Session), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("session").GetString()));
         Assert.Empty(Workspace.Lines(workspace.BridgeLog));
     }

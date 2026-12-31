@@ -1390,10 +1390,15 @@ internal sealed class Driver(string home)
         }
 
         /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and lets it find every item and read values, as the person can on its page.</summary>
+        /// <remarks>All agents may read values too, since a program whose maker doesn't match gets only what both allow.</remarks>
         internal async Task ConnectHereAsync(string agent)
         {
             await SettledAsync().ConfigureAwait(true);
-            Console.Out.WriteLine(await _access!.ConnectAsync(agent, access => new AgentScopePage(_access, Who.Agent(agent), _access.Contents).Turn(ScopeKind.ReadValues, isOn: true)(_access.Read(new AgentScopePage(_access, Who.Agent(agent), _access.Contents).Turn(ScopeKind.Everything, isOn: true)(access)))).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
+            AgentScopePage own = new(_access!, Who.Agent(agent), _access!.Contents);
+            AgentScopePage all = new(_access, Who.AllAgents, _access.Contents);
+            Func<LinkedAccess, AccessSentences>[] turns = [all.Turn(ScopeKind.ReadValues, isOn: true), own.Turn(ScopeKind.Everything, isOn: true), own.Turn(ScopeKind.ReadValues, isOn: true)];
+            var problem = await _access.ConnectAsync(agent, access => turns.Aggregate(access, (held, turn) => _access.Read(turn(held))).Sentences).ConfigureAwait(true);
+            Console.Out.WriteLine(problem is null ? $"connected here {agent}" : $"not connected here: {problem}");
         }
 
         /// <summary>Opens the sheet that connects a tool, and prints what connecting runs or adds.</summary>

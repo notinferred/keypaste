@@ -91,8 +91,7 @@ public sealed class AgentActivityTests
         app.Send("once");
         Assert.Contains(_secret, bridge.Reply(asked).ToString(), StringComparison.Ordinal);
 
-        Answer("Read values into the conversation", 1);
-        Answer("Everything it can see=Never", 2);
+        Answer("Read values=Never", 1);
         Assert.Contains("[[seal]]", File.ReadAllText(Directory.GetFiles(Path.Combine(workspace.Home, "agents"), "*.toml").Single()), StringComparison.Ordinal);
         Assert.True(McpBridge.IsError(bridge.Reply(bridge.Send("ask", Request("password")))));
         Assert.Single(app.Driver.Output, line => line.StartsWith("agent-card client=", StringComparison.Ordinal));

@@ -52,10 +52,10 @@ internal static class TestRules
 
     /// <summary>The rules with one more sentence, and values read where it is about reading them and nothing is said of that.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, RuledType? kind, AccessPlace? place = null, string? agent = null) =>
-        rules with { Sentences = rules.Sentences with { Reading = rules.Sentences.Reading.Count > 0 || !actions.HasFlag(AccessActions.Read) ? rules.Sentences.Reading : [new ReadingSentence("reading", Who.AllAgents, IsOn: true)], Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer) { Kept = answer == AccessRule.Allow && (place ?? AccessPlace.Everywhere).IsWide ? Everything : null }] } };
+        rules with { Sentences = rules.Sentences with { Reading = rules.Sentences.Reading.Count > 0 || !actions.HasFlag(AccessActions.Read) ? rules.Sentences.Reading : [new ReadingSentence("reading", Who.AllAgents, IsOn: true)], Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer) { Kept = answer == AccessRule.Allow && place is null or { Project: null, Names: null, Folder: null, Item: null, Pattern: null } ? Everything : null }] } };
 
     /// <summary>What a wide yes is for where everything was found when it was given.</summary>
-    internal static ScopeKept Everything { get; } = SeenChoice.Everything.Kept(null);
+    internal static ScopeKept Everything { get; } = new([new AccessPlace { Stages = StageKind.Any }], Enum.GetValues<ItemKind>(), HasPrivateKeys: true);
 
     /// <summary>The rules with one more sentence for every type its actions reach unnamed, or one.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, AccessPlace? place = null, FieldType? type = null, string? agent = null) =>
@@ -108,7 +108,7 @@ internal sealed class ReadingRules(IAgentRules rules) : IAgentRules
 
     public bool TryRead([NotNullWhen(true)] out AgentRules? read, out string problem)
     {
-        read = rules.TryRead(out var held, out problem) ? held with { Sentences = held.Sentences.Reading() } : null;
+        read = rules.TryRead(out var held, out problem) ? held with { Sentences = held.Sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, IsOn: true)] } } : null;
         return read is not null;
     }
 

@@ -243,6 +243,7 @@ public sealed class UnnamedProgramTests : IDisposable
                 var held = AgentRules.Defaults with { Agents = [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }] };
                 held = held with { Sentences = LinkedAccess.Read(_vault, identity, held.Sentences).With(new AccessSentence("first", asker, AccessActions.Save, AccessPlace.Everywhere, null, AccessRule.Ask)) };
                 held = held.Seeing(new SightSentence("shown", asker, AccessPlace.Everywhere, Sight.Shown));
+                held = held with { Sentences = held.Sentences with { Reading = [new ReadingSentence("reading", asker, IsOn: true), new ReadingSentence("all-reading", Who.AllAgents, IsOn: true)] } };
 
                 foreach (var name in _vault.ReadEntries().Select(entry => new EntryName(entry.GroupPath, entry.Title)))
                 {
