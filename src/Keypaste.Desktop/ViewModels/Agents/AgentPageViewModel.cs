@@ -67,8 +67,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <summary>The icon where there is no mark.</summary>
     internal string Icon => IsAll ? "users" : "cpu";
 
-    /// <summary>Where it is, under its name.</summary>
-    internal IReadOnlyList<Word> Where => Agent switch
+    /// <summary>Who made it and where it is, under its name.</summary>
+    internal IReadOnlyList<Word> Where => Agent?.Maker is { } maker ? [new Word(maker.Words.TrimEnd('.') + ". "), .. At] : At;
+
+    private IReadOnlyList<Word> At => Agent switch
     {
         null => [],
         { Presence: AgentPresence.InSession, Folder: { Length: > 0 } folder } => [new Word(Strings.InFolderWord), new Word(ShownName.Of(folder, LongestName), IsName: true)],

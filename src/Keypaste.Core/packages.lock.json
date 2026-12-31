@@ -35,6 +35,9 @@
           "System.CommandLine": "[2.0.14, )"
         }
       },
+      "keypaste.local": {
+        "type": "Project"
+      },
       "System.CommandLine": {
         "type": "CentralTransitive",
         "requested": "[2.0.14, )",

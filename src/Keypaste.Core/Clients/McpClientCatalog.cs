@@ -61,6 +61,12 @@ public sealed record McpClient(
     McpWiring Wiring,
     string? Executable)
 {
+    /// <summary>Who signs the program that starts the bridge, for a tool that was tried and found signed; null for any other, whose maker is then unknown.</summary>
+    public ToolMaker? Maker { get; init; }
+
+    /// <summary>Whether a part of the tool runs on Node.js, as Cursor's command line does with the editor's own configuration.</summary>
+    internal bool AlsoRunsOnNode { get; init; }
+
     /// <summary>The platforms the client runs on.</summary>
     public McpClientPlatforms Platforms { get; init; } = McpClientPlatforms.All;
 
@@ -382,6 +388,7 @@ public static class McpClientCatalog
     [
         new(McpClient.ClaudeCodeId, "Claude Code", McpWiring.OwnCli, "claude")
         {
+            Maker = ToolMaker.Anthropic,
             // The native installer, then the Homebrew cask (code.claude.com/docs/en/setup).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.ClaudeCode,
@@ -394,6 +401,7 @@ public static class McpClientCatalog
         },
         new("codex", "Codex", McpWiring.OwnCli, "codex")
         {
+            Maker = ToolMaker.OpenAI,
             // The standalone installer, then the Homebrew cask and npm under Homebrew's or nodejs.org's Node (github.com/openai/codex).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Codex,
@@ -438,6 +446,8 @@ public static class McpClientCatalog
         },
         new("cursor", "Cursor", McpWiring.ConfigFile, Executable: null)
         {
+            Maker = ToolMaker.Anysphere,
+            AlsoRunsOnNode = true,
             Configuration = McpConfigLocation.Cursor,
             LoadStep = "restart Cursor",
             Launcher = "cursor",

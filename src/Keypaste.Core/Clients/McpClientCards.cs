@@ -43,6 +43,9 @@ public sealed record McpClientCard(
     /// <summary>The file a found tool's configuration was read from, or null for a tool set up by its own command that names none.</summary>
     public string? Configuration { get; init; }
 
+    /// <summary>Who made the program that asks: of its live sessions the least sure, else as its last recorded request found it; null when no request says.</summary>
+    public AgentMaker? Maker { get; init; }
+
     /// <summary>Each live session: the folder it says it runs in, display only (T-3), and when it last asked.</summary>
     public IReadOnlyList<McpClientSession> Sessions { get; init; } = [];
 }
@@ -128,6 +131,7 @@ public static class McpClientCards
                 client.HasAsked));
 
             draft.Seen(client.LastRequestAt);
+            draft.Maker = draft.Maker is { } other && other.Check != MakerCheck.Matches && client.Maker.Check != MakerCheck.Differs ? other : client.Maker;
         }
 
         foreach (var entry in audit)
@@ -142,7 +146,13 @@ public static class McpClientCards
                 continue;
             }
 
-            Card(key, Nonempty(entry.Label), entry.Name).Seen(at);
+            var seen = Card(key, Nonempty(entry.Label), entry.Name);
+            seen.Seen(at);
+
+            if (seen.Connections == 0 && entry.Asker is { } asker && (seen.MakerAt is null || at >= seen.MakerAt))
+            {
+                (seen.Maker, seen.MakerAt) = (AgentMaker.Of(entry.Label, asker), at);
+            }
         }
 
         foreach (var agent in rules.Agents)
@@ -170,6 +180,7 @@ public static class McpClientCards
                 draft.LastSeen)
             {
                 Sessions = draft.Sessions,
+                Maker = draft.Maker,
                 Launch = draft.Finding?.Reading?.Launch,
                 Configuration = draft.Finding?.Reading?.Path,
                 Tool = draft.Finding?.Tool ?? McpClientCatalog.All.FirstOrDefault(known => string.Equals(known.Id, draft.Label, StringComparison.Ordinal)),
@@ -232,6 +243,10 @@ public static class McpClientCards
         internal int Connections { get; set; }
 
         internal List<McpClientSession> Sessions { get; } = [];
+
+        internal AgentMaker? Maker { get; set; }
+
+        internal DateTimeOffset? MakerAt { get; set; }
 
         internal McpToolFinding? Finding { get; set; }
 

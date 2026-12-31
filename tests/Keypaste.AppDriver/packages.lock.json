@@ -303,7 +303,7 @@
           "Avalonia.Desktop": "[12.1.5, )",
           "Avalonia.Themes.Fluent": "[12.1.5, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "Keypaste.Core": "[1.1.1, )",
+          "Keypaste.Core": "[1.1.2, )",
           "Tmds.DBus.Protocol": "[0.94.1, )",
           "Yubico.YubiKey": "[1.18.3, )"
         }
@@ -312,7 +312,8 @@
         "type": "Project",
         "dependencies": {
           "KeePassLib": "[1.0.0, )",
-          "Keypaste.Infrastructure": "[1.1.1, )",
+          "Keypaste.Infrastructure": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
@@ -321,6 +322,9 @@
         "dependencies": {
           "System.CommandLine": "[2.0.14, )"
         }
+      },
+      "keypaste.local": {
+        "type": "Project"
       },
       "Avalonia": {
         "type": "CentralTransitive",

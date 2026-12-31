@@ -112,7 +112,8 @@
         "type": "Project",
         "dependencies": {
           "KeePassLib": "[1.0.0, )",
-          "Keypaste.Infrastructure": "[1.1.1, )",
+          "Keypaste.Infrastructure": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
@@ -121,6 +122,9 @@
         "dependencies": {
           "System.CommandLine": "[2.0.14, )"
         }
+      },
+      "keypaste.local": {
+        "type": "Project"
       },
       "Microsoft.Testing.Extensions.Telemetry": {
         "type": "CentralTransitive",

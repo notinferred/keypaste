@@ -6,6 +6,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Local;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -799,7 +800,7 @@ public sealed class ApproverListenerTests
 
     private sealed class FailingSignatures : ICodeSignatures
     {
-        public (CallerSignature State, string? Signer) Check(string executable, MacAuditToken? running) => throw new IOException("the program could not be read");
+        public CodeSignature Check(string executable, MacAuditToken? running) => throw new IOException("the program could not be read");
     }
 
     private sealed class RecordingHandler : IApproverHandler

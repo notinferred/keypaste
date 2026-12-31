@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Local;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Polly;
@@ -69,6 +70,13 @@ internal static class McpAudit
             ? null
             : new AttachClient(said.Name, said.Version, options.ClientLabel) { Folder = WorkingFolder() };
     }
+
+    /// <summary>Writes a line no owner wrote, with this bridge as its caller and the AI tool that asks through it.</summary>
+    /// <param name="audit">The log.</param>
+    /// <param name="record">The line.</param>
+    /// <returns>Whether it was written.</returns>
+    internal static bool Append(AuditLog audit, AuditRecord record) =>
+        audit.TryAppend(record with { Caller = AuditCaller.Of(Environment.ProcessId, Environment.ProcessPath, null, null) with { Asker = AuditCaller.AskerOf(InputPeer.OfThisProcess()) } }, out _);
 
     /// <summary>The name of the folder this bridge runs in, left out when it is too long to send whole or cannot be read.</summary>
     private static string? WorkingFolder()

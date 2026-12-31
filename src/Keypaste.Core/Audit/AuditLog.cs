@@ -810,14 +810,15 @@ public sealed class AuditLog : IDisposable
             if (record.Caller is { } caller)
             {
                 writer.WriteStartObject("caller");
-                if (caller.Pid is { } pid)
+                WriteProgram(writer, caller);
+
+                if (caller.Asker is { } asker)
                 {
-                    writer.WriteNumber("pid", pid);
+                    writer.WriteStartObject("asker");
+                    WriteProgram(writer, asker);
+                    writer.WriteEndObject();
                 }
 
-                WriteOptional(writer, "path", caller.Path);
-                WriteOptional(writer, "signature", caller.Signature is { } signature ? Wire(signature) : null);
-                WriteOptional(writer, "signer", caller.Signer);
                 writer.WriteEndObject();
             }
 
@@ -1122,6 +1123,22 @@ public sealed class AuditLog : IDisposable
         AuditMethod.MasterPassword => "master-password",
         _ => "unknown",
     };
+
+    private static void WriteProgram(Utf8JsonWriter writer, AuditCaller program)
+    {
+        if (program.Pid is { } pid)
+        {
+            writer.WriteNumber("pid", pid);
+        }
+
+        WriteOptional(writer, "path", program.Path);
+        WriteOptional(writer, "signature", program.Signature is { } signature ? Wire(signature) : null);
+        WriteOptional(writer, "signer", program.Signer);
+    }
+
+    /// <summary>The state a line's word stands for, or null when it has none.</summary>
+    internal static CallerSignature? SignatureOf(string word) =>
+        word.Length == 0 ? null : Enum.GetValues<CallerSignature>().Where(state => string.Equals(Wire(state), word, StringComparison.Ordinal)).Cast<CallerSignature?>().FirstOrDefault() ?? CallerSignature.Unknown;
 
     private static string Wire(CallerSignature signature) => signature switch
     {

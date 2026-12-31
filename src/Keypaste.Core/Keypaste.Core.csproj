@@ -25,6 +25,7 @@
     -->
     <ProjectReference Include="../../third_party/KeePassLib/KeePassLib.csproj" Aliases="KeePass" />
     <ProjectReference Include="../Keypaste.Infrastructure/Keypaste.Infrastructure.csproj" />
+    <ProjectReference Include="../Keypaste.Local/Keypaste.Local.csproj" />
     <PackageReference Include="Polly.Core" />
   </ItemGroup>
 

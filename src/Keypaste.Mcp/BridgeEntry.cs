@@ -6,6 +6,7 @@ using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
+using Keypaste.Local;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -91,6 +92,9 @@ public static class BridgeEntry
 
     private static async Task ServeAsync(ServerOptions options, AuditLog audit, string home)
     {
+        // Before anything reads the input, since Windows answers this only while no read waits.
+        _ = InputPeer.OfThisProcess();
+
         using var inputEnded = new CancellationTokenSource();
 
         // Nothing connects here: a client spawns the bridge long before anybody unlocks the vault, so
@@ -98,7 +102,7 @@ public static class BridgeEntry
         // A request that finds keypaste closed starts the app installed with this bridge, which opens no vault (law 11).
         // Each attach says who the client is once the handshake has named it, for the owners' display alone (THREATS.md T-3).
         McpServer? named = null;
-        await using var vaults = BridgeVaults.Connect(options, inputEnded.Token, ClosedApp.ForThisProcess(home), () => named is null ? null : McpAudit.AttachIdentity(named.ClientInfo, options));
+        await using var vaults = BridgeVaults.Connect(options, inputEnded.Token, ClosedApp.ForThisProcess(home), () => named is null ? null : McpAudit.AttachIdentity(named.ClientInfo, options), InputPeer.OfThisProcess);
 
         // Every child of this process is a run's, or the app a request started, which is spared, so orphans a run leaves behind can be found.
         CapturedLaunch.AdoptOrphans();

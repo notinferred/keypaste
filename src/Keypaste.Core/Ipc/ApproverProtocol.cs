@@ -6,7 +6,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
-
+using Keypaste.Local;
 using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
@@ -630,11 +630,26 @@ public static partial class ApproverProtocol
                 return false;
             }
 
+            // Optional so an older bridge still attaches, as one that found nobody.
+            InputPeer? asker = null;
+
+            if (root.TryGetProperty("asker_pid", out _))
+            {
+                MacAuditToken? token = MacAuditToken.TryParse(Optional(root, "asker_token"), out var read) ? read : null;
+
+                if (!TryInteger(root, "asker_pid", out var pid) || pid <= 0 || !root.TryGetProperty("asker_started", out var started) || started.ValueKind != JsonValueKind.Number || !started.TryGetInt64(out var at))
+                {
+                    return false;
+                }
+
+                asker = new InputPeer(pid, at, token);
+            }
+
             // A browser's attachment says nothing of an agent, so it can never be counted or listed as one.
             var browser = Optional(root, "browser");
 
             if (browser is not null
-                && (browser.Length is 0 or > AttachClient.MaximumLength || name is not null || version is not null || label is not null || exposure is not null || bridge is not null))
+                && (browser.Length is 0 or > AttachClient.MaximumLength || name is not null || version is not null || label is not null || exposure is not null || bridge is not null || asker is not null))
             {
                 return false;
             }
@@ -644,6 +659,7 @@ public static partial class ApproverProtocol
                 Client = name is null && version is null && label is null ? null : new AttachClient(name, version, label) { Folder = folder },
                 Exposure = exposure,
                 Bridge = bridge,
+                Asker = asker,
                 Browser = browser,
                 Waited = TimeSpan.FromSeconds(waited),
                 HandsOver = TrueOnly(root, "hands_over"),

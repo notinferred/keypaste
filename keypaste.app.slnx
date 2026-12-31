@@ -17,6 +17,7 @@
   <Folder Name="/src/">
     <Project Path="src/Keypaste.Core/Keypaste.Core.csproj" />
     <Project Path="src/Keypaste.Infrastructure/Keypaste.Infrastructure.csproj" />
+    <Project Path="src/Keypaste.Local/Keypaste.Local.csproj" />
     <Project Path="src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">

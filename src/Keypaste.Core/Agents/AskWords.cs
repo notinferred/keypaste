@@ -420,6 +420,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             facts.AddRange(leavesOutAKey || !IsOnePlace(ask) ? ask.Keys.Select(OfKey) : []);
             Add("Folder", ask.Folder, isName: true);
             Add("Agent", AgentName(ask).Contains('…', StringComparison.Ordinal) ? ask.Agent : string.Empty, isName: false);
+            Add("Made by", facts.Count > 0 && ask.Maker.Check == MakerCheck.Matches ? ask.Maker.Name : string.Empty, isName: false);
             return facts;
         }
 
@@ -449,6 +450,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         }
 
         Add("Agent", ask.Who.Name ?? "It has no name of its own", isName: false);
+        Add("Made by", ask.Maker.Check == MakerCheck.Matches ? ask.Maker.Name : string.Empty, isName: false);
         return facts;
 
         static string Line(string text) => DisplayTextSanitizer.SanitizeWhole(text).Replace('\n', ' ').Replace('\t', ' ');

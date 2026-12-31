@@ -32,6 +32,7 @@ internal sealed class HeldApp : IDisposable
     internal static HeldApp Hold(string vault, Dictionary<string, string> environment, params string[] options)
     {
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        environment["KEYPASTE_DRIVER_KEYPASTE"] = Built.Keypaste;
         return Started(RunningProcess.Start(Built.AppDriver, environment, ["hold", vault, .. options]));
     }
 
@@ -39,6 +40,7 @@ internal sealed class HeldApp : IDisposable
     {
         var environment = workspace.Environment;
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        environment["KEYPASTE_DRIVER_KEYPASTE"] = Built.Keypaste;
         if (newPassword is not null)
         {
             environment["KEYPASTE_DRIVER_NEW_PASSWORD"] = newPassword;

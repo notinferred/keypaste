@@ -211,6 +211,9 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     public string? ClientFolder => request.Client?.Folder;
     public IReadOnlyList<string>? Exposure => request.Exposure;
     public string? Bridge => request.Bridge;
+    public int? AskerPid => request.Asker?.Pid;
+    public long? AskerStarted => request.Asker?.Started;
+    public string? AskerToken => request.Asker?.Token?.ToHex();
     public string? Browser => request.Browser;
     public int? WaitedSeconds => request.Waited > TimeSpan.Zero ? (int)Math.Ceiling(request.Waited.TotalSeconds) : null;
 

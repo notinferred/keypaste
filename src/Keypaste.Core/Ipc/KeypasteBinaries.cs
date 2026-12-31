@@ -22,12 +22,25 @@ internal sealed class KeypasteBinaries
     }
 
     /// <summary>The <c>keypaste</c> beside this program, or this program when it is <c>keypaste</c> itself.</summary>
-    internal static KeypasteBinaries ForThisProcess { get; } = new(
+    internal static KeypasteBinaries ForThisProcess { get; set; } = new(
         new[]
         {
             Path.Combine(AppContext.BaseDirectory, CliProgram.ExecutableName),
             Environment.ProcessPath is { } self && string.Equals(Path.GetFileName(self), CliProgram.ExecutableName, PathIdentity.Comparison) ? self : null,
         }.OfType<string>());
+
+    /// <summary>Whether the process on the other end of a pipe runs keypaste's own program; never throws.</summary>
+    internal bool Runs(Keypaste.Local.PipePeer peer) => Keypaste.Local.RunningCode.Is(peer, _known, HoldsBytes);
+
+    // By bytes alone: a path, or what a link to the running code says, can name a file that is not what runs.
+    private bool HoldsBytes(string executable)
+    {
+        using var stream = File.OpenRead(executable);
+        var length = stream.Length;
+        string? hash = null;
+
+        return _known.Any(known => new FileInfo(known).Length == length && string.Equals(KnownHashOf(known), hash ??= Convert.ToHexString(SHA256.HashData(stream)), StringComparison.Ordinal));
+    }
 
     /// <summary>Whether <paramref name="executable"/> is keypaste's own program.</summary>
     /// <exception cref="IOException">The file could not be read.</exception>
