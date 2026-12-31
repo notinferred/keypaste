@@ -3,9 +3,6 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// <summary>The two pages of an agent, and the one in view.</summary>
 internal sealed partial class AgentTabsViewModel : ObservableObject
 {
-    /// <summary>The pages, in their order.</summary>
-    internal IReadOnlyList<AgentTab> Tabs { get; } = [AgentTab.Scope, AgentTab.Access];
-
     /// <summary>The page in view.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsScope), nameof(ShowsAccess))]

@@ -25,6 +25,7 @@ public sealed class EnvironmentChangesTests
         using var shell = new RenderedShell("keypaste-remove-environment-", vault =>
         {
             Seed(vault);
+            TempVault.Sees(vault);
             TempVault.Refuses(vault, "billing", "prod");
         });
         var project = shell.OpenProject();
@@ -56,7 +57,7 @@ public sealed class EnvironmentChangesTests
         using var shell = new RenderedShell("keypaste-remove-environment-uses-", vault =>
         {
             Seed(vault);
-            TestRules.Keep(vault, rules => rules.SayingIn(vault, Access.AccessActions.Read, Model.AccessRule.Allow, TestRules.Environment(vault, "billing", "staging"), "Cursor"));
+            TestRules.Keep(vault, rules => rules.SayingIn(vault, Access.AccessActions.Use, Model.AccessRule.Allow, TestRules.Environment(vault, "billing", "staging"), "Cursor"));
         });
         var project = shell.OpenProject();
         var folder = Path.Combine(shell.Home, "billing");
@@ -68,7 +69,7 @@ public sealed class EnvironmentChangesTests
         var rows = project.Removal!.Rows;
         Assert.Contains(rows, row => row.Name == "1 unsaved change" && row.Detail == "PORT");
         Assert.Contains(rows, row => row.IsPath && row.Name.EndsWith(".env", StringComparison.Ordinal) && row.Detail!.StartsWith("The file stays on disk", StringComparison.Ordinal));
-        Assert.Contains(rows, row => row.Name == "Cursor" && row.Detail == "Reads staging without asking. That ends.");
+        Assert.Contains(rows, row => row.Name == "Cursor" && row.Detail == "Uses staging without asking. That ends.");
 
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
         shell.Settle();

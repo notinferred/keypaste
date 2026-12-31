@@ -5,6 +5,9 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// <param name="name">What it is about.</param>
 internal sealed partial class ScopeRow(string icon, string name) : ObservableObject
 {
+    /// <summary>What tells a picked one from the others.</summary>
+    internal string Key { get; init; } = string.Empty;
+
     /// <summary>Its icon.</summary>
     internal string Icon => icon;
 
@@ -52,6 +55,9 @@ internal sealed partial class ScopeRow(string icon, string name) : ObservableObj
 
     /// <summary>What a screen reader says for the button that opens its list.</summary>
     internal string OpenerSpoken => $"{Name}: {Count}";
+
+    /// <summary>Whether another row is for the same thing under the same name.</summary>
+    internal bool IsSame(ScopeRow other) => (Key, Icon, Name) == (other.Key, other.Icon, other.Name);
 
     [RelayCommand]
     private void AskToTurn() => Turn?.Invoke();

@@ -1,5 +1,4 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
+using System.ComponentModel;
 using Keypaste.Access;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
@@ -10,8 +9,8 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>
-/// An agent's page, or that of all agents: what it can use, see and change, each row's answer the engine's own, and each change made of
-/// the sentences a card would keep. A change on an agent's page is for that agent alone.
+/// An agent's page, or that of all agents: who it is and what to know of it, over two pages, what it can find (<see cref="Scope"/>) and
+/// what happens when it uses something (<see cref="Access"/>). A change on an agent's page is for that agent alone.
 /// </summary>
 internal sealed partial class AgentPageViewModel : ObservableObject
 {
@@ -20,30 +19,33 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     private readonly IAgentAccess _access;
     private readonly IAgentTools _tools;
-    private readonly TimeProvider _clock;
     private readonly IAgentPageOwner _owner;
-    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
-    private AgentAccessTree _page = null!;
-    private AgentScopePage _scope = null!;
-    private AllowTerms _allow = AllowTerms.OfAllAgents;
-    private AddPlacesViewModel? _adding;
-    private ToolQuestion? _question;
-    private bool _isLeft;
-    private int _looks;
-
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools, for what loads keypaste and the question a tool asks by itself.</param>
     /// <param name="clock">Tells the time.</param>
     /// <param name="owner">The screen it is on.</param>
+    /// <param name="tabs">Its two pages and the one in view, which stays as the person moves between agents.</param>
     /// <param name="agent">Whose page it is, or null for all agents.</param>
-    internal AgentPageViewModel(IAgentAccess access, IAgentTools tools, TimeProvider clock, IAgentPageOwner owner, ConnectedAgent? agent)
+    internal AgentPageViewModel(IAgentAccess access, IAgentTools tools, TimeProvider clock, IAgentPageOwner owner, AgentTabsViewModel tabs, ConnectedAgent? agent)
     {
-        (_access, _tools, _clock, _owner, Agent) = (access, tools, clock, owner, agent);
+        (_access, _tools, _owner, Tabs, Agent) = (access, tools, owner, tabs, agent);
+        Scope = new AgentScopeViewModel(access, owner);
+        Access = new AgentAccessViewModel(access, tools, clock, owner);
+        tabs.PropertyChanged += OnTabChanged;
         Refresh(agent);
     }
 
+    /// <summary>The two pages and the one in view.</summary>
+    internal AgentTabsViewModel Tabs { get; }
+
+    /// <summary>What it can find.</summary>
+    internal AgentScopeViewModel Scope { get; }
+
+    /// <summary>What happens when it uses something.</summary>
+    internal AgentAccessViewModel Access { get; }
+
     /// <summary>The look for the question its tool asks by itself.</summary>
-    internal Task Looking { get; private set; } = Task.CompletedTask;
+    internal Task Looking => Access.Looking;
 
     /// <summary>Whose page it is, or null for all agents.</summary>
     internal ConnectedAgent? Agent { get; private set; }
@@ -87,38 +89,50 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <summary>What to know of which program its settings are for, each on a note of its own.</summary>
     internal IReadOnlyList<AgentPageFact> Facts { get; private set; } = [];
 
-    /// <summary>What it can use.</summary>
-    internal ObservableCollection<AgentSettingRow> Uses { get; } = [];
-
-    /// <summary>What else it may do.</summary>
-    internal ObservableCollection<AgentSettingRow> Others { get; } = [];
-
-    /// <summary>What it did today.</summary>
-    internal ObservableCollection<AgentDeedRow> Today { get; } = [];
-
-    /// <summary>Whether it shows what it did today.</summary>
-    internal bool ShowsToday => Today.Count > 0 && !IsAll;
-
     /// <summary>Reads everything again, keeping the rows that stay.</summary>
     /// <param name="agent">What is known of the agent now, or null for all agents.</param>
     internal void Refresh(ConnectedAgent? agent)
     {
         Fill(agent);
-        Looking = LookForQuestionAsync();
+        Access.LookForQuestion(agent);
     }
 
     /// <summary>Ends it, so a look still under way shows nothing.</summary>
-    internal void Leave() => _isLeft = true;
+    internal void Leave()
+    {
+        Tabs.PropertyChanged -= OnTabChanged;
+        Access.Leave();
+    }
+
+    private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Tabs.Chosen))
+        {
+            FillShown();
+        }
+    }
+
+    // Only the page in view is read, since what each row gets is worked out from every item.
+    private void FillShown()
+    {
+        var who = Agent is { } agent ? Who.Agent(agent.Name) : Who.AllAgents;
+        var isBesideAll = Agent is not null && _access.Agents.Count > 1;
+
+        if (Tabs.ShowsAccess)
+        {
+            Access.Fill(who, Agent, Title, isBesideAll);
+        }
+        else
+        {
+            Scope.Fill(who, Title, isBesideAll);
+        }
+    }
 
     private void Fill(ConnectedAgent? agent)
     {
         Agent = agent;
-        var who = agent is null ? Who.AllAgents : Who.Agent(agent.Name);
-        (_page, _scope) = (new AgentAccessTree(_access, who, _access.Contents, Now), new AgentScopePage(_access, who, _access.Contents));
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf() : [];
-        _allow = agent is null ? AllowTerms.OfAllAgents : new AllowTerms(agent.Standing, agent.Title);
-        _adding?.Follow(_allow);
         List<AgentPageFact> facts = [.. Unproven(agent), .. FactsOf(agent?.Standing)];
 
         if (!facts.SequenceEqual(Facts))
@@ -134,16 +148,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             Notes = notes;
         }
 
-        AgentSettingRow.Show(Uses, [.. _page.Top().SelectMany(row => Said(row, 0, []))]);
-        AgentSettingRow.Show(Others, [Seen(), Together(), .. AnyProgram(), .. OwnQuestion()]);
-
-        Today.Clear();
-
-        foreach (var deed in agent is null ? [] : _access.Today(agent.Name))
-        {
-            Today.Add(new AgentDeedRow(deed.Words, SettingWords.Ago(deed.At, Now, isShort: true)));
-        }
-
+        FillShown();
         OnPropertyChanged(string.Empty);
     }
 
@@ -189,38 +194,6 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         ],
     };
 
-    // Offered beside what refuses it, never for a tool the person said isn't theirs: that is said again by connecting it.
-    private IEnumerable<AgentSettingWords> AnyProgram() => Agent is not { Standing: { CanBeAnyProgram: true, Confirmed: not AgentConfirmation.No } standing } ? [] :
-    [
-        new AgentSettingWords("any-program", [new Word(Strings.AnyProgramUsingThisName)], AnyWords(standing.IsAnyProgram))
-        {
-            Signs = AnySigns(standing.IsAnyProgram),
-            Choices =
-            [
-                Any(false),
-                Any(true),
-                AgentSettingChoice.Why(Strings.AnyProgramThenGetsWhatYouSet),
-            ],
-        },
-    ];
-
-    private AgentSettingChoice Any(bool isAny) => new(AnyWords(isAny), isAny == Agent?.Standing?.IsAnyProgram, new AsyncRelayCommand(async () =>
-    {
-        if (Agent is { Standing: { } standing } agent && standing.IsAnyProgram != isAny)
-        {
-            await _owner.LetAnyProgramAsync(agent.Name, isAny);
-        }
-    }))
-    {
-        Signs = AnySigns(isAny),
-    };
-
-    private static string AnyWords(bool isAny) => isAny ? Strings.GetsWhatYouSet : SettingWords.Answer(AccessRule.Ask);
-
-    private static AnswerSigns AnySigns(bool isAny) => AnswerSigns.Of([isAny ? AccessRule.Allow : AccessRule.Ask]);
-
-    private DateTimeOffset Now => _clock.GetLocalNow();
-
     private Word[] LoadWordsOf()
     {
         if (Tool?.LoadCommand is not { } command)
@@ -233,42 +206,6 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         return [new Word(words[..at]), new Word(command, IsName: true), new Word(words[(at + command.Length)..])];
     }
 
-    /// <summary>Opens the sheet that gives a project or an item an answer of its own.</summary>
-    [RelayCommand]
-    private void AddPlace() => _owner.Show(_adding = new AddPlacesViewModel(
-        Strings.AddAProjectOrItem,
-        _access,
-        Now,
-        _allow,
-        (places, answer, end) => _owner.SaveAsync(access => Added(access, places, answer, end), _allow.Standing),
-        () => _owner.Show(null)));
-
-    // All of the places or none, so what the sheet said holds for each.
-    private AccessSentences Added(LinkedAccess access, IEnumerable<AccessPlace> places, AccessRule answer, AccessEnd? end)
-    {
-        var kept = access;
-
-        foreach (var place in places)
-        {
-            var changed = _page.Change(_page.At(place), answer, end).Write(kept);
-
-            if (ReferenceEquals(changed, kept.Sentences))
-            {
-                return access.Sentences;
-            }
-
-            kept = _access.Read(changed);
-        }
-
-        return kept.Sentences;
-    }
-
-    [RelayCommand]
-    private void ShowAll() => _owner.ShowAll();
-
-    [RelayCommand]
-    private void ShowLog() => _owner.ShowLog();
-
     [RelayCommand]
     private void Repair() => _owner.Repair(Agent!);
 
@@ -276,172 +213,4 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private void Disconnect() => _owner.Disconnect(Agent!);
 
     private AgentTool? Tool => _tools.Tools.FirstOrDefault(tool => tool.Id == Agent?.Tool);
-
-    private async Task<ToolQuestion?> LookForQuestionAsync()
-    {
-        var look = ++_looks;
-        var found = Tool is { } tool ? await _tools.QuestionAsync(tool) : null;
-
-        // Only the last look shows: an earlier one can come back after it, with what the file said before.
-        if (_isLeft || look != _looks)
-        {
-            return found;
-        }
-
-        (var before, _question) = (_question, found);
-
-        if ((before?.File, before?.IsStopped) != (_question?.File, _question?.IsStopped))
-        {
-            Fill(Agent);
-        }
-
-        return found;
-    }
-
-    private IEnumerable<AgentSettingWords> OwnQuestion() => (_question, Tool) is not ({ } question, { } tool) ? [] :
-    [
-        new AgentSettingWords("own-question", [new Word(UseText.OwnQuestionOf(tool.Name))], question.IsStopped ? Strings.DoesntAsk : SettingWords.Answer(AccessRule.Ask))
-        {
-            Signs = AnswerSigns.Of([question.IsStopped ? AccessRule.Allow : AccessRule.Ask]),
-            Press = () => Looking = OpenQuestionAsync(),
-        },
-    ];
-
-    // Read again first, so the sheet shows the lines as the file has them now.
-    private async Task OpenQuestionAsync()
-    {
-        var found = await LookForQuestionAsync();
-
-        if (!_isLeft && (found, Tool) is ({ } question, { } tool))
-        {
-            _owner.Show(new OwnQuestionViewModel(question, tool, CloseQuestion) { Mark = Mark, Icon = Icon });
-        }
-    }
-
-    private void CloseQuestion()
-    {
-        _owner.Show(null);
-        Looking = LookForQuestionAsync();
-    }
-
-    private void OpenSeen(SeenKind? kind)
-    {
-        var seen = SeenChoice.Of(_access.Current, _page.Who);
-        _owner.Show(new SeeSheetViewModel(
-            UseText.WhatCanItSee(Title),
-            _access.Holds,
-            seen with { Kind = kind ?? seen.Kind },
-            choice => _owner.SaveAsync(access => choice.Keep(access, _page.Who, _access.Places, _access.Read)),
-            () => _owner.Show(null))
-        { Mark = Mark, Icon = Icon });
-    }
-
-    private AgentSettingChoice Choice(string label, bool chosen, Func<LinkedAccess, AccessSentences> change)
-    {
-        var shown = _allow.Standing;
-        return new(label, chosen, new AsyncRelayCommand(async () =>
-        {
-            if (!chosen)
-            {
-                await _owner.SaveAsync(change, shown);
-            }
-        }));
-    }
-
-    // Beside All agents, what is its own can go by them again.
-    private IEnumerable<AgentSettingChoice> Following(Func<LinkedAccess, AccessSentences> change) =>
-        !IsAll ? [AgentSettingChoice.Rule, Choice(Strings.FollowAllAgents, false, change)] : [];
-
-    private AgentSettingWords Seen()
-    {
-        var seen = SeenChoice.Of(_access.Current, _page.Who);
-        var shown = seen.Kind == SeenKind.Picked ? _access.Holds.Shown(seen) : 0;
-        return new AgentSettingWords("see", [new Word(Strings.CanSee)], shown > 0 ? UseText.Items(shown) : seen.Words())
-        {
-            Choices =
-            [
-                AgentSettingChoice.Heading(Strings.NamesNeverValues),
-                Choice(Strings.AllItems, seen.Kind == SeenKind.All, _scope.Turn(ScopeKind.Everything, isOn: true)) with { Count = _access.Holds.Items.Count.ToString("N0", CultureInfo.CurrentCulture) },
-                new(Strings.ProjectsEllipsis, seen.Kind == SeenKind.Projects, new RelayCommand(() => OpenSeen(SeenKind.Projects)))
-                {
-                    Count = seen.AllProjects ? Strings.AllLabel : UseText.SomeOf(seen.Projects.Count, _access.Holds.Projects.Count),
-                },
-                new(Strings.YouPickEllipsis, seen.Kind == SeenKind.Picked, new RelayCommand(() => OpenSeen(SeenKind.Picked))),
-                .. _scope.IsOwn ? Following(_scope.FollowAll()) : [],
-                AgentSettingChoice.Rule,
-                Choice(SettingWords.Action(AccessActions.Read), _access.Current.Reads(_page.Who).IsOn, _scope.Turn(ScopeKind.ReadValues, !_access.Current.Reads(_page.Who).IsOn)),
-            ],
-        };
-    }
-
-    // A tool whose Allows count for no program yet gets the default at most, whatever is set.
-    private string? WhyNoMore => _allow.Standing is not { HasItsAllows: false } standing ? null
-        : standing.Confirmed == AgentConfirmation.Yes ? UseText.UpToUntilAllowed(SetRequestRules.DefaultFields)
-        : _allow.WhyNot;
-
-    private AgentSettingWords Together() => new("together", [new Word(Strings.ValuesInOneRequest)], UseText.ValuesAtOnce(_page.MostTogether))
-    {
-        Choices =
-        [
-            AgentSettingChoice.Heading(Strings.SeveralAtOnceAlwaysAsk),
-            .. Enumerable.Range(1, SetRequestRules.MaximumFields).Select(most => WhyNoMore is { } why && most > SetRequestRules.DefaultFields
-                ? new AgentSettingChoice(UseText.ValuesAtOnce(most), most == _page.MostTogether, null) { Off = why }
-                : Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
-            .. WhyNoMore is { } said ? [AgentSettingChoice.Why(said)] : (IEnumerable<AgentSettingChoice>)[],
-            .. _page.HasOwnTogether ? Following(_page.FollowTogether()) : [],
-        ],
-    };
-
-    // A row, and the rows inside it while it is open.
-    private IEnumerable<AgentSettingWords> Said(AccessNode row, int level, IReadOnlyList<Word> inside)
-    {
-        var signs = AnswerSigns.Of(row.Answers);
-        yield return new(row.Key, row.Name, row.Answer is { } only ? SettingWords.Answer(only) : signs.IsAsk ? Strings.SomeAsk : Strings.SomeNever)
-        {
-            Signs = signs,
-            Level = level,
-            Inside = inside,
-            Until = _allow.EndWords(row, Now),
-            Choices = [.. Answers(row), .. Ends(row), .. row.Said is null ? [] : (IEnumerable<AgentSettingChoice>)[AgentSettingChoice.Rule, Choice(Strings.Remove, false, _page.Clear(row))]],
-            ShowsParts = row.HasParts ? _open.Contains(row.Key) : null,
-            Turn = !row.HasParts ? null : () =>
-            {
-                if (!_open.Remove(row.Key))
-                {
-                    _open.Add(row.Key);
-                }
-
-                Refresh(Agent);
-            },
-        };
-
-        foreach (var part in row.HasParts && _open.Contains(row.Key) ? _page.Under(row).SelectMany(each => Said(each, level + 1, row.Name)) : [])
-        {
-            yield return part;
-        }
-    }
-
-    private IEnumerable<AgentSettingChoice> Answers(AccessNode row)
-    {
-        foreach (var answer in new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block })
-        {
-            if (answer == AccessRule.Allow && _allow.WhyNot is { } why)
-            {
-                foreach (var line in AllowTerms.Blocked(why, row.Answer == AccessRule.Allow))
-                {
-                    yield return line;
-                }
-
-                continue;
-            }
-
-            // A yes given here ends at the lock, or with the one run it is for, until the person says otherwise.
-            var end = answer == AccessRule.Allow ? _allow.FirstEnd : null;
-            yield return Choice(SettingWords.Answer(answer), row.Answer == answer, access => _page.Change(row, answer, end).Write(access)) with { Signs = AnswerSigns.Of([answer]) };
-        }
-    }
-
-    private IEnumerable<AgentSettingChoice> Ends(AccessNode row) => row is { Said: AccessRule.Allow } && _allow.WhyNot is null
-        ? [AgentSettingChoice.Rule, .. _allow.Ends(Now).Select(end => Choice(end.Words, row.End == end.End, access => _page.Change(row, AccessRule.Allow, end.End).Write(access)))]
-        : [];
 }

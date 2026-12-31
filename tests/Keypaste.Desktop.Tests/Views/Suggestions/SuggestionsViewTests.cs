@@ -9,7 +9,9 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Suggestions;
 using Keypaste.Desktop.Tests.Views.Agents;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -119,6 +121,8 @@ public sealed class SuggestionsViewTests
         {
             fixture.Shell.AgentsOf = _ => (agents, agents);
             fixture.Shell.OpenAgent(AgentsSample.Claude);
+            WindowInput.Drain();
+            ((AgentTabsViewModel)opened.Window.GetVisualDescendants().OfType<AgentTabsView>().Single().DataContext!).Chosen = AgentTab.Access;
         }
         else
         {

@@ -19,6 +19,9 @@ internal sealed partial class SettingRowView : UserControl
         AvaloniaXamlLoader.Load(this);
         _button = this.FindControl<Button>("Setting")!;
         _menu = (ButtonMenu)_button.Flyout!;
+
+        // Before the menu reads them, so what a change comes to is worked out for the one row that is asked.
+        _menu.Opening += (_, _) => (_menu.ItemsSource, _menu.Says) = (_row?.Choices, _row?.MenuName);
         DataContextChanged += (_, _) =>
         {
             _row?.PropertyChanged -= OnRowChanged;
@@ -33,8 +36,6 @@ internal sealed partial class SettingRowView : UserControl
     // A button with a menu opens it on any press, also an empty one.
     private void Offer()
     {
-        _menu.ItemsSource = _row?.Choices;
-        _menu.Says = _row?.MenuName;
         var answers = _row is { HasSigns: true };
         _menu.FlyoutPresenterClasses.Set("answers", answers);
         _menu.Gap = (double)Application.Current!.FindResource(answers ? "KpAccessAnswersMenuGap" : "KpAccessMenuGap")!;

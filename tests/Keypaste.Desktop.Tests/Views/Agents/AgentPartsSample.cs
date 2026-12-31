@@ -27,7 +27,7 @@ internal sealed class AgentPartsSample : IDisposable
         App.Shell.AgentsOf = _ => (_agents, _agents);
         App.Show<AgentsViewModel>(DestinationKind.AgentActivity).ShowsDetail = true;
         RenderedShell.Drain();
-        _page = App.Window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Classes.Contains("sections") && panel.FindAncestorOfType<AgentPageView>() is not null);
+        _page = App.Window.GetVisualDescendants().OfType<StackPanel>().First(panel => panel.Classes.Contains("sections") && panel.FindAncestorOfType<AgentPageView>() is not null);
     }
 
     internal RenderedShell App { get; }

@@ -30,14 +30,8 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>Whether an AI tool without a name asked here lately. It sees what all agents see, within what its own setup line shows, and asks for what they get without asking, so nothing can be chosen for it until it is set up with a name.</summary>
     bool HasUnnamed { get; }
 
-    /// <summary>What the vault holds.</summary>
-    VaultHoldings Holds { get; }
-
-    /// <summary>What it holds that a setting can be about.</summary>
+    /// <summary>What the vault holds that a setting can be about.</summary>
     VaultContents Contents { get; }
-
-    /// <summary>How many keys are marked not secret, whose values an agent may read without asking unless reading is refused there.</summary>
-    int KeysNotSecret { get; }
 
     /// <summary>What an agent did today, or all of them for null, the latest first.</summary>
     IReadOnlyList<AgentDeed> Today(string? agent);

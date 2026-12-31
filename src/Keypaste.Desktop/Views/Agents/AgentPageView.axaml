@@ -72,38 +72,13 @@
           </Grid>
         </ctl:Note>
 
-        <StackPanel Classes="section">
-          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CanUse}" />
-            <StackPanel Grid.Column="1" Classes="section-links">
-              <Button Name="AddPlace" Classes="link label" Content="{x:Static res:Strings.AddAProjectOrItem}" Command="{Binding AddPlaceCommand}" />
-            </StackPanel>
-          </Grid>
-          <agents:SettingRowsView Name="UseRows" DataContext="{Binding Uses}" />
-        </StackPanel>
-
-        <StackPanel Classes="section">
-          <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AlsoLabel}" />
-          <agents:SettingRowsView Name="OtherRows" DataContext="{Binding Others}" />
-        </StackPanel>
-
-        <StackPanel Classes="section" IsVisible="{Binding ShowsToday}">
-          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Today}" />
-            <Button Grid.Column="1" Name="OpenLog" Classes="link label" Content="{x:Static res:Strings.ActivityLog}" Command="{Binding ShowLogCommand}" />
-          </Grid>
-          <ItemsControl Name="TodayRows" Classes="recent-rows agent-deeds" ItemsSource="{Binding Today}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:AgentDeedRow">
-                <Grid Classes="recent-row" ColumnDefinitions="Auto,*,Auto">
-                  <Border Classes="agent-mark" />
-                  <ctl:WordsText Grid.Column="1" Classes="may-value" Words="{Binding Words}" />
-                  <TextBlock Grid.Column="2" Classes="recent-when" Text="{Binding When}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+        <agents:AgentTabsView DataContext="{Binding Tabs}" />
+        <ctl:MadeWhenShown IsVisible="{Binding Tabs.ShowsScope}">
+          <agents:AgentScopeView DataContext="{Binding Scope}" />
+        </ctl:MadeWhenShown>
+        <ctl:MadeWhenShown IsVisible="{Binding Tabs.ShowsAccess}">
+          <agents:AgentAccessView DataContext="{Binding Access}" />
+        </ctl:MadeWhenShown>
       </StackPanel>
     </Border>
   </StackPanel>

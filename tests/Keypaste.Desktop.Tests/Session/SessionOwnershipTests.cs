@@ -99,6 +99,7 @@ public sealed class SessionOwnershipTests
     {
         using var fixture = new TempVault();
         fixture.Sees();
+        PutInProject(fixture);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => new NobodyToAsk());
 
@@ -137,6 +138,7 @@ public sealed class SessionOwnershipTests
     {
         using var fixture = new TempVault();
         fixture.Sees();
+        PutInProject(fixture);
         var log = KeypasteHome.AuditPath(fixture.Home);
         Directory.CreateDirectory(log);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
@@ -436,7 +438,7 @@ public sealed class SessionOwnershipTests
                 Assert.Empty(shell.Toasts.Shown);
             }
 
-            Assert.Null(await agents.SaveAsync(access => access.Sentences with { Suggestions = [] }));
+            Assert.Null(await agents.SaveAsync(access => access.Sentences with { Together = [] }));
         }
 
         await ListedRequestAsync(authority, fixture.Path_);
@@ -584,6 +586,14 @@ public sealed class SessionOwnershipTests
     private sealed record AttachedAgent(ApproverClient Client, string Session) : IAsyncDisposable
     {
         public ValueTask DisposeAsync() => Client.DisposeAsync();
+    }
+
+    // A listing holds only what is in projects.
+    private static void PutInProject(TempVault fixture)
+    {
+        using var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        Assert.True(vault.AddTag(new EntryName(string.Empty, "example"), "env:app:dev"));
+        vault.Save();
     }
 
     private static NamesRequest Listing(string vault, string session) =>

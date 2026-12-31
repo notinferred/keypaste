@@ -52,6 +52,9 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     [ObservableProperty]
     internal partial AgentListRow? Chosen { get; set; }
 
+    /// <summary>The two pages each agent has and the one in view, which stays as the person moves between agents.</summary>
+    internal AgentTabsViewModel Tabs { get; } = new();
+
     /// <summary>The page shown, or null while no agent is connected.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPage), nameof(ShowsAll))]
@@ -69,16 +72,13 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     /// <summary>The sheet over the window, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Connect), nameof(See), nameof(AddPlaces), nameof(OwnQuestion), nameof(Disconnecting))]
+    [NotifyPropertyChangedFor(nameof(Connect), nameof(AddPlaces), nameof(OwnQuestion), nameof(Disconnecting))]
     internal partial AgentSheetViewModel? Sheet { get; private set; }
 
     /// <summary>The sheet that connects a tool, while it shows.</summary>
     internal ConnectAgentViewModel? Connect => Sheet as ConnectAgentViewModel;
 
-    /// <summary>The sheet that changes what an agent can see, while it shows.</summary>
-    internal SeeSheetViewModel? See => Sheet as SeeSheetViewModel;
-
-    /// <summary>The sheet that adds a project or an item, while it shows.</summary>
+    /// <summary>The sheet that adds places to a page, while it shows.</summary>
     internal AddPlacesViewModel? AddPlaces => Sheet as AddPlacesViewModel;
 
     /// <summary>The sheet that stops a tool's own question or lets it ask again, while it shows.</summary>
@@ -240,7 +240,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     {
         if (Page is not { } page || page.Agent?.Name != agent?.Name || page.IsAll != agent is null)
         {
-            Page = new AgentPageViewModel(_access, _tools, _clock, this, agent);
+            Page = new AgentPageViewModel(_access, _tools, _clock, this, Tabs, agent);
         }
     }
 

@@ -56,7 +56,7 @@ internal sealed partial class AgentSettingRow : ObservableObject
     internal IReadOnlyList<AgentSettingChoice> Choices => Words.Choices;
 
     /// <summary>Whether it opens a menu.</summary>
-    internal bool HasMenu => Choices.Count > 0;
+    internal bool HasMenu => Words.HasMenu;
 
     /// <summary>Whether it is a part of the row above it.</summary>
     internal bool IsPart => Words.IsPart;

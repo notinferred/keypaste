@@ -23,6 +23,9 @@ internal sealed record AgentSettingChoice(string Label, bool IsChosen, ICommand?
     /// <summary>The line of <see cref="Says"/>.</summary>
     internal const string SaysLine = "says";
 
+    /// <summary>The line of an action the menu offers beside its answers.</summary>
+    internal const string LinkLine = "link";
+
     /// <summary>A sentence of the menu, such as what its answers cover, whole on as many lines as it needs.</summary>
     /// <param name="words">The sentence.</param>
     /// <param name="strong">The part of it that stands out, or nothing.</param>
@@ -38,7 +41,7 @@ internal sealed record AgentSettingChoice(string Label, bool IsChosen, ICommand?
         [
             Rule,
             Says([new Word(Strings.StillAsksBecauseYouChoseAsksThere + "\n"), .. named], Strings.StillAsksBecauseYouChoseAsksThere),
-            new(Strings.StopAskingThereToo, false, stop) { Line = "link", Help = Word.Join(named) },
+            new(Strings.StopAskingThereToo, false, stop) { Line = LinkLine, Help = Word.Join(named) },
         ];
     }
 

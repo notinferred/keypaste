@@ -36,6 +36,7 @@ public sealed class AgentScreensExport
 
     private static readonly string[] _others = ["shopfront", "mobile-api"];
     private static readonly Who _cursor = Who.Agent("cursor");
+    private static readonly Who _claude = Who.Agent(AgentsSample.Claude);
 
     private readonly List<string> _failures = [];
     private string _output = string.Empty;
@@ -167,18 +168,18 @@ public sealed class AgentScreensExport
         foreach (var (size, width, height) in new[] { ("1280", 1280, 800), ("smallest", 720, 520) })
         {
             Page("unsigned", new AgentsSample().WithHelper(), _ => { });
-            Page("unsigned-access", new AgentsSample().WithHelper(), on => on.OpenMenu("Development"));
-            Page("unsigned-allowed", new AgentsSample().WithHelper().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
-            Page("unsigned-not-connected", new AgentsSample().WithHelper(AllowHolds.NotConnected), on => on.OpenMenu("Development"));
-            Page("unsigned-several", new AgentsSample().WithHelper(AllowHolds.SeveralConnected), on => on.OpenMenu("Development"));
-            Page("unsigned-not-asked", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.NotAsked).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+            Page("unsigned-access", new AgentsSample().WithHelper(), on => on.OpenMenu("All projects"));
+            Page("unsigned-allowed", new AgentsSample().WithHelper().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev", "keypaste-services"));
+            Page("unsigned-not-connected", new AgentsSample().WithHelper(AllowHolds.NotConnected), on => on.OpenMenu("All projects"));
+            Page("unsigned-several", new AgentsSample().WithHelper(AllowHolds.SeveralConnected), on => on.OpenMenu("All projects"));
+            Page("unsigned-not-asked", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.NotAsked).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev", "keypaste-services"));
             Page("any-program-menu", new AgentsSample().WithHelper(), on =>
             {
                 on.ScrollTo(260);
                 on.OpenMenu("Any program using this name");
             });
             Page("any-program", new AgentsSample().WithHelper(AllowHolds.ForAnyProgram).Keep(Who.AllAgents, "dev", AccessRule.Allow), _ => { });
-            Page("not-theirs", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.OpenMenu("Development"));
+            Page("not-theirs", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.OpenMenu("All projects"));
             Page("not-theirs-connect", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.Screen.ConnectAgain(on.Screen.Page!.Agent!));
             Page("values-at-once", Unbound(), on =>
             {
@@ -188,19 +189,19 @@ public sealed class AgentScreensExport
             var quits = new AgentsSample().WithHelper();
             Page("add-after-it-quit", quits, on =>
             {
-                on.Screen.Page!.AddPlaceCommand.Execute(null);
+                on.Screen.Page!.Access.AddItemCommand.Execute(null);
                 quits.WithHelper(AllowHolds.NotConnected);
             });
             Page("unproven-on-node", UnprovenOnNode(), _ => { });
-            Page("signed", Signed(AgentConfirmation.Yes), on => on.OpenMenu("keypaste-services dev"));
+            Page("signed", Signed(AgentConfirmation.Yes), on => on.OpenMenu("keypaste-services dev", "keypaste-services"));
             Page("unproven", Signed(AgentConfirmation.Yes, isProven: false), _ => { });
             Page("signed-not-asked", Signed(AgentConfirmation.NotAsked), _ => { });
-            Page("long-name", new AgentsSample().WithHelper(name: longName).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+            Page("long-name", new AgentsSample().WithHelper(name: longName).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev", "keypaste-services"));
             Page("beside-all", new AgentsSample().WithThree().WithHelper().Keep(Who.Agent("my-helper"), "dev", AccessRule.Allow), on => on.Screen.OpenAgent("my-helper"));
             Page("add-an-override", new AgentsSample().WithThree().WithHelper(AllowHolds.NotConnected), on =>
             {
                 on.Screen.OpenAgent("my-helper");
-                on.Screen.Page!.AddPlaceCommand.Execute(null);
+                on.Screen.Page!.Access.OverrideChoices[0].Command!.Execute(null);
             });
             Page("connect-unchecked", new AgentsSample { NotConnectedHere = ["gemini-cli"] }, on => on.Connect().Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true);
             Page("connect-unchecked-command", new AgentsSample(), on =>
@@ -220,6 +221,7 @@ public sealed class AgentScreensExport
                 sample,
                 on =>
                 {
+                    on.Screen.Tabs.Chosen = AgentTab.Access;
                     on.Screen.ShowsDetail = on.Screen.HasPage;
                     arrange(on);
                 },
@@ -315,10 +317,8 @@ public sealed class AgentScreensExport
         {
             var on = One();
             on.Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock).KeysNotSecret = 2;
-            AgentAccessPage page = new(on.Access, Who.AllAgents, true, AgentsSample.Now, _ => null);
-            on.Access.Keep(page.Answer(page.Doing(AccessActions.Read)[1], AccessRule.Ask, null)(on.Access.Current));
-            on.Access.Keep(page.See(SeenChoice.Everything)(on.Access.Current));
-            on.Access.Keep(page.AskTogether(6)(on.Access.Current));
+            on.Scope(Who.AllAgents, Everything).Scope(Who.AllAgents, page => page.Turn(ScopeKind.ReadValues, isOn: true));
+            on.Access.Keep(new AgentAccessTree(on, Who.AllAgents, on.Contents, AgentsSample.Now).AskTogether(6)(on.Current));
             return on;
         }
     });
@@ -334,98 +334,192 @@ public sealed class AgentScreensExport
         AgentsSample cursor = new();
         cursor.Set(new ConnectedAgent("cursor", "cursor", AgentPresence.Seen));
         Screen("AA2-disconnect-in-a-file", cursor, on => on.Screen.Page!.DisconnectCommand.Execute(null));
-        Screen("AA2-own-question-row", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), _ => { });
-        Screen("AA2-own-question", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), on => on.Screen.Page!.Others[^1].PressCommand.Execute(null));
-        Screen("AA2-own-question-stopped-row", new AgentsSample { Question = AgentsSample.StoppedQuestion }.WithClaude(), _ => { });
-        Screen("AA2-own-question-stopped", new AgentsSample { Question = AgentsSample.StoppedQuestion }.WithClaude(), on => on.Screen.Page!.Others[^1].PressCommand.Execute(null));
+        Screen("AA2-own-question", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), on => on.Screen.Page!.Access.Also[^1].PressCommand.Execute(null));
+        Screen("AA2-own-question-stopped", new AgentsSample { Question = AgentsSample.StoppedQuestion }.WithClaude(), on => on.Screen.Page!.Access.Also[^1].PressCommand.Execute(null));
         Screen(
             "AA2-own-question-several",
             new AgentsSample { Question = AgentsSample.OwnQuestion }.WithThree().Keep(Who.Agent(AgentsSample.Claude), "prod", AccessRule.Block),
             on => on.Screen.OpenAgent(AgentsSample.Claude));
     });
 
+    /// <summary>An agent's two pages in each state, at the drawings' size, in the smallest window and with long names.</summary>
     [Fact]
     public Task The_agents_pages_are_drawn_to_files() => Draws(() =>
     {
-        Screen("AA2-agent-page-one-agent", Claude(), _ => { });
-        Screen("AA2-agent-page-all-agents", new AgentsSample().WithThree().Keep(Who.AllAgents, "dev", AccessRule.Allow).Keep(_cursor, "prod", AccessRule.Block), _ => { });
-        Screen("AA2-agent-page-override", new AgentsSample().WithThree().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.Open(on.Screen.Agents[1]));
-        Screen("AA2-agent-page-change", new AgentsSample().WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
-        Screen("AA2-agent-page-exceptions", Excepted(), _ => { });
-        Screen("AA2-agent-page-private-keys-except", HeldBack(), _ => { });
+        foreach (var (size, width, height) in new[] { ("1280", 1280, 800), ("smallest", 720, 520) })
+        {
+            Scope("scope", Claude(), _ => { });
+            Scope("scope-projects", Claude(), on => on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null));
+            Scope("scope-projects-some", Claude().Scope(_claude, page => page.Choose([.. page.Projects.Take(2).Select(project => project.Id)])), on => on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null));
+            Scope("scope-all-on", Claude().Scope(_claude, Everything).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
+            Scope("scope-picked", Picked(), on => on.ScrollTo(260));
+            Scope("scope-long", Long(), on =>
+            {
+                on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null);
+                on.ScrollTo(260);
+            });
+            Scope("scope-add", Claude(), on => on.Screen.Page!.Scope.AddPickCommand.Execute(null));
+            Scope("scope-follows", Three(), on => on.Screen.OpenAgent("cursor"));
+            Scope("scope-override", Three().Scope(_cursor, page => page.Turn(ScopeKind.Logins, isOn: true)), on => on.Screen.OpenAgent("cursor"));
+
+            Access("access", Claude(), on => on.Open("keypaste-services"));
+            Access("scope-turned-on-later", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow).Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
+            Access("configure-access", Claude(), on =>
+            {
+                on.Open("keypaste-services");
+                on.OpenMenu("keypaste-services dev");
+            });
+            Access("one-project", Claude().Answer(_claude, AccessNodeKind.Project, AccessRule.Allow), on => on.Open("keypaste-services"));
+            Access("all-projects", Claude().WithDeeds().Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Answer(_claude, AccessNodeKind.Projects, AccessRule.Allow), _ => { });
+            Access("everything", Claude(), on => on.OpenMenu("Everything"));
+            Access("without-asking", Claude().Keep(_claude, "dev", AccessRule.Allow), on =>
+            {
+                on.Open("keypaste-services");
+                on.OpenMenu("keypaste-services dev");
+            });
+            Access("everything-set", Set(), on => on.Open("keypaste-services"));
+            Access("everything-set-menu", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow), on => on.OpenMenu("Everything"));
+            Access("still-asks", Claude().Keep(_claude, "prod", AccessRule.Ask).Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow), on =>
+            {
+                on.Open("keypaste-services");
+                on.OpenMenu("Everything");
+            });
+            Access("private-keys", Claude().Scope(_claude, Everything), on => on.OpenMenu("Private keys and passkeys"));
+            Access("read-values", Signed(Claude()).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), on => on.OpenMenu("Read values into the conversation"));
+            Access("read-values-open", Marked(), on =>
+            {
+                on.Open("Read values into the conversation");
+                on.ScrollTo(200);
+            });
+            Access("logins-open", Logins(), on =>
+            {
+                on.Open("Logins");
+                on.Open("Logins Host");
+                on.ScrollTo(120);
+            });
+            Access("add-and-change", Claude(), on =>
+            {
+                on.Row("Add and change items").PressCommand.Execute(null);
+                on.ScrollTo(200);
+            });
+            Access("add-an-item", Claude(), on =>
+            {
+                on.Screen.Page!.Access.AddItemCommand.Execute(null);
+                on.Screen.AddPlaces!.Rows[1].Toggle();
+            });
+            Access("all-agents", Three().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.Open("keypaste-services"));
+            Access("all-agents-menu", Three().Keep(_cursor, "dev", AccessRule.Ask).Answer(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Allow), on => on.OpenMenu("Everything"));
+            Access("override", Three().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.OpenAgent("cursor"));
+            Access("override-menu", Three().Keep(_cursor, "prod", AccessRule.Block), on =>
+            {
+                on.Screen.OpenAgent("cursor");
+                on.OpenMenu("keypaste-services prod");
+            });
+            Access("override-add", Three(), on =>
+            {
+                on.Screen.OpenAgent("cursor");
+                on.Screen.Page!.Access.OverrideChoices[0].Command!.Execute(null);
+            });
+            Access("access-long", Long(), on =>
+            {
+                on.Open(LongProject);
+                on.OpenMenu(LongProject + " integration-testing-europe-west");
+            });
+            Access("access-long-end", Long(), on =>
+            {
+                on.Open("Logins");
+                on.Screen.Page!.Access.Outside.Single(row => row.FullName.StartsWith("Logins Quarterly", StringComparison.Ordinal)).TurnCommand.Execute(null);
+                on.ScrollTo(400);
+            });
+            Access("connect-with-shared", Three().Keep(Who.AllAgents, "dev", AccessRule.Allow), on =>
+            {
+                on.Connect().Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true;
+                on.Screen.Connect!.ContinueCommand.Execute(null);
+            });
+
+            void Scope(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Page(name, AgentTab.Scope, sample, arrange);
+
+            void Access(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Page(name, AgentTab.Access, sample, arrange);
+
+            void Page(string name, AgentTab tab, AgentsSample sample, Action<DrawnScreen> arrange) => Screen(
+                $"{name}-{size}",
+                sample,
+                on =>
+                {
+                    on.Screen.Tabs.Chosen = tab;
+                    on.Screen.ShowsDetail = true;
+                    arrange(on);
+                },
+                width,
+                height);
+        }
+
+        Screen("narrow-agent", Claude(), on => on.Screen.Open(on.Screen.Agents[0]), width: 640);
         Screen("kept-blocks", KeptBlocks(), _ => { });
-        Screen("kept-blocks-reading-open", KeptBlocks(), on =>
-        {
-            on.Row("Read values into the conversation").PressCommand.Execute(null);
-            on.ScrollTo(200);
-        });
         Screen("kept-blocks-after-upgrade", AfterUpgrade(), on => on.Notice(UseText.Upgraded(new UnlockUpgrade(new VaultUpgradeReport(3, 2, null), 2, KeepsBlocks: true))!));
-        Screen("kept-blocks-wider-allow", KeptBlocks(withAllow: true), _ => { });
-        Screen("AA2-agent-page-project-choices", Excepted(), on => on.OpenMenu("keypaste-services, all environments"));
-        Screen("AA2-agent-page-reading-open", Marked(), on =>
-        {
-            on.Row("Read values into the conversation").PressCommand.Execute(null);
-            on.ScrollTo(200);
-        });
-        Screen("M11-same-vault", MovedAway(), _ => { });
-        Screen("M15-agents-refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
-        Screen("M15-agents-refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
-        Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
-        Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
-        Screen("AA2-agent-page-values-in-one-request", Claude(), on => on.OpenMenu("Values in one request"));
-        Screen("AA2-agent-page-can-see-all-items", Claude(), on =>
-        {
-            Kept(on, "Projects…", picker => picker.Tiles[0].IsTaken = true);
-            on.Screen.See!.Picker.Tiles[0].IsTaken = true;
-        });
-        Screen("AA2-agent-page-can-see-some-projects", Claude(_others), on => Kept(on, "Projects…", picker => Leave(picker, "mobile-api")));
-        Screen("AA2-agent-page-can-see-you-pick", Claude(), on => Kept(on, "You pick…", Pick));
-        Screen("AA2-agent-page-narrow", Claude(), on => on.Screen.Open(on.Screen.Agents[0]), width: 640);
-        Screen("AA1-connect-ask", Claude(), on => on.When(1));
-        Screen("AA1-connect-ask-every-time", Claude(), on => on.When(0));
-        Screen("AA1-connect-ask-you-pick", Claude(), on => on.When(2));
-        Screen("AA1-connect-dont-ask", Claude(), on => on.When(3));
-        Screen("AA7-add-and-change-agent-page", Made(), _ => { });
-        Screen("AA7-add-and-change-agent-page-open", Made(), on =>
-        {
-            on.Row("Add and change items").PressCommand.Execute(null);
-            on.ScrollTo(31);
-        });
-        Screen("add-a-project-or-item", Claude(), on =>
-        {
-            on.Screen.Page!.AddPlaceCommand.Execute(null);
-            on.Screen.AddPlaces!.Rows[1].Toggle();
-        });
+        Screen("same-vault", MovedAway(), _ => { });
+        Screen("refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
+        Screen("refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
+        Screen("not-loaded", new AgentsSample(_others).WithClaude(AgentPresence.NotLoaded), _ => { });
     });
 
-    // Answers that don't hold all over what their rows name.
-    private static AgentsSample Excepted()
-    {
-        var on = new AgentsSample().WithClaude().WithDeeds();
-        var place = on.Access.Place("keypaste-services", "dev");
-        AccessPlace vault = new() { Vault = on.Access.Current.Vault };
-        Say(AccessActions.Use, vault with { Stages = StageKind.Production }, null, AccessRule.Block);
-        Say(AccessActions.Use, vault with { Project = place.ProjectId, Names = new ProjectNames(place.Project, null) }, null, AccessRule.Allow);
-        Say(AccessActions.Read | AccessActions.Use, vault, new RuledType(FieldType.Certificate), AccessRule.Block);
-        return on;
+    private const string LongProject = "customer-notifications-gateway-integration-europe-west";
+    private const string LongFolderName = "Quarterly partner reconciliation for the northern warehouses";
 
-        void Say(AccessActions actions, AccessPlace at, RuledType? kind, AccessRule answer) =>
-            on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, actions, at, kind, answer)));
+    private static Func<LinkedAccess, AccessSentences> Everything(AgentScopePage page) => page.Turn(ScopeKind.Everything, isOn: true);
+
+    // An agent whose maker is known, as the drawings show it, in their vault of 341 items.
+    private static AgentsSample Claude()
+    {
+        AgentsSample on = new(_others);
+        return Signed(on.Filled().WithClaude());
+    }
+
+    private static AgentsSample Signed(AgentsSample on)
+    {
+        on.Set(on.Agents[0] with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") });
+        return on;
+    }
+
+    private static AgentsSample Three()
+    {
+        AgentsSample on = new(_others);
+        return on.Filled().WithThree();
+    }
+
+    private static AgentsSample Picked()
+    {
+        var on = Claude();
+        return on.Scope(_claude, page => page.Pick([on.Contents.Folders.Single(folder => folder.Name == "Host").Id], [on.Contents.Items.Single(item => item.Name.Title == "Travel card").Id]));
+    }
+
+    private static AgentsSample Logins()
+    {
+        var on = Claude().Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true));
+        AgentAccessTree tree = new(on, _claude, on.Contents, AgentsSample.Now);
+        on.Access.Keep(tree.Change(tree.At(new AccessPlace { Vault = on.Current.Vault, Item = on.Contents.Items.Single(item => item.Name.Title == "northwind.dev").Id }), AccessRule.Allow).Write(on.Current));
+        return on;
+    }
+
+    // Everything without asking, and one environment never.
+    private static AgentsSample Set() => Claude().Scope(_claude, Everything).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)).Keep(_claude, "prod", AccessRule.Block).Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow);
+
+    private static AgentsSample Long()
+    {
+        var on = Claude();
+        on.Access.Key(LongProject, "integration-testing-europe-west", "PORT");
+        on.Holding(ItemKind.Login, LongFolderName, "A login with a name that goes on for longer than any row has room for it");
+        return on.Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Pick([on.Contents.Folders.Single(folder => folder.Name == LongFolderName).Id], [on.Contents.Items.Single(item => item.Name.Title.StartsWith("A login", StringComparison.Ordinal)).Id]))
+            .Keep(_claude, "integration-testing-europe-west", AccessRule.Allow, AccessEnd.AtLock, LongProject);
     }
 
     // An agent whose Blocks for passwords and card fields came from keypaste 1.0.2, as the conversion writes them.
-    private static AgentsSample KeptBlocks(bool withAllow = false)
+    private static AgentsSample KeptBlocks()
     {
         var on = new AgentsSample().WithClaude().WithDeeds();
         AccessPlace vault = new() { Vault = on.Access.Current.Vault };
         Say(AccessActions.Read | AccessActions.Use, vault with { Fields = FieldGroup.Passwords }, AccessRule.Block);
         Say(AccessActions.Read | AccessActions.Use, vault with { Fields = FieldGroup.CardFields }, AccessRule.Block);
-
-        if (withAllow)
-        {
-            var place = on.Access.Place(AgentsSample.Services, "dev");
-            Say(AccessActions.Use, vault with { Project = place.ProjectId, Names = new ProjectNames(place.Project, null) }, AccessRule.Allow);
-        }
 
         return on;
 
@@ -463,61 +557,12 @@ public sealed class AgentScreensExport
         return on;
     }
 
-    // Private keys without asking, but for an item set to ask.
-    private static AgentsSample HeldBack()
-    {
-        var on = new AgentsSample().WithClaude().WithDeeds();
-        AccessPlace item = new() { Vault = on.Access.Current.Vault, Item = on.Northwind().Item };
-        Keep(page => page.See(SeenChoice.Everything));
-        Keep(page => page.Answer(page.CanUse()[^1], AccessRule.Allow, null));
-        Keep(page => page.Add(item, AccessRule.Ask, null));
-        return on;
-
-        void Keep(Func<AgentAccessPage, Func<LinkedAccess, AccessSentences>> change) =>
-            on.Access.Keep(change(new AgentAccessPage(on.Access, Who.Agent(AgentsSample.Claude), true, AgentsSample.Now, _ => null))(on.Access.Current));
-    }
-
     // Reading, with keys the person marked not secret.
     private static AgentsSample Marked()
     {
-        var on = Claude();
+        var on = Claude().Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true));
         on.KeysNotSecret = 2;
         return on;
-    }
-
-    private static AgentsSample Made() => new AgentsSample().WithClaude().WithDeeds(made: true).Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
-
-    private static AgentsSample Claude(AgentPresence presence, params string[] others) =>
-        new AgentsSample(others).WithClaude(presence).WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
-
-    private static AgentsSample Claude(params string[] others) => Claude(AgentPresence.InSession, others);
-
-    private static SeenPickerViewModel Sees(DrawnScreen on, string choice)
-    {
-        on.Row("Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
-        return on.Screen.See!.Picker;
-    }
-
-    // The drawings show the sheet over a page that already holds what it chooses.
-    private static void Kept(DrawnScreen on, string choice, Action<SeenPickerViewModel> choose)
-    {
-        choose(Sees(on, choice));
-        on.Screen.See!.SaveCommand.Execute(null);
-        Sees(on, choice);
-    }
-
-    private static void Leave(SeenPickerViewModel picker, string project)
-    {
-        picker.ProjectRows[0].Toggle();
-        picker.ProjectRows.Single(row => row.Name == project).Toggle();
-    }
-
-    // The drawing's ticks: all projects, a folder of eight and one item, which come to twelve.
-    private static void Pick(SeenPickerViewModel picker)
-    {
-        picker.Tiles[2].IsTaken = true;
-        picker.Places.Single(row => row.Name == "Host").Toggle();
-        picker.Items.Single(row => row.Name == "Postgres - Default").Toggle();
     }
 
     private static AgentCardViewModel Step(AgentCardViewModel card, int? size = null)
@@ -680,12 +725,6 @@ public sealed class AgentScreensExport
             return Screen.Connect!;
         }
 
-        internal void When(int tile)
-        {
-            Screen.Page!.ChangeWhenCommand.Execute(null);
-            Screen.When!.Tiles[tile].IsTaken = true;
-        }
-
         internal void Notice(string words)
         {
             ScreenDrawing.SetDrawnState(app.Shell, nameof(app.Shell.Notice), words);
@@ -705,13 +744,26 @@ public sealed class AgentScreensExport
             app.Window.GetVisualDescendants().OfType<ConnectSheetView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
         }
 
-        internal AgentSettingRow Row(string name) => Screen.Page!.Uses.Concat(Screen.Page.Others).Single(row => Word.Join(row.Name) == name);
-
-        internal void OpenMenu(string name)
+        internal AgentSettingRow Row(string name)
         {
+            var access = Screen.Page!.Access;
+            return access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).Concat(access.Own).Single(row => row.FullName == name);
+        }
+
+        internal void Open(string name) => Row(name).TurnCommand.Execute(null);
+
+        internal void OpenMenu(string name, params string[] open)
+        {
+            foreach (var over in open)
+            {
+                Open(over);
+            }
+
             WindowInput.Drain();
             var row = Row(name);
-            var button = app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).GetVisualDescendants().OfType<Button>().First();
+            app.Window.GetVisualDescendants().OfType<SettingRowView>().FirstOrDefault(view => view.DataContext == row)?.BringIntoView();
+            WindowInput.Drain();
+            var button = app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting");
             var (_, menu) = Menus.Open(button);
 
             if (menu != app.Window)

@@ -316,20 +316,33 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     private bool FollowsOthers => _access.Agents.Any(agent => AgentNames.IsNamed(agent.Name)
         && new AgentAccessTree(_access, Who.Agent(agent.Name), _access.Contents, _clock.GetLocalNow()).OwnCount == 0);
 
-    private (ConnectingAccess Access, IReadOnlyList<string> Lines) MoreOf(LinkedAccess access)
+    private (ConnectingAccess? Access, IReadOnlyList<string> Lines) MoreOf(LinkedAccess access)
     {
+        // Until the person says which vault this is, nothing set in it holds.
+        if (access.MayBe.Count > 0)
+        {
+            return (null, []);
+        }
+
         var now = _clock.GetLocalNow();
         var terms = AllowTerms.OfNew(AgentName, ShownAs, _access.CanCheckMaker(AgentName));
         ConnectingAccess more = new(access, Who.Agent(AgentName), _access.Contents, now);
         return (more, !more.IsMore ? [] :
         [
             .. more.Rows.Select(row => UseText.Gets(row, terms.EndWords(row, now))),
-            .. more.ReadsMarked && _access.KeysNotSecret > 0 ? [UseText.ReadsMarked] : (IEnumerable<string>)[],
-            .. more.Switches.Any(row => row.Kind != ScopeKind.ReadValues) || more.Picks.Count > 0 ? [$"{Strings.CanSee}: {SeenChoice.Of(access, Who.Agent(AgentName)).Words()}"] : (IEnumerable<string>)[],
-            .. more.Switches.Any(row => row.Kind == ScopeKind.ReadValues) ? [SettingWords.Action(AccessActions.Read)] : (IEnumerable<string>)[],
+            .. more.ReadsMarked && _access.Contents.KeysNotSecret > 0 ? [UseText.ReadsMarked] : (IEnumerable<string>)[],
+            .. Finds(more) is { Count: > 0 } finds ? [UseText.CanFind(finds)] : (IEnumerable<string>)[],
+            .. more.Switches.Any(row => row.Kind == ScopeKind.ReadValues) ? [Strings.ReadValuesIntoTheConversation] : (IEnumerable<string>)[],
             .. more.MostTogether is { } most ? [$"{Strings.ValuesInOneRequest}: {UseText.ValuesAtOnce(most)}"] : (IEnumerable<string>)[],
         ]);
     }
+
+    private static IReadOnlyList<string> Finds(ConnectingAccess more) =>
+    [
+        .. OutsideKinds.All.All(kind => more.Switches.Any(row => row.Kind == AgentScopeViewModel.SwitchOf(kind))) ? (IEnumerable<string>)[Strings.EverythingOutsideProjects]
+            : OutsideKinds.All.Where(kind => more.Switches.Any(row => row.Kind == AgentScopeViewModel.SwitchOf(kind))).Select(SettingWords.Outside),
+        .. more.Picks.Select(pick => ShownName.Of(pick.Name ?? (pick.IsFolder ? Strings.Folder : Strings.ItemLabel), AgentPageViewModel.LongestName)),
+    ];
 
     /// <summary>Connects a tool that is set up already in this vault, and changes nothing else.</summary>
     [RelayCommand]
@@ -358,7 +371,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
             }
 
             var (more, lines) = MoreOf(access);
-            return asks ? more.AskEachTime() : lines.Except(shown, StringComparer.Ordinal).Any() ? null : access.Sentences;
+            return asks && more is not null ? more.AskEachTime() : lines.Except(shown, StringComparer.Ordinal).Any() ? null : access.Sentences;
         });
     }
 

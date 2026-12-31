@@ -1437,7 +1437,7 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine($"message {(screen.Sheet is null ? "closed" : sheet.Problem)}");
         }
 
-        /// <summary>Prints each row of an agent's page as a screen reader says it.</summary>
+        /// <summary>Prints each row of an agent's Access page as a screen reader says it.</summary>
         internal async Task AnswersAsync(string agent)
         {
             foreach (var row in await RowsAsync(agent).ConfigureAwait(true))
@@ -1448,7 +1448,7 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine("answers end");
         }
 
-        /// <summary>Chooses an answer on a row of an agent's page, each named as the page names it, such as <c>Development=Never</c>; a row named alone is pressed, which opens its parts.</summary>
+        /// <summary>Chooses an answer on a row of an agent's Access page, each named as the page names it, such as <c>All projects=Never</c>; a row named alone is pressed, which opens its parts.</summary>
         internal async Task AnswerAsync(string agent, string change)
         {
             var (name, answer) = change.Split('=') is [var named, var chosen] ? (named, chosen) : (change, null);
@@ -1457,7 +1457,7 @@ internal sealed class Driver(string home)
 
             if (answer is null)
             {
-                row.PressCommand.Execute(null);
+                (row.Turns ? row.TurnCommand : row.PressCommand).Execute(null);
             }
             else
             {
@@ -1471,9 +1471,10 @@ internal sealed class Driver(string home)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
             screen.OpenAgent(agent);
+            screen.Page?.Tabs.Chosen = AgentTab.Access;
             await PageLookedAsync().ConfigureAwait(true);
 
-            return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Uses, .. page.Others] : throw new DriverException($"Agents lists no {agent}");
+            return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Access.Everything, .. page.Access.Projects, .. page.Access.Outside, .. page.Access.Also, .. page.Access.Own] : throw new DriverException($"Agents lists no {agent}");
         }
 
         private static void Preview(IEnumerable<string> lines, string problem)

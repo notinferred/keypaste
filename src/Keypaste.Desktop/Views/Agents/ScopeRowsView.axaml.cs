@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -11,6 +12,9 @@ namespace Keypaste.Desktop.Views.Agents;
 /// <summary>A table of what an agent can find.</summary>
 internal sealed partial class ScopeRowsView : UserControl
 {
+    /// <summary>What gets the keyboard once the last row is removed by its own button.</summary>
+    internal static readonly StyledProperty<Control?> AfterLastProperty = AvaloniaProperty.Register<ScopeRowsView, Control?>(nameof(AfterLast));
+
     private readonly ItemsControl _rows;
     private (object Row, int At)? _leaving;
 
@@ -20,6 +24,12 @@ internal sealed partial class ScopeRowsView : UserControl
         _rows = this.FindControl<ItemsControl>("Rows")!;
         _rows.ContainerClearing += OnRowGoing;
         AddHandler(Button.ClickEvent, OnPressed);
+    }
+
+    internal Control? AfterLast
+    {
+        get => GetValue(AfterLastProperty);
+        set => SetValue(AfterLastProperty, value);
     }
 
     private void OnPressed(object? sender, RoutedEventArgs e) =>
@@ -39,7 +49,8 @@ internal sealed partial class ScopeRowsView : UserControl
             {
                 if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true })
                 {
-                    _rows.ContainerFromIndex(Math.Min(leaving.At, _rows.ItemCount - 1))?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.IsEffectivelyVisible)?.Focus(NavigationMethod.Tab);
+                    var next = _rows.ItemCount == 0 ? AfterLast : _rows.ContainerFromIndex(Math.Min(leaving.At, _rows.ItemCount - 1))?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.IsEffectivelyVisible);
+                    next?.Focus(NavigationMethod.Tab);
                 }
             },
             DispatcherPriority.Loaded);

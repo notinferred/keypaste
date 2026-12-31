@@ -26,8 +26,14 @@ internal sealed record AgentSettingWords(string Key, IReadOnlyList<Word> Name, s
     /// <summary>What it names and gets another answer, on a line of its own.</summary>
     internal string Except { get; init; } = string.Empty;
 
+    /// <summary>Makes what its menu offers, once the menu is opened, since that is worked out from every item; null for a row whose <see cref="Choices"/> are known.</summary>
+    internal Func<IReadOnlyList<AgentSettingChoice>>? Offer { get; init; }
+
     /// <summary>What its menu offers.</summary>
-    internal IReadOnlyList<AgentSettingChoice> Choices { get; init; } = [];
+    internal IReadOnlyList<AgentSettingChoice> Choices { get => field ??= Offer?.Invoke() ?? []; init; }
+
+    /// <summary>Whether it opens a menu.</summary>
+    internal bool HasMenu => Offer is not null || Choices.Count > 0;
 
     /// <summary>Whether it is a part of the row above it.</summary>
     internal bool IsPart { get; init; }

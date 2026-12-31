@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.AgentAccessView"
+             x:DataType="vm:AgentAccessViewModel"
+             ClipToBounds="False">
+  <StackPanel Classes="sections">
+    <StackPanel Classes="section" IsVisible="{Binding HoldsAll}">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WhatHappensWhenItUsesSomething}" />
+        <Button Grid.Column="1" Name="AddItem" Classes="link label" Content="{x:Static res:Strings.AddAnItem}" Command="{Binding AddItemCommand}" />
+      </Grid>
+      <StackPanel Classes="tables">
+        <agents:SettingRowsView Name="EverythingRow" DataContext="{Binding Everything}" />
+        <agents:SettingRowsView Name="ProjectRows" DataContext="{Binding Projects}" />
+        <Panel IsVisible="{Binding HasOutside}">
+          <agents:SettingRowsView Name="OutsideRows" DataContext="{Binding Outside}" />
+        </Panel>
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding HoldsAll}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AlsoLabel}" />
+      <agents:SettingRowsView Name="AlsoRows" DataContext="{Binding Also}" />
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding HoldsOwn}">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{Binding OwnHeading}" />
+        <Button Grid.Column="1" Name="AddOverride" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}">
+          <Button.Flyout>
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OverrideChoices}" ItemContainerTheme="{StaticResource CommandItem}" />
+          </Button.Flyout>
+        </Button>
+      </Grid>
+      <Panel IsVisible="{Binding HasOwn}">
+        <agents:SettingRowsView Name="OwnRows" DataContext="{Binding Own}" />
+      </Panel>
+      <Button Name="OpenAll" Classes="link rest" Content="{Binding RestWords}" Command="{Binding ShowAllCommand}" />
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding ShowsToday}">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Today}" />
+        <Button Grid.Column="1" Name="OpenLog" Classes="link label" Content="{x:Static res:Strings.ActivityLog}" Command="{Binding ShowLogCommand}" />
+      </Grid>
+      <ItemsControl Name="TodayRows" Classes="recent-rows agent-deeds" ItemsSource="{Binding Today}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:AgentDeedRow">
+            <Grid Classes="recent-row" ColumnDefinitions="Auto,*,Auto">
+              <Border Classes="agent-mark" />
+              <ctl:WordsText Grid.Column="1" Classes="may-value" Words="{Binding Words}" />
+              <TextBlock Grid.Column="2" Classes="recent-when" Text="{Binding When}" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

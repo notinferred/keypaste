@@ -186,22 +186,6 @@
         <Setter Property="Background" Value="Transparent" />
       </Style>
     </ControlTheme>
-    <!-- A place whose tick takes all of it and whose name lists what it holds, as a row of the sidebar. -->
-    <ControlTheme x:Key="TickPlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
-      <Setter Property="AutomationProperties.ItemStatus" Value="{ReflectionBinding Status}" />
-      <Setter Property="ctl:ListRow.IsHeading" Value="{ReflectionBinding IsHeading}" />
-      <Setter Property="Margin" Value="0" />
-      <Setter Property="Padding" Value="{StaticResource KpSeenPlacePad}" />
-      <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
-      <Style Selector="^.heading">
-        <Setter Property="Padding" Value="{StaticResource KpSeenHeadingPad}" />
-      </Style>
-      <Style Selector="^.heading:nth-child(1)">
-        <Setter Property="Padding" Value="{StaticResource KpSeenFirstHeadingPad}" />
-      </Style>
-    </ControlTheme>
-
     <ControlTheme x:Key="PlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
@@ -277,9 +261,6 @@
       </Style>
       <Style Selector="^.tick-rows">
         <Setter Property="ItemContainerTheme" Value="{StaticResource TickRow}" />
-      </Style>
-      <Style Selector="^.tick-places">
-        <Setter Property="ItemContainerTheme" Value="{StaticResource TickPlaceRow}" />
       </Style>
       <Style Selector="^.history">
         <Setter Property="ItemContainerTheme" Value="{StaticResource VersionRow}" />
@@ -394,6 +375,7 @@
 
   <Style Selector="TabStrip.page-tabs">
     <Setter Property="Theme" Value="{StaticResource PageTabs}" />
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
   </Style>
   <Style Selector="StackPanel.page-tab">
     <Setter Property="Orientation" Value="Horizontal" />

@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Linking;
@@ -45,6 +46,8 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     internal AgentsSample(params string[] otherProjects)
     {
+        // As a new vault is, where no value is read into the conversation.
+        Access.Keep(AccessSentences.Defaults);
         Database = Access.Key(Services, "dev", "DATABASE_URL");
         Access.Key(Services, "prod", "DATABASE_URL");
 
@@ -53,7 +56,6 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
             Access.Key(project, "dev", "PORT");
         }
 
-        Holds = Fill(otherProjects);
     }
 
     public event EventHandler? Changed;
@@ -105,9 +107,10 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public IReadOnlyList<string> NotConnectedHere { get; set; } = [];
 
-    public VaultHoldings Holds { get; private set; }
+    public VaultContents Contents => VaultContents.Read(Access.Vault) with { KeysNotSecret = KeysNotSecret };
 
-    public int KeysNotSecret { get; set; }
+    /// <summary>How many keys are marked not secret.</summary>
+    internal int KeysNotSecret { get; set; }
 
     public IReadOnlyList<AgentTool> Tools { get; } = AgentTools.For(McpClientPlatform.MacOS);
 
@@ -324,11 +327,47 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     }
 
     /// <summary>An item in no project, which its rows name.</summary>
-    internal AskedKey Northwind(string folder = "Work")
+    internal AskedKey Northwind(string folder = "Work") => Access.Login(folder, "Northwind");
+
+    /// <summary>Adds items outside projects, of one kind and in one folder.</summary>
+    internal AgentsSample Holding(ItemKind kind, string folder, params string[] titles)
     {
-        var login = Access.Login(folder, "Northwind");
-        Holds = Holds with { Items = [.. Holds.Items, new HeldItem(login.Item!, "Northwind", "globe")] };
-        return login;
+        foreach (var title in titles)
+        {
+            Access.Vault.AddEntry(new VaultEntry { GroupPath = folder, Title = title, Password = "made up", Kind = kind });
+        }
+
+        Access.Keep(Current.Sentences);
+        return this;
+    }
+
+    /// <summary>The drawings' vault: its folders, a kind of each, and items up to 341.</summary>
+    internal AgentsSample Filled()
+    {
+        Holding(ItemKind.Login, "Host", [.. Enumerable.Range(1, 7).Select(number => $"host-{number}.example"), "northwind.dev"]);
+        Holding(ItemKind.SecureNote, "CV", [.. Enumerable.Range(1, 9).Select(number => $"CV {number}")]);
+        Holding(ItemKind.Login, "imports", [.. Enumerable.Range(1, 7).Select(number => $"import-{number}.example")]);
+        Holding(ItemKind.Card, string.Empty, "Travel card");
+        Holding(ItemKind.Database, string.Empty, "Postgres - Default");
+        Holding(ItemKind.SshKey, string.Empty, "Deploy key");
+        return Holding(ItemKind.Login, string.Empty, [.. Enumerable.Range(1, 341 - Contents.Items.Count).Select(number => $"login-{number}.example")]);
+    }
+
+    /// <summary>Changes what an agent, or all of them, can find, as its page does.</summary>
+    internal AgentsSample Scope(Who who, Func<AgentScopePage, Func<LinkedAccess, AccessSentences>> change)
+    {
+        Access.Keep(change(new AgentScopePage(this, who, Contents))(Current));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return this;
+    }
+
+    /// <summary>Changes the answer of a row that always shows, as its page does.</summary>
+    internal AgentsSample Answer(Who who, AccessNodeKind kind, AccessRule answer, AccessEnd? end = null)
+    {
+        AgentAccessTree tree = new(this, who, Contents, Now);
+        Access.Keep(tree.Change(tree.Top().First(row => row.Kind == kind), answer, end).Write(Current));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return this;
     }
 
     /// <summary>Takes an agent out.</summary>
@@ -339,42 +378,4 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     }
 
     public void Dispose() => Access.Dispose();
-
-    private VaultHoldings Fill(IReadOnlyList<string> otherProjects)
-    {
-        List<HeldItem> items =
-        [
-            Item(".env.newsletter", "braces", isName: true) with { Projects = [ProjectId(Services)] },
-            Item("Postgres - Default", "database"),
-            Item("release-checklist", "file-text", isName: true),
-            Item("GitHub recovery codes", "password"),
-            Item(".env.release", "braces", isName: true) with { Projects = [ProjectId(Services)] },
-            Item("Home router", "globe"),
-            Item(".env", "braces", isName: true) with { Projects = [ProjectId(Services)] },
-            Item("dashboard.contoso.com", "globe"),
-            Item("Apple Developer", "file-text"),
-            Item("Developer ID Application", "password"),
-            Item("fabrikam.com", "globe"),
-            Item("northwind.dev", "globe"),
-            Item("keypaste", "file-text"),
-            Item("github.com", "globe"),
-            Item("github-deploy", "password", isName: true),
-        ];
-
-        items.AddRange(otherProjects.SelectMany(project => Enumerable.Range(1, 2).Select(number => Item($"{project}-{number}", "braces", isName: true) with { Projects = [ProjectId(project)] })));
-        items.AddRange(Enumerable.Range(1, 9).Select(number => Item($"CV {number}", "file-text") with { Folders = ["CV"] }));
-        items.AddRange(Enumerable.Range(1, 8).Select(number => Item($"Host {number}", "globe") with { Folders = ["Host"] }));
-        items.AddRange(Enumerable.Range(1, 7).Select(number => Item($"imports {number}", "file-text") with { Folders = ["imports"] }));
-        items.AddRange(Enumerable.Range(1, 341 - items.Count).Select(number => Item($"Login {number}", "globe")));
-
-        return new VaultHoldings(
-            "Personal",
-            [.. new[] { Services }.Concat(otherProjects).Select(project => new HeldPlace(ProjectId(project), project))],
-            [.. new[] { "CV", "Host", "imports", "KeePassXC-Browser" }.Select(folder => new HeldPlace(folder, folder))],
-            items);
-
-        static HeldItem Item(string title, string icon, bool isName = false) => new($"item {title}", title, icon) { IsName = isName };
-    }
-
-    private string ProjectId(string project) => Access.Places.First(place => place.Project == project).ProjectId;
 }

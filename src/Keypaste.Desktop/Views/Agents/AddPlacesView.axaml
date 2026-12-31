@@ -29,7 +29,7 @@
           </Panel>
         </StackPanel>
       </ctl:BoxedTable>
-      <ctl:BoxedTable Classes="seen-list">
+      <ctl:BoxedTable Classes="seen-list" IsVisible="{Binding HasAnswer}">
         <Border Classes="may-line">
           <agents:SettingRowView DataContext="{Binding Answer}" />
         </Border>

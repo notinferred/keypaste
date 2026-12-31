@@ -24,34 +24,49 @@ public sealed class AgentsViewTests
     {
         foreach (var (name, open) in new (string, Action<AgentsViewModel>)[]
         {
-            ("page", _ => { }),
-            ("reading", screen => screen.Page!.Others.Single(row => row.Words.Key == "reading").PressCommand.Execute(null)),
-            ("changing", screen => screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null)),
+            ("access", _ => { }),
+            ("access-open", screen =>
+            {
+                Row(screen, "keypaste-services").TurnCommand.Execute(null);
+                Row(screen, "Logins").TurnCommand.Execute(null);
+                Row(screen, "Read values into the conversation").TurnCommand.Execute(null);
+                Row(screen, "Add and change items").PressCommand.Execute(null);
+            }),
+            ("scope", screen => screen.Tabs.Chosen = AgentTab.Scope),
+            ("scope-open", screen =>
+            {
+                screen.Tabs.Chosen = AgentTab.Scope;
+                screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null);
+            }),
             ("tools", screen => screen.StartConnectCommand.Execute(null)),
             ("changes", screen => OpenConnect(screen)),
             ("choice", screen =>
             {
-                screen.Page!.Uses[0].Choices.Single(choice => choice.Label == "Without asking").Command!.Execute(null);
+                screen.ShowAllCommand.Execute(null);
+                screen.Page!.Access.Everything[0].Choices.Single(choice => choice.Label == "Without asking").Command!.Execute(null);
                 Assert.True(OpenConnect(screen, 1).OffersMore);
             }),
             ("repair", screen => screen.Page!.RepairCommand.Execute(null)),
             ("disconnect", screen => screen.Page!.DisconnectCommand.Execute(null)),
-            ("question", screen => screen.Page!.Others[^1].PressCommand.Execute(null)),
+            ("question", screen => screen.Page!.Access.Also[^1].PressCommand.Execute(null)),
             ("question-stopped", screen =>
             {
-                screen.Page!.Others[^1].PressCommand.Execute(null);
+                screen.Page!.Access.Also[^1].PressCommand.Execute(null);
                 screen.OwnQuestion!.ChangeCommand.Execute(null);
-                screen.Page.Others[^1].PressCommand.Execute(null);
+                screen.Page.Access.Also[^1].PressCommand.Execute(null);
                 Assert.True(screen.OwnQuestion!.IsStopped);
             }),
-            ("projects", screen => OpenSee(screen, "Projects…")),
-            ("picker", screen => OpenSee(screen, "You pick…")),
+            ("pick", screen =>
+            {
+                screen.Tabs.Chosen = AgentTab.Scope;
+                screen.Page!.Scope.AddPickCommand.Execute(null);
+            }),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
-            ("when", screen => screen.Page!.ChangeWhenCommand.Execute(null)),
-            ("add", screen => screen.Page!.AddPlaceCommand.Execute(null)),
+            ("add", screen => screen.Page!.Access.AddItemCommand.Execute(null)),
         })
         {
             using var on = new AgentsSample("shopfront") { IsQuestionStopped = true }.WithClaude().WithDeeds();
+            on.Holding(ItemKind.Login, "Host", "northwind.dev").Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.Everything, isOn: true)).Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.ReadValues, isOn: true)).Scope(Who.Agent(AgentsSample.Claude), page => page.Pick([], [page.Projects.Count > 0 ? on.Contents.Items[^1].Id : string.Empty]));
             on.Question = AgentsSample.OwnQuestion with
             {
                 ChangeAsync = () =>
@@ -69,35 +84,27 @@ public sealed class AgentsViewTests
     });
 
     [Theory]
-    [InlineData("when")]
-    [InlineData("add")]
-    [InlineData("see")]
-    public Task A_sheet_says_its_title_as_it_opens(string name) => HeadlessSession.On(() =>
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_sheet_says_its_title_as_it_opens(bool picks) => HeadlessSession.On(() =>
     {
         using var on = new AgentsSample("shopfront").WithClaude();
         using var app = Shown(on, out var screen);
-
-        if (name == "see")
-        {
-            OpenSee(screen, "Projects…");
-        }
-        else
-        {
-            (name == "when" ? screen.Page!.ChangeWhenCommand : screen.Page!.AddPlaceCommand).Execute(null);
-        }
-
+        (picks ? screen.Page!.Scope.AddPickCommand : screen.Page!.Access.AddItemCommand).Execute(null);
         RenderedShell.Drain();
         Assert.Single(app.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && Announcer.GetSays(text) == screen.Sheet!.Title);
     });
 
     [Theory]
     [InlineData("AddAnAgent")]
-    [InlineData("ChangeWhen")]
-    [InlineData("AddPlace")]
+    [InlineData("AddItem")]
+    [InlineData("AddPick")]
     public Task A_sheet_takes_the_keyboard_and_gives_it_back(string opener) => HeadlessSession.On(() =>
     {
         using var on = new AgentsSample().WithClaude();
         using var app = Shown(on, out var screen);
+        screen.Tabs.Chosen = opener == "AddPick" ? AgentTab.Scope : AgentTab.Access;
+        RenderedShell.Drain();
         var button = app.Named<Button>(opener);
         button.Focus(NavigationMethod.Tab);
         app.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
@@ -112,23 +119,96 @@ public sealed class AgentsViewTests
     });
 
     [Fact]
-    public Task Space_ticks_a_row_and_an_arrow_only_moves() => HeadlessSession.On(() =>
+    public Task Space_ticks_a_project_and_an_arrow_only_moves() => HeadlessSession.On(() =>
     {
         using var on = new AgentsSample("shopfront").WithClaude();
         using var app = Shown(on, out var screen);
-        OpenSee(screen, "Projects…");
+        screen.Tabs.Chosen = AgentTab.Scope;
+        var projects = screen.Page!.Scope.Kinds[0];
+        projects.OpenCommand.Execute(null);
         RenderedShell.Drain();
-        var list = app.Named<TickList>("SeenProjects");
-        var picker = screen.See!.Picker;
+        var list = app.Named<TickList>("Ticks");
         list.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
         Press(app, PhysicalKey.Space);
-        Assert.False(picker.ProjectRows[0].IsOn);
+        Assert.False(projects.List![0].IsOn);
         Press(app, PhysicalKey.ArrowDown);
-        Assert.True(picker.ProjectRows[1].IsOn);
+        Assert.True(projects.List[1].IsOn);
         Press(app, PhysicalKey.Space);
-        Assert.False(picker.ProjectRows[1].IsOn);
-        Assert.True(picker.ProjectRows[2].IsOn);
+        Assert.False(projects.List[1].IsOn);
+        Assert.True(projects.List[2].IsOn);
         Assert.Same(list.ContainerFromIndex(1), Focused(app));
+    });
+
+    /// <summary>A press on a switch leaves the keyboard on it, and the last picked row that goes gives it to what adds one.</summary>
+    [Fact]
+    public Task The_keyboard_stays_on_the_Scope_page_after_every_change() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        on.Holding(ItemKind.Login, string.Empty, "one.example", "two.example").Scope(Who.Agent(AgentsSample.Claude), page => page.Pick([], [.. on.Contents.Items.Where(item => item.Projects.Count == 0).Select(item => item.Id)]));
+        using var app = Shown(on, out var screen);
+        screen.Tabs.Chosen = AgentTab.Scope;
+        RenderedShell.Drain();
+        var logins = app.Window.GetVisualDescendants().OfType<HeldSwitch>().Single(each => AutomationProperties.GetName(each) == "Logins");
+        logins.Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.Space);
+        Assert.True(logins.IsChecked);
+        Assert.Same(logins, Focused(app));
+
+        var remove = app.Window.GetVisualDescendants().OfType<Button>().First(each => each.Name == "TakeOut" && each.IsEffectivelyVisible);
+        Assert.Equal("Remove one.example", AutomationProperties.GetName(remove));
+        remove.Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.Space);
+        Assert.Equal("Remove two.example", AutomationProperties.GetName(Focused(app)));
+        Press(app, PhysicalKey.Space);
+        Assert.False(screen.Page!.Scope.HasPicked);
+        Assert.Same(app.Named<Button>("AddPick"), Focused(app));
+    });
+
+    /// <summary>From the pages to the end of each, Tab reaches every control once, in the order they are read.</summary>
+    [Fact]
+    public Task Tab_goes_down_each_page_in_the_order_it_is_read() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out var screen);
+        app.Window.Height = 1400;
+        Row(screen, "keypaste-services").TurnCommand.Execute(null);
+        RenderedShell.Drain();
+        Assert.Equal(["Access", "Add an item", "Everything: Asks", "All projects: Asks", "Production, in every project: Asks", "keypaste-services", "keypaste-services: Asks", "keypaste-services dev: Asks", "keypaste-services prod: Asks", "shopfront", "shopfront: Asks", "Values in one request: Up to 4", "Add and change items: Asks, opens its parts"], Order(13));
+        Chosen().Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.ArrowLeft);
+        Assert.True(screen.Tabs.ShowsScope);
+        Assert.Equal(["Scope", "Everything", "Projects: All", "Projects", "Logins", "Notes", "Cards", "Other items", "Private keys and passkeys", "Add a folder or item", "Read values"], Order(11));
+
+        Avalonia.Controls.Primitives.TabStripItem Chosen() => app.Window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.TabStripItem>().Single(tab => tab.IsSelected);
+
+        List<string?> Order(int count)
+        {
+            Chosen().Focus(NavigationMethod.Tab);
+            List<string?> order = [];
+
+            for (var at = 0; at < count; at++)
+            {
+                order.Add(ControlAutomationPeer.CreatePeerForElement(Focused(app)).GetName());
+                Press(app, PhysicalKey.Tab);
+            }
+
+            return order;
+        }
+    });
+
+    /// <summary>The page in view is the person's choice, which an agent that goes and comes back doesn't undo.</summary>
+    [Fact]
+    public Task The_page_in_view_outlasts_the_agents() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var app = Shown(on, out var screen);
+        on.Drop(AgentsSample.Claude);
+        RenderedShell.Drain();
+        Assert.True(screen.IsEmpty);
+        on.WithClaude();
+        RenderedShell.Drain();
+        Assert.True(screen.Tabs.ShowsAccess);
+        Assert.True(app.Window.GetVisualDescendants().OfType<AgentAccessView>().Single().IsEffectivelyVisible);
     });
 
     [Fact]
@@ -136,15 +216,15 @@ public sealed class AgentsViewTests
     {
         using var on = new AgentsSample().WithClaude();
         using var app = Shown(on, out var screen);
-        var row = screen.Page!.Uses[0];
+        var row = screen.Page!.Access.Everything[0];
         var button = ButtonOf(app, row);
-        Assert.Equal("Development: Asks once", AutomationProperties.GetName(button));
+        Assert.Equal("Everything: Asks", AutomationProperties.GetName(button));
         button.Focus(NavigationMethod.Tab);
         var (menu, _) = Menus.Open(button);
-        Assert.Equal(["Asks", "Without asking", "Never"], row.Choices.Select(choice => choice.Label));
+        Assert.Equal(["Asks", "Without asking", "Never"], row.Choices.Where(choice => choice.IsChoice).Select(choice => choice.Label));
         Menus.Choose(menu, Menus.Rows(menu).Single(item => item.DataContext is AgentSettingChoice { Label: "Never" }));
-        Assert.Equal("Development: Never", AutomationProperties.GetName(button));
-        Assert.Same(button, ButtonOf(app, screen.Page.Uses[0]));
+        Assert.Equal("Everything: Never", AutomationProperties.GetName(button));
+        Assert.Same(button, ButtonOf(app, screen.Page.Access.Everything[0]));
         Assert.Same(button, Focused(app));
     });
 
@@ -154,11 +234,11 @@ public sealed class AgentsViewTests
         using var on = new AgentsSample().WithClaude();
         using var app = Shown(on, out var screen);
         Assert.Equal("chevron-down", Chevron());
-        screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null);
+        Row(screen, "Add and change items").PressCommand.Execute(null);
         RenderedShell.Drain();
         Assert.Equal("chevron-up", Chevron());
 
-        string? Chevron() => ButtonOf(app, screen.Page!.Others.Single(row => row.Words.Key == "changing")).GetVisualDescendants().OfType<KpIcon>().Last().Icon;
+        string? Chevron() => ButtonOf(app, Row(screen, "Add and change items")).GetVisualDescendants().OfType<KpIcon>().Last().Icon;
     });
 
     [Fact]
@@ -168,12 +248,14 @@ public sealed class AgentsViewTests
         const string environment = "integration-testing-europe-west";
         using var on = new AgentsSample().WithClaude();
         on.Access.Key(project, environment, "PORT");
-        on.Keep(Who.AllAgents, environment, AccessRule.Allow, project: project);
+        on.WithThree().Keep(Who.Agent("cursor"), environment, AccessRule.Allow, project: project);
         using var app = Shown(on, out var screen);
         app.Window.Width = 560;
         screen.Open(screen.Agents[0]);
         RenderedShell.Drain();
-        var row = screen.Page!.Uses.Single(row => row.Spoken.StartsWith(project, StringComparison.Ordinal));
+        screen.OpenAgent("cursor");
+        RenderedShell.Drain();
+        var row = Assert.Single(screen.Page!.Access.Own);
         var button = ButtonOf(app, row);
         var name = button.GetVisualDescendants().OfType<WordsText>().Single();
         var others = button.GetVisualDescendants().OfType<Control>().Where(control => control is KpIcon or TextBlock && control != name && control.IsEffectivelyVisible && !control.GetVisualAncestors().OfType<StackPanel>().Any(panel => panel.Classes.Contains("may-about"))).ToList();
@@ -254,7 +336,7 @@ public sealed class AgentsViewTests
     [Fact]
     public Task The_sheet_leaves_the_scroll_alone_until_a_choice_appears_or_its_lines_change() => HeadlessSession.On(() =>
     {
-        using var on = new AgentsSample { NotConnectedHere = ["cursor"] }.WithClaude();
+        using var on = new AgentsSample("shopfront") { NotConnectedHere = ["cursor"] }.WithClaude();
         using var app = Shown(on, out var screen);
         (app.Window.Width, app.Window.Height) = (1280, 520);
         screen.OpenConnect("cursor");
@@ -273,7 +355,7 @@ public sealed class AgentsViewTests
         RenderedShell.Drain();
         Assert.Equal(0, scroll.Offset.Y);
 
-        on.Keep(Who.AllAgents, "prod", AccessRule.Allow);
+        on.Keep(Who.AllAgents, "dev", AccessRule.Allow, project: "shopfront");
         RenderedShell.Drain();
         Assert.Equal(2, sheet.More.Count);
         ChoiceInView(app);
@@ -330,8 +412,11 @@ public sealed class AgentsViewTests
         }
     }
 
-    private static void OpenSee(AgentsViewModel screen, string choice) =>
-        screen.Page!.Others.Concat(screen.Page.Uses).Single(row => Access.Word.Join(row.Name) == "Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
+    private static AgentSettingRow Row(AgentsViewModel screen, string name)
+    {
+        var access = screen.Page!.Access;
+        return access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).First(row => row.FullName == name);
+    }
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)
     {
@@ -358,6 +443,8 @@ public sealed class AgentsViewTests
         RenderedShell app = new();
         app.Shell.AgentsOf = _ => (on, on);
         screen = app.Show<AgentsViewModel>(DestinationKind.AgentActivity);
+        screen.Tabs.Chosen = AgentTab.Access;
+        RenderedShell.Drain();
         return app;
     }
 }
