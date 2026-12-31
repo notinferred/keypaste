@@ -1,5 +1,4 @@
 using System.CommandLine;
-using Keypaste.Access;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;

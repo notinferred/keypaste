@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace Keypaste.Access;
+namespace Keypaste.Model;
 
 /// <summary>
 /// The names agents' settings are kept under: the <c>--client-label</c> a bridge was started with,

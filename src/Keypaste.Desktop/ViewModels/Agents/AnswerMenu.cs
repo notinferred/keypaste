@@ -78,7 +78,8 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
 
     private IEnumerable<AgentSettingChoice> Answers(AccessNode row, Dictionary<AccessRule, AccessChange> changes)
     {
-        foreach (var answer in _answers)
+        // Making or replacing one kind of value can't go without asking by its own row.
+        foreach (var answer in _answers.Where(answer => answer != AccessRule.Allow || row.Actions is not (AccessActions.Make or AccessActions.Replace)))
         {
             var holds = row.Answer is { } only ? only == answer : row.Said == answer;
 

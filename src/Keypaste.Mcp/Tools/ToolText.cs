@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Access;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 
@@ -219,7 +218,7 @@ internal static class ToolText
     /// <summary>The denial, with the owner's reason where the request itself was wrong or came too soon after a refusal; its names are the vault's, so it travels as a JSON string.</summary>
     internal static string Refusal(AuditMethod method, string reason) =>
         UnnamedRefusal.Is(reason) ? reason
-        : method == AuditMethod.Blocked && reason.EndsWith(SettingWords.ReadingOff, StringComparison.Ordinal) ? ReadingOff
+        : method == AuditMethod.Blocked && ReadingOffRefusal.Is(reason) ? ReadingOff
         : method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
         : ToolResults.Json(writer =>
         {

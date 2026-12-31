@@ -409,7 +409,7 @@ public static class RequestRecords
             Tool = AuditTools.Value,
             Origin = origin,
             Requester = AgentRequester,
-            RequesterLabel = Access.AgentNames.IsNamed(client.Label) ? client.Label : null,
+            RequesterLabel = Model.AgentNames.IsNamed(client.Label) ? client.Label : null,
         };
     }
 

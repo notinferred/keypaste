@@ -23,9 +23,6 @@ public static class SettingWords
     /// <summary>The name of a kind of value a yes must name, as a row is headed.</summary>
     public const string PrivateKeys = "Private keys and passkeys";
 
-    /// <summary>Why reading a value is refused while no value may be read into the conversation.</summary>
-    public const string ReadingOff = "values can't be read into the conversation, unless the person turns on Read values for this agent in keypaste, under Agents";
-
     /// <summary>An answer in words.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>The words.</returns>

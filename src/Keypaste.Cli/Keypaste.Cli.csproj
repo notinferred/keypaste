@@ -40,7 +40,6 @@
     <ProjectReference Include="../Keypaste.Mcp/Keypaste.Mcp.csproj" />
     <ProjectReference Include="../Keypaste.Browser/Keypaste.Browser.csproj" />
     <ProjectReference Include="../Keypaste.Model/Keypaste.Model.csproj" />
-    <ProjectReference Include="../Keypaste.Access/Keypaste.Access.csproj" />
     <ProjectReference Include="../Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 

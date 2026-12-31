@@ -1092,7 +1092,7 @@ public sealed partial class ApproverHandler
     /// <param name="decided">The decision.</param>
     /// <returns>The reason.</returns>
     public static string Blocked(DecidedRule decided) => decided.IsOutOfSight ? NothingFound
-        : decided.IsReadingOff ? SettingWords.ReadingOff
+        : decided.IsReadingOff ? ReadingOffRefusal.Reason
         : decided.Level == RuleLevel.Rule
         ? $"the person {SettingWords.Decided(decided)}"
         : $"{decided.Target.Shown} are never released unless the person allows them by name in the app";
