@@ -12,6 +12,7 @@
 - Clear history puts the keyboard on Cancel. Escape cancels the question and leaves the history open.
 - Scope and Access show and read out longer project and folder names so you can tell them apart.
 - When a vault locks, the search filter drops its folder and field names and keeps those in open vaults.
+- The app icon has more room around its symbol again.
 - A copy that fails while another one succeeds no longer counts as a use, or sends you back to another app from search.
 
 Restart your AI tools after updating.
