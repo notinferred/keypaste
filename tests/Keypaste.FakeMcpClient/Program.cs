@@ -4,25 +4,25 @@ using System.Text.Json.Nodes;
 namespace Keypaste.FakeMcpClient;
 
 /// <summary>
-/// Answers Claude Code's <c>--version</c> and <c>mcp add</c>, <c>remove</c> and <c>list</c> as it
-/// does, keeping its servers in the file <c>KEYPASTE_FAKE_CLIENT_CONFIG</c> names.
+/// Answers <c>--version</c> and <c>mcp add</c>, <c>remove</c> and <c>list</c> for Claude Code and Devin,
+/// keeping each one's servers in the file the test names.
 /// </summary>
 /// <remarks>
-/// <c>Keypaste.Processes.Tests.ConnectClientTests</c> puts it on PATH so the desktop's Connect registers with a
-/// client whose configuration the gate can read afterwards, and never with a real one. It refuses to
-/// run without that variable, so finding it on PATH by accident changes nothing. Adding a name that
+/// The process tests put it on PATH so the desktop's Connect registers with a client whose configuration
+/// the test can read afterwards, and never with a real one. It refuses to run without the variable for
+/// that tool, so finding it on PATH by accident changes nothing. Adding a name that
 /// exists is refused and removing one that does not is refused, as Claude Code refuses them.
 /// </remarks>
 internal static class Program
 {
-    private const string _variable = "KEYPASTE_FAKE_CLIENT_CONFIG";
-
     private static int Main(string[] args)
     {
-        var path = Environment.GetEnvironmentVariable(_variable);
+        var devin = Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "devin";
+        var variable = devin ? "KEYPASTE_FAKE_DEVIN_CONFIG" : "KEYPASTE_FAKE_CLIENT_CONFIG";
+        var path = Environment.GetEnvironmentVariable(variable);
         if (string.IsNullOrEmpty(path))
         {
-            Console.Error.WriteLine($"{_variable} is unset; this stand-in client writes nowhere else");
+            Console.Error.WriteLine($"{variable} is unset; this stand-in client writes nowhere else");
             return 2;
         }
 
@@ -30,10 +30,10 @@ internal static class Program
         var servers = config["mcpServers"] as JsonObject ?? [];
         config["mcpServers"] = servers;
 
-        switch (Options(args))
+        switch (Options(args, devin))
         {
             case ["--version"]:
-                Console.Out.WriteLine("0.0.0 (keypaste stand-in for Claude Code)");
+                Console.Out.WriteLine(devin ? "0.0.0 (keypaste stand-in for Devin)" : "0.0.0 (keypaste stand-in for Claude Code)");
                 return 0;
 
             case ["mcp", "add", var name, "--", var command, .. var rest]:
@@ -78,9 +78,14 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>The arguments without the scope and transport flags, which only Claude Code's own add and remove take.</summary>
-    private static string[] Options(string[] args)
+    /// <summary>The arguments without the tool's scope and transport flags.</summary>
+    private static string[] Options(string[] args, bool devin)
     {
+        if (devin)
+        {
+            return args is ["mcp", var verb, "-s", "user", .. var rest] ? ["mcp", verb, .. rest] : args;
+        }
+
         var separator = Array.IndexOf(args, "--");
         var flags = separator < 0 ? args : args[..separator];
         List<string> kept = [];

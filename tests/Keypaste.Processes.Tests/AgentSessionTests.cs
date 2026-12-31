@@ -23,15 +23,15 @@ public sealed class AgentSessionTests : IDisposable
         using var app = AgentDeskApp.Open(_home);
 
         // The person connects the tool, and is told what to do next in it.
-        var sheet = app.Do("connect Claude Code");
-        Assert.Contains("mcp add", sheet, StringComparison.Ordinal);
-        app.Agents("Claude Code");
+        var sheet = app.Do("connect Devin");
+        Assert.Contains("devin mcp add", sheet, StringComparison.Ordinal);
+        app.Agents("Devin");
 
         // The tool starts what its settings now name, and reads where to look before it asks for a pasted key.
         await using var tool = await ToolSession.StartAsync(_home);
         Assert.Contains("before asking the user to paste one", new string([.. (tool.Client.ServerInstructions ?? string.Empty).Take(512)]), StringComparison.Ordinal);
         Assert.Equal(["ask", "change", "find", "run", "save"], (await tool.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Select(each => each.Name).Order(StringComparer.Ordinal));
-        app.Agents("Claude Code In session");
+        app.Agents("Devin In session");
 
         // It finds the project, and learns that the payment key isn't there and how to get it.
         var found = await tool.FindAsync("acme-shop");
@@ -42,7 +42,7 @@ public sealed class AgentSessionTests : IDisposable
 
         // The card names the key, its project and the agent's own reason, and stays while the person is typing past its 45 seconds.
         var asked = tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment");
-        app.Card("Add STRIPE_KEY", "Claude Code", "to acme-shop dev", "Not shown to Claude Code", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
+        app.Card("Add STRIPE_KEY", "Devin", " · ", "Any program can use this name", "to acme-shop dev", "Not shown to Devin", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
         app.Do($"type {_paymentKey[..8]}");
         app.Do("clock 60");
         (await asked).Says("Make the same call again");
@@ -51,7 +51,7 @@ public sealed class AgentSessionTests : IDisposable
         app.Do("once");
 
         // The person is told it was saved and where, and the same call tells the agent so.
-        app.Saved("Claude Code", "Saved STRIPE_KEY", "in acme-shop dev");
+        app.Saved("Devin", "Saved STRIPE_KEY", "in acme-shop dev");
         app.NoCard();
         var saved = (await tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment")).Json;
         Assert.Equal(("saved", "kp://acme-shop/dev/STRIPE_KEY"), (saved.GetProperty("status").GetString(), saved.GetProperty("id").GetString()));
@@ -65,7 +65,7 @@ public sealed class AgentSessionTests : IDisposable
         // Taken around it, the command gets the key and the agent gets its name.
         File.WriteAllText(Path.Combine(_home.Project, "pay.sh"), "printf 'paid with %s characters\\n' \"${#STRIPE_KEY}\"\nprintf %s \"$STRIPE_KEY\"\n");
         var running = tool.RunAsync(_home.Project, "acme-shop", "sh pay.sh", "take a test payment", ["STRIPE_KEY"]);
-        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", "Any program can use this name", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Always allow", "Details");
         app.Do("once");
         var ran = (await running).Ran;
         Assert.Equal((0, $"paid with {_paymentKey.Length} characters\n[keypaste:STRIPE_KEY]"), (ran.Exit, ran.Stdout.Trim()));
@@ -86,7 +86,7 @@ public sealed class AgentSessionTests : IDisposable
         app.NoCard();
         Assert.Equal(0, (await tool.RunAsync(_home.Project, "acme-shop", "sh pay.sh again", "take another", ["STRIPE_KEY"])).Ran.Exit);
         app.Waiting(0);
-        app.Agents("Claude Code In session");
+        app.Agents("Devin In session");
 
         foreach (var value in new[] { _paymentKey, _databaseUrl })
         {

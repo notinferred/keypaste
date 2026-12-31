@@ -327,7 +327,7 @@ Unshipped helpers the tests and gates drive:
 | Helper | Stands in for |
 |---|---|
 | `AppDriver` | The desktop: one act, a served vault, a clicked prompt, the crash route on loopback, a record of its own network use |
-| `FakeMcpClient` | Claude Code, so the connect gate never writes a real client's configuration |
+| [`FakeMcpClient`](../tests/Keypaste.FakeMcpClient/Program.cs) | Claude Code’s and Devin’s setup commands, so Connect writes only to test settings |
 | `FakeBrowser` | keypaste's extension talking to a host |
 | `EnvReporter` | The child the run and capture tests start, reporting its environment |
 | `TxfContender`, `PoolStarver`, `VaultSaver`, `ClipboardObserver` | Processes particular probes drive |

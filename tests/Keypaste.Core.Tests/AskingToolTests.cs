@@ -231,6 +231,10 @@ public sealed class AskingToolTests
     {
         var now = caller.Through(new AttachRequest("/v.kdbx") { Client = new AttachClient("claude-code", null, "claude-code") });
         Assert.Equal(expected, ((PipeCaller)now).Caller.Asker?.Pid);
+
+        // What a permission is tied to is the run of that same program.
+        now.SetCurrent();
+        Assert.Equal(expected, PipeCaller.CurrentRun?.Pid);
         return now;
     }
 
