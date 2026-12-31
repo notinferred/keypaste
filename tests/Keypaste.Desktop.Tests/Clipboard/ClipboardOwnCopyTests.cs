@@ -236,12 +236,12 @@ public sealed class ClipboardOwnCopyTests
 
         busy.Clipboard.GiveUp();
         await clearing;
-        await copying;
+        Assert.True(await copying);
 
         var written = await Task.WhenAll(first, second, third);
         Assert.Equal([false, false, true], written);
         Assert.False(earlier.IsUnfinished);
-        Assert.Equal(1, countdown.Landings);
+        Assert.Equal(1, countdown.CopyRequests);
 
         // The first secret, the text refused, the second secret and the newest text.
         Assert.Equal(4, busy.Clipboard.Writes);

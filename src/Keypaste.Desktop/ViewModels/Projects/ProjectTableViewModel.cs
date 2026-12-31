@@ -531,7 +531,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     internal string? ReadSaved(TableCell cell) => Read(vault => ProjectTable.ReadValue(vault, Project, cell.Row.Name, cell.Environment), null);
 
-    internal Task CopyCountedAsync(TableCell cell, Func<Task> copy) =>
+    internal Task<bool> CopyCountedAsync(TableCell cell, Func<Task<bool>> copy) =>
         (cell.Login?.Item ?? cell.Saved.Source?.HeldBy) is { } item ? _actions.CopyCounted(item, copy) : copy();
 
     /// <summary>Copies a value under the clipboard's countdown, with its placeholders filled in from its item's own fields.</summary>

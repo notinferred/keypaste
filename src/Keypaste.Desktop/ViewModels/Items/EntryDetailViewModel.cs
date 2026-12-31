@@ -104,8 +104,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _post = post ?? (run => run());
         Report = report;
 
-        CopyPasswordCommand = new AsyncRelayCommand(CopyPasswordAsync, () => PasswordLength > 0);
-        CopyUsernameCommand = new AsyncRelayCommand(CopyUsernameAsync, () => Username.Length > 0);
+        CopyPasswordCommand = CreateCopyCommand(CopyPasswordAsync, () => PasswordLength > 0);
+        CopyUsernameCommand = CreateCopyCommand(CopyUsernameAsync, () => Username.Length > 0);
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
         SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing && !IsSaving);
@@ -211,24 +211,19 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CodeField.CopySource = item?.CodeField.CopySource ?? new();
     }
 
-    /// <summary>Copies one of the item's values as <paramref name="copy"/> does, and counts it as the person's use of the item once it reached the clipboard.</summary>
-    /// <param name="copy">The copy, through <see cref="Clipboard"/>.</param>
-    /// <returns>Completes once the copy was attempted and any use counted.</returns>
-    internal Task CopyCountedAsync(Func<Task> copy) => CopyCountedAsync(_clipboard, copy);
-
     /// <inheritdoc/>
-    public async Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy)
+    public async Task<bool> CopyCountedAsync(Func<Task<bool>> copy)
     {
-        ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(copy);
 
-        var landed = clipboard.Landings;
-        await copy().ConfigureAwait(true);
-
-        if (clipboard.Landings > landed)
+        var item = Name;
+        if (!await copy().ConfigureAwait(true) || IsLockedOut)
         {
-            _session.CountUse(Name);
+            return false;
         }
+
+        _session.CountUse(item);
+        return true;
     }
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
@@ -963,7 +958,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Generators,
             _clipboard,
             value => KeepGeneratedAsync(field, value),
-            new GeneratorUse(new GeneratorPlace(EntryKinds.Icon(Kind), DisplayTitle, UseText.InVault(EditedRowOf(field)?.DisplayName ?? Strings.Password, Generators.VaultName(_session))), value => UseGenerated(field, value))
+            new GeneratorUse(new GeneratorPlace(DisplayTitle, UseText.InVault(EditedRowOf(field)?.DisplayName ?? Strings.Password, Generators.VaultName(_session))), value => UseGenerated(field, value))
             {
                 Target = field,
                 Choices = Generator,
@@ -987,16 +982,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private EditedFieldRow? EditedRowOf(SecretField field) => AllEditedFields.FirstOrDefault(row => row.Holds(field));
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.
-    private async Task<string?> KeepGeneratedAsync(SecretField field, SecretField value)
+    private async Task<KeepFailure?> KeepGeneratedAsync(SecretField field, SecretField value)
     {
-        var problem = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, EditedRowOf(field)?.Name).ConfigureAwait(true);
+        var failure = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, EditedRowOf(field)?.Name).ConfigureAwait(true);
 
         if (!_disposed)
         {
             ReadGeneratedPasswords();
         }
 
-        return problem;
+        return failure;
     }
 
     private bool UseGenerated(SecretField field, SecretField value)
@@ -1616,10 +1611,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal SecretField NewNotes { get; }
 
     /// <summary>Copies the password, with the auto-clearing countdown.</summary>
-    internal AsyncRelayCommand CopyPasswordCommand { get; }
+    internal AsyncRelayCommand<Action<bool>> CopyPasswordCommand { get; }
 
     /// <summary>Copies the username, which is not a secret, with the countdown only once it filled in another field.</summary>
-    internal AsyncRelayCommand CopyUsernameCommand { get; }
+    internal AsyncRelayCommand<Action<bool>> CopyUsernameCommand { get; }
 
     internal AsyncRelayCommand SaveCommand { get; }
 
@@ -1827,7 +1822,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _restored(name);
     }
 
-    private async Task CopyPasswordAsync()
+    // Search needs the outcome of its own command before handing back to the previous app.
+    internal static AsyncRelayCommand<Action<bool>> CreateCopyCommand(Func<Task<bool>> copy, Func<bool>? canCopy = null) =>
+        new(async report =>
+        {
+            var landed = await copy().ConfigureAwait(true);
+            report?.Invoke(landed);
+        }, _ => canCopy?.Invoke() ?? true);
+
+    private Task<bool> CopyPasswordAsync()
     {
         // Read at the moment of the press, from the open vault, and handed straight on. The value
         // is a local for the length of this method and is in no field of this object.
@@ -1840,27 +1843,25 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         catch (VaultException e)
         {
             Report(e.Message);
-            return;
+            return Task.FromResult(false);
         }
 
         if (found is not { Length: > 0 } stored)
         {
             Report("That item could not be read. The vault may have locked: unlock it, then try again.");
-            return;
+            return Task.FromResult(false);
         }
 
-        if (Filled(vault => vault.FillPlaceholders(Name, stored), "The password", "copied") is { } password)
-        {
-            await CopyCountedAsync(() => _clipboard.CopyAsync(password, Strings.Password, PasswordField.CopySource)).ConfigureAwait(true);
-        }
+        return Filled(vault => vault.FillPlaceholders(Name, stored), "The password", "copied") is { } password
+            ? CopyCountedAsync(() => _clipboard.CopyAsync(password, Strings.Password, PasswordField.CopySource))
+            : Task.FromResult(false);
     }
 
     /// <summary>Copies the notes, cleared after the countdown as a copied password is.</summary>
     [RelayCommand]
-    private Task CopyNotesAsync() => CopyCountedAsync(() => _clipboard.CopyAsync(Notes, Strings.Notes, NotesField.CopySource));
+    private Task<bool> CopyNotesAsync() => CopyCountedAsync(() => _clipboard.CopyAsync(Notes, Strings.Notes, NotesField.CopySource));
 
-    private async Task CopyUsernameAsync() =>
-        await CopyFilledAsync(Username, "The username", UsernameField).ConfigureAwait(true);
+    private Task<bool> CopyUsernameAsync() => CopyFilledAsync(Username, "The username", UsernameField);
 
     /// <summary>Opens the URL in the default browser, its placeholders filled in.</summary>
     [RelayCommand(CanExecute = nameof(OpensUrl))]
@@ -1905,20 +1906,19 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 #pragma warning restore RS0030
     }
 
-    private async Task CopyUrlAsync() =>
-        await CopyFilledAsync(Url, "The URL", UrlField).ConfigureAwait(true);
+    private Task<bool> CopyUrlAsync() => CopyFilledAsync(Url, "The URL", UrlField);
 
     /// <summary>Copies a field that is not a secret as it leaves keypaste; once it filled in another field it may carry one, so it gets the countdown.</summary>
-    private async Task CopyFilledAsync(string stored, string what, BuiltInField field)
+    private Task<bool> CopyFilledAsync(string stored, string what, BuiltInField field)
     {
         if (Filled(vault => vault.FillPlaceholders(Name, stored), what, "copied") is not { } value)
         {
-            return;
+            return Task.FromResult(false);
         }
 
-        await CopyCountedAsync(() => string.Equals(value, stored, StringComparison.Ordinal)
+        return CopyCountedAsync(() => string.Equals(value, stored, StringComparison.Ordinal)
             ? _clipboard.CopyPlainAsync(value, field.DisplayName, field.CopySource)
-            : _clipboard.CopyAsync(value, field.DisplayName, field.CopySource)).ConfigureAwait(true);
+            : _clipboard.CopyAsync(value, field.DisplayName, field.CopySource));
     }
 
     private async Task CopyReferenceAsync()

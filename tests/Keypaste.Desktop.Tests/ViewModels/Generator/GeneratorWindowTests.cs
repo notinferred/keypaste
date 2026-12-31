@@ -360,7 +360,7 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.False(safe.Generator.Symbols);
         Assert.False(safe.Generator.UseWords);
         Assert.All(safe.Reveal()!, c => Assert.True(char.IsAsciiLetterOrDigit(c)));
-        Assert.Equal((".", false), (safe.Generator.Separator, safe.Generator.HasOtherSeparator));
+        Assert.Equal((".", 3), (safe.Generator.Separator, safe.Generator.Separators.Count));
         safe.CancelCommand.Execute(null);
         Assert.False(database.Password.HasValue);
         Assert.Equal(options, shell.Shell.Preferences.Current.Generator);
@@ -606,7 +606,7 @@ public sealed class GeneratorWindowTests : IDisposable
     });
 
     [Fact]
-    public void Use_keeps_the_value_in_the_generator_history_for_its_item_before_Save_and_writes_nothing_to_the_item()
+    public void Use_keeps_the_value_in_the_generator_history_for_its_item_without_Save_and_writes_nothing_to_the_item()
     {
         var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
@@ -694,7 +694,7 @@ public sealed class GeneratorWindowTests : IDisposable
         // A random draw is usually Strong, but KeePass's estimate puts one with repeated characters at Good, so the level is the value's own.
         var level = PasswordStrength.LevelOf(popover.StrengthBits!.Value);
         Assert.NotEqual(PasswordStrengthLevel.Weak, level);
-        Assert.Equal((level == PasswordStrengthLevel.Strong, level == PasswordStrengthLevel.Good), (popover.IsStrong, popover.IsGood));
+        Assert.Equal(level == PasswordStrengthLevel.Strong ? "Strong" : "Good", popover.Strength);
         Assert.Equal($"About {popover.StrengthBits} bits on this value", popover.StrengthTip);
 
         var raised = new List<string?>();
@@ -706,9 +706,7 @@ public sealed class GeneratorWindowTests : IDisposable
 
         Assert.Equal(PasswordStrength.EstimateBits(popover.Reveal()), popover.StrengthBits);
         Assert.Equal("Weak", popover.Strength);
-        Assert.True(popover.IsWeak);
         Assert.Contains(nameof(GeneratorWindowViewModel.Strength), raised);
-        Assert.Contains(nameof(GeneratorWindowViewModel.StrengthShare), raised);
     }
 
     /// <summary>
@@ -726,7 +724,7 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.True(PasswordStrength.EstimateBits(popover.Reveal()) > popover.StrengthBits);
         Assert.Equal((uint)popover.Generator.Recipe!.Value.Bits, popover.StrengthBits);
         Assert.InRange(popover.StrengthBits!.Value, 77u, 78u);
-        Assert.True(popover.IsGood);
+        Assert.Equal("Good", popover.Strength);
     }
 
     /// <summary>A value keeps the rating of its own draw, whatever another field's generator was set to since.</summary>
@@ -869,128 +867,210 @@ public sealed class GeneratorWindowTests : IDisposable
         }
     }
 
+    /// <summary>A copied value is on the clipboard while its keep still saves, and one the history could not keep says so of itself.</summary>
     [Fact]
-    public async Task A_value_the_history_could_not_keep_is_neither_copied_nor_used_and_the_popover_says_why()
+    public async Task Copy_and_Apply_into_a_form_hand_the_value_over_before_it_is_kept()
     {
         var clipboard = new FakeClipboard();
         using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
         using var field = new SecretField(countdown);
-        using var popover = Opened(countdown, field, _ => Task.FromResult<string?>("The vault is locked."));
-
-        await popover.CopyCommand.ExecuteAsync(null);
-
-        Assert.Null(clipboard.Content);
-        Assert.Equal("The vault is locked.", popover.KeepProblem);
-
-        popover.UseCommand.Press();
-
-        Assert.False(field.HasValue);
-        Assert.False(popover.Value.IsZeroed);
-    }
-
-    /// <summary>A value generated again while the last one is being kept is not copied, nor counted kept, since the history holds only the last one (D.6).</summary>
-    [Fact]
-    public async Task A_value_regenerated_while_the_last_is_kept_is_neither_copied_nor_counted_kept()
-    {
-        var clipboard = new FakeClipboard();
-        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
-        using var field = new SecretField(countdown);
-        var keeping = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var keeps = 0;
-        using var popover = Opened(countdown, field, _ => ++keeps == 1 ? keeping.Task : Task.FromResult<string?>(null));
-        popover.MakeAnotherCommand.Execute(null);
-
-        var copying = popover.CopyCommand.ExecuteAsync(null);
-        popover.MakeAnotherCommand.Execute(null);
-        keeping.SetResult(null);
-        await copying;
-
-        Assert.Null(clipboard.Content);
-
-        await popover.CopyCommand.ExecuteAsync(null);
-
-        Assert.Equal(2, keeps);
-        Assert.NotNull(clipboard.Content);
-    }
-
-    [Theory]
-    [InlineData("hidden")]
-    [InlineData("shown-again")]
-    [InlineData("regenerated")]
-    [InlineData("closed")]
-    [InlineData("refused")]
-    public async Task Copy_stops_if_its_reveal_ends_or_saving_fails(string change)
-    {
-        var clipboard = new FakeClipboard();
-        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
-        var keeping = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var saves = 0;
-        using var panel = new GeneratorWindowViewModel(new Generators(), countdown, _ =>
-        {
-            saves++;
-            return keeping.Task;
-        });
-        Assert.NotNull(panel.Reveal());
-        var copying = panel.CopyCommand.ExecuteAsync(null);
-        Assert.Equal(1, saves);
-        Assert.False(copying.IsCompleted);
-        Assert.Null(clipboard.Content);
-
-        switch (change)
-        {
-            case "hidden":
-                panel.Conceal();
-                break;
-            case "shown-again":
-                panel.Conceal();
-                Assert.NotNull(panel.Reveal());
-                break;
-            case "regenerated":
-                panel.MakeAnotherCommand.Execute(null);
-                Assert.NotNull(panel.Reveal());
-                break;
-            case "closed":
-                panel.Dispose();
-                break;
-            case "refused":
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(change));
-        }
-
-        keeping.SetResult(change == "refused" ? "The vault is locked." : null);
-        await copying;
-        Assert.Null(clipboard.Content);
-        Assert.Equal(0, clipboard.SetCount);
-        if (change == "refused")
-        {
-            Assert.Equal("The vault is locked.", panel.KeepProblem);
-        }
-    }
-
-    /// <summary>Use pressed while Copy's keep is still saving waits for that keep rather than keeping the value a second time (D.6).</summary>
-    [Fact]
-    public Task Use_while_Copys_keep_saves_shares_it_and_keeps_the_value_once() => HeadlessSession.On(async () =>
-    {
-        var clipboard = new FakeClipboard();
-        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
-        using var field = new SecretField(countdown);
-        var keeping = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keeping = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var keeps = 0;
         using var popover = Opened(countdown, field, _ => { keeps++; return keeping.Task; });
         popover.MakeAnotherCommand.Execute(null);
+        var made = popover.Reveal()!;
 
         var copying = popover.CopyCommand.ExecuteAsync(null);
-        var using_ = popover.UseCommand.ExecuteAsync(null);
+        Assert.Equal(made, clipboard.Content);
+        Assert.False(copying.IsCompleted);
+        Assert.True(popover.CopyCommand.CanExecute(null));
+        Assert.StartsWith("Generated password copied", popover.Note, StringComparison.Ordinal);
+
+        var applying = popover.UseCommand.ExecuteAsync(null);
+        Assert.True(field.Holds(made));
+        Assert.True(popover.Value.IsZeroed);
+
         keeping.SetResult(null);
         await copying;
-        await using_;
-
+        await applying;
         Assert.Equal(1, keeps);
-        Assert.NotNull(clipboard.Content);
-        Assert.True(field.HasValue);
-        Assert.True(popover.Value.IsZeroed);
-    });
+    }
+
+    [Fact]
+    public async Task A_copied_value_the_history_could_not_keep_says_why_and_is_kept_when_copied_again()
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeps = 0;
+        using var popover = Opened(countdown, field, KeptOnTheSecondTry);
+
+        await popover.CopyCommand.ExecuteAsync(null);
+        Assert.Equal(popover.Reveal(), clipboard.Content);
+        Assert.Equal(("The disk is full.", true), (popover.Note, popover.HasProblem));
+
+        await popover.CopyCommand.ExecuteAsync(null);
+        await popover.CopyCommand.ExecuteAsync(null);
+        Assert.Equal((2, false), (keeps, popover.HasProblem));
+
+        async Task<KeepFailure?> KeptOnTheSecondTry(SecretField value)
+        {
+            await Task.Yield();
+            return ++keeps == 1 ? new KeepFailure("The disk is full.", Unsaid: null) : null;
+        }
+    }
+
+    [Fact]
+    public async Task A_copied_value_refused_at_once_when_copied_again_is_not_said_to_have_stayed()
+    {
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeps = 0;
+        using var popover = Opened(countdown, field, Refused);
+
+        await popover.CopyCommand.ExecuteAsync(null);
+        await popover.CopyCommand.ExecuteAsync(null);
+
+        Assert.Equal((2, "The disk is full."), (keeps, popover.Note));
+
+        async Task<KeepFailure?> Refused(SecretField value)
+        {
+            if (++keeps == 1)
+            {
+                await Task.Yield();
+            }
+
+            return new KeepFailure("The disk is full.", Unsaid: null);
+        }
+    }
+
+    /// <summary>A keep that fails once its value has left and its window is gone, or shows another value, is said by the notice; one whose value never left is not.</summary>
+    [Theory]
+    [InlineData("applied", true)]
+    [InlineData("copied and closed", true)]
+    [InlineData("copied and another made", true)]
+    [InlineData("asked by a card and closed", false)]
+    public async Task A_keep_that_fails_after_the_window_moved_on_is_said_where_the_value_left(string how, bool said)
+    {
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeping = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var generators = new Generators();
+        var failure = new KeepFailure("The disk is full.", new DroppedEdit("Generated password", null, "vault"));
+        List<KeepFailure> told = [];
+        generators.NotKept += told.Add;
+        using var popover = new GeneratorWindowViewModel(generators, countdown, _ => keeping.Task, new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field, FromCard = how.StartsWith("asked", StringComparison.Ordinal) });
+        generators.Open(popover);
+
+        var leaving = (how.StartsWith("copied", StringComparison.Ordinal) ? popover.CopyCommand : popover.UseCommand).ExecuteAsync(null);
+
+        if (how.EndsWith("closed", StringComparison.Ordinal))
+        {
+            popover.CancelCommand.Execute(null);
+        }
+        else if (how.EndsWith("made", StringComparison.Ordinal))
+        {
+            popover.MakeAnotherCommand.Execute(null);
+        }
+
+        keeping.SetResult(failure);
+        await leaving;
+
+        Assert.Equal(said ? [failure] : [], told);
+        Assert.Null(popover.KeepProblem);
+    }
+
+    /// <summary>
+    /// While a page or an agent's request waits for the value, a copy leaves only once the history holds it, and not after the value was hidden or changed or the
+    /// window closed; once the request is gone it is copied at once.
+    /// </summary>
+    [Theory]
+    [InlineData("kept", true)]
+    [InlineData("refused", false)]
+    [InlineData("another made", false)]
+    [InlineData("hidden", false)]
+    [InlineData("closed", false)]
+    [InlineData("request gone", true)]
+    public async Task A_copy_for_a_request_waits_until_it_is_kept(string end, bool copied)
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeping = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var popover = new GeneratorWindowViewModel(new Generators(), countdown, _ => keeping.Task, new GeneratorUse(new GeneratorPlace("CRON_SECRET", "for a request"), GeneratorUse.Into(field)) { Target = field, FromCard = true });
+        var made = popover.Reveal();
+
+        if (end == "request gone")
+        {
+            popover.LosePlace("The request", "ended");
+            _ = popover.CopyCommand.ExecuteAsync(null);
+            Assert.Equal(made, clipboard.Content);
+            keeping.SetResult(null);
+            return;
+        }
+
+        var copying = popover.CopyCommand.ExecuteAsync(null);
+        Assert.Equal((0, false), (clipboard.SetCount, copying.IsCompleted));
+
+        switch (end)
+        {
+            case "another made":
+                popover.MakeAnotherCommand.Execute(null);
+                break;
+            case "hidden":
+                popover.Conceal();
+                break;
+            case "closed":
+                popover.CancelCommand.Execute(null);
+                break;
+        }
+
+        keeping.SetResult(end == "refused" ? new KeepFailure("The disk is full.", Unsaid: null) : null);
+        await copying;
+
+        Assert.Equal(copied ? made : null, clipboard.Content);
+
+        if (end == "refused")
+        {
+            Assert.Equal("The disk is full. It wasn’t copied or applied.", popover.Note);
+        }
+    }
+
+    /// <summary>A page's or an agent's request gets its value only once the history holds it, and never the value of a window that moved on meanwhile.</summary>
+    [Theory]
+    [InlineData("kept", true)]
+    [InlineData("refused", false)]
+    [InlineData("another made", false)]
+    [InlineData("closed", false)]
+    public async Task A_requests_value_waits_until_it_is_kept(string end, bool given)
+    {
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeping = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var popover = new GeneratorWindowViewModel(new Generators(), countdown, _ => keeping.Task, new GeneratorUse(new GeneratorPlace("CRON_SECRET", "for a request"), GeneratorUse.Into(field)) { Target = field, FromCard = true });
+
+        var applying = popover.UseCommand.ExecuteAsync(null);
+        Assert.False(field.HasValue || applying.IsCompleted);
+
+        if (end == "another made")
+        {
+            popover.MakeAnotherCommand.Execute(null);
+        }
+        else if (end == "closed")
+        {
+            popover.CancelCommand.Execute(null);
+        }
+
+        keeping.SetResult(end == "refused" ? new KeepFailure("The disk is full.", Unsaid: null) : null);
+        await applying;
+
+        Assert.Equal(given, field.HasValue);
+
+        if (end == "refused")
+        {
+            Assert.Equal("The disk is full. It wasn’t copied or applied.", popover.Note);
+        }
+    }
 
     /// <summary>The rules an item saved are its password's, so a passphrase given to another of its fields in the same edit leaves them.</summary>
     [Theory]
@@ -1092,12 +1172,12 @@ public sealed class GeneratorWindowTests : IDisposable
         var note = shell.Front.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "GeneratorNote");
         Assert.Null(shell.Shell.Generators.Shown?.Note);
 
-        shell.Tap(shell.Named<RadioButton>("PassphraseKind"));
+        shell.Named<ComboBox>("GeneratorKind").SelectedIndex = 1;
         shell.Settle();
         Assert.NotNull(shell.Shell.Generators.Shown?.Note);
         Assert.Equal("This replaces the password rules saved on this item.", note.Text);
 
-        shell.Tap(shell.Named<RadioButton>("PasswordKind"));
+        shell.Named<ComboBox>("GeneratorKind").SelectedIndex = 0;
         shell.Settle();
         Assert.Null(shell.Shell.Generators.Shown?.Note);
 
@@ -1352,6 +1432,6 @@ public sealed class GeneratorWindowTests : IDisposable
 
     private static EditedFieldRow Edited(EntryDetailViewModel detail, string field) => detail.EditedFields.Single(row => row.OpenedName == field);
 
-    private static GeneratorWindowViewModel Opened(ClipboardCountdown clipboard, SecretField field, Func<SecretField, Task<string?>> keep) =>
-        new(new Generators(), clipboard, keep, new GeneratorUse(new GeneratorPlace("globe", "github", "Password"), GeneratorUse.Into(field)) { Target = field, Choices = new GeneratorViewModel() });
+    private static GeneratorWindowViewModel Opened(ClipboardCountdown clipboard, SecretField field, Func<SecretField, Task<KeepFailure?>> keep) =>
+        new(new Generators(), clipboard, keep, new GeneratorUse(new GeneratorPlace("github", "Password"), GeneratorUse.Into(field)) { Target = field, Choices = new GeneratorViewModel() });
 }

@@ -320,6 +320,79 @@ public sealed class AgentsViewTests
     });
 
     [Fact]
+    public Task Access_distinguishes_folders_with_the_same_start_in_the_list_and_its_answers() => HeadlessSession.On(() =>
+    {
+        var prefix = "keypaste " + new string('w', 80);
+        string[] folders = [prefix + "-east", prefix + "-west"];
+        using var on = new AgentsSample().WithClaude();
+        on.Holding(ItemKind.Login, folders[0], "one").Holding(ItemKind.Login, folders[1], "two")
+            .Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.Logins, isOn: true));
+        using var app = Shown(on, out var screen);
+        Row(screen, "Logins").TurnCommand.Execute(null);
+        RenderedShell.Drain();
+
+        var rows = screen.Page!.Access.Outside.Where(row => row.Icon == "folder").ToArray();
+        Assert.Equal(folders.Select(folder => $"“{folder}”"), rows.Select(row => Word.Join(row.Name)));
+        foreach (var row in rows)
+        {
+            var button = ButtonOf(app, row);
+            Assert.Equal($"Logins {Word.Join(row.Name)}", ControlAutomationPeer.CreatePeerForElement(button).GetName());
+            Assert.Contains(Word.Join(row.Name), row.MenuName, StringComparison.Ordinal);
+            var label = Assert.Single(button.GetVisualDescendants().OfType<WordsText>());
+            Assert.True(label.TextLayout.TextLines.Count > 1);
+            Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.True(label.TranslatePoint(default, button)!.Value.Y + label.Bounds.Height <= button.Bounds.Height);
+        }
+
+        on.Scope(Who.Agent(AgentsSample.Claude), page => page.Pick([.. on.Contents.Folders.Where(folder => folders.Contains(folder.Name, StringComparer.Ordinal)).Select(folder => folder.Id)], []));
+        screen.Tabs.Chosen = AgentTab.Scope;
+        RenderedShell.Drain();
+        Assert.Equal(folders.Select(folder => $"“{folder}”"), screen.Page!.Scope.Picked.Select(row => row.Name));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Project_and_folder_choices_show_and_say_the_ends_of_long_names(bool projects) => HeadlessSession.On(() =>
+    {
+        var prefix = new string('w', 90);
+        string[] names = [prefix + "-east", prefix + "-west"];
+        using var on = new AgentsSample(projects ? names : []).WithClaude();
+        if (!projects)
+        {
+            on.Holding(ItemKind.Login, names[0], "one").Holding(ItemKind.Login, names[1], "two");
+        }
+
+        using var app = Shown(on, out var screen);
+        if (projects)
+        {
+            screen.Tabs.Chosen = AgentTab.Scope;
+            screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null);
+        }
+        else
+        {
+            screen.Page!.Access.AddItemCommand.Execute(null);
+        }
+
+        RenderedShell.Drain();
+        var list = app.Named<TickList>(projects ? "Ticks" : "PlaceRows");
+        var choices = list.Items.OfType<SeenRow>().Where(row => row.Name.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names, choices.Select(row => row.Name));
+        foreach (var row in choices)
+        {
+            list.ScrollIntoView(row);
+            RenderedShell.Drain();
+            var choice = Assert.IsType<ListBoxItem>(list.ContainerFromItem(row));
+            Assert.Equal(row.Name, ControlAutomationPeer.CreatePeerForElement(choice).GetName());
+            var label = Assert.Single(choice.GetVisualDescendants().OfType<MatchText>());
+            Assert.Equal(row.Name, label.Whole);
+            Assert.True(label.TextLayout.TextLines.Count > 1);
+            Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.True(label.TranslatePoint(default, choice)!.Value.Y + label.Bounds.Height <= choice.Bounds.Height);
+        }
+    });
+
+    [Fact]
     public Task A_long_project_name_wraps_before_the_answer_and_the_chevron() => HeadlessSession.On(() =>
     {
         const string project = "customer-notifications-gateway";

@@ -126,8 +126,8 @@ internal sealed class WrappedLines
     }
 }
 
-/// <summary>How a drawn value's lines look; <paramref name="Fills"/> has each run to the row's end, since a break at a mark inside a key reads as the end of one of its own lines.</summary>
-internal readonly record struct LineStyle(FontFamily Face, double Size, double LineHeight, IBrush? Text, IBrush? Digits, IBrush? Symbols, bool Fills = false)
+/// <summary>How a drawn value's lines look; <paramref name="Fills"/> has each run to the row's end, since a break at a mark inside a key reads as the end of one of its own lines; <paramref name="After"/> ends each after that mark where it holds one.</summary>
+internal readonly record struct LineStyle(FontFamily Face, double Size, double LineHeight, IBrush? Text, IBrush? Digits, IBrush? Symbols, bool Fills = false, char? After = null)
 {
     // More than any row holds, so few lines are measured twice and a long value is never shaped whole.
     private const int _measuredAtOnce = 1024;
@@ -186,6 +186,11 @@ internal readonly record struct LineStyle(FontFamily Face, double Size, double L
                     if (at >= last)
                     {
                         break;
+                    }
+
+                    if (After is { } mark && text.AsSpan(start + from, at - from).LastIndexOf(mark) is var marked and >= 0)
+                    {
+                        at = from + marked + 1;
                     }
 
                     ends.Add(start + at);

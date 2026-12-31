@@ -7,7 +7,14 @@
 - **Scope and Access.** A tool's page now says what it can find, and what happens when it uses something. Outside your projects a tool has to search. Reading values into the conversation is off for every tool until you turn it on. [How they work](docs/policy.md#scope).
 - **Never on a field** now also holds where another field includes it, such as a database address with its password.
 - **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
+- **The password generator** is smaller. A long password or passphrase takes two lines, and the length slider is easier to set. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
+- What's new closes the “Updated to…” notice.
+- Clear history puts the keyboard on Cancel, and Escape cancels only the question.
+- Scope and Access show more of a long project or folder name, so you can tell two apart.
+- When a vault locks, the search filter drops that vault's folder and field names.
+- The app icon has more room around its symbol again.
+- A failed copy no longer counts as a use, or returns you to another app, when a different copy succeeds.
 
 Restart your AI tools after updating.
 

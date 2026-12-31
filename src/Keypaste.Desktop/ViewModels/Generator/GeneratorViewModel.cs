@@ -96,23 +96,29 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     /// <summary>Takes the separators this device remembers back to the ones a DATABASE_URL holds as they are.</summary>
     internal void LeaveOutOtherSeparatorForDatabase()
     {
-        if (HasOtherSeparator)
+        if (OtherSeparator is { } other)
         {
-            Separator = OtherBetween || _separator.Length != 1 ? PassphraseRecipe.DefaultSeparator.ToString() : _separator;
-            OtherSeparator = null;
+            Separator = Between(other) || _separator.Length != 1 ? PassphraseRecipe.DefaultSeparator.ToString() : _separator;
+            OfferOther(null);
         }
     }
 
     /// <summary>Whether to draw words from the list rather than characters from an alphabet.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UseCharacters), nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(UseCharacters), nameof(Kind), nameof(Error))]
     internal partial bool UseWords { get; set; }
 
-    /// <summary>The other half of the pair, so one binding can drive two segments.</summary>
-    internal bool UseCharacters
+    /// <summary>Whether to draw characters from an alphabet.</summary>
+    internal bool UseCharacters => !UseWords;
+
+    /// <summary>What the Type menu offers.</summary>
+    internal IReadOnlyList<string> Kinds { get; } = [Strings.Password, Strings.Passphrase];
+
+    /// <summary>The kind chosen; null, which a menu says while it closes, chooses nothing.</summary>
+    internal string? Kind
     {
-        get => !UseWords;
-        set => UseWords = !value;
+        get => Kinds[UseWords ? 1 : 0];
+        set => UseWords = value is null ? UseWords : value == Kinds[1];
     }
 
     /// <summary>How many characters a password gets.</summary>
@@ -160,34 +166,51 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         {
             if (SetProperty(ref _separator, value ?? string.Empty))
             {
-                if (!PointBetween && !LineBetween && !CommaBetween && _separator.Length > 0)
+                if (_separator.Length > 0 && !Offered.Any(choice => Between(choice.Separator)))
                 {
-                    OtherSeparator = _separator;
+                    OfferOther(_separator);
                 }
 
-                OnPropertyChanged(nameof(PointBetween));
-                OnPropertyChanged(nameof(LineBetween));
-                OnPropertyChanged(nameof(CommaBetween));
-                OnPropertyChanged(nameof(OtherBetween));
+                OnPropertyChanged(nameof(ChosenSeparator));
                 OnPropertyChanged(nameof(Error));
             }
         }
     }
 
-    internal bool PointBetween { get => Between("."); set => SetBetween(".", value); }
-
-    internal bool LineBetween { get => Between("_"); set => SetBetween("_", value); }
-
-    internal bool CommaBetween { get => Between(","); set => SetBetween(",", value); }
+    // Three marks a DATABASE_URL holds as they are.
+    private static SeparatorChoice[] Offered => [new(".", Strings.Dots), new("_", Strings.Underscores), new(",", Strings.Commas)];
 
     /// <summary>A separator an item or this device remembers and no other choice offers, which stays offered beside them, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOtherSeparator))]
+    [NotifyPropertyChangedFor(nameof(Separators))]
     internal partial string? OtherSeparator { get; private set; }
 
-    internal bool HasOtherSeparator => OtherSeparator is not null;
+    /// <summary>What the Between menu offers.</summary>
+    internal IReadOnlyList<SeparatorChoice> Separators => OtherSeparator is { } other ? [.. Offered, new(other, UseText.SavedSeparator(other))] : Offered;
 
-    internal bool OtherBetween { get => OtherSeparator is { } other && Between(other); set => SetBetween(OtherSeparator ?? _separator, value); }
+    // A menu whose list changes says again what it had chosen, which is no choice of the person's.
+    private bool _changesList;
+
+    private void OfferOther(string? separator)
+    {
+        _changesList = true;
+        OtherSeparator = separator;
+        _changesList = false;
+        OnPropertyChanged(nameof(ChosenSeparator));
+    }
+
+    /// <summary>The separator chosen, or null for one no menu offers.</summary>
+    internal SeparatorChoice? ChosenSeparator
+    {
+        get => Separators.FirstOrDefault(choice => Between(choice.Separator));
+        set
+        {
+            if (!_changesList && value is not null)
+            {
+                Separator = value.Separator;
+            }
+        }
+    }
 
     /// <summary>Whether each word starts with a capital.</summary>
     [ObservableProperty]
@@ -237,15 +260,6 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         : SecretRecipe.For(WithoutRules(characters));
 
     private bool Between(string separator) => string.Equals(_separator, separator, StringComparison.Ordinal);
-
-    // A choice also says when it is turned off, which the one turned on has answered already.
-    private void SetBetween(string separator, bool chosen)
-    {
-        if (chosen)
-        {
-            Separator = separator;
-        }
-    }
 
     private static PasswordRecipe WithoutRules(PasswordRecipe recipe) =>
         PasswordRecipe.Default with { Length = recipe.Length, Alphabet = recipe.Alphabet, ExcludeLookalikes = recipe.ExcludeLookalikes };
@@ -311,6 +325,11 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
         if (!UseWords)
         {
+            if (!Uppercase && !Lowercase && !Digits && !Symbols)
+            {
+                return Strings.ChooseACharacterKind;
+            }
+
             return CharacterRecipe.TryValidate(out var refusal) ? string.Empty : SavedRuleRefusal() ?? refusal;
         }
 

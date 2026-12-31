@@ -27,7 +27,7 @@ public static class ShownName
     public const int MaximumLength = 32;
 
     /// <summary>The longest name where a person chooses what to allow. It wraps there, so two that start alike are told apart.</summary>
-    internal const int WholeLength = 128;
+    public const int WholeLength = 128;
 
     private const int _mostWords = 4;
     private const string _own = "keypaste";

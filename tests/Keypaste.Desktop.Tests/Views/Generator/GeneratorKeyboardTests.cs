@@ -35,7 +35,7 @@ public sealed class GeneratorKeyboardTests
         // Opened from the keyboard, it takes the keyboard on Apply, with the ring, so Return again uses the password.
         Assert.Equal("UseGenerated", Focused(shell).Name);
         var card = shell.Named<SheetBox>("GeneratorCard");
-        AssertWalk("GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGenerated", "PasswordKind", "PassphraseKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
+        AssertWalk("CloseGeneratorCross", "GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyBesideGenerated", "GeneratorKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
 
         void AssertWalk(params string[] names)
         {
@@ -143,7 +143,7 @@ public sealed class GeneratorKeyboardTests
             RenderedShell.Drain();
         }
 
-        Assert.Equal("A generated password needs at least one kind of character.", popover.Generator.Error);
+        Assert.Equal("Choose at least one kind of character.", popover.Generator.Error);
         Assert.False(popover.HasValue);
         Assert.False(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
         Assert.Equal("UseSymbols", Focused(shell).Name);
@@ -190,6 +190,49 @@ public sealed class GeneratorKeyboardTests
         shell.Front.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         shell.Front.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         RenderedShell.Drain();
+        Assert.Null(shell.Shell.GeneratorHistory);
+    });
+
+    [Fact]
+    public Task Clear_history_takes_the_keyboard_on_Cancel_and_returns_it_to_a_visible_button() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-clear-history-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        using var value = new Keypaste.Core.SecretBuffer();
+        value.Append("made-up-value");
+        shell.Session.Unlocked!.KeepGenerated(value, null);
+        shell.Shell.OpenGeneratorHistoryCommand.Execute(null);
+        RenderedShell.Drain();
+        var history = shell.Shell.GeneratorHistory!;
+        var clear = shell.Named<Button>("ClearGeneratorHistory");
+        Assert.True(clear.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Front);
+        Assert.True(history.IsConfirmingClear);
+        Assert.Same(shell.Named<Button>("CancelClearHistory"), Focused(shell));
+
+        WindowInput.Escape(shell.Front);
+        Assert.Same(history, shell.Shell.GeneratorHistory);
+        Assert.False(history.IsConfirmingClear);
+        Assert.Single(history.Rows);
+        Assert.Same(clear, Focused(shell));
+
+        WindowInput.Enter(shell.Front);
+        WindowInput.Enter(shell.Front);
+        Assert.Same(clear, Focused(shell));
+        Assert.Single(history.Rows);
+
+        WindowInput.Enter(shell.Front);
+        Walk(shell, 2);
+        WindowInput.Escape(shell.Front);
+        Assert.Same(history, shell.Shell.GeneratorHistory);
+        Assert.Same(clear, Focused(shell));
+
+        WindowInput.Enter(shell.Front);
+        Assert.Same(shell.Named<Button>("ConfirmClearHistory"), Assert.Single(Walk(shell, 1)));
+        WindowInput.Enter(shell.Front);
+        Assert.Empty(history.Rows);
+        Assert.Same(shell.Named<Button>("CloseGeneratorHistory"), Focused(shell));
+        WindowInput.Escape(shell.Front);
         Assert.Null(shell.Shell.GeneratorHistory);
     });
 

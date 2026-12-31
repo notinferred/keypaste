@@ -106,6 +106,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Preferences = preferences ?? new DesktopPreferences(home);
         Generators = generators ?? new Generators(Preferences);
         Generators.PropertyChanged += OnGeneratorChanged;
+        Generators.NotKept += OnGeneratedNotKept;
         SidebarHidden = Preferences.Current.SidebarHidden;
         Tables = TableStates.Read(Preferences.Current.TableSorts);
         _clock = clock ?? TimeProvider.System;
@@ -150,7 +151,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Account = new AccountSection(AccountSection.LocalTitle, [_itemsVault]);
         SidebarRows = SidebarOf();
 
-        _session.Locked += ForgetRecentSearches;
         _session.LockingSoon += OnLockingSoon;
         _session.WaitingForTouch += OnWaitingForTouch;
         _ownWatch = new VaultFileWatch(session);
@@ -975,6 +975,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(dropped);
 
+        if (dropped.Said is { } said)
+        {
+            SayLost(said);
+            return;
+        }
+
         if (dropped.ImportedFrom is { } file)
         {
             SayLost(Resources.UseText.ImportNotSavedAtLock(file));
@@ -1735,6 +1741,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnGeneratorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => OnPropertyChanged(nameof(HasGenerator));
 
+    private void OnGeneratedNotKept(KeepFailure failure)
+    {
+        if (failure.Unsaid is { } lost)
+        {
+            // Kept as what a lock loses is, so a lock before anyone saw the notice leaves it for the next unlock.
+            Keep(lost);
+            ShowDroppedEdits();
+        }
+    }
+
     /// <summary>Whether the generator is open for the app, which waits behind it.</summary>
     internal bool HasGenerator => Generators.Shown is { IsOverApp: true };
 
@@ -2257,7 +2273,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Edited += OnEdited;
                 session.WrittenFromOutside += OnWrittenFromOutside;
                 session.QuickUnlockChanged += OnSetUpChanged;
-                session.Locked += ForgetRecentSearches;
+                session.Locked += OnSearchVaultLocked;
                 session.Changes.Changed += OnCanChange;
 
                 if (OtherAuthorityOf(session) is { } authority)
@@ -2282,7 +2298,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Edited -= OnEdited;
         session.WrittenFromOutside -= OnWrittenFromOutside;
         session.QuickUnlockChanged -= OnSetUpChanged;
-        session.Locked -= ForgetRecentSearches;
+        session.Locked -= OnSearchVaultLocked;
         session.Changes.Changed -= OnCanChange;
 
         if (OtherAuthorityOf(session) is { } authority)
@@ -3036,7 +3052,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _waitingForYou?.Dispose();
         _agentAccess?.Dispose();
         _agentTools?.Dispose();
-        _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;
 
@@ -3072,6 +3087,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseShare();
         CloseReceived();
         Generators.PropertyChanged -= OnGeneratorChanged;
+        Generators.NotKept -= OnGeneratedNotKept;
         Generators.Close();
         CloseGeneratorHistory();
 

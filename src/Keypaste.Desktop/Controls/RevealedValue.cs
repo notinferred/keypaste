@@ -71,6 +71,10 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<bool> FillsLinesProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(FillsLines));
 
+    /// <summary>The mark a filled line ends after where it holds one, so a passphrase's word is cut only when it alone is longer than a line; none by default.</summary>
+    internal static readonly StyledProperty<char?> BreaksAfterProperty =
+        AvaloniaProperty.Register<RevealedValue, char?>(nameof(BreaksAfter));
+
     /// <summary>The most lines a value read as lines lays out, or 0 for all of them.</summary>
     internal static readonly StyledProperty<int> MaxLinesProperty =
         AvaloniaProperty.Register<RevealedValue, int>(nameof(MaxLines));
@@ -143,7 +147,7 @@ internal class RevealedValue : Control
     static RevealedValue()
     {
         AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, FillsLinesProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, FillsLinesProperty, BreaksAfterProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -214,7 +218,13 @@ internal class RevealedValue : Control
         set => SetValue(FillsLinesProperty, value);
     }
 
-    private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush, FillsLines);
+    internal char? BreaksAfter
+    {
+        get => GetValue(BreaksAfterProperty);
+        set => SetValue(BreaksAfterProperty, value);
+    }
+
+    private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush, FillsLines, BreaksAfter);
 
     // No row is wide enough for this many characters, so a long value is not laid out whole only to find that it is long.
     private const int _moreThanALine = 1024;

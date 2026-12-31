@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -190,7 +189,7 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     /// <summary>The value itself, read from the vault or the draft as it is asked for.</summary>
     internal string? Read() => Draft is { } draft ? draft.Value?.Compose() : Saved.HasValue ? _table.ReadSaved(this) : null;
 
-    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _table.CopyCountedAsync(this, copy);
+    public Task<bool> CopyCountedAsync(Func<Task<bool>> copy) => _table.CopyCountedAsync(this, copy);
 
     private static int LinesAfterFirst(SecretField value)
     {
