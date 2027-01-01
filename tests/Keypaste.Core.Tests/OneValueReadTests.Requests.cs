@@ -1,3 +1,4 @@
+using KeePassLib.Security;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
@@ -169,10 +170,58 @@ public sealed partial class OneValueReadTests
         Assert.Equal("store-stripe", text);
     }
 
+    /// <summary>What another item's fields are and fill in from decides what an agent may do, and is told without making any of them text.</summary>
+    [Theory]
+    [InlineData("username", _nothingMade)]
+    [InlineData("password", "Stripe-password")]
+    [InlineData("API_KEY", "Stripe-key")]
+    public async Task A_request_makes_no_text_of_another_items_codes_keys_or_placeholders(string field, string made)
+    {
+        var (first, firstText) = await MadeTextBy(() => RequestAsync(field));
+        var (second, secondText) = await MadeTextBy(() => RequestAsync(field));
+
+        Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (first.Decision, second.Decision));
+        Assert.Equal((made, made), (firstText, secondText));
+    }
+
     private void WaitUntilEverythingIsAllowed()
     {
         _channel.Hold = true;
         _channel.WhileAsking = () => Assert.True(_handler.TryChangeRules(rules => rules.Saying(AgentAccessTree.Every, AccessRule.Allow), out var problem), problem);
+    }
+
+    private static void AddAnotherProgramsItem(Vault vault)
+    {
+        EntryName other = new("elsewhere", "Other");
+        vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title, Password = "Other-password", Url = "https://other.example/?p={PASSWORD}" });
+
+        foreach (var (field, value) in (ReadOnlySpan<(string, string)>)
+        [
+            ("otp", "otpauth://totp/Other:sam?secret=JBSWY3DPEHPK3PXP"),
+            ("TOTP Seed", "GEZDGNBVGY3TQOJQ"),
+            ("Seed phrase", "other recovery phrase"),
+            ("Backup 2FA", "JBSW Y3DP EHPK 3PXQ"),
+            ("SSH", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----"),
+            ("SAFE", "x{PASSWORD}y{S:SSH}"),
+        ])
+        {
+            StringsOf(vault, other).Set(field, new ProtectedString(true, value));
+        }
+    }
+
+    private static void AddDatabase(Vault vault)
+    {
+        EntryName database = new("elsewhere", "Database");
+        vault.CreateEntry(
+            new VaultEntry { GroupPath = database.GroupPath, Title = database.Title, Username = "app", Password = "Database-password", Kind = ItemKind.Database },
+            [
+                new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false),
+                new FieldWrite(IndexedEntry.HostField, "db.example", Protect: false),
+                new FieldWrite(KindFieldNames.Options, "sslpassword=Database-option", Protect: true),
+                new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}:{PASSWORD}@{S:Host}/", Protect: true),
+            ],
+            []);
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(database, new ItemEdit { AddressFollowsFields = true }).Outcome);
     }
 
     private static void AddProjects(Vault vault)

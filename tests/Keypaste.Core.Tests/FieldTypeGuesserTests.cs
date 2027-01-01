@@ -149,26 +149,32 @@ public sealed class FieldTypeGuesserTests
     public void A_plain_web_address_is_a_url(string value) =>
         Assert.Equal(FieldType.Url, FieldTypeGuesser.Guess("Endpoint", value, isProtected: false));
 
-    /// <summary>A secret is made a string to tell its type only where this says so, so one it misses would leave keypaste as stored.</summary>
+    /// <summary>A code's setup or a private key is told from its characters alone, and as the guess tells it, since one it missed would leave keypaste as stored.</summary>
     [Fact]
-    public void Every_code_setup_and_private_key_is_told_before_its_value_is_made_a_string()
+    public void Every_code_setup_and_private_key_is_told_without_making_its_value_text()
     {
-        string[] names = ["otp", "TOTP Seed", "TimeOtp-Secret", "TimeOtp-Secret-Base32", "GITHUB_2FA", "MFA key", "Authenticator", "recovery seed", "API_KEY", "otp key"];
-        string[] values = [_seed, "anything", _privateKey, _certificate + "\n" + _privateKey, "PuTTY-User-Key-File-3: ssh-ed25519", $"otpauth://totp/GitHub:me?secret={_seed}", $"OTPAUTH://TOTP/GitHub:me?secret={_seed}"];
-        var told = 0;
+        string[] names = ["otp", "TOTP Seed", "TimeOtp-Secret", "TimeOtp-Secret-Base32", "TimeOtp-Length", "HmacOtp-Secret", "KPEX_PASSKEY_PRIVATE_KEY_PEM", "GITHUB_2FA", "MFA key", "Authenticator", "recovery seed", "API_KEY", "otp key"];
+        string[] values =
+        [
+            string.Empty, "anything", "sk-live-1", _seed, "jbsw-y3dp ehpk 3pxp", _seed + "==", "JBSW=Y3DPEHPK3PXP", "JBSWY3DPEHPK3PX", "JBSWY3DPEHPKPXPA", "1234 5678 9012 3456", "2345672345672345", "AKIAIOSFODNN7EXAMPLE",
+            _privateKey, _certificate, _certificate + "\n" + _privateKey, "https://x.example/?password=-----BEGIN PRIVATE KEY-----", "PuTTY-User-Key-File-3: ssh-ed25519",
+            $"otpauth://totp/GitHub:me?secret={_seed}", $"OTPAUTH://TOTP/GitHub:me?secret={_seed}", "otpauth://totp/GitHub:me", $"otpauth://hotp/GitHub:me?secret={_seed}", "otpauth-migration://offline?data=x",
+        ];
+        var made = 0;
+        HeldValue.MadeText = _ => made++;
+        List<FieldType?> told = [];
 
         foreach (var (name, value) in names.SelectMany(name => values.SelectMany(value => new[] { (name, value), (name, $" \n{value}\n") })))
         {
-            if (FieldTypeGuesser.Guess(name, value, isProtected: true) is FieldType.OneTimeCode or FieldType.PrivateKey)
-            {
-                told++;
-                Assert.True(FieldTypeGuesser.MayProveUnstored(name, value), name);
-            }
+            FieldType? expected = FieldTypeGuesser.Guess(name, value, isProtected: true) is (FieldType.OneTimeCode or FieldType.PrivateKey) and var guess ? guess : null;
+
+            told.Add(FieldTypeGuesser.NeverGivenAsStored(name, new HeldValue(value.ToCharArray, value.Length == 0)));
+
+            Assert.True(expected == told[^1], $"{name}: {value}");
         }
 
-        Assert.InRange(told, names.Length, names.Length * values.Length * 2);
-        Assert.False(FieldTypeGuesser.MayProveUnstored("API_KEY", "sk-live-1"));
-        Assert.False(FieldTypeGuesser.MayProveUnstored("API_KEY", _seed));
+        Assert.Equal(0, made);
+        Assert.Equivalent(new FieldType?[] { null, FieldType.PrivateKey, FieldType.OneTimeCode }, told.Distinct(), strict: true);
     }
 
     [Theory]

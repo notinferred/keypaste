@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Keypaste.Core.Recommendations;
-using Keypaste.Core.Totp;
 
 namespace Keypaste.Core;
 
@@ -12,9 +11,9 @@ namespace Keypaste.Core;
 /// value fits it, and <see cref="FieldType.Secret"/> otherwise.
 /// </summary>
 /// <remarks>
-/// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields; an http or https address; a whole
-/// <c>{REF:}</c> or <c>kp://</c> reference, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a
-/// connection string with a password, a base32 setup key; a name that says secret; then an email address, a date, a checkbox,
+/// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields; a one-time code's <c>otpauth://totp/</c> URI or setup
+/// key, or a private key; an http or https address; a whole <c>{REF:}</c> or <c>kp://</c> reference, another PEM block, a known token prefix, a JWT, an
+/// address with user info or a connection string with a password, any other base32 key; a name that says secret; then an email address, a date, a checkbox,
 /// several lines, or a <see cref="KnownPlainFields"/> name. A protected field is never given a type shown in the clear.
 /// </remarks>
 public static partial class FieldTypeGuesser
@@ -56,24 +55,19 @@ public static partial class FieldTypeGuesser
         ArgumentNullException.ThrowIfNull(value);
 
         string trimmed = value.Trim();
-        FieldType type = ByName(name, trimmed) ?? OfWebAddress(name, trimmed) ?? ByShape(name, trimmed) ?? Plain(name, trimmed);
+        FieldType type = ByName(name, trimmed) ?? OfCodeOrKey(name, trimmed) ?? OfWebAddress(name, trimmed) ?? ByShape(trimmed) ?? Plain(name, trimmed);
 
         return isProtected && (type == FieldType.Note || FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown) ? FieldType.Secret : type;
     }
 
-    /// <summary>
-    /// Whether <see cref="Guess"/> may take a value for one never released as stored, a one-time code's setup or a private key, told without
-    /// making it a string, so any other secret is only looked through.
-    /// </summary>
-    /// <param name="name">The field's name.</param>
+    /// <summary>The type <see cref="Guess"/> gives a value never released as stored, a one-time code's setup or a private key, told without making it text.</summary>
+    /// <param name="name">The field's name, which alone decides for the fields KeePass apps keep codes and passkeys in.</param>
     /// <param name="value">Its value.</param>
-    /// <returns><see langword="false"/> only when it does not.</returns>
-    internal static bool MayProveUnstored(string name, ReadOnlySpan<char> value) =>
-        ByName(name, string.Empty) == FieldType.OneTimeCode
-        || HoldsAny(name, _setupKeyWords)
-        || value.TrimStart().StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase)
-        || value.TrimStart().StartsWith(_puttyKey, StringComparison.Ordinal)
-        || value.Contains("PRIVATE KEY", StringComparison.Ordinal);
+    /// <returns>The type, or null for any other.</returns>
+    internal static FieldType? NeverGivenAsStored(string name, HeldValue value) =>
+        ByName(name, string.Empty) is { } named
+            ? named == FieldType.OneTimeCode ? named : null
+            : value.Look(held => OfCodeOrKey(name, held.Trim()));
 
     /// <summary>Whether a name or value shows it is a secret, where <see cref="Guess"/> also takes one for a secret that nothing shows to be plain.</summary>
     /// <param name="name">The field's name.</param>
@@ -81,7 +75,7 @@ public static partial class FieldTypeGuesser
     /// <returns>Whether something does: a word in the name, the value's shape, or a value as mixed and long as a generated one.</returns>
     internal static bool ShowsSecret(string name, string value) =>
         HoldsAny(name, _secretWords)
-        || ByShape(name, value.Trim()) is FieldType.Secret or FieldType.OneTimeCode or FieldType.PrivateKey
+        || (OfCodeOrKey(name, value.AsSpan().Trim()) ?? ByShape(value.Trim())) is FieldType.Secret or FieldType.OneTimeCode or FieldType.PrivateKey
         || (value.Length >= _generatedLength && !value.Any(char.IsWhiteSpace) && value.Any(char.IsAsciiLetter) && value.Any(char.IsAsciiDigit));
 
     /// <summary>Whether a name says its value is secret, or could be written to look as if it did not.</summary>
@@ -112,8 +106,15 @@ public static partial class FieldTypeGuesser
         return name.StartsWith(_keePassXcPasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : null;
     }
 
-    /// <summary>The type the value's shape decides, whatever the protected flag.</summary>
-    private static FieldType? ByShape(string name, string value)
+    /// <summary>A one-time code's address or setup key, or a private key, from the characters alone.</summary>
+    private static FieldType? OfCodeOrKey(string name, ReadOnlySpan<char> value) =>
+        value.StartsWith("otpauth://totp/", StringComparison.OrdinalIgnoreCase) && OtpauthSecretPattern().IsMatch(value) ? FieldType.OneTimeCode
+        : HoldsPrivateKey(value) ? FieldType.PrivateKey
+        : HoldsAny(name, _setupKeyWords) && IsBase32SetupKey(value) && TokenPrefixes.Match(value) is null ? FieldType.OneTimeCode
+        : null;
+
+    /// <summary>The type the shape of a value <see cref="OfCodeOrKey"/> gives none decides, whatever the protected flag.</summary>
+    private static FieldType? ByShape(string value)
     {
         if (value.Length == 0)
         {
@@ -123,11 +124,6 @@ public static partial class FieldTypeGuesser
         if (FieldReferences.IsReference(value))
         {
             return FieldType.Reference;
-        }
-
-        if (value.StartsWith("otpauth://totp/", StringComparison.OrdinalIgnoreCase) && OtpauthSecretPattern().IsMatch(value))
-        {
-            return FieldType.OneTimeCode;
         }
 
         if (value.StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase) || value.StartsWith("otpauth-migration:", StringComparison.OrdinalIgnoreCase))
@@ -140,9 +136,7 @@ public static partial class FieldTypeGuesser
             return pem;
         }
 
-        return TokenPrefixes.Match(value) is not null || IsJwt(value) || HoldsPassword(value) ? FieldType.Secret
-            : IsBase32SetupKey(value) ? (HoldsAny(name, _setupKeyWords) ? FieldType.OneTimeCode : FieldType.Secret)
-            : null;
+        return TokenPrefixes.Match(value) is not null || IsJwt(value) || HoldsPassword(value) || IsBase32SetupKey(value) ? FieldType.Secret : null;
     }
 
     /// <summary>
@@ -278,20 +272,29 @@ public static partial class FieldTypeGuesser
             && segment.Any(char.IsAsciiLetter)
             && segment.Any(char.IsAsciiDigit));
 
-    /// <summary>A PEM block's type (RFC 7468), text before its boundary allowed: a key with a certificate is a private key.</summary>
-    private static FieldType? OfPem(string value)
+    /// <summary>A PuTTY key, or a PEM block that is a private key (RFC 7468), text before its boundary and a certificate beside it allowed.</summary>
+    private static bool HoldsPrivateKey(ReadOnlySpan<char> value)
     {
         if (value.StartsWith(_puttyKey, StringComparison.Ordinal))
         {
-            return FieldType.PrivateKey;
+            return true;
         }
 
-        List<string> labels = [.. PemLabelPattern().Matches(value).Select(match => match.Groups[1].Value)];
-
-        if (labels.Exists(label => label.Contains("PRIVATE KEY", StringComparison.Ordinal)))
+        foreach (var boundary in PemLabelPattern().EnumerateMatches(value))
         {
-            return FieldType.PrivateKey;
+            if (value.Slice(boundary.Index, boundary.Length).Contains("PRIVATE KEY", StringComparison.Ordinal))
+            {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    /// <summary>The type of a PEM block that is no private key, text before its boundary allowed.</summary>
+    private static FieldType? OfPem(string value)
+    {
+        List<string> labels = [.. PemLabelPattern().Matches(value).Select(match => match.Groups[1].Value)];
 
         if (labels.Exists(label => label is "CERTIFICATE" or "X509 CERTIFICATE" or "CERTIFICATE REQUEST"))
         {
@@ -331,22 +334,40 @@ public static partial class FieldTypeGuesser
 
     /// <summary>
     /// A bare base32 setup key: with spaces and dashes taken out, at least 16 base32 characters in either case before any padding, a length a
-    /// whole number of bytes encodes to, holding a letter and a digit, and not a code of digits.
+    /// whole number of bytes encodes to, holding a letter and a digit.
     /// </summary>
-    private static bool IsBase32SetupKey(string value)
+    private static bool IsBase32SetupKey(ReadOnlySpan<char> value)
     {
-        if (TotpSetup.LooksLikeACode(value))
+        int letters = 0;
+        int digits = 0;
+        bool isPadded = false;
+
+        foreach (char c in value)
         {
-            return false;
+            if (c is ' ' or '-')
+            {
+                continue;
+            }
+
+            if (c == '=')
+            {
+                isPadded = true;
+            }
+            else if (isPadded || !(char.IsAsciiLetter(c) || c is >= '2' and <= '7'))
+            {
+                return false;
+            }
+            else if (char.IsAsciiLetter(c))
+            {
+                letters++;
+            }
+            else
+            {
+                digits++;
+            }
         }
 
-        string body = string.Concat(value.Where(c => c is not (' ' or '-'))).TrimEnd('=');
-
-        return body.Length >= 16
-            && (body.Length % 8) is 0 or 2 or 4 or 5 or 7
-            && body.All(c => char.IsAsciiLetter(c) || c is >= '2' and <= '7')
-            && body.Any(char.IsAsciiLetter)
-            && body.Any(char.IsAsciiDigit);
+        return letters > 0 && digits > 0 && letters + digits >= 16 && ((letters + digits) % 8) is 0 or 2 or 4 or 5 or 7;
     }
 
     private static bool HoldsAny(string name, string[] words) =>

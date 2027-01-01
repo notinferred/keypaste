@@ -57,7 +57,8 @@ public sealed partial class OneValueReadTests : IDisposable
 
             // As another program writes one: with no type kept.
             StringsOf(vault, _stripe).Set("UNTYPED", new ProtectedString(true, "Stripe-untyped"));
-            vault.AddEntry(new VaultEntry { GroupPath = "elsewhere", Title = "Other", Password = "Other-password" });
+            AddAnotherProgramsItem(vault);
+            AddDatabase(vault);
             AddProjects(vault);
             vault.Save();
         }
@@ -124,14 +125,8 @@ public sealed partial class OneValueReadTests : IDisposable
     }
 
     [Fact]
-    public void Working_out_what_an_agent_may_do_makes_no_value_text_but_what_a_placeholder_leads_through()
+    public void Working_out_what_an_agent_may_do_makes_no_value_text_but_a_reference()
     {
-        // A field with no type is read to tell its type, and a reference to tell that it still is one.
-        foreach (var field in (string[])["UNTYPED", "LOGIN", "HIDDEN_LOGIN", "PLAIN_LOGIN"])
-        {
-            Assert.True(StringsOf(_vault, _stripe).Remove(field));
-        }
-
         var source = new VaultCredentialSource(() => _vault);
         var before = ReadSoFar();
         var made = 0;
@@ -139,8 +134,7 @@ public sealed partial class OneValueReadTests : IDisposable
 
         Assert.True(source.TryLink(TestRules.Open.Sentences, out _, out _));
 
-        // The address that holds {USERNAME}, read to find it and to follow it, and the username it names.
-        Assert.Equal(3, made);
+        Assert.Equal(0, made);
         Assert.Equal(_nothing, Since(before));
     }
 

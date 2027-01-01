@@ -1808,7 +1808,7 @@ public sealed class Vault : IDisposable
                 return [];
             }
 
-            read = KeePassPlaceholders.Reads(value.Text(), () => fields, stored);
+            read = KeePassPlaceholders.Reads(value, () => fields, stored);
         }
 
         return

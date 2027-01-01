@@ -730,9 +730,7 @@ internal sealed partial class KeePassInterop
     /// when that is one never released as stored, such as a one-time code's address: a command reads a vault without typing its fields first.
     /// </summary>
     private static FieldType? TypeOrShape(PwEntry entry, EntryField field) =>
-        field.Type ?? (Held(entry.Strings.Get(field.Name)!) is var held
-            && held.Meets(value => FieldTypeGuesser.MayProveUnstored(field.Name, value))
-            && FieldTypeGuesser.Guess(field.Name, held.Text(), isProtected: true) is (FieldType.OneTimeCode or FieldType.PrivateKey) and var proved ? proved : null);
+        field.Type ?? FieldTypeGuesser.NeverGivenAsStored(field.Name, Held(entry.Strings.Get(field.Name)!));
 
     /// <summary>One custom field's type as <see cref="TypeOrShape"/> reads it, or null for no such entry, no such field or none.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>

@@ -67,18 +67,23 @@ internal sealed class HeldValue
     /// <summary>Looks at the characters without making them text.</summary>
     /// <param name="holds">What is asked of them.</param>
     /// <returns>Its answer.</returns>
-    internal bool Meets(Func<ReadOnlySpan<char>, bool> holds)
+    internal bool Meets(Func<ReadOnlySpan<char>, bool> holds) => Look(holds);
+
+    /// <summary>Tells something of the characters without making them text.</summary>
+    /// <param name="tell">What is told of them, which keeps none of a secret.</param>
+    /// <returns>What it told.</returns>
+    internal T Look<T>(Func<ReadOnlySpan<char>, T> tell)
     {
         if (_read is null)
         {
-            return holds(_text);
+            return tell(_text);
         }
 
         char[] held = _read();
 
         try
         {
-            return holds(held);
+            return tell(held);
         }
         finally
         {
@@ -115,7 +120,7 @@ internal sealed class HeldValue
     internal bool IsReference() => Meets(FieldReferences.MayBeReference) && FieldReferences.IsReference(Text());
 
     /// <summary>Whether it holds a placeholder (<see cref="KeePassPlaceholders.HoldsPlaceholder"/>).</summary>
-    internal bool HoldsPlaceholder() => Meets(KeePassPlaceholders.MayHoldPlaceholder) && KeePassPlaceholders.HoldsPlaceholder(Text());
+    internal bool HoldsPlaceholder() => Meets(KeePassPlaceholders.HoldsPlaceholder);
 
     /// <summary>Nothing of the value.</summary>
     /// <returns>The type's name.</returns>

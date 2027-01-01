@@ -32,10 +32,8 @@ public static class TokenPrefixes
     /// <summary>The kind of token a whole trimmed line is, or null.</summary>
     /// <param name="line">One line of notes, already trimmed.</param>
     /// <returns>The kind, or null when the line is not exactly one recognised token.</returns>
-    public static TokenKind? Match(string line)
+    public static TokenKind? Match(ReadOnlySpan<char> line)
     {
-        ArgumentNullException.ThrowIfNull(line);
-
         foreach (var (prefix, kind, isAwsKeyId) in _prefixes)
         {
             if (!line.StartsWith(prefix, StringComparison.Ordinal))
@@ -43,7 +41,7 @@ public static class TokenPrefixes
                 continue;
             }
 
-            var body = line.AsSpan(prefix.Length);
+            var body = line[prefix.Length..];
             var whole = isAwsKeyId ? IsAwsBody(body) : IsBody(body);
             return whole ? kind : null;
         }

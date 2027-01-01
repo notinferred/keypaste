@@ -380,7 +380,7 @@ public static class EnvResolution
         followed.Steps.Any(step => items.Contains(step.Item) && string.Equals(step.Field, field, StringComparison.Ordinal))
         || (followed.Source is { } source && items.Contains(source.Uuid)
             && followed.Held.HoldsPlaceholder()
-            && KeePassPlaceholders.Reads(followed.Value, () => followed.Fields!, followed.Field).Contains(field));
+            && KeePassPlaceholders.Reads(followed.Held, () => followed.Fields!, followed.Field).Contains(field));
 
     /// <summary>
     /// Each key once where the items holding it agree: one item when what they give is equal, or the item the project's record

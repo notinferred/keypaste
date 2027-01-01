@@ -69,7 +69,7 @@ internal sealed class PlaceholderFields
     private readonly HashSet<string> _plain;
     private readonly IReadOnlyDictionary<string, FollowedReference>? _references;
     private readonly HeldValue? _address;
-    private readonly Dictionary<string, string?> _values = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HeldValue?> _values = new(StringComparer.Ordinal);
 
     private PlaceholderFields(IReadOnlyDictionary<string, HeldValue> stored, HashSet<string> readable, HashSet<string> given, HashSet<string> names, HashSet<string> plain, IReadOnlyDictionary<string, FollowedReference>? references, HeldValue? address)
     {
@@ -126,7 +126,7 @@ internal sealed class PlaceholderFields
         return Reading(entry.Kind, stored, custom, names, types, plain, references: null, hidden: null, address: null);
     }
 
-    /// <summary>One item's fields, each made text only once a placeholder names it.</summary>
+    /// <summary>One item's fields, each made text only where a placeholder fills it in.</summary>
     /// <param name="kind">The item's kind.</param>
     /// <param name="stored">Each value the item holds, by its KeePass name; a standard one left out is empty.</param>
     /// <param name="fields">Its custom fields by name.</param>
@@ -202,7 +202,7 @@ internal sealed class PlaceholderFields
     /// <summary>Whether a value is the item's DATABASE_URL while its fields are the connection, so it is written from them.</summary>
     /// <param name="value">The value as stored.</param>
     /// <returns><see langword="true"/> when it is.</returns>
-    internal bool IsAddress(string value) => _address?.Is(value) == true;
+    internal bool IsAddress(HeldValue value) => _address?.Is(value) == true;
 
     /// <summary>Whether the item has a field of this name, a standard one or any custom one, matched exactly.</summary>
     /// <param name="field">The field's name.</param>
@@ -212,11 +212,11 @@ internal sealed class PlaceholderFields
     /// <summary>The value a placeholder fills in from a field, matched exactly.</summary>
     /// <param name="field">The field's name.</param>
     /// <returns>The value, or null when the item has no such field or keypaste never releases it.</returns>
-    internal string? Value(string field) => _values.TryGetValue(field, out var value) ? value : _values[field] = Read(field);
+    internal HeldValue? Value(string field) => _values.TryGetValue(field, out var value) ? value : _values[field] = Read(field);
 
     // A field whose whole value is a reference fills in its source's value, only where the source's type gives it as stored and it holds
     // no placeholder of the source's own; otherwise it fills in nothing, so its text never stands in for a value.
-    private string? Read(string field)
+    private HeldValue? Read(string field)
     {
         if (!_readable.Contains(field))
         {
@@ -227,17 +227,16 @@ internal sealed class PlaceholderFields
 
         if (!stored.IsReference())
         {
-            return _given.Contains(field) ? stored.Text() : null;
+            return _given.Contains(field) ? stored : null;
         }
 
         if (_references?.GetValueOrDefault(field) is { Source: not null } followed
             && FieldRelease.Reaches(followed.Type)
             && FieldTypes.Of(followed.Type).Release == ReleaseForm.Value
-            && followed.Value is var value
-            && !KeePassPlaceholders.Holds(value))
+            && !followed.Held.Meets(KeePassPlaceholders.Holds))
         {
             _plain.Remove(field);
-            return value;
+            return followed.Held;
         }
 
         return null;
