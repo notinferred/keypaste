@@ -19,6 +19,7 @@
 - Two items with the same name in one folder each show their own star, shared mark and project in the list, no longer the other's.
 - **A vault that would not open.** Two copies upgraded on different computers and then merged could make keypaste quit each time you unlocked the vault. It opens again, with every value.
 - **Opening an older vault.** Its one-time upgrade no longer takes close to a minute when projects hold thousands of variables.
+- **Names that look alike.** An item from another app with two fields or attachments whose names differ only by an invisible character, or by how an accent or a Japanese character is written, keeps both. The app used to lose one at its next save. Update every computer that uses the vault, since an older keypaste still loses one. Auto-Type now needs such a name spelled as the field has it.
 - **A vault a newer keypaste saved** while it is open here is left as it is, and keypaste says to update.
 - **Save what's open here** is offered only for a file that is damaged or is no vault, once it has stopped changing. It replaces only the file it was offered for, and keeps a copy of it. A file keypaste just can't open is left as it is.
 

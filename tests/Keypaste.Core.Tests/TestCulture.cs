@@ -22,4 +22,36 @@ internal static class TestCulture
             CultureInfo.CurrentUICulture = culture;
         }
     }
+
+    /// <summary>Whether cultures differ in this process; without ICU every one is invariant.</summary>
+    internal static bool HasIcu
+    {
+        get
+        {
+            try
+            {
+                return CultureInfo.GetCultureInfo("tr-TR").Name.Length > 0;
+            }
+            catch (CultureNotFoundException)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Runs <paramref name="act"/> under a culture, or the invariant one for an empty name.</summary>
+    internal static T Under<T>(string culture, Func<T> act)
+    {
+        var (before, beforeUi) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture.Length == 0 ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(culture);
+
+        try
+        {
+            return act();
+        }
+        finally
+        {
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (before, beforeUi);
+        }
+    }
 }

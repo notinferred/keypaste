@@ -89,10 +89,10 @@ internal sealed partial class KeePassInterop
         }
 
         changes.AddRange(gone.Select(name => new FieldChange(FieldChangeKind.Removed, name)));
-        changes.AddRange(after.Binaries
+        changes.AddRange(FilesInShownOrder(after)
             .Where(file => before.Binaries.Get(file.Key) is not { } older || !older.Equals(file.Value, false))
             .Select(file => new FieldChange(before.Binaries.Get(file.Key) is null ? FieldChangeKind.Added : FieldChangeKind.Changed, file.Key) { IsAttachment = true }));
-        changes.AddRange(before.Binaries.Where(file => after.Binaries.Get(file.Key) is null).Select(file => new FieldChange(FieldChangeKind.Removed, file.Key) { IsAttachment = true }));
+        changes.AddRange(FilesInShownOrder(before).Where(file => after.Binaries.Get(file.Key) is null).Select(file => new FieldChange(FieldChangeKind.Removed, file.Key) { IsAttachment = true }));
         return changes;
 
         static List<string> Holding(PwEntry entry, List<string> names, ProtectedString value) =>

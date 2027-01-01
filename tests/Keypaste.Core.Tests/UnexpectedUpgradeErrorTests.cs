@@ -1,6 +1,8 @@
+using System.Reflection;
 using KeePassLib;
 using KeePassLib.Security;
 using Keypaste.Core.Import;
+using Keypaste.Core.Internal;
 using Keypaste.Core.Upgrades;
 using Xunit;
 
@@ -50,16 +52,22 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
     {
         using var vault = ClaimedVault.Open(VaultPath, _password);
 
-        new FailingCulture(nameof(VaultUpgrade.AsksFirst)).During(() => Assert.True(Assert.Throws<VaultUpgradeException>(() => VaultUpgrade.AsksFirst(vault)).IsFileUnchanged));
-        new FailingCulture(nameof(VaultUpgrade.MustConvert)).During(() => Assert.True(Assert.Throws<VaultUpgradeException>(() => VaultUpgrade.MustConvert(vault)).IsFileUnchanged));
+        // Asking reads no time and changes nothing, so only the vault it reads, here closed underneath it, can stop it.
+        var interop = (KeePassInterop)Field(typeof(Vault), "_interop").GetValue(vault)!;
+        ((PwDatabase)Field(typeof(KeePassInterop), "_database").GetValue(interop)!).Close();
+
+        Assert.True(Assert.Throws<VaultUpgradeException>(() => VaultUpgrade.AsksFirst(vault)).IsFileUnchanged);
+        Assert.True(Assert.Throws<VaultUpgradeException>(() => VaultUpgrade.MustConvert(vault)).IsFileUnchanged);
+
+        static FieldInfo Field(Type type, string name) => type.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
     }
 
     /// <summary>The file may have been written by then, so nothing says it was not.</summary>
     [Fact]
     public void Saving_the_upgrade()
     {
-        using var vault = ClaimedVault.Open(VaultPath, _password, _clock);
-        Fail("Vault.Save(");
+        using var vault = ClaimedVault.Open(VaultPath, _password);
+        vault.WhileWriting = _ => throw new InvalidOperationException(FailingClock.Message);
 
         var failed = Assert.Throws<VaultUpgradeException>(() => VaultUpgrade.Run(vault));
 
@@ -73,7 +81,7 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
     {
         using var vault = ClaimedVault.Open(VaultPath, _password, _clock);
         _clock.Throws = () => new InsufficientMemoryException();
-        Fail();
+        Fail(after: 0);
 
         Assert.Throws<InsufficientMemoryException>(() => VaultUpgrade.Run(vault));
     }
@@ -83,7 +91,7 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
     {
         using var open = Upgraded();
         File.Copy(Old, VaultPath, overwrite: true);
-        Fail("ConvertShapes");
+        Fail(after: 0);
 
         Unchanged(open, () => Assert.True(Assert.Throws<VaultUpgradeException>(open.Reload).IsFileUnchanged));
 
@@ -106,7 +114,9 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
         }
 
         File.Copy(Old, VaultPath, overwrite: true);
-        Fail(upgraded ? ["MergeInto", "ConvertShapes"] : ["ConvertShapes"]);
+
+        // A file upgraded already has nothing to convert as it is opened, so only its upkeep asks for the time before the merge converts.
+        Fail(after: upgraded ? 1 : 0);
 
         Unchanged(open, () => Refused(open.MergeAnotherSave()));
 
@@ -129,7 +139,9 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
         });
         File.Copy(Old, copy);
         var before = File.ReadAllBytes(copy);
-        Fail("ConvertUnsaved", "ConvertShapes");
+
+        // The copy's and the file's upkeep each ask once as they are opened, before the copy is converted.
+        Fail(after: 2);
 
         Unchanged(open, () => Refused(open.MergeConflictedCopy(copy, save)));
         Assert.Equal(before, File.ReadAllBytes(copy));
@@ -140,9 +152,12 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
     [Fact]
     public void Importing_a_file()
     {
+        using FailingTouch touch = new();
+        ForeignEdit.InFile(Old, _password, touch.Mark);
         var before = File.ReadAllBytes(Old);
 
-        new FailingCulture("ConvertShapes").During(() => Assert.True(Assert.Throws<VaultUpgradeException>(() => KdbxImport.Open(Old, _password, null)).IsFileUnchanged));
+        Assert.True(Assert.Throws<VaultUpgradeException>(() => KdbxImport.Open(Old, _password, null)).IsFileUnchanged);
+        touch.Fails = false;
 
         Assert.Equal(before, File.ReadAllBytes(Old));
         using var source = KdbxImport.Open(Old, _password, null);
@@ -151,7 +166,7 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
 
     private static DateTime Day(int day) => new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc).AddDays(day - 1);
 
-    private void Fail(params string[] within) => (_clock.Within, _clock.Fails) = (within, true);
+    private void Fail(int after) => (_clock.LetsThrough, _clock.Fails) = (after, true);
 
     /// <summary>The vault upgraded and open, with an edit no save wrote.</summary>
     private Vault Upgraded()

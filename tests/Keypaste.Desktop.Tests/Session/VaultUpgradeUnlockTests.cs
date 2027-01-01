@@ -335,13 +335,24 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         Assert.True(session.IsUnlocked);
     }
 
+    private int TimesTheConversionAsks(string path)
+    {
+        var copy = Path.Combine(_directory, "counted.kdbx");
+        File.Copy(path, copy);
+        var clock = new FailingClock(new ManualClock(AppClock.Start)) { Fails = true, LetsThrough = int.MaxValue };
+        using var vault = ClaimedVault.Open(copy, UpgradeFixture.Password, clock);
+        clock.LetsThrough = int.MaxValue;
+        vault.ConvertToCurrentFormat();
+        return int.MaxValue - clock.LetsThrough;
+    }
+
     /// <summary>An error nobody expected once the upgrade was being saved: nothing says the file can't be written, and nothing says it was not changed.</summary>
     [Fact]
     public async Task An_unexpected_error_as_the_upgrade_is_saved_says_nothing_of_the_file()
     {
         var path = UpgradeFixture.Copy(_directory);
         var home = Path.Combine(_directory, "home");
-        var clock = new FailingClock(new ManualClock(AppClock.Start)) { Within = ["Vault.Save("] };
+        var clock = new FailingClock(new ManualClock(AppClock.Start)) { LetsThrough = TimesTheConversionAsks(path) };
         using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
         crashes.HookUpgrades();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home);

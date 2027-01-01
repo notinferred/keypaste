@@ -66,6 +66,29 @@ public sealed class FieldNamedLikeStandardTests : IDisposable
         Assert.Equal(_standard, Assert.Single(reference.Variables).Value);
     }
 
+    /// <summary>A request can't tell the two apart, so an answer for a field either includes has to count.</summary>
+    [Fact]
+    public void What_either_of_the_two_fields_includes_is_what_the_name_fills_in_from()
+    {
+        using (var created = _fixture.Open())
+        {
+            created.AddEntry(new VaultEntry { GroupPath = "work", Title = "db", Password = "{S:HOST}" });
+            created.Save();
+        }
+
+        ForeignEdit.Apply(_fixture.VaultPath, ShareFixture.Master, "db", _fixture.Clock.GetUtcNow().UtcDateTime, entry =>
+        {
+            entry.Strings.Set("HOST", new ProtectedString(true, "h"));
+            entry.Strings.Set("PORT", new ProtectedString(true, "1"));
+            entry.Strings.Set("password", new ProtectedString(true, "{S:PORT}"));
+        });
+
+        using var vault = _fixture.Open();
+        var item = Assert.Single(vault.ReadAccessPlaces().Items, held => held.Name?.Title == "db");
+
+        Assert.Equal(["HOST", "PORT"], item.Fills[RequestSubject.OfField("password")].Select(field => field.Name).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A vault whose item, titled with the name and in acme's dev stage, holds its standard fields and a custom field of that name another program saved as a private key, then as a secret.</summary>
     private Vault Loosened(string name, out EntryName item)
     {
