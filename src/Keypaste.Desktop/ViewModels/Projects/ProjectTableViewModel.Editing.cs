@@ -36,6 +36,7 @@ internal sealed partial class ProjectTableViewModel
     internal void BeginEdit(TableCell cell, char? typed = null)
     {
         EndEdit();
+        cell = Written(cell);
 
         if (!cell.TakesEdits || _disposed || IsSaving)
         {
@@ -268,6 +269,8 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     internal void Clear(TableCell? cell)
     {
+        cell = cell is null ? null : Written(cell);
+
         if (cell is { TakesEdits: true, HasValue: true } && !IsSaving)
         {
             EndEdit();
@@ -281,6 +284,8 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     internal void Generate(TableCell? cell)
     {
+        cell = cell is null ? null : Written(cell);
+
         if (cell is not { TakesEdits: true } || IsSaving)
         {
             return;
@@ -293,6 +298,8 @@ internal sealed partial class ProjectTableViewModel
         // The table can be read again under the generator, so the cell is found again and must still be the place that was named, holding what it did.
         _actions.Generate(place, key, changes, made =>
         {
+            ShowWritten();
+
             if (Find(key)?[environment] is not { TakesValues: true } now || IsSaving
                 || !(place?.IsSameField(PlaceOf(now)) ?? PlaceOf(now) is null) || ChangedBy(now) != changes || now.Saved.Version != held)
             {
@@ -337,6 +344,8 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="login">The login's field.</param>
     internal void UseLogin(TableCell cell, ProjectLogin login)
     {
+        cell = Written(cell);
+
         if (Now(cell) is not { TakesEdits: true } now || IsSaving || Read(vault => ReadField(vault, login), null) is not { } value)
         {
             return;
@@ -377,6 +386,8 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="earlier">The value.</param>
     internal void UseEarlier(TableCell cell, EarlierValue earlier)
     {
+        cell = Written(cell);
+
         if (Now(cell) is not { TakesEdits: true } now || IsSaving)
         {
             return;
@@ -423,6 +434,8 @@ internal sealed partial class ProjectTableViewModel
 
     private void UseHolding(TableCell cell, ProjectHolding holding)
     {
+        cell = Written(cell);
+
         if (Now(cell) is not { TakesEdits: true } now || IsSaving)
         {
             return;
@@ -440,6 +453,9 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     internal void RemoveKey(TableKeyRow? row)
     {
+        ShowWritten();
+        row = row is null ? null : Find(row.Name);
+
         if (row is null || IsSaving || !VaultTakesChanges)
         {
             return;
@@ -463,6 +479,9 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand]
     internal void KeepKey(TableKeyRow? row)
     {
+        ShowWritten();
+        row = row is null ? null : Find(row.Name);
+
         if (row is not null && !IsSaving)
         {
             row.Remove(false);

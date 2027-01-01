@@ -145,7 +145,7 @@ public sealed class WholeReadsTests : IDisposable
     {
         // Before the shell's own, so it sees what the window has left to read as the save comes back to it.
         (int Items, int Secrets, int Projects) back = default;
-        _session.WritingChanged += (_, _) => back = Vault.WholeReads;
+        _session.ReadingsEnded += (_, _) => back = Vault.WholeReads;
         Shell.OpenProjectCommand.Execute("shop");
         var table = Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Table;
         table.Type("API_KEY", "dev", "changed");
@@ -160,7 +160,7 @@ public sealed class WholeReadsTests : IDisposable
     public async Task Saving_an_items_field_leaves_the_window_only_the_tags_to_read()
     {
         (int Items, int Secrets, int Projects) back = default;
-        _session.WritingChanged += (_, _) => back = Vault.WholeReads;
+        _session.ReadingsEnded += (_, _) => back = Vault.WholeReads;
         Items.Selected = Items.Rows.Single(row => row.Title == _login.Title);
         var detail = Items.Detail!;
         detail.EditCommand.Press();

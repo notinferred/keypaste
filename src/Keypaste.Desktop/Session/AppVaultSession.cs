@@ -2326,22 +2326,32 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="edit">The edit, given the open vault.</param>
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
     /// <param name="about">What the notice after a lock names when the lock loses this change; the vault when null.</param>
-    /// <param name="ahead">Reads what the window shows next, as <see cref="WritingAsync{T}"/> has it, of the vault as the write left it; not run once that unlock has ended.</param>
+    /// <param name="ahead">Reads what the window shows next, as <see cref="WritingAsync{T}"/> has it, of the vault as the write left it; not run unless it was saved, nor once that unlock has ended.</param>
+    /// <param name="ended">Told what happened as the write ends, as <see cref="WritingAsync{T}"/> tells it.</param>
     /// <returns>What happened.</returns>
-    internal async Task<WriteResult<T>> WriteForAsync<T>(SessionLifetime? lifetime, Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null, Action<Vault>? ahead = null)
+    internal async Task<WriteResult<T>> WriteForAsync<T>(SessionLifetime? lifetime, Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null, Action<Vault>? ahead = null, Action<WriteResult<T>>? ended = null)
     {
         if (lifetime is null || UnlockedFor(lifetime) is null)
         {
             return new WriteResult<T>(WriteOutcome.Locked);
         }
 
-        var written = await WritingAsync(
-            () => WriteAndLook(lifetime, edit, changed, lockApart: false),
-            ahead is null ? null : () => ReadFor(lifetime, vault => { ahead(vault); return true; }, false)).ConfigureAwait(true);
+        var saved = false;
 
-        // Asked as the window learns of it, since a lock between the save's end and now found the window still waiting for the save to say.
-        SayIfNotSaved(written.Outcome, lifetime, about);
-        return written;
+        return await WritingAsync(
+            () =>
+            {
+                var written = WriteAndLook(lifetime, edit, changed, lockApart: false);
+                saved = written.Outcome == WriteOutcome.Saved;
+                return written;
+            },
+            ahead is null ? null : () => _ = saved && ReadFor(lifetime, vault => { ahead(vault); return true; }, false),
+            written =>
+            {
+                // Asked as the window learns of it, since a lock between the save's end and now found the window still waiting for the save to say.
+                SayIfNotSaved(written.Outcome, lifetime, about);
+                ended?.Invoke(written);
+            }).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -2512,9 +2522,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </summary>
     /// <typeparam name="T">What the work returns.</typeparam>
     /// <param name="work">The work, which reads nothing the window owns.</param>
-    /// <param name="ahead">Reads on the thread pool, once the work ended and before it returns here, what its asker shows next, or null. It may fail or be left out, so the asker reads what it lacks itself.</param>
-    /// <returns>What the work returned.</returns>
-    internal async Task<T> WritingAsync<T>(Func<T> work, Action? ahead = null)
+    /// <param name="ahead">Reads what its asker shows next, as <see cref="ReadAfterWrite"/> has it, or null. It may fail or be left out, so the asker reads what it lacks itself.</param>
+    /// <param name="ended">Told what the work returned as it ends, before the readings after it, which its asker may leave running; null for none.</param>
+    /// <returns>What the work returned, once the readings after it ended.</returns>
+    internal async Task<T> WritingAsync<T>(Func<T> work, Action? ahead = null, Action<T>? ended = null)
     {
         Task<T> queued;
         Task read;
@@ -2523,6 +2534,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             _writingEverywhere[this] = _writingEverywhere.GetValueOrDefault(this) + 1;
         }
+
+        BeginWrite();
 
         lock (_writeQueue)
         {
@@ -2533,11 +2546,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 {
                     try
                     {
-                        if (written.IsCompletedSuccessfully)
-                        {
-                            ahead?.Invoke();
-                            WriteEnding?.Invoke(this, EventArgs.Empty);
-                        }
+                        ReadAfterWrite(written.IsCompletedSuccessfully ? ahead : null);
                     }
                     finally
                     {
@@ -2560,19 +2569,112 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         Interlocked.Increment(ref _writesInFlight);
         WritingChanged?.Invoke(this, EventArgs.Empty);
+        T result;
 
         try
         {
             // Always later, never at once, since a write that ended already would be over before its asker could show it as running.
-            await read.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.SuppressThrowing);
-            return await queued.ConfigureAwait(true);
+            result = await queued.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
         }
         finally
         {
             Interlocked.Decrement(ref _writesInFlight);
             WritingChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        ended?.Invoke(result);
+        await read.ConfigureAwait(true);
+        return result;
     }
+
+    private readonly Lock _readingGate = new();
+
+    // Under _readingGate: the writes begun whose readings are still to come, the readings running, and whether anything was saved since the last of them began.
+    private int _unreadWrites;
+    private int _readings;
+    private bool _savedUnread;
+
+    private void BeginWrite()
+    {
+        lock (_readingGate)
+        {
+            _unreadWrites++;
+        }
+    }
+
+    /// <summary>
+    /// Has the screens read, on the thread that made a write and with the write over, what they show next, so the window never stands still
+    /// for a reading of the whole vault. The last of several writes reads for them all.
+    /// </summary>
+    /// <param name="ahead">What the write's own asker reads, or null.</param>
+    private void ReadAfterWrite(Action? ahead)
+    {
+        if (ahead is not null)
+        {
+            Apart(ahead);
+        }
+
+        bool saved;
+
+        lock (_readingGate)
+        {
+            if (--_unreadWrites > 0)
+            {
+                return;
+            }
+
+            _readings++;
+            (saved, _savedUnread) = (_savedUnread, false);
+        }
+
+        foreach (var screen in (WriteEnded?.GetInvocationList() ?? []).Cast<EventHandler<bool>>())
+        {
+            Apart(() => screen(this, saved));
+        }
+
+        lock (_readingGate)
+        {
+            _readings--;
+        }
+
+        ReadingsEnded?.Invoke(this, EventArgs.Empty);
+    }
+
+    // One screen's failure leaves the others their readings, and the window reads what it lacks.
+#pragma warning disable CA1031
+    private void Apart(Action reading)
+    {
+        try
+        {
+            reading();
+        }
+        catch (Exception failure)
+        {
+            Unexpected?.Invoke(failure, CrashSites.ReadingSite);
+        }
+    }
+#pragma warning restore CA1031
+
+    /// <summary>Keeps a report of an exception no reading after a write should throw, at the site it names, or null.</summary>
+    internal Action<Exception, string>? Unexpected { get; init; }
+
+    /// <summary>Whether a write is being made or the screens still read what it left, so what they show is not yet to be read again.</summary>
+    internal bool IsReadingDue
+    {
+        get
+        {
+            lock (_readingGate)
+            {
+                return _unreadWrites + _readings > 0;
+            }
+        }
+    }
+
+    /// <summary>Raised on the thread that made a write, the window's or one from outside, once it is over and no other follows it, with whether anything was saved: each screen reads here what it shows next.</summary>
+    internal event EventHandler<bool>? WriteEnded;
+
+    /// <summary>Raised there once every screen has read.</summary>
+    internal event EventHandler? ReadingsEnded;
 
     private int _writesInFlight;
 
@@ -2589,7 +2691,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// The vaults of the sessions not yet disposed whose write <see cref="WriteAsync{T}"/> started is still being made and saved, until its
-    /// work and what it reads ahead end on the thread pool; a disposed session's write no longer belongs to anyone waiting for Saved.
+    /// work and the readings after it end on the thread pool; a disposed session's write no longer belongs to anyone waiting for Saved.
     /// </summary>
     internal static IReadOnlyList<string> WritingVaults
     {
@@ -2609,12 +2711,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>Raised on the caller's thread as a <see cref="WriteAsync{T}"/> starts and as it ends.</summary>
     internal event EventHandler? WritingChanged;
-
-    /// <summary>Raised on the thread pool once a write <see cref="WriteAsync{T}"/> started is made and before it returns to the window, which waits for whoever reads ahead here what it shows next.</summary>
-    internal event EventHandler? WriteEnding;
-
-    /// <summary>Whether a write is ending with no other after it yet, so what is read of the vault now is what the window shows next.</summary>
-    internal bool IsLastWrite => Volatile.Read(ref _writesInFlight) <= 1;
 
     /// <summary>Runs one edit against the vault <paramref name="lifetime"/> unlocked and saves it, as <see cref="Write{T}(Func{Vault, T}, Func{T, bool}, DroppedEdit)"/> does.</summary>
     /// <typeparam name="T">What the edit returns.</typeparam>
@@ -2638,7 +2734,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return written;
     }
 
-    /// <summary>Raised, on the thread that wrote it, once a change asked for outside the window, by a browser, an agent or a terminal, is saved.</summary>
+    /// <summary>Raised, on the thread that wrote it, once a change asked for outside the window, by a browser, an agent or a terminal, is saved and before the screens read it.</summary>
     internal event EventHandler? WrittenFromOutside;
 
     /// <summary>Writes a change asked for outside the window, as <see cref="WriteFor{T}"/> does for a connection, and tells the window once it is saved.</summary>
@@ -2647,14 +2743,23 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>What happened.</returns>
     internal WriteResult<bool> WriteFromOutside(SessionLifetime lifetime, Func<Vault, bool> edit)
     {
-        var written = WriteFor(lifetime, edit, changed => changed);
+        BeginWrite();
 
-        if (written.Outcome == WriteOutcome.Saved)
+        try
         {
-            WrittenFromOutside?.Invoke(this, EventArgs.Empty);
-        }
+            var written = WriteFor(lifetime, edit, changed => changed);
 
-        return written;
+            if (written.Outcome == WriteOutcome.Saved)
+            {
+                WrittenFromOutside?.Invoke(this, EventArgs.Empty);
+            }
+
+            return written;
+        }
+        finally
+        {
+            ReadAfterWrite(null);
+        }
     }
 
     private WriteResult<T> WriteAndLook<T>(SessionLifetime lifetime, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart)
@@ -3406,6 +3511,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     private void OnVaultSaved(object? sender, EventArgs e)
     {
+        lock (_readingGate)
+        {
+            _savedUnread = true;
+        }
+
         if ((sender as Vault)?.TakeLeftBehind() is { } leftBehind)
         {
             lock (_gate)

@@ -302,6 +302,12 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return;
         }
 
+        if (_show is not null)
+        {
+            ShowWritten();
+            return;
+        }
+
         // What a save has put in the open vault is taken out again if it fails, so what is typed is not matched with it until the save has ended.
         if (IsSaving || _held is not null)
         {
@@ -316,7 +322,11 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private TaskCompletionSource? _held;
 
     /// <summary>Puts reading the table and writing it off while the project or an environment is renamed or taken out, until <see cref="LetGo"/>, since a read between the write and its answer finds a name gone that what is typed still has, and a save would write under it.</summary>
-    internal void Hold() => _held ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal void Hold()
+    {
+        ShowWritten();
+        _held ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 
     // Ends when no rename or removal is being written, so what is written next goes under the name there is then.
     private Task RenamedAsync() => _held?.Task ?? Task.CompletedTask;
@@ -409,6 +419,12 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         var project = Project;
         return vault =>
         {
+            // A page that closed shows nothing, and has no key left to mark values with.
+            if (Volatile.Read(ref _disposed))
+            {
+                return;
+            }
+
             Interlocked.Exchange(ref _ahead, ReadAhead<ProjectTable>.Of(vault, now => ReadTable(now, project)));
 
             // Closed meanwhile, as by a lock.
@@ -433,6 +449,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     /// <summary>Lets go of what is typed in an environment the person took out here.</summary>
     internal void Leave(string environment)
     {
+        ShowWritten();
+
         foreach (var cell in _keys.SelectMany(key => key.Cells).Where(cell => cell.Environment == environment))
         {
             cell.Put(null);

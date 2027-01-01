@@ -61,7 +61,7 @@ public sealed class ReadAheadTests : IDisposable
             return titles;
         });
 
-        Assert.Null(read.For(_vault));
+        Assert.Null(read);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class ReadAheadTests : IDisposable
         Assert.Null(read.For(other));
     }
 
-    private ReadAhead<string> Read() => ReadAhead<string>.Of(_vault, Titles);
+    private ReadAhead<string> Read() => ReadAhead<string>.Of(_vault, Titles)!;
 
     private static string Titles(Vault vault) => string.Join(',', vault.ReadItems().Select(item => item.Name.Title));
 }

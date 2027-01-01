@@ -32,6 +32,7 @@ internal sealed partial class ProjectTableViewModel
             await (IsSaving ? WriteEnded : RenamedAsync()).ConfigureAwait(true);
         }
 
+        ShowWritten();
         EndEdit();
         var keys = _keys.ToDictionary(key => key.Name, StringComparer.Ordinal);
         var saved = Read(vault => ProjectTable.ReadValues(vault, Project, copies[0].From), null);

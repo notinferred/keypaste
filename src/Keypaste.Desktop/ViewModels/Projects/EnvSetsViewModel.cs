@@ -76,7 +76,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
         BeginImportCommand = session.Changes.Command(BeginAdd, () => !IsAdding);
 
-        session.WriteEnding += OnWriteEnding;
+        session.WriteEnded += OnWriteEnded;
 
         if (opens is { } chosen)
         {
@@ -348,11 +348,12 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private ReadAhead<ProjectCatalog>? _ahead;
 
     // On the write's own thread, so the window never stands still for the tags of the whole vault.
-    private void OnWriteEnding(object? sender, EventArgs e)
+    private void OnWriteEnded(object? sender, bool saved)
     {
-        if (_session.IsLastWrite)
+        if (saved && !Volatile.Read(ref _closed)
+            && _session.Read<ReadAhead<ProjectCatalog>?>(vault => ReadAhead<ProjectCatalog>.Of(vault, CatalogOf), null) is { } ahead)
         {
-            Interlocked.Exchange(ref _ahead, _session.Read<ReadAhead<ProjectCatalog>?>(vault => ReadAhead<ProjectCatalog>.Of(vault, CatalogOf), null));
+            Interlocked.Exchange(ref _ahead, ahead);
         }
     }
 
@@ -415,7 +416,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
 
         _closed = true;
-        _session.WriteEnding -= OnWriteEnding;
+        _session.WriteEnded -= OnWriteEnded;
         Interlocked.Exchange(ref _ahead, null);
         OpenProject = null;
         Projects = [];

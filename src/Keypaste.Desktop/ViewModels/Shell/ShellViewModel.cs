@@ -70,6 +70,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     // Saved since Security last checked them, while more is being written.
     private readonly ConcurrentDictionary<AppVaultSession, byte> _unchecked = [];
+
+    // Changed from outside the window since the screen in view last read them.
+    private readonly ConcurrentDictionary<AppVaultSession, byte> _unshown = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
@@ -2287,7 +2290,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Saved += OnSaved;
                 session.TypesConfirmed += OnTypesConfirmed;
                 session.WritingChanged += OnWritingChanged;
-                session.WriteEnding += OnWriteEnding;
+                session.WriteEnded += OnWriteEnded;
+                session.ReadingsEnded += OnReadingsEnded;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
                 session.WrittenFromOutside += OnWrittenFromOutside;
@@ -2313,7 +2317,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Saved -= OnSaved;
         session.TypesConfirmed -= OnTypesConfirmed;
         session.WritingChanged -= OnWritingChanged;
-        session.WriteEnding -= OnWriteEnding;
+        session.WriteEnded -= OnWriteEnded;
+        session.ReadingsEnded -= OnReadingsEnded;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
         session.WrittenFromOutside -= OnWrittenFromOutside;
@@ -2337,6 +2342,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _uncounted.TryRemove(session, out _);
         _countedAhead.TryRemove(session, out _);
         _unchecked.TryRemove(session, out _);
+        _unshown.TryRemove(session, out _);
     }
 
     /// <summary>One vault's watch and what shows its changes. It asks the file on the watch's own thread, and a slow drive can answer after the shell is replaced, so it holds the shell only until <see cref="Stop"/>.</summary>
@@ -2536,17 +2542,33 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         VaultChanged = null;
     }
 
-    private void OnWritingChanged(object? sender, EventArgs e) => Post(() =>
+    private void OnWritingChanged(object? sender, EventArgs e) => Post(ReadVaultStatus);
+
+    private void OnReadingsEnded(object? sender, EventArgs e) => Post(() =>
     {
         if (sender is not AppVaultSession session)
         {
             return;
         }
 
-        CountChanged(session);
-        ReadVaultStatus();
+        if (session.IsReadingDue)
+        {
+            // Another write follows, whose readings tell of this one too.
+            return;
+        }
 
-        if (!session.IsWriting && _unchecked.TryRemove(session, out _) && session.IsUnlocked)
+        if (CountChanged(session))
+        {
+            ReadVaultStatus();
+        }
+
+        // Asked again, since one that began since has put out the readings, and its own show both.
+        if (!session.IsReadingDue && _unshown.TryRemove(session, out _) && ReadsVault(session))
+        {
+            ShowChangeInView();
+        }
+
+        if (!session.IsReadingDue && _unchecked.TryRemove(session, out _) && session.IsUnlocked)
         {
             ScanOf(session).Check();
         }
@@ -2878,7 +2900,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             SaySaveNotices(session.TakeLeftBehind(), session.TakeUnflushedSave());
 
             // A check reads the whole vault several times, so it begins once the save's own readings are done and the window has shown them.
-            if (session.IsWriting)
+            if (session.IsReadingDue)
             {
                 _unchecked[session] = 0;
             }
@@ -2952,13 +2974,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void OnTerminalEdited(object? sender, EditDone done) => Post(() =>
         ShowDone($"Saved keypaste {TerminalEdit.VerbOf(done.Action)} for {EntryNameSanitizer.SanitizePath(done.Item).Text}"));
 
-    private void OnWrittenFromOutside(object? sender, EventArgs e) => Post(() =>
+    private void OnWrittenFromOutside(object? sender, EventArgs e)
     {
-        if (sender is AppVaultSession session && ReadsVault(session))
+        if (sender is AppVaultSession session)
         {
-            ShowChangeInView();
+            _unshown[session] = 0;
         }
-    });
+    }
 
     /// <summary>Shows a change made outside the screen in view on it: a browser's, an agent's or a terminal's, or an Undo pressed after its project was left.</summary>
     private void ShowChangeInView()
@@ -2997,13 +3019,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Counts a vault changed since its last count, unless a save of it is still being made: a count reads the whole vault
-    /// and a save can hold hundreds of edits, so the end of the last save under way counts them all at once (<see cref="OnWriteEnding"/>).
+    /// Counts a vault changed since its last count, unless a save of it is still being made or read: a count reads the whole vault
+    /// and a save can hold hundreds of edits, so the last save under way has them all counted at once (<see cref="OnWriteEnded"/>).
     /// </summary>
     /// <returns>Whether it was counted.</returns>
     private bool CountChanged(AppVaultSession session)
     {
-        if (session.IsWriting || !_uncounted.TryRemove(session, out _))
+        if (session.IsReadingDue || !_uncounted.TryRemove(session, out _))
         {
             return false;
         }
@@ -3014,9 +3036,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     // On the write's own thread, so the window never stands still for a count of the whole vault.
-    private void OnWriteEnding(object? sender, EventArgs e)
+    private void OnWriteEnded(object? sender, bool saved)
     {
-        if (sender is AppVaultSession { IsLastWrite: true } session && _uncounted.ContainsKey(session)
+        // A refused write changed the vault too, until it was taken back.
+        if (sender is AppVaultSession session && _uncounted.ContainsKey(session)
             && session.Read<ReadAhead<VaultSection.Counted>?>(vault => ReadAhead<VaultSection.Counted>.Of(vault, now => VaultSection.Read(now, session.Clock)), null) is { } ahead)
         {
             _countedAhead[session] = ahead;

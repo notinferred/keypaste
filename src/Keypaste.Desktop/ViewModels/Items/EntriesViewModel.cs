@@ -114,7 +114,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         listed.Edited += OnVaultEdited;
         listed.Used += OnUsed;
-        listed.WriteEnding += OnWriteEnding;
+        listed.WriteEnded += OnWriteEnded;
 
         foreach (var command in (IRelayCommand[])[DeleteCommand, DuplicateCommand, MoveToCommand, NewFolderForChosenItemsCommand, BeginMoveCommand, UndoCommand])
         {
@@ -228,7 +228,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             listed.Edited -= OnVaultEdited;
             listed.Used -= OnUsed;
-            listed.WriteEnding -= OnWriteEnding;
+            listed.WriteEnded -= OnWriteEnded;
         }
 
         _alsoListed = [.. others.Where(other => !ReferenceEquals(other, _session))];
@@ -1020,9 +1020,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private readonly ConcurrentDictionary<AppVaultSession, (Drawn Drawn, ReadAhead<List<EntryRow>> Read)> _readAhead = [];
 
     // On the write's own thread, so the window never stands still for the items of the whole vault.
-    private void OnWriteEnding(object? sender, EventArgs e)
+    private void OnWriteEnded(object? sender, bool saved)
     {
-        if (sender is not AppVaultSession { IsLastWrite: true } session || !_drawn.TryGetValue(session, out var last))
+        if (!saved || Volatile.Read(ref _disposed) || sender is not AppVaultSession session || !_drawn.TryGetValue(session, out var last))
         {
             return;
         }
@@ -1216,7 +1216,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             listed.Edited -= OnVaultEdited;
             listed.Used -= OnUsed;
-            listed.WriteEnding -= OnWriteEnding;
+            listed.WriteEnded -= OnWriteEnded;
         }
 
         Table.OrderChanged -= OnOrderChanged;

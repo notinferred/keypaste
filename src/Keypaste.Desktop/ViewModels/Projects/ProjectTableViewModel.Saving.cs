@@ -39,20 +39,20 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
-    internal int ChangeCount => _added.Count + _keys.Sum(key => key.IsNew || key.IsRemoved ? 1 : key.Cells.Count(cell => cell.Draft is not null));
+    internal int ChangeCount => _show is not null ? 0 : _added.Count + _keys.Sum(key => key.IsNew || key.IsRemoved ? 1 : key.Cells.Count(cell => cell.Draft is not null));
 
     internal bool HasChanges => ChangeCount > 0;
 
     /// <summary>Whether an environment's values here differ from the vault's: one changed, added or removed, or typed for a key not added yet.</summary>
     /// <param name="environment">The environment.</param>
     internal bool HoldsUnsavedIn(string environment) =>
-        _keys.SelectMany(key => key.Cells).Any(cell => cell.Environment == environment && (cell.Row.IsRemoved ? cell.Saved.HasValue : cell.Draft is not null))
+        (_show is null && _keys.SelectMany(key => key.Cells).Any(cell => cell.Environment == environment && (cell.Row.IsRemoved ? cell.Saved.HasValue : cell.Draft is not null)))
         || (NewKey is { Value.HasValue: true } adding && adding.GoesTo(environment));
 
     /// <summary>The keys whose value in an environment isn't saved.</summary>
     internal IReadOnlyList<string> UnsavedIn(string environment) =>
     [
-        .. _keys.Where(key => !key.IsRemoved && key[environment].Draft is not null).Select(key => key.ShownName),
+        .. _keys.Where(key => _show is null && !key.IsRemoved && key[environment].Draft is not null).Select(key => key.ShownName),
         .. NewKey is { Value.HasValue: true } adding && adding.GoesTo(environment) ? [string.IsNullOrWhiteSpace(adding.Name) ? Strings.NewKeyLabel : EntryNameSanitizer.Sanitize(adding.Name).Text] : Array.Empty<string>(),
     ];
 
@@ -215,6 +215,7 @@ internal sealed partial class ProjectTableViewModel
 
     private void UndoEnvironment(string added)
     {
+        ShowWritten();
         _added.Remove(added);
         Environments = [.. Environments.Where(environment => environment != added)];
         Load();
@@ -225,6 +226,8 @@ internal sealed partial class ProjectTableViewModel
     private void UndoKey(TableKeyRow row)
     {
         EndEdit();
+        ShowWritten();
+        row = Find(row.Name) ?? row;
 
         if (row.IsNew)
         {
@@ -337,9 +340,37 @@ internal sealed partial class ProjectTableViewModel
     /// <returns>Whether nothing is left unsaved.</returns>
     internal Task<bool> SaveAllAsync() => _saving is { IsCompleted: false } running ? running : _saving = WriteAllAsync();
 
+    // Shows what a write left once it has ended, while its reading is still on the way; null when there is nothing so written.
+    private Action? _show;
+
+    // Who set IsSaving last, since a save can begin while an earlier one's reading is on the way.
+    private object? _saver;
+
+    /// <summary>Shows what the last write left, reading the vault here if its own reading isn't done: called before anything here is changed, which is made over what the vault holds.</summary>
+    private void ShowWritten()
+    {
+        var show = _show;
+        _show = null;
+        show?.Invoke();
+    }
+
+    /// <summary>The cell as the last write left it.</summary>
+    private TableCell Written(TableCell cell)
+    {
+        ShowWritten();
+        return Now(cell) ?? cell;
+    }
+
+    private object BeginSaving()
+    {
+        IsSaving = true;
+        return _saver = new object();
+    }
+
     private async Task<bool> WriteAllAsync()
     {
         await RenamedAsync().ConfigureAwait(true);
+        ShowWritten();
 
         EndEdit();
 
@@ -353,38 +384,27 @@ internal sealed partial class ProjectTableViewModel
             return true;
         }
 
-        IsSaving = true;
+        var saver = BeginSaving();
         SaveProblem = null;
         var count = ChangeCount;
         var changes = Pending();
         var taken = _taken = new Taken([.. _added], [.. _keys.Where(key => key.IsNew || key.IsRemoved).Select(key => key.Name)], Drafts().ToHashSet());
         HashSet<string> reached = [.. _keys.Where(key => key.IsChanged).SelectMany(key => key.IsRemoved ? Environments : key.Cells.Where(cell => cell.Draft is not null).Select(cell => cell.Environment))];
         HashSet<(string Key, string Environment)> waiting = [];
+        var isShown = false;
 
         try
         {
             // Beside Save while there is one; a lock meanwhile takes the page away.
-            if (await WriteAsync(changes, Strings.RedoSave, problem => { SaveProblem = problem; _actions.Report(_disposed ? problem : null); }, waiting).ConfigureAwait(true) is not (true, var undo))
+            if (await WriteAsync(changes, Strings.RedoSave, problem => { SaveProblem = problem; _actions.Report(_disposed ? problem : null); }, waiting, Show).ConfigureAwait(true) is not (true, var undo))
             {
                 return false;
             }
 
-            ShowsChanges = false;
-            var asks = waiting.Count == 0 ? null : UseText.ChangedSinceEdited([.. waiting.Select(cell => UseText.KeyIn(EntryNameSanitizer.Sanitize(cell.Key).Text, EntryNameSanitizer.Sanitize(cell.Environment).Text))]);
-
-            // The vault may have locked on the way, with everything here cleared.
-            if (!_disposed)
+            if (!isShown)
             {
-                List<TableCell> kept = [.. _keys.SelectMany(key => key.Cells).Where(cell => waiting.Contains((cell.Row.Name, cell.Environment)))];
-                taken.Drafts.ExceptWith(kept.Select(cell => cell.Draft).OfType<TableDraft>());
-                Forget(taken);
-                Load();
-                kept.ForEach(cell => Now(cell)?.TakeAsSeen());
-                SaveProblem = asks;
-            }
-            else if (asks is not null)
-            {
-                _actions.Report(asks);
+                _show = null;
+                Show();
             }
 
             if (undo is null)
@@ -400,8 +420,33 @@ internal sealed partial class ProjectTableViewModel
         finally
         {
             changes.ForEach(change => change.Dispose());
-            _taken = null;
-            EndSaving();
+            LetGoOfTaken();
+            EndSaving(saver);
+        }
+
+        void LetGoOfTaken() => _taken = ReferenceEquals(_taken, taken) ? null : _taken;
+
+        void Show()
+        {
+            isShown = true;
+            ShowsChanges = false;
+            var asks = waiting.Count == 0 ? null : UseText.ChangedSinceEdited([.. waiting.Select(cell => UseText.KeyIn(EntryNameSanitizer.Sanitize(cell.Key).Text, EntryNameSanitizer.Sanitize(cell.Environment).Text))]);
+
+            // The vault may have locked on the way, with everything here cleared.
+            if (!_disposed)
+            {
+                List<TableCell> kept = [.. _keys.SelectMany(key => key.Cells).Where(cell => waiting.Contains((cell.Row.Name, cell.Environment)))];
+                taken.Drafts.ExceptWith(kept.Select(cell => cell.Draft).OfType<TableDraft>());
+                Forget(taken);
+                Load();
+                kept.ForEach(cell => Now(cell)?.TakeAsSeen());
+                SaveProblem = asks;
+                LetGoOfTaken();
+            }
+            else if (asks is not null)
+            {
+                _actions.Report(asks);
+            }
         }
     }
 
@@ -411,7 +456,8 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="redo">What the problem says to do again.</param>
     /// <param name="refused">Told the problem, or null to say it over the page.</param>
     /// <param name="waiting">Gets each cell that no longer held what its change was made over, whose change was not written.</param>
-    internal async Task<(bool Saved, ProjectUndo? Undo)> WriteAsync(IReadOnlyList<HeldChange> changes, string redo, Action<string>? refused = null, HashSet<(string Key, string Environment)>? waiting = null)
+    /// <param name="show">Shows what the write left, for a save of this table that ends as the write does: until it is called the table takes changes again, and calls it first.</param>
+    internal async Task<(bool Saved, ProjectUndo? Undo)> WriteAsync(IReadOnlyList<HeldChange> changes, string redo, Action<string>? refused = null, HashSet<(string Key, string Environment)>? waiting = null, Action? show = null)
     {
         await RenamedAsync().ConfigureAwait(true);
         var project = Project;
@@ -425,7 +471,8 @@ internal sealed partial class ProjectTableViewModel
             },
             undo => undo is not null,
             DroppedEdit,
-            ReadsAhead()).ConfigureAwait(true);
+            ReadsAhead(),
+            Ended).ConfigureAwait(true);
 
         if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
@@ -445,6 +492,21 @@ internal sealed partial class ProjectTableViewModel
         }
 
         return (true, undo);
+
+        void Ended(WriteResult<ProjectUndo?> written)
+        {
+            // What was not written is still unsaved, and a mark has more to write.
+            if (show is null || written.Outcome != WriteOutcome.Saved || waiting?.Count > 0 || _disposed || changes.Any(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret))
+            {
+                return;
+            }
+
+            _show = show;
+            _saving = null;
+            IsSaving = false;
+            OnPropertyChanged(string.Empty);
+            _writing.TrySetResult();
+        }
     }
 
     /// <summary>Has this computer give agents the values of keys marked "not secret" as what they now are; answers the problem, or null.</summary>
@@ -511,20 +573,23 @@ internal sealed partial class ProjectTableViewModel
         }
 
         EndEdit();
-        IsSaving = true;
+        ShowWritten();
+        var saver = BeginSaving();
+        var isShown = false;
 
         try
         {
             using var change = new HeldChange(new ProjectTableChange(notSecret ? ProjectTableChangeKind.MarkNotSecret : ProjectTableChangeKind.MakeSecret, row.Name));
 
-            if (await WriteAsync([change], Strings.RedoMark).ConfigureAwait(true) is not (true, var undo))
+            if (await WriteAsync([change], Strings.RedoMark, show: Show).ConfigureAwait(true) is not (true, var undo))
             {
                 return;
             }
 
-            if (!_disposed)
+            if (!isShown)
             {
-                Load();
+                _show = null;
+                Show();
             }
 
             _actions.Say(
@@ -534,12 +599,28 @@ internal sealed partial class ProjectTableViewModel
         }
         finally
         {
-            EndSaving();
+            EndSaving(saver);
+        }
+
+        void Show()
+        {
+            isShown = true;
+
+            if (!_disposed)
+            {
+                Load();
+            }
         }
     }
 
-    private void EndSaving()
+    private void EndSaving(object saver)
     {
+        // A save begun since has the table now.
+        if (!ReferenceEquals(_saver, saver))
+        {
+            return;
+        }
+
         IsSaving = false;
         _ahead = null;
         OnPropertyChanged(string.Empty);
@@ -569,6 +650,8 @@ internal sealed partial class ProjectTableViewModel
     /// <summary>Lets go of what is typed in cells that were just written another way, as by an import.</summary>
     internal void TakeOver(IReadOnlyList<HeldChange> changes)
     {
+        ShowWritten();
+
         foreach (var change in changes)
         {
             Find(change.Shape.Key)?.Cells.FirstOrDefault(cell => cell.Environment == change.Shape.Environment)?.Put(null);
@@ -739,6 +822,7 @@ internal sealed partial class ProjectTableViewModel
                 }
 
                 EndEdit();
+                ShowWritten();
                 _added.AddRange(added.Except(_added, StringComparer.Ordinal));
                 Load(held);
                 held.ForEach(Drop);
@@ -767,6 +851,7 @@ internal sealed partial class ProjectTableViewModel
     /// <summary>Clears every change and what is being typed, with nothing said: the person chose to leave without them.</summary>
     internal void DropChanges()
     {
+        ShowWritten();
         CancelEdit();
         NewKey?.Dispose();
         NewKey = null;
@@ -802,22 +887,23 @@ internal sealed partial class ProjectTableViewModel
         }
 
         EndEdit();
-
-        IsSaving = true;
+        ShowWritten();
+        var saver = BeginSaving();
+        var isShown = false;
         string? problem = null;
         using var added = new HeldChange(new ProjectTableChange(ProjectTableChangeKind.AddEnvironment, string.Empty, name));
 
         try
         {
-            if (await WriteAsync([.. Beginning(), added], Strings.RedoCreate, said => problem = said).ConfigureAwait(true) is not (true, var undo))
+            if (await WriteAsync([.. Beginning(), added], Strings.RedoCreate, said => problem = said, show: Show).ConfigureAwait(true) is not (true, var undo))
             {
                 return problem;
             }
 
-            if (!_disposed)
+            if (!isShown)
             {
-                Load();
-                Open(name);
+                _show = null;
+                Show();
             }
 
             _actions.Say(UseText.CreatedEnvironment(EntryNameSanitizer.Sanitize(name).Text), null, Undoing(undo));
@@ -826,7 +912,18 @@ internal sealed partial class ProjectTableViewModel
         }
         finally
         {
-            EndSaving();
+            EndSaving(saver);
+        }
+
+        void Show()
+        {
+            isShown = true;
+
+            if (!_disposed)
+            {
+                Load();
+                Open(name);
+            }
         }
     }
 

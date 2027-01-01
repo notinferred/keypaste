@@ -361,10 +361,13 @@ internal sealed partial class EntryDetailViewModel
     private const string _editName = "your changes to this item";
 
     /// <inheritdoc/>
-    public bool IsWriting => IsEditing && IsSaving && SaveCommand.IsRunning;
+    public bool IsWriting => IsEditing && IsSaving && SaveCommand.IsRunning && !_written.Task.IsCompleted;
 
     /// <inheritdoc/>
-    public Task WriteEnded => SaveCommand.ExecutionTask ?? Task.CompletedTask;
+    public Task WriteEnded => _written.Task.IsCompletedSuccessfully ? Task.CompletedTask : SaveCommand.ExecutionTask is { IsCompleted: false } saving ? Task.WhenAny(saving, _written.Task) : Task.CompletedTask;
+
+    // Ends as the change is in the file, while the pane still waits for what the list reads of it.
+    private TaskCompletionSource _written = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <inheritdoc/>
     public bool IsLockedOut => _unlock is not { IsLive: true };

@@ -2036,7 +2036,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         var name = Name;
         var path = _entryPath;
-        var write = await SavingAsync(WriteInThisUnlockAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
+        var write = await SavingAsync<bool>(ended => WriteInThisUnlockAsync(vault => change(vault, name), changed => changed, ended)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? unchanged() ?? $"'{path}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
@@ -2073,24 +2073,25 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Says once, in the floating notice, that an edit left no earlier version, even when the pane closed meanwhile.</summary>
     internal void TellHistoryLost(int items = 1) => Tell?.Invoke(HistoryWords.NotKeptBy(items), false);
 
-    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed)
+    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, Action<WriteResult<T>>? ended = null)
     {
         var about = EditIdentity;
         return _unlock is { } lifetime
-            ? _session.WritingAsync(() => _session.WriteFor(lifetime, edit, changed, lockApart: false, about))
+            ? _session.WritingAsync(() => _session.WriteFor(lifetime, edit, changed, lockApart: false, about), ended: ended)
             : Task.FromResult(new WriteResult<T>(WriteOutcome.Locked));
     }
 
-    /// <summary>Holds the pane still while <paramref name="write"/> saves, so nothing typed meanwhile is lost to the end of the save.</summary>
-    private async Task<WriteResult<T>> SavingAsync<T>(Task<WriteResult<T>> write)
+    /// <summary>Holds the pane still while <paramref name="write"/> saves and the list reads what it left, so nothing typed meanwhile is lost; it says "Saved" as soon as the save ends.</summary>
+    private async Task<WriteResult<T>> SavingAsync<T>(Func<Action<WriteResult<T>>, Task<WriteResult<T>>> write)
     {
+        _written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IsSaving = true;
         SaveWords = Strings.Saving;
         var saved = false;
 
         try
         {
-            var result = await write.ConfigureAwait(true);
+            var result = await write(Ended).ConfigureAwait(true);
             saved = result.Outcome == WriteOutcome.Saved;
 
             // Who changed it is known only here, as the vault records no actor: the item's Changed row says "by you" from now on.
@@ -2104,11 +2105,23 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         finally
         {
             IsSaving = false;
-            SaveWords = saved ? Strings.Saved : string.Empty;
 
             if (saved)
             {
                 _ = ForgetSavedAsync();
+            }
+            else
+            {
+                SaveWords = string.Empty;
+            }
+        }
+
+        void Ended(WriteResult<T> result)
+        {
+            if (result.Outcome == WriteOutcome.Saved)
+            {
+                SaveWords = Strings.Saved;
+                _written.TrySetResult();
             }
         }
     }
@@ -2780,7 +2793,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var about = EditIdentity;
 
         // Keep the draft still and the write queue occupied through the matching type confirmations.
-        var write = await SavingAsync(_session.WritingAsync(() =>
+        var write = await SavingAsync<ItemEditResult>(ended => _session.WritingAsync(() =>
         {
             if (lifetime is null)
             {
@@ -2796,7 +2809,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
 
             return written;
-        })).ConfigureAwait(true);
+        }, ended: ended)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {

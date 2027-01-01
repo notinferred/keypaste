@@ -14,11 +14,12 @@ internal sealed class ReadAhead<T>
 
     private ReadAhead(Vault vault, long at, T read) => (_vault, _at, _read) = (new WeakReference<Vault>(vault), at, read);
 
-    /// <summary>Reads the vault now. A change made meanwhile leaves it read of an earlier vault, so it is never taken.</summary>
-    internal static ReadAhead<T> Of(Vault vault, Func<Vault, T> read)
+    /// <summary>Reads the vault now; null when it was changed or saved meanwhile, so a later reading already kept is never put out by an earlier one.</summary>
+    internal static ReadAhead<T>? Of(Vault vault, Func<Vault, T> read)
     {
         var at = vault.ChangeNumber;
-        return new ReadAhead<T>(vault, at, read(vault));
+        var found = read(vault);
+        return vault.ChangeNumber == at ? new ReadAhead<T>(vault, at, found) : null;
     }
 
     /// <summary>What was read, or null once <paramref name="vault"/>, the copy open now, is another or was changed or saved since.</summary>
