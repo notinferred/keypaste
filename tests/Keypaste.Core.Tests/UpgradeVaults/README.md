@@ -1,6 +1,6 @@
 # Upgrade vaults
 
-Each `v<version>/vault.kdbx` was written by that published release's own CLI, and `v1.0.2/notes.kdbx`, `v1.0.2/rules/` and `v1.1.2/rules/` by its own library, holding the shapes of keypaste's own data the vault upgrade converts (`Keypaste.Core.Upgrades`), and is never changed afterwards. `VaultUpgradeTests`, the CLI's and the app's upgrade tests and `KeePassXC/UpgradeTests` copy it and upgrade the copy. When no supported vault needs the upgrade any more, the upgrade and its vaults here are removed together.
+Each `v<version>/vault.kdbx` was written by that published release's own CLI, and `v1.0.2/notes.kdbx`, `v1.0.2/rules/`, `v1.1.2/rules/` and `v1.1.2/merged.kdbx` by its own library, holding the shapes of keypaste's own data the vault upgrade converts (`Keypaste.Core.Upgrades`), and is never changed afterwards. `VaultUpgradeTests`, the CLI's and the app's upgrade tests and `KeePassXC/UpgradeTests` copy it and upgrade the copy. When no supported vault needs the upgrade any more, the upgrade and its vaults here are removed together.
 
 The master password of every vault here is `keypaste-fixture-password`. These are test data and hold no real secret.
 
@@ -49,3 +49,10 @@ printf '%s\n%s\n' $P "kp:///env/shop/.env#API_KEY" | keypaste set ops/Deploy --f
 | `answers.tsv` | What 1.0.2 answered each agent for each field; an empty agent is one with no rules of its own |
 
 `v1.1.2/rules/` holds a vault, the rules 1.1.2 sealed for it and `answers.tsv`, what 1.1.2 answered each agent for each action on each key. It was made on 2026-12-30 with the `Keypaste.Core` of the commit released as 1.1.2 (`24a243ce5`). Its rules know the vault as one that moved.
+
+`v1.1.2/merged.kdbx` is a vault 1.1.2 can't open again. It was made on 2026-12-31 on macOS arm64 by a small program built against the `Keypaste.Core` of the tag `v1.1.2`: that library upgraded two copies of one vault apart and one of them again after its `.env` item's web address changed, and the copies were then merged as KeePassXC merges (`KeePassXcModel`).
+
+| Item | Before the upgrade |
+|---|---|
+| `env/shop/.env` | `API_KEY`, `PASSWORD` and the web address `https://shop.example`, changed after the upgrade to `https://new.example` |
+| `.env.prod`, in the Trash | `API_KEY` and an empty web address |

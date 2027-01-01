@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Upgrades;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
@@ -12,6 +13,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// it and says so once, with the copy to show; a newer vault is refused.
 /// </summary>
 [Trait("Level", "Integration")]
+[Collection(nameof(UnexpectedErrors))]
 public sealed class VaultUpgradeUnlockTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-upgrade-unlock-").FullName;
@@ -110,6 +112,7 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         File.Delete(backups);
 
         Assert.True(unlock.UpgradeFailed);
+        Assert.Equal("Couldn’t save the upgrade. Check the file can be written.", unlock.UpgradeProblem);
         Assert.True(unlock.IsAskingUpgrade);
         Assert.False(session.IsUnlocked);
         Assert.Equal(before, File.ReadAllBytes(path));
@@ -237,6 +240,109 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
 
         Assert.Equal(UnlockOutcome.NewerFormat, session.TryUnlock(path, UpgradeFixture.Password, asksBeforeUpgrade: true));
         Assert.Null(session.Unlocked);
+    }
+
+    /// <summary>1.1.2 could not open this vault again once KeePassXC merged its two copies.</summary>
+    [Fact]
+    public async Task A_merged_vault_a_released_keypaste_could_no_longer_open_opens()
+    {
+        var path = UpgradeFixture.CopyMerged(_directory);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
+        using var unlock = new UnlockViewModel(session, Path.Combine(_directory, "home"), new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+
+        await unlock.UnlockAsync();
+
+        Assert.True(session.IsUnlocked);
+        Assert.Equal("key-1", session.Unlocked!.ReadField(new EntryName("env/shop", "API_KEY"), "API_KEY"));
+    }
+
+    /// <summary>An error nobody expected, in a vault's first upgrade or a later one: the person is told the upgrade failed, a crash report is kept, the vault stays locked and as it was, and its claim is free.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task An_unexpected_error_in_the_upgrade_fails_it_and_leaves_the_vault_locked_and_unchanged(bool first, bool reports)
+    {
+        var path = first ? UpgradeFixture.Copy(_directory) : UpgradeFixture.CopyMerged(_directory);
+        var home = Path.Combine(_directory, "home");
+        var before = File.ReadAllBytes(path);
+        var clock = new FailingClock(new ManualClock(AppClock.Start));
+        using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
+        Assert.Null(crashes.SetSending(reports));
+        crashes.HookUpgrades();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home);
+        using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+
+        if (first)
+        {
+            await unlock.UnlockAsync();
+            Assert.True(unlock.IsAskingUpgrade);
+        }
+
+        clock.Fails = true;
+        await (first ? unlock.UpgradeNowAsync() : unlock.UnlockAsync());
+        clock.Fails = false;
+
+        Assert.False(session.IsUnlocked);
+        Assert.Equal(first, unlock.UpgradeFailed);
+        Assert.Equal(
+            "keypaste couldn’t upgrade this vault. The file wasn’t changed." + (reports ? " A crash report was kept." : string.Empty),
+            first ? unlock.UpgradeProblem : unlock.Message);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Empty(VaultBackups.List(path));
+        Assert.Equal(reports ? 1 : 0, crashes.Waiting().Count);
+
+        foreach (var report in crashes.Waiting().Select(waiting => waiting.Text))
+        {
+            Assert.Contains("\"kind\":\"unexpected\",\"site\":\"VaultUpgrade.Run\"", report, StringComparison.Ordinal);
+            Assert.Contains("\"type\":\"System.InvalidOperationException\"", report, StringComparison.Ordinal);
+            Assert.DoesNotContain(FailingClock.Message, report, StringComparison.Ordinal);
+        }
+
+        using (var other = Core.Ownership.VaultClaim.TryAcquire(home, path, Core.Ownership.OwnerKind.CommandLine, out var claim, out _) ? claim : null)
+        {
+            Assert.NotNull(other);
+        }
+
+        if (!first)
+        {
+            Type(unlock);
+        }
+
+        await (first ? unlock.UpgradeNowAsync() : unlock.UnlockAsync());
+        Assert.True(session.IsUnlocked);
+    }
+
+    /// <summary>An error nobody expected once the upgrade was being saved: nothing says the file can't be written, and nothing says it was not changed.</summary>
+    [Fact]
+    public async Task An_unexpected_error_as_the_upgrade_is_saved_says_nothing_of_the_file()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var home = Path.Combine(_directory, "home");
+        var clock = new FailingClock(new ManualClock(AppClock.Start)) { Within = ["Vault.Save("] };
+        using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
+        crashes.HookUpgrades();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home);
+        using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
+
+        clock.Fails = true;
+        await unlock.UpgradeNowAsync();
+        clock.Fails = false;
+
+        Assert.False(session.IsUnlocked);
+        Assert.Equal("keypaste couldn’t upgrade this vault. A crash report was kept.", unlock.UpgradeProblem);
+        Assert.Single(crashes.Waiting());
+
+        await unlock.UpgradeNowAsync();
+        Assert.True(session.IsUnlocked);
     }
 
     private static void Type(UnlockViewModel unlock)

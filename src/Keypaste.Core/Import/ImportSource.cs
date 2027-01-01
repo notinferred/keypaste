@@ -22,6 +22,7 @@ public sealed class ImportSource : IDisposable
     private bool _disposed;
 
     /// <exception cref="Upgrades.VaultFormatTooNewException">A newer keypaste wrote the file; <paramref name="interop"/> is disposed.</exception>
+    /// <exception cref="Upgrades.VaultUpgradeException">What an earlier keypaste wrote could not be converted; <paramref name="interop"/> is disposed.</exception>
     internal ImportSource(KeePassInterop interop, KdbxProbe probe)
     {
         // What an earlier keypaste wrote is brought in as this one keeps it, converted in memory; the file is never saved.
@@ -31,7 +32,16 @@ public sealed class ImportSource : IDisposable
             throw new Upgrades.VaultFormatTooNewException();
         }
 
-        _ = interop.ConvertShapes();
+        try
+        {
+            _ = interop.ConvertShapes();
+        }
+        catch
+        {
+            interop.Dispose();
+            throw;
+        }
+
         _interop = interop;
         Probe = probe;
         KeyFactors = interop.KeyFactors;
