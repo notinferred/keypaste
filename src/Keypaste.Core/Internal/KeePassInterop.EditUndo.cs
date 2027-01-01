@@ -9,6 +9,15 @@ internal sealed partial class KeePassInterop
     /// <summary>One item before an edit: a copy of everything in it, its history included, where it was, and what this computer knew its fields by.</summary>
     internal sealed record ItemFound(PwEntry Copy, PwUuid Group, PwUuid CameFrom, IReadOnlyDictionary<string, TypeLedger.KnownType> Known);
 
+    /// <summary>One item no Undo of the edit can put back, by where it was and the second it last changed: one the edit was not expected to touch, or one of several under a UUID.</summary>
+    internal readonly record struct ItemPassed(PwUuid Id, PwUuid Group, long Changed);
+
+    /// <summary>The items before an edit.</summary>
+    /// <param name="Held">Those the edit can change, copied.</param>
+    /// <param name="Passed">Every other one, no value held.</param>
+    /// <param name="AlsoInTrash">The UUIDs a copy in the Trash held too, so one of them deleted since can't be told from that copy.</param>
+    internal sealed record ItemsFound(IReadOnlyList<ItemFound> Held, IReadOnlyList<ItemPassed> Passed, IReadOnlySet<PwUuid> AlsoInTrash);
+
     /// <summary>One item an edit made, changed, moved or deleted.</summary>
     /// <param name="Id">The item.</param>
     /// <param name="Name">The name it answered to.</param>
@@ -20,43 +29,83 @@ internal sealed partial class KeePassInterop
     internal sealed record ItemLeft(string Digest, PwUuid Group, long Moved, string Types);
 
     /// <summary>Every item outside the Trash and keypaste's own records, for <see cref="EditedSince"/> to tell what an edit did to them.</summary>
-    internal IReadOnlyList<ItemFound> FindItems()
+    /// <param name="project">The project the edit is of, whose items it can change.</param>
+    /// <param name="others">The items it changes besides, by UUID as hex.</param>
+    internal ItemsFound FindItems(string project, IReadOnlySet<string> others)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return
-        [
-            .. LiveEntries().Select(entry => new ItemFound(
-                entry.CloneDeep(),
-                entry.ParentGroup.Uuid,
-                entry.PreviousParentGroup,
-                FieldsOf(entry).ToDictionary(field => field.Name, field => Ledger?.KnownOf(entry.Uuid.ToHexString(), field.Name) ?? default, StringComparer.Ordinal))),
-        ];
+        List<ItemFound> held = [];
+        List<ItemPassed> passed = [];
+        var live = LiveEntries().ToList();
+        var shared = live.CountBy(entry => entry.Uuid).Where(held => held.Value > 1).Select(held => held.Key).ToHashSet();
+
+        foreach (var entry in live)
+        {
+            if (!shared.Contains(entry.Uuid) && (others.Contains(entry.Uuid.ToHexString()) || ProjectsOf(entry).Contains(project, StringComparer.Ordinal)))
+            {
+                held.Add(new ItemFound(
+                    entry.CloneDeep(),
+                    entry.ParentGroup.Uuid,
+                    entry.PreviousParentGroup,
+                    FieldsOf(entry).ToDictionary(field => field.Name, field => Ledger?.KnownOf(entry.Uuid.ToHexString(), field.Name) ?? default, StringComparer.Ordinal)));
+            }
+            else
+            {
+                passed.Add(AsPassed(entry));
+            }
+        }
+
+        return new ItemsFound(held, passed, Bin() is { } bin ? bin.GetEntries(true).Select(entry => entry.Uuid).ToHashSet() : []);
     }
 
     /// <summary>What an edit did to the items. Each edit of one dates it later (<see cref="MarkEdited"/>), so its times and its group tell.</summary>
-    /// <param name="found">The items before the edit; two that share a UUID, which the format forbids, are never edited.</param>
-    internal IReadOnlyList<EditedItem> EditedSince(IReadOnlyList<ItemFound> found)
+    /// <param name="found">The items before the edit.</param>
+    /// <param name="beyond">An item the edit changed that nothing can put back, so the edit can't be taken back; null when there is none.</param>
+    internal IReadOnlyList<EditedItem> EditedSince(ItemsFound found, out EntryName? beyond)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         // First, so what the save itself does to an item is no change since.
         SettleForTheFile();
-        var now = EntriesByUuid();
-        HashSet<PwUuid> known = [.. found.Select(item => item.Copy.Uuid)];
+        var now = LiveFirst();
+        var live = LiveEntries().ToLookup(entry => entry.Uuid);
+        HashSet<PwUuid> known = [.. found.Held.Select(item => item.Copy.Uuid), .. found.Passed.Select(item => item.Id)];
         using ContentDigests digests = new(_fieldStateKey);
+
+        beyond = found.Passed.GroupBy(item => item.Id).Where(same => !InOrder(same).SequenceEqual(InOrder(live[same.Key].Select(AsPassed)))).Select(same => same.Key)
+            .Concat(found.Held.Select(item => item.Copy.Uuid).Where(id => found.AlsoInTrash.Contains(id) && !live[id].Any()))
+            .Select(id => live[id].FirstOrDefault() is { } entry ? NameOf((entry.ParentGroup, entry)) : new EntryName(string.Empty, string.Empty) { Uuid = id.ToHexString() })
+            .FirstOrDefault();
 
         return
         [
-            .. found.GroupBy(item => item.Copy.Uuid).Where(same => same.Count() == 1).SelectMany(same => same)
+            .. found.Held
                 .Where(item => now.GetValueOrDefault(item.Copy.Uuid) is not { } entry || IsMoved(entry, item) || IsRewritten(entry, item))
                 .Select(item => new EditedItem(
                     item.Copy.Uuid,
                     new EntryName(PathOf(_database.RootGroup.FindGroup(item.Group, true)) ?? string.Empty, ReadField(item.Copy, PwDefs.TitleField)) { Uuid = item.Copy.Uuid.ToHexString() },
                     item,
                     now.GetValueOrDefault(item.Copy.Uuid) is { } entry ? LeftAs(entry, digests) : null)),
-            .. LiveEntries().Where(entry => !known.Contains(entry.Uuid)).Select(entry => new EditedItem(entry.Uuid, NameOf((entry.ParentGroup, entry)), null, LeftAs(entry, digests))),
+            .. live.SelectMany(same => same).Where(entry => !known.Contains(entry.Uuid)).Select(entry => new EditedItem(entry.Uuid, NameOf((entry.ParentGroup, entry)), null, LeftAs(entry, digests))),
         ];
+    }
+
+    private static ItemPassed AsPassed(PwEntry entry) => new(entry.Uuid, entry.ParentGroup.Uuid, Second(entry.LastModificationTime));
+
+    private static IEnumerable<ItemPassed> InOrder(IEnumerable<ItemPassed> items) => items.OrderBy(item => item.Group).ThenBy(item => item.Changed);
+
+    /// <summary>Every item by its UUID, a live one before a copy the Trash keeps under it.</summary>
+    private Dictionary<PwUuid, PwEntry> LiveFirst()
+    {
+        var entries = EntriesByUuid();
+
+        foreach (var entry in LiveEntries().Reverse())
+        {
+            entries[entry.Uuid] = entry;
+        }
+
+        return entries;
     }
 
     /// <summary>The same edit, with what this computer takes each item's fields for now, once the person's own save confirmed them.</summary>
@@ -65,7 +114,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var now = EntriesByUuid();
+        var now = LiveFirst();
         return [.. edited.Select(item => item.Left is { } left && now.TryGetValue(item.Id, out PwEntry? entry) ? item with { Left = left with { Types = TypesOf(entry) } } : item)];
     }
 
@@ -75,7 +124,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var now = EntriesByUuid();
+        var now = LiveFirst();
         using ContentDigests digests = new(_fieldStateKey);
 
         return edited.FirstOrDefault(item =>
@@ -89,7 +138,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var now = EntriesByUuid();
+        var now = LiveFirst();
 
         foreach (var item in edited)
         {

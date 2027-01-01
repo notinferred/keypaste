@@ -14,6 +14,7 @@ internal sealed class VaultSection
 
     // Weak, so a count never keeps a locked vault's copy alive.
     private WeakReference<Vault>? _counted;
+    private long _countedAt;
 
     /// <param name="session">The vault's session.</param>
     /// <param name="heldPath">The file the open vaults know the session for while it is locked, or null.</param>
@@ -85,9 +86,17 @@ internal sealed class VaultSection
             ? _counted is not null && _counted.TryGetTarget(out var counted) && ReferenceEquals(counted, vault)
             : _counted is null;
 
-    /// <summary>Counts each place from the vault's entries and projects, dropping each entry once counted; a locked vault counts nothing.</summary>
+    // A saved search can ask for what changed today or expires soon, so its count is never an earlier one.
+    private bool StillHolds => Session.Unlocked is { } vault && CountsVaultOpenNow && SmartGroups.Count == 0 && vault.ChangeNumber == _countedAt;
+
+    /// <summary>Counts each place from the vault's items and projects, dropping each item once counted, unless nothing in the vault changed since the last count; a locked vault counts nothing.</summary>
     internal void Count()
     {
+        if (StillHolds)
+        {
+            return;
+        }
+
         _counts.Clear();
         SearchableCount = 0;
         _counted = null;
@@ -104,36 +113,34 @@ internal sealed class VaultSection
 
         try
         {
-            var variables = EntriesViewModel.VariablesByItem(vault);
+            var changes = vault.ChangeNumber;
+            var items = vault.ReadItems(seesTypes: true);
+            SearchableCount = items.Count;
 
-            foreach (var entry in vault.ReadEntries())
+            foreach (var (kind, held) in items.Where(item => item.Variable is null).CountBy(item => EntryKinds.Of(item.Kind)))
             {
-                SearchableCount++;
-
-                if (variables.ContainsKey((entry.Uuid!, EntryName.Of(entry))))
-                {
-                    continue;
-                }
-
-                var kind = EntryKinds.Of(entry);
-
                 foreach (var place in ItemPlaces.InOrder.Where(place => ItemPlaces.Holds(place, kind)))
                 {
-                    _counts[place] = _counts.GetValueOrDefault(place) + 1;
+                    _counts[place] = _counts.GetValueOrDefault(place) + held;
                 }
             }
 
-            var projects = ProjectCatalog.Read(vault).Projects;
+            var projects = ProjectCatalog.Read(items.Select(item => new EntryTags(item.Name, item.Tags))).Projects;
             _counts[ItemPlace.Environments] = projects.Count;
-            var tagged = vault.ReadTags();
-            _counts[ItemPlace.Favorites] = tagged.Count(item => Favorites.AreFavorite(item.Tags));
-            _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
+            _counts[ItemPlace.Favorites] = items.Count(item => Favorites.AreFavorite(item.Tags));
+            _counts[ItemPlace.Shared] = items.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
             Folders = FoldersOf(vault);
             var groups = vault.ReadSmartGroups();
-            var items = Core.SmartGroups.ItemsOf(vault, groups.Any(Core.SmartGroups.Searches));
-            var now = Session.Clock.GetLocalNow();
-            SmartGroups = [.. groups.Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
+
+            if (groups.Count > 0)
+            {
+                var searched = Core.SmartGroups.ItemsOf(vault, groups.Any(Core.SmartGroups.Searches));
+                var now = Session.Clock.GetLocalNow();
+                SmartGroups = [.. groups.Select(group => (group, searched.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
+            }
+
+            _countedAt = changes;
             _counted = new WeakReference<Vault>(vault);
         }
         catch (ObjectDisposedException)

@@ -100,7 +100,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(clock);
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
         var matrix = EnvMatrix.Build(snapshot, project, clock.GetUtcNow());
         List<string> environments = [.. matrix.Profiles.Select(profile => profile.Name)];
         var records = ProjectRecordText.Parse(snapshot.Records);
@@ -198,7 +198,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(environment);
 
-        return MembersOf(vault, project, environment).GroupBy(member => member.Key, StringComparer.Ordinal)
+        return MembersOf(vault.ReadEnvSnapshot(project), project, environment).GroupBy(member => member.Key, StringComparer.Ordinal)
             .Where(key => key.Count() == 1 && !key.First().IsFile && ValueOf(key.First()) is not null)
             .ToDictionary(key => key.Key, key => ValueOf(key.First())!, StringComparer.Ordinal);
     }
@@ -253,13 +253,10 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
     }
 
     private static EnvMember? MemberOf(Vault vault, string project, string key, string environment) =>
-        MembersOf(vault, project, environment).FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [var only] ? only : null;
+        MembersOf(vault.ReadEnvSnapshotOf(project, [key]), project, environment).FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [var only] ? only : null;
 
-    private static List<EnvMember> MembersOf(Vault vault, string project, string environment)
-    {
-        var snapshot = vault.ReadEnvSnapshot();
-        return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], []);
-    }
+    private static List<EnvMember> MembersOf(EnvSnapshot snapshot, string project, string environment) =>
+        EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], []);
 
     private static FieldType TypeOf(EnvMember member) =>
         member.IsFile ? FieldType.File : member.Entry.References.GetValueOrDefault(member.Field)?.Type ?? member.Entry.TypeOf(member.Field);
@@ -279,7 +276,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
 
         return
         [
-            .. from member in EnvResolution.Members(vault.ReadEnvSnapshot(), project, environment, out _)
+            .. from member in EnvResolution.Members(vault.ReadEnvSnapshotOf(project, [key]), project, environment, out _)
                where string.Equals(member.Key, key, StringComparison.Ordinal)
                let value = ValueOf(member)
                where value is not null

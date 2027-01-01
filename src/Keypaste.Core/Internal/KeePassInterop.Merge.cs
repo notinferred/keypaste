@@ -12,8 +12,9 @@ internal sealed partial class KeePassInterop
 {
     /// <summary>What keypaste keeps of the vault as it is now, for a later merge to read lineage from.</summary>
     /// <param name="key">The per-unlock key the content digests are keyed with, which stays the caller's.</param>
+    /// <param name="fingerprint">Gets each entry's line of <see cref="Fingerprint"/> under the same key, so a save reads its items once for both; null for none.</param>
     /// <returns>Each group's and entry's parent, <c>LocationChanged</c>, keyed content digest and whether it was recycled, and the tombstones; no plaintext.</returns>
-    internal MergeBase TakeBase(byte[] key)
+    internal MergeBase TakeBase(byte[] key, List<string>? fingerprint = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -32,7 +33,9 @@ internal sealed partial class KeePassInterop
         Dictionary<PwUuid, BaseEntry> entries = new();
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
         {
-            entries[entry.Uuid] = new BaseEntry(entry.ParentGroup.Uuid, entry.LocationChanged, digests.Of(entry), IsRecycled(entry, bin), digests.OfHistoryCopy(entry), [.. entry.History.Where(version => version.IsKeptVersion).Select(digests.Of)]);
+            var (whole, historyCopy) = digests.OfBoth(entry);
+            fingerprint?.Add(FingerprintLine(entry, whole));
+            entries[entry.Uuid] = new BaseEntry(entry.ParentGroup.Uuid, entry.LocationChanged, whole, IsRecycled(entry, bin), historyCopy, [.. entry.History.Where(version => version.IsKeptVersion).Select(digests.Of)]);
         }
 
         return new MergeBase(key, groups, entries, Deletions(_database), _database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));

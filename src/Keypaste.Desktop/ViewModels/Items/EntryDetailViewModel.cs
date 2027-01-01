@@ -1079,7 +1079,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             KeepsRemovedField = vault.KeepsNextRevision(Name);
 
             // The query names every stage the item is in, so for a field that is no variable those are left out, even one that fills in from it.
-            var own = row.IsVariable ? [] : (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new ProjectMembership(environment.Project, environment.Environment)).ToHashSet();
+            var own = row.IsVariable ? [] : (_session.ReadItemAccess(vault, _uuid).ReadEnvironments(Name) ?? []).Select(environment => new ProjectMembership(environment.Project, environment.Environment)).ToHashSet();
             RemovedFieldReadBy = UseText.StagesReadIt([.. row.ReadNames.SelectMany(field => EnvResolution.StagesReading(vault, Name with { Uuid = _uuid }, field)).Distinct().Where(stage => !own.Contains(stage))]);
         }
         catch (VaultException e)
@@ -1973,6 +1973,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         try
         {
+            var agents = _agentsRead = _session.ReadItemAccess(vault, _uuid);
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
             var certificate = vault.ReadCertificateItem(Name);
@@ -1987,7 +1988,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Variable = variable?.Variable;
             StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where);
             OpenOnlyStageCommand = stages is [var only] ? new RelayCommand(() => OpenStage?.Invoke(only)) : null;
-            Environments = [.. (_session.ReadEnvironments(vault, Name) ?? [])
+            Environments = [.. (agents.ReadEnvironments(Name) ?? [])
                 .Select(environment => (Read: environment, Stage: new ProjectMembership(environment.Project, environment.Environment)))
                 .OrderBy(environment => stages.IndexOf(environment.Stage))
                 .Select(environment => new EnvironmentRow(environment.Read, Tags) { OpenCommand = new RelayCommand(() => OpenStage?.Invoke(environment.Stage)) })];
@@ -2001,7 +2002,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Report(e.Message);
         }
+        finally
+        {
+            _agentsRead = null;
+        }
     }
+
+    // What is set for agents, for as long as one reading of the page takes, since each of its rows asks.
+    private ItemAccess? _agentsRead;
 
     /// <summary>Takes the TOTP's shape, never its seed: the spec is zeroed here, and each code is computed again at its press.</summary>
     private void ReadTotp(Vault vault)
@@ -2290,7 +2298,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         try
         {
-            lines = _uuid is { } item && _session.ReadAccess(vault) is { } access
+            lines = _uuid is { } item && _session.ReadItemAccess(vault, item).Access is { } access
                 ?
                 [
                     .. TypeMove.Of(vault, Name, choice.Kind)

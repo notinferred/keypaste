@@ -109,24 +109,34 @@ public sealed class ProjectCatalog
         return Read(vault.ReadEnvSnapshot());
     }
 
+    /// <summary>Reads the projects a vault's items are tagged into.</summary>
+    /// <param name="items">Each item, with its UUID, and its own tags.</param>
+    /// <returns>Its projects and the tags it ignored.</returns>
+    public static ProjectCatalog Read(IEnumerable<EntryTags> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        return Read(items.Select(item => (item.Name, item.Tags.Select(ProjectTag.Read))));
+    }
+
     /// <summary>Reads the projects one read of a vault holds.</summary>
     /// <param name="snapshot">The vault's entries, tags and group paths, read together.</param>
     /// <returns>Its projects and the tags it ignored.</returns>
-    internal static ProjectCatalog Read(EnvSnapshot snapshot)
+    internal static ProjectCatalog Read(EnvSnapshot snapshot) => Read(snapshot.Entries.Select(entry => (entry.Name with { Uuid = entry.Uuid }, entry.ProjectTags.AsEnumerable())));
+
+    private static ProjectCatalog Read(IEnumerable<(EntryName Name, IEnumerable<ProjectTag> Tags)> items)
     {
         Dictionary<string, Dictionary<string, List<EntryName>>> tagged = new(StringComparer.Ordinal);
         List<ProjectTagProblem> problems = [];
 
-        foreach (var entry in snapshot.Entries)
+        foreach (var (name, tags) in items)
         {
-            var name = entry.Name with { Uuid = entry.Uuid };
-
             if (ReservedGroups.IsReserved(name.GroupPath))
             {
                 continue;
             }
 
-            foreach (var tag in entry.ProjectTags)
+            foreach (var tag in tags)
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {

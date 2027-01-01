@@ -234,6 +234,115 @@ public sealed class ProjectTableTests : IDisposable
         Assert.Equal(undoes ? null : "Stripe", changed);
     }
 
+    /// <summary>Opening one cell reads the items holding its key alone, and what it says is what reading the whole project says, where two items clash and where a login gives the value too.</summary>
+    [Fact]
+    public void One_key_read_alone_is_as_it_reads_in_its_project()
+    {
+        Apply(Use("PAY_KEY", "prod", new ProjectLogin(Stripe, "Secret key")));
+        _vault.CreateVariableItem(new EntryName("env/shopfront", "API_URL again"), "env:shopfront:prod", new FieldWrite("API_URL", "https://second.acme.test"));
+        var before = _vault.WholeReads;
+
+        foreach (var environment in Read().Environments)
+        {
+            var whole = ProjectTable.ReadValues(_vault, _project, environment);
+
+            foreach (var key in Read().Keys.Select(key => key.Name).Append("ABSENT"))
+            {
+                Assert.Equal(whole.GetValueOrDefault(key), ProjectTable.ReadValue(_vault, _project, key, environment));
+            }
+        }
+
+        Assert.Null(ProjectTable.ReadValue(_vault, _project, "API_URL", "prod"));
+        Assert.Equal(["https://acme.test", "https://second.acme.test"], ProjectTable.ReadHoldings(_vault, _project, "API_URL", "prod").Select(held => held.Value).Order(StringComparer.Ordinal));
+        Assert.Equal("made-up-stripe", ProjectTable.ReadValue(_vault, _project, "PAY_KEY", "prod"));
+        Assert.Equal(before.Items, _vault.WholeReads.Items);
+        before = _vault.WholeReads;
+        _ = ProjectTable.ReadValue(_vault, _project, "API_URL", "dev");
+        Assert.Equal(before, _vault.WholeReads);
+    }
+
+    /// <summary>A file can hold one UUID twice, which the format forbids, or keep a copy of an item in the Trash under its UUID. Neither has anything to do with a save that left them alone.</summary>
+    [Theory]
+    [InlineData("two items outside the project")]
+    [InlineData("an item outside the project and a copy in the Trash, which comes first")]
+    [InlineData("the item saved and a copy of it in the Trash, which comes first")]
+    public void One_UUID_held_twice_stops_no_Undo(string twice)
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "Other", Password = "made-up" });
+        _vault.Save();
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
+        {
+            var saved = twice.StartsWith("the item saved", StringComparison.Ordinal);
+            var original = database.RootGroup.GetEntries(true).First(entry => entry.Strings.ReadSafe("Title") == (saved ? "API_URL" : "Other"));
+            var twin = original.CloneDeep();
+
+            if (twice.StartsWith("two items", StringComparison.Ordinal))
+            {
+                twin.Strings.Set("Title", new KeePassLib.Security.ProtectedString(false, "Twin"));
+                KeePassLib.PwGroup elsewhere = new(true, true, "Elsewhere", KeePassLib.PwIcon.Folder);
+                elsewhere.AddEntry(twin, true);
+                database.RootGroup.AddGroup(elsewhere, true);
+                return;
+            }
+
+            twin.LastModificationTime = twin.LastModificationTime.AddDays(-1);
+            KeePassLib.PwGroup bin = new(true, true, "Recycle Bin", KeePassLib.PwIcon.TrashBin);
+            bin.AddEntry(twin, true);
+            database.RootGroup.AddGroup(bin, true);
+            database.RootGroup.Groups.Remove(bin);
+            database.RootGroup.Groups.Insert(0, bin);
+            (database.RecycleBinEnabled, database.RecycleBinUuid) = (true, bin.Uuid);
+        });
+        using var opened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var trash = opened.ReadRecycled().Select(item => (item.Id, item.Title)).ToList();
+        var undo = ProjectUndo.Apply(opened, _project, [Set("API_URL", "dev", "https://other.acme.test")]);
+        opened.Save();
+
+        Assert.True(undo.TryApply(opened, out var changed), $"'{changed}' was said to have changed");
+
+        Assert.Equal("https://dev.acme.test", ProjectTable.ReadValue(opened, _project, "API_URL", "dev"));
+        Assert.Equal(trash, opened.ReadRecycled().Select(item => (item.Id, item.Title)));
+    }
+
+    /// <summary>One of two items under one UUID can still be edited by its name, and nothing tells which of them an Undo would write over.</summary>
+    [Fact]
+    public void A_changed_item_whose_UUID_another_holds_can_not_be_taken_back()
+    {
+        _vault.AddEntry(new VaultEntry { Title = "Other" });
+        _vault.Save();
+        ForeignEdit.CloneKeepingItsUuid(VaultPath, EnvStoreTests.MasterPassword, "Other", "Twin", "made-up");
+        using var opened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var found = opened.FindItems(_project, new HashSet<string>());
+        _ = opened.EditedSince(found, out var beyond);
+        Assert.Null(beyond);
+
+        opened.AddTag(new EntryName(string.Empty, "Twin"), "changed");
+        Assert.Empty(opened.EditedSince(found, out beyond));
+        Assert.NotNull(beyond);
+    }
+
+    [Fact]
+    public void Undo_copies_the_projects_items_and_the_login_changed_and_no_other_item()
+    {
+        var other = new EntryName("Work", "Other");
+        _vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title, Password = "made-up" });
+        var login = Stripe.Uuid!;
+
+        var found = _vault.FindItems(_project, new HashSet<string> { login });
+
+        Assert.Equal(6, found.Held.Count);
+        Assert.Contains(found.Held, item => item.Copy.Uuid.ToHexString() == login);
+        Assert.Equal(_vault.EntryUuid(other), Assert.Single(found.Passed).Id.ToHexString());
+
+        Apply(Set("API_URL", "dev", "https://other.acme.test"));
+        Assert.Equal("API_URL", Assert.Single(_vault.EditedSince(found, out var beyond)).Name.Title);
+        Assert.Null(beyond);
+
+        _vault.RenameEntry(other, "Changed besides", out _);
+        _ = _vault.EditedSince(found, out beyond);
+        Assert.Equal("Changed besides", beyond!.Title);
+    }
+
     [Fact]
     public void A_key_whose_last_value_goes_keeps_its_name_with_no_value_anywhere()
     {

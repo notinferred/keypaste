@@ -64,114 +64,112 @@ internal sealed partial class KeePassInterop
     /// hardware key for its touch, inside its save, and nothing reading the vault should wait for either. They are kept only
     /// if <paramref name="version"/>, read under the lock, says no edit changed the vault while they were made; otherwise they
     /// are made again, and the last of <see cref="ProduceAttempts"/>, or the second with a hardware key, which each attempt asks for a touch, is made under the lock. The entries, the save count,
-    /// the digests the comparison uses and <c>asWritten</c> are read under the lock at the moment the bytes are kept, so
+    /// the digests the comparison and a later merge use are read once under the lock at the moment the bytes are kept, so
     /// they describe exactly what the bytes hold. The read-back derives the key again on its own, so a wrong derivation is
     /// caught rather than passing its own check (docs/security-model.md law 12).
     /// </para>
     /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
     /// </remarks>
     /// <exception cref="VaultException">The bytes did not open, or must not replace the file.</exception>
-    private Produced Produce(KeyChange? keyChange, Lock state, Func<long> version, Action? asWritten, SaveClock clock)
+    private Produced Produce(KeyChange? keyChange, Lock state, byte[] baseKey, Func<long> version, Action<MergeBase>? asWritten, SaveClock clock)
     {
         CompositeKey key = _database.MasterKey;
-        var digestKey = RandomNumberGenerator.GetBytes(32);
         byte[]? bytes = null;
         Produced produced = null!;
         List<string> fingerprint = [];
 
-        try
+        using ContentDigests digests = new(baseKey);
+
+        for (var attempt = 1; bytes is null; attempt++)
         {
-            using ContentDigests digests = new(digestKey);
+            long seen;
+            byte[] made;
 
-            for (var attempt = 1; bytes is null; attempt++)
+            lock (state)
             {
-                long seen;
-                byte[] made;
+                key = _database.MasterKey;
+                _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
+                SettleForTheFile();
+                seen = version();
 
-                lock (state)
+                // Each attempt asks a hardware key for a touch, so with one attached the second attempt is already the last.
+                // The last is made and kept in one hold of the lock, so no edit can land between them and send it round again.
+                if (attempt == ProduceAttempts || (attempt > 1 && HardwareKey is not null))
                 {
-                    key = _database.MasterKey;
-                    _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
-                    SettleForTheFile();
-                    seen = version();
-
-                    // Each attempt asks a hardware key for a touch, so with one attached the second attempt is already the last.
-                    // The last is made and kept in one hold of the lock, so no edit can land between them and send it round again.
-                    if (attempt == ProduceAttempts || (attempt > 1 && HardwareKey is not null))
-                    {
-                        bytes = Serialize();
-                        produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
-                        fingerprint = Fingerprint(_database, digests);
-                        asWritten?.Invoke();
-                        continue;
-                    }
-                }
-
-                try
-                {
-                    made = Serialize();
-                }
-                catch (InvalidOperationException) when (Changed(state, version, seen))
-                {
-                    // An edit changed a collection the serializer was reading; the next attempt reads the vault again.
+                    bytes = Serialize();
+                    produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
+                    TakeWritten();
                     continue;
                 }
-
-                lock (state)
-                {
-                    if (version() == seen)
-                    {
-                        bytes = made;
-                        produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
-                        fingerprint = Fingerprint(_database, digests);
-                        asWritten?.Invoke();
-                        continue;
-                    }
-                }
-
-                CryptographicOperations.ZeroMemory(made);
             }
-
-            if (AfterSerializing is { } change)
-            {
-                bytes = change(bytes);
-                produced = produced with { Bytes = bytes };
-            }
-
-            PwDatabase check = new();
 
             try
             {
-                try
-                {
-                    check.MasterKey = keyChange is null ? key : Reread(keyChange.Verify);
-                    new KdbxFile(check).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
-                }
-                catch (Exception ex)
-                {
-                    throw new VaultException(
-                        keyChange is null
-                            ? "keypaste could not read back what it was about to save. Nothing was replaced."
-                            : "The new credentials did not open what was about to be saved. Nothing was replaced.",
-                        ex);
-                }
+                made = Serialize();
+            }
+            catch (InvalidOperationException) when (Changed(state, version, seen))
+            {
+                // An edit changed a collection the serializer was reading; the next attempt reads the vault again.
+                continue;
+            }
 
-                RefuseUnfaithful(check, fingerprint, digests);
-                return produced;
-            }
-            catch
+            lock (state)
             {
-                CryptographicOperations.ZeroMemory(bytes);
-                throw;
+                if (version() == seen)
+                {
+                    bytes = made;
+                    produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
+                    TakeWritten();
+                    continue;
+                }
             }
-            finally
+
+            CryptographicOperations.ZeroMemory(made);
+        }
+
+        if (AfterSerializing is { } change)
+        {
+            bytes = change(bytes);
+            produced = produced with { Bytes = bytes };
+        }
+
+        PwDatabase check = new();
+
+        try
+        {
+            try
             {
-                check.Close();
+                check.MasterKey = keyChange is null ? key : Reread(keyChange.Verify);
+                new KdbxFile(check).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
             }
+            catch (Exception ex)
+            {
+                throw new VaultException(
+                    keyChange is null
+                        ? "keypaste could not read back what it was about to save. Nothing was replaced."
+                        : "The new credentials did not open what was about to be saved. Nothing was replaced.",
+                    ex);
+            }
+
+            RefuseUnfaithful(check, fingerprint, digests);
+            return produced;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+            throw;
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(digestKey);
+            check.Close();
+        }
+
+        void TakeWritten()
+        {
+            fingerprint = [];
+            var taken = TakeBase(baseKey, fingerprint);
+            fingerprint.Sort(StringComparer.Ordinal);
+            asWritten?.Invoke(taken);
         }
     }
 
@@ -191,8 +189,8 @@ internal sealed partial class KeePassInterop
     /// <summary>Refuses a read-back that drops an entry of the file it replaces without recording its deletion, or that is not the vault as it was written.</summary>
     /// <remarks>A delete for good and a merge record the deletion in the file's DeletedObjects; a move to the recycle bin keeps the entry.</remarks>
     /// <param name="written">The bytes, read back.</param>
-    /// <param name="fingerprint">The open vault's <see cref="Fingerprint"/>, taken with <paramref name="digests"/> as the bytes were made.</param>
-    /// <param name="digests">The digests the fingerprint was taken with.</param>
+    /// <param name="fingerprint">The open vault's <see cref="Fingerprint"/>, taken as the bytes were made.</param>
+    /// <param name="digests">Digests under the key the fingerprint was taken with.</param>
     /// <exception cref="VaultException">The bytes must not replace the file.</exception>
     private void RefuseUnfaithful(PwDatabase written, List<string> fingerprint, ContentDigests digests)
     {
@@ -214,7 +212,9 @@ internal sealed partial class KeePassInterop
 
     /// <summary>Each entry's UUID, keyed content digest and hidden notes by name, which the digest leaves out, in order.</summary>
     private static List<string> Fingerprint(PwDatabase database, ContentDigests digests) =>
-        [.. database.RootGroup.GetEntries(true).Select(entry => entry.Uuid.ToHexString() + Convert.ToHexString(digests.Of(entry)) + entry.CustomData.Get(_hiddenNotes)).Order(StringComparer.Ordinal)];
+        [.. database.RootGroup.GetEntries(true).Select(entry => FingerprintLine(entry, digests.Of(entry))).Order(StringComparer.Ordinal)];
+
+    private static string FingerprintLine(PwEntry entry, byte[] digest) => entry.Uuid.ToHexString() + Convert.ToHexString(digest) + entry.CustomData.Get(_hiddenNotes);
 
     /// <summary>The vault as KDBX bytes, written to memory, where closing KeePassLib's streams cannot fail.</summary>
     /// <remarks>
@@ -517,9 +517,11 @@ internal sealed partial class KeePassInterop
     /// <param name="keyChange">A key change this save commits, verifying the bytes before they replace the vault; null for an ordinary save.</param>
     /// <param name="state">The vault's lock, which every edit takes, held while the bytes are made.</param>
     /// <param name="version">Read under <paramref name="state"/>: a number every edit of the vault raises, so bytes made while one landed are made again.</param>
-    /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are kept, so the caller reads the vault as they hold it.</param>
+    /// <param name="baseKey">The key of <see cref="TakeBase"/>, which the read-back is compared under too.</param>
+    /// <param name="asWritten">Given what the bytes hold, for a later merge, under <paramref name="state"/> as they are kept.</param>
     internal byte[] Save(
         Lock state,
+        byte[] baseKey,
         ChangeCheck hasChangedOnDisk,
         Action<int>? waitBetweenAttempts,
         SaveClock clock,
@@ -528,7 +530,7 @@ internal sealed partial class KeePassInterop
         Action<string>? beforeReplacing = null,
         KeyChange? keyChange = null,
         Func<long>? version = null,
-        Action? asWritten = null,
+        Action<MergeBase>? asWritten = null,
         bool hadFile = false)
     {
         // Read before the question, since closing the vault forgets where it is.
@@ -546,7 +548,7 @@ internal sealed partial class KeePassInterop
         Produced produced;
         try
         {
-            produced = clock.Produce(() => Produce(keyChange, state, version ?? (() => 0), asWritten, clock));
+            produced = clock.Produce(() => Produce(keyChange, state, baseKey, version ?? (() => 0), asWritten, clock));
         }
         catch (Exception ex) when (ex is not VaultException)
         {

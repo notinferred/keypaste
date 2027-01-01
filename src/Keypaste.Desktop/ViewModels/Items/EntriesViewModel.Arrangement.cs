@@ -195,7 +195,7 @@ internal sealed partial class EntriesViewModel
         var section = _revealedSection;
         _revealedSection = null;
 
-        if (Selected is { } row && Arranged().FirstOrDefault(arranged => arranged.Rows.Contains(row, ReferenceEqualityComparer.Instance)) is { } holding)
+        if (Arrangement.Collapsed.Count > 0 && Selected is { } row && Arranged().FirstOrDefault(arranged => arranged.Rows.Contains(row, ReferenceEqualityComparer.Instance)) is { } holding)
         {
             _revealedSection = Arrangement.Collapsed.Contains(holding.Key) ? holding.Key : null;
         }

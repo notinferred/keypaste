@@ -9,9 +9,9 @@ public static class VaultAgentAccess
     {
         internal static AccessMap Read(Vault vault, Home.VaultIdentity identity) => AccessMap.Read(vault, identity.Key, identity.Path);
 
-        internal static AccessMap Read(Vault vault, string key, string path)
+        internal static AccessMap Read(Vault vault, string key, string path, string? only = null)
         {
-            var (root, items, folders, memberships) = vault.ReadAccessPlaces();
+            var (root, items, folders, memberships) = vault.ReadAccessPlaces(only);
             return new AccessMap(new KnownVault(vault.NewAccessId, key, root, path), memberships, items, folders);
         }
     }
@@ -30,6 +30,21 @@ public static class VaultAgentAccess
             ArgumentNullException.ThrowIfNull(identity);
             ArgumentNullException.ThrowIfNull(sentences);
             return AccessMap.Read(vault, identity).Follow(sentences);
+        }
+
+        /// <summary>Reads what sentences mean for one item, as <see cref="Read(Vault, Home.VaultIdentity, AccessSentences)"/> does, without reading any other: it answers for no other item.</summary>
+        /// <param name="vault">The open vault.</param>
+        /// <param name="identity">The vault as every keypaste process names it, by its path.</param>
+        /// <param name="sentences">The sentences.</param>
+        /// <param name="item">The item's UUID as hex.</param>
+        /// <returns>What a screen says of that item; never what decides a request.</returns>
+        public static LinkedAccess ReadFor(Vault vault, Home.VaultIdentity identity, AccessSentences sentences, string item)
+        {
+            ArgumentNullException.ThrowIfNull(vault);
+            ArgumentNullException.ThrowIfNull(identity);
+            ArgumentNullException.ThrowIfNull(sentences);
+            ArgumentNullException.ThrowIfNull(item);
+            return AccessMap.Read(vault, identity.Key, identity.Path, item).Follow(sentences);
         }
 
         /// <summary>Reads what sentences mean in the open vault, named by its path's <see cref="Home.VaultIdentity.Key"/>.</summary>

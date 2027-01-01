@@ -125,7 +125,7 @@ public static class NotSecretKeys
 
     private static List<(EnvEntry Entry, string Value)> OwnHolders(Vault vault, string project, string key) =>
     [
-        .. from entry in vault.ReadEnvSnapshot().Entries
+        .. from entry in vault.ReadEnvSnapshot(project).Entries
            where !entry.IsInReservedGroup && entry.IsTaggedInto(project) && EnvConvention.IsHomeGroup(entry.GroupNames, project)
            from field in entry.VariableFields(project)
            where string.Equals(field.Key, key, StringComparison.Ordinal)

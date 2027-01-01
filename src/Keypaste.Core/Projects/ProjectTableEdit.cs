@@ -70,7 +70,13 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        HashSet<string> environments = [.. EnvironmentsOf(vault.ReadEnvSnapshot(), project)];
+        Apply(vault, project, changes, EnvironmentsOf(vault.ReadEnvSnapshot(project), project));
+    }
+
+    /// <summary><see cref="Apply(Vault, string, IReadOnlyList{ProjectTableChange})"/>, with the environments the project has, as just read.</summary>
+    internal static void Apply(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes, IReadOnlyList<string> held)
+    {
+        HashSet<string> environments = [.. held];
         HashSet<string> removed = new(StringComparer.Ordinal);
         HashSet<string> named = new(StringComparer.Ordinal);
 
@@ -101,9 +107,9 @@ public static class ProjectTableEdit
                     removed.Add(change.Key);
                     named.Remove(change.Key);
 
-                    foreach (var held in EnvironmentsOf(vault.ReadEnvSnapshot(), project))
+                    foreach (var each in EnvironmentsOf(vault.ReadEnvSnapshot(project), project))
                     {
-                        Release(vault, project, change.Key, held);
+                        Release(vault, project, change.Key, each);
                     }
 
                     // A key made again under the name is another one, which nobody marked.
@@ -139,7 +145,7 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(held);
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
         ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         return
         [
@@ -163,7 +169,7 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshotOf(project, changes.Select(change => change.Key).ToHashSet(StringComparer.Ordinal));
         var leaving = changes.SelectMany(change => Left(change).SelectMany(environment => HoldersOf(snapshot, project, change.Key, environment)
             .Where(member => !IsOwn(member.Entry, project, environment))
             .Select(member => (Item: member.Source.HeldBy, Tag: TagLeft(vault, member, project, environment)))));
@@ -198,7 +204,7 @@ public static class ProjectTableEdit
             return;
         }
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
         if (OwnHolder(snapshot, project, key, environment) is not { } own)
         {
             Release(vault, project, key, environment);
@@ -224,7 +230,7 @@ public static class ProjectTableEdit
     {
         var reference = FieldReferences.To(login.Item, login.Field);
 
-        if (OwnHolder(vault.ReadEnvSnapshot(), project, key, environment) is { } own)
+        if (OwnHolder(vault.ReadEnvSnapshot(project), project, key, environment) is { } own)
         {
             Rewrite(vault, own, reference, FieldType.Reference, notSecret: false);
             return;
@@ -281,7 +287,7 @@ public static class ProjectTableEdit
 
     private static void Release(Vault vault, string project, string key, string environment)
     {
-        foreach (var member in HoldersOf(vault.ReadEnvSnapshot(), project, key, environment))
+        foreach (var member in HoldersOf(vault.ReadEnvSnapshot(project), project, key, environment))
         {
             // Read again, as each one that went may have been another's company in its environment.
             var snapshot = vault.ReadEnvSnapshot();
@@ -332,7 +338,7 @@ public static class ProjectTableEdit
     {
         foreach (var name in named)
         {
-            var snapshot = vault.ReadEnvSnapshot();
+            var snapshot = vault.ReadEnvSnapshot(project);
 
             if (!EnvConvention.IsValidKey(name, out var refusal))
             {
@@ -350,13 +356,13 @@ public static class ProjectTableEdit
     /// <summary>Leaves each environment with an item, the empty one that holds it open when it has no other, and takes away what a removed key left.</summary>
     internal static void KeepEnvironments(Vault vault, string project, HashSet<string> removed, HashSet<string> environments)
     {
-        foreach (var entry in vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto(project)
+        foreach (var entry in removed.Count == 0 ? [] : vault.ReadEnvSnapshot(project).Entries.Where(entry => entry.IsTaggedInto(project)
             && ProjectTable.KeptName(entry, project) is { } name && removed.Contains(name)).ToList())
         {
             vault.DeleteForGood(entry.Name with { Uuid = entry.Uuid });
         }
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
 
         foreach (var environment in environments)
         {
@@ -365,7 +371,7 @@ public static class ProjectTableEdit
 
             if (inside.Count == 0)
             {
-                vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath(project), Free(snapshot, project, environment)), TagOf(project, environment));
+                vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath(project), Free(vault, project, environment)), TagOf(project, environment));
             }
             else if (inside.Count > holders.Count)
             {
@@ -374,12 +380,14 @@ public static class ProjectTableEdit
         }
     }
 
-    private static string Free(EnvSnapshot snapshot, string project, string environment)
+    // An item in the project's folder can have the title without being the project's.
+    private static string Free(Vault vault, string project, string environment)
     {
+        var taken = vault.ReadItems().Select(item => item.Name).ToHashSet();
         var title = EnvConvention.EnvironmentHolder(environment);
         var free = title;
 
-        for (var n = 2; snapshot.Entries.Any(entry => entry.Name == new EntryName(EnvConvention.GroupPath(project), free)); n++)
+        for (var n = 2; taken.Contains(new EntryName(EnvConvention.GroupPath(project), free)); n++)
         {
             free = string.Create(CultureInfo.InvariantCulture, $"{n} {title}");
         }

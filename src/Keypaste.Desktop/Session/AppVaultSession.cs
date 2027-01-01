@@ -409,16 +409,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>The log checkpoint read at unlock, if any, so later saves cannot move the comparison point.</summary>
     internal Core.Audit.AuditAnchor? AuditAnchorAtUnlock => _auditAnchorAtUnlock;
 
-    /// <summary>
-    /// The project environments an entry's own tags put it in, each saying whether an agent gets its variables
-    /// only once a person answers, by what is set on this computer.
-    /// </summary>
+    /// <summary>What is set for agents about one item, read once for all a screen says of it.</summary>
     /// <param name="vault">The open vault.</param>
-    /// <param name="entry">The entry.</param>
-    /// <returns>The environments, empty for an entry in no project, or null when no entry answers to the name.</returns>
-    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal IReadOnlyList<EntryEnvironment>? ReadEnvironments(Vault vault, EntryName entry) =>
-        EntryEnvironment.Read(vault, entry, RulesOf(vault).TryRead(out var rules, out _) ? ReadAccess(vault) : null, rules ?? Core.Agents.AgentRules.Defaults, Clock);
+    /// <param name="item">The item's UUID as hex, or null for one that has none.</param>
+    /// <returns>It, for that item alone.</returns>
+    internal ItemAccess ReadItemAccess(Vault vault, string? item) =>
+        new(vault, Identity, item, RulesOf(vault).TryRead(out var rules, out _) ? rules : null, Clock);
 
     /// <summary>This computer's agent rules for the open vault, read only; the defaults when none can be read, since agents are then refused every value.</summary>
     /// <param name="vault">The open vault, whose record seals them.</param>

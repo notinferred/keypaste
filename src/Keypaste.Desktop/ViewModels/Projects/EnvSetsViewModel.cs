@@ -41,13 +41,21 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private EnvProjectViewModel? _open;
     private bool _closed;
 
+    /// <param name="session">The vault.</param>
+    /// <param name="clipboard">What a copy goes through.</param>
+    /// <param name="picker">What asks for a file or folder, or null for none.</param>
+    /// <param name="toast">What says an outcome, or null to say it over the page.</param>
+    /// <param name="openItem">Opens an item in Items.</param>
+    /// <param name="connections">What the projects ask of the rest of the window.</param>
+    /// <param name="opens">The project to open and the table another screen let go of; null opens the first project.</param>
     internal EnvSetsViewModel(
         AppVaultSession session,
         ClipboardCountdown clipboard,
         IVaultFilePicker? picker = null,
         Action<string, ToastTone>? toast = null,
         Action<EntryName>? openItem = null,
-        ProjectConnections? connections = null)
+        ProjectConnections? connections = null,
+        (string Project, ProjectTableViewModel? Table)? opens = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -68,7 +76,15 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
         BeginImportCommand = session.Changes.Command(BeginAdd, () => !IsAdding);
 
-        Reload();
+        if (opens is { } chosen)
+        {
+            RefreshProjects();
+            Open(chosen.Project, chosen.Table);
+        }
+        else
+        {
+            Reload();
+        }
     }
 
     /// <inheritdoc/>
@@ -323,7 +339,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Reads the project list and the malformed tags, and answers whether the vault is open.</summary>
     private bool ReadCatalog()
     {
-        if (_session.Read<ProjectCatalog?>(ProjectCatalog.Read, null) is not { } catalog)
+        if (_session.Read<ProjectCatalog?>(vault => ProjectCatalog.Read(vault.ReadTags()), null) is not { } catalog)
         {
             return false;
         }
@@ -529,7 +545,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             return null;
         }
 
-        if (ProjectCatalog.Read(vault).Find(project) is not null)
+        if (ProjectCatalog.Read(vault.ReadTags()).Find(project) is not null)
         {
             RefuseNewProject(UseText.ProjectExists(project));
             return null;

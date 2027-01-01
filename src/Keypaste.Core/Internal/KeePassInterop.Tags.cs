@@ -21,6 +21,7 @@ internal sealed partial class KeePassInterop
     internal IReadOnlyList<EntryTags> ReadTags()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead();
 
         List<EntryTags> tagged = [];
         CollectTags(_database.RootGroup, string.Empty, tagged, Bin());

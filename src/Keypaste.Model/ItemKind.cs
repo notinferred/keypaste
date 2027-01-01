@@ -59,7 +59,11 @@ public static class ItemKinds
     /// <summary>A kind as the file keeps it and agents read it: <c>login</c>, <c>api_key</c>, <c>secure_note</c> and so on, and <c>none</c>.</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>Its name in snake case.</returns>
-    public static string Name(ItemKind kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
+    public static string Name(ItemKind kind) => _names[kind];
+
+    private static readonly Dictionary<ItemKind, string> _names = Enum.GetValues<ItemKind>().ToDictionary(kind => kind, kind => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString()));
+
+    private static readonly Dictionary<string, ItemKind> _named = _names.ToDictionary(kind => kind.Value, kind => kind.Key, StringComparer.Ordinal);
 
     /// <summary>The kind a name gives, exactly as <see cref="Name"/> spells it.</summary>
     /// <param name="name">The name.</param>
@@ -67,8 +71,8 @@ public static class ItemKinds
     /// <returns>Whether the name is one <see cref="Name"/> spells, <c>none</c> included.</returns>
     public static bool TryParse(string? name, out ItemKind kind)
     {
-        kind = Enum.GetValues<ItemKind>().FirstOrDefault(each => string.Equals(Name(each), name, StringComparison.Ordinal));
-        return name is not null && string.Equals(Name(kind), name, StringComparison.Ordinal);
+        kind = ItemKind.None;
+        return name is not null && _named.TryGetValue(name, out kind);
     }
 
     /// <summary>An item's kind.</summary>

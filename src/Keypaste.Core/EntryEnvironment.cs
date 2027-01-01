@@ -55,7 +55,7 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
         var item = vault.EntryUuid(entry);
         var kind = vault.Find(entry)?.Kind ?? ItemKind.None;
         var fields = (vault.Fields(entry) ?? []).Where(field => EnvConvention.IsEnvNamedField(field.Name)).ToList();
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot([.. places.Select(place => place.Project).Distinct(StringComparer.Ordinal)]);
         var now = clock.GetUtcNow();
 
         return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, Required(new KeyStage(place.Project, place.Environment)))

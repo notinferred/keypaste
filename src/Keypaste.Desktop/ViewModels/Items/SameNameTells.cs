@@ -12,24 +12,24 @@ internal sealed class SameNameTells
     }
 
     /// <summary>Reads the tells of every item another item shares a name with.</summary>
-    /// <param name="entries">The vault's items.</param>
+    /// <param name="items">The vault's items.</param>
     /// <returns>The tells.</returns>
-    internal static SameNameTells Of(IReadOnlyCollection<VaultEntry> entries) => Grouped(entries, EntryName.Of);
+    internal static SameNameTells Of(IReadOnlyCollection<ListedItem> items) => Grouped(items, item => item.Name);
 
     /// <summary>Reads the tells of every item another item shares a title with, in any folder, as a list of the whole vault shows them side by side.</summary>
-    /// <param name="entries">The vault's items.</param>
+    /// <param name="items">The vault's items.</param>
     /// <returns>The tells, read by each item's name as <see cref="Of(EntryName)"/> reads them.</returns>
-    internal static SameNameTells OfTitles(IReadOnlyCollection<VaultEntry> entries) => Grouped(entries, entry => entry.Title);
+    internal static SameNameTells OfTitles(IReadOnlyCollection<ListedItem> items) => Grouped(items, item => item.Name.Title);
 
-    private static SameNameTells Grouped<TKey>(IReadOnlyCollection<VaultEntry> entries, Func<VaultEntry, TKey> alike)
+    private static SameNameTells Grouped<TKey>(IReadOnlyCollection<ListedItem> items, Func<ListedItem, TKey> alike)
     {
         SameNameTells tells = new();
 
-        foreach (var named in entries.GroupBy(alike).Where(named => named.Count() > 1))
+        foreach (var named in items.GroupBy(alike).Where(named => named.Count() > 1))
         {
-            foreach (var (entry, tell) in named.Zip(SameNames.Tells([.. named.Select(item => (item.Username, item.Url))])))
+            foreach (var (item, tell) in named.Zip(SameNames.Tells([.. named.Select(each => (each.Username, each.Url))])))
             {
-                tells._tells[(entry.Uuid!, EntryName.Of(entry))] = DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text;
+                tells._tells[(item.Name.Uuid!, item.Name)] = DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text;
             }
         }
 
