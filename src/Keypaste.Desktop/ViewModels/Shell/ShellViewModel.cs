@@ -67,6 +67,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     // The vaults changed since the sidebar last counted them. A save marks its own on the thread pool.
     private readonly ConcurrentDictionary<AppVaultSession, byte> _uncounted = [];
     private readonly ConcurrentDictionary<AppVaultSession, ReadAhead<VaultSection.Counted>> _countedAhead = [];
+
+    // Saved since Security last checked them, while more is being written.
+    private readonly ConcurrentDictionary<AppVaultSession, byte> _unchecked = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
@@ -2333,6 +2336,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _updatedAt.Remove(session);
         _uncounted.TryRemove(session, out _);
         _countedAhead.TryRemove(session, out _);
+        _unchecked.TryRemove(session, out _);
     }
 
     /// <summary>One vault's watch and what shows its changes. It asks the file on the watch's own thread, and a slow drive can answer after the shell is replaced, so it holds the shell only until <see cref="Stop"/>.</summary>
@@ -2534,12 +2538,18 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnWritingChanged(object? sender, EventArgs e) => Post(() =>
     {
-        if (sender is AppVaultSession session)
+        if (sender is not AppVaultSession session)
         {
-            CountChanged(session);
+            return;
         }
 
+        CountChanged(session);
         ReadVaultStatus();
+
+        if (!session.IsWriting && _unchecked.TryRemove(session, out _) && session.IsUnlocked)
+        {
+            ScanOf(session).Check();
+        }
     });
 
     private void ShowMerging()
@@ -2867,7 +2877,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             SaySaveNotices(session.TakeLeftBehind(), session.TakeUnflushedSave());
 
-            if (session.IsUnlocked)
+            // A check reads the whole vault several times, so it begins once the save's own readings are done and the window has shown them.
+            if (session.IsWriting)
+            {
+                _unchecked[session] = 0;
+            }
+            else if (session.IsUnlocked)
             {
                 ScanOf(session).Check();
             }

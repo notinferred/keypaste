@@ -141,7 +141,7 @@ public sealed class WholeReadsTests : IDisposable
     }
 
     [Fact]
-    public async Task Saving_a_projects_value_leaves_the_window_nothing_to_read()
+    public async Task Saving_a_projects_value_leaves_the_window_nothing_to_read_and_the_security_check_begins_then()
     {
         // Before the shell's own, so it sees what the window has left to read as the save comes back to it.
         (int Items, int Secrets, int Projects) back = default;
@@ -153,7 +153,7 @@ public sealed class WholeReadsTests : IDisposable
         Assert.True(await table.SaveAllAsync());
 
         Assert.Equal("changed", table.SavedCell("API_KEY", "dev")!.Read());
-        Assert.Equal((0, 0, 0), Since(back));
+        Assert.Equal((1, 0, 0), Since(back));
     }
 
     [Fact]

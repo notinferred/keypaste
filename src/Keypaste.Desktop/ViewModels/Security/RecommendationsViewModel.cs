@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
@@ -595,7 +596,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(items),
                 KindsOf(items),
-                ItemReminderCheck.NextChange(vault, now, expiryDays));
+                ItemReminderCheck.NextChange(vault, now, expiryDays),
+                FactsOf(vault));
         }
         catch (ObjectDisposedException)
         {
@@ -608,6 +610,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     {
         if (generation != _generation || _disposed || !ReferenceEquals(_session.Unlocked, vault))
         {
+            CryptographicOperations.ZeroMemory(scan.IsCompletedSuccessfully ? scan.Result?.Facts.Key : null);
             return;
         }
 
@@ -625,9 +628,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _reminders = found.Reminders;
         _tells = found.Tells;
         _kinds = found.Kinds;
-        Show();
+        // As the scan read them, so the window asks nothing of a vault that may be busy with a save.
+        Show(found.Facts);
         // Once a check has shown its findings, without holding the window for the save it may need; the check ends with it.
-        _moving = MoveWeakPasswordDismissalsAsync(found.Passwords.Items);
+        _moving = MoveWeakPasswordDismissalsAsync(found.Passwords.Items, found.Facts.Key);
+        CryptographicOperations.ZeroMemory(found.Facts.Key);
 
         if (found.NextChange is { } next)
         {
@@ -652,18 +657,20 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Shows the last check's findings, each dismissed or not, without reading the vault again.</summary>
     private void Show()
     {
-        // A lock ends the question, and what a check finds can change what it asked.
-
-        byte[]? key;
-        string? keyfile;
-        VaultKeyDerivation? derivation;
+        VaultFacts facts;
 
         using (var read = _session.Read())
         {
-            key = RecommendationDismissals.KeyOf(read.Vault);
-            keyfile = read.Vault?.KeyfilePath;
-            derivation = read.Vault?.KeyDerivation;
+            facts = FactsOf(read.Vault);
         }
+
+        Show(facts);
+    }
+
+    private void Show(VaultFacts facts)
+    {
+        // A lock ends the question, and what a check finds can change what it asked.
+        var (key, keyfile, derivation) = facts;
 
         if (_disposed || derivation is null)
         {
@@ -1082,29 +1089,25 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// Moves each weak-password dismissal this machine kept for the vault onto its item, as left out of Security's checks, then drops it
     /// here, so it moves once; another computer's own dismissal of the same item finds the item already left out and is dropped the same way.
     /// </summary>
+    /// <param name="items">The vault's items, as the check read them.</param>
+    /// <param name="read">The vault's key for dismissals, read with them.</param>
     /// <remarks>A dismissal stays where the vault could not be saved, and moves at a later check. Reused and expired dismissals stay on this machine.</remarks>
-    private async Task MoveWeakPasswordDismissalsAsync(IReadOnlyList<CheckedItem> items)
+    private async Task MoveWeakPasswordDismissalsAsync(IReadOnlyList<CheckedItem> items, byte[]? read)
     {
-        var vaultKey = VaultKey();
-        byte[]? key;
-        IReadOnlyList<(CheckedItem Item, Dismissal Dismissal)> moving;
-
-        // The read ends before the save, which runs off this thread.
-        using (var read = _session.Read())
+        if (!_dismissalsReadable || _session.Unlocked is null)
         {
-            if (!_dismissalsReadable || read.Vault is not { } vault)
-            {
-                return;
-            }
-
-            key = RecommendationDismissals.KeyOf(vault);
-            moving = _dismissals.WeakPasswordDismissals(items, vaultKey, key);
+            return;
         }
+
+        var moving = _dismissals.WeakPasswordDismissals(items, VaultKey(), read);
 
         if (moving.Count == 0)
         {
             return;
         }
+
+        // The caller clears its own.
+        byte[]? key = read is null ? null : [.. read];
 
         List<EntryName> leaving = [.. moving.Where(found => !found.Item.LeftOut).Select(found => found.Item.Entry)];
 
@@ -1318,5 +1321,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
         IReadOnlyDictionary<string, EntryKind> Kinds,
-        DateTimeOffset? NextChange);
+        DateTimeOffset? NextChange,
+        VaultFacts Facts);
+
+    /// <summary>What a vault says of itself that the findings are shown by.</summary>
+    /// <param name="Key">Its dismissals' key, or null when it holds none.</param>
+    /// <param name="Keyfile">Its key file, or null.</param>
+    /// <param name="Derivation">How its key is derived, or null for no vault.</param>
+    private readonly record struct VaultFacts(byte[]? Key, string? Keyfile, VaultKeyDerivation? Derivation);
+
+    private static VaultFacts FactsOf(Vault? vault) => new(RecommendationDismissals.KeyOf(vault), vault?.KeyfilePath, vault?.KeyDerivation);
 }
