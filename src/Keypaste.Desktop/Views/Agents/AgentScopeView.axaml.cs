@@ -29,14 +29,17 @@ internal sealed partial class AgentScopeView : UserControl
         foreach (var row in rows.Reverse())
         {
             first = (row is SeenRow project ? ProjectRow(project) : SwitchOf(row)) ?? first;
-            first?.BringIntoView();
         }
 
         first?.Focus(NavigationMethod.Tab);
     }
 
-    private HeldSwitch? SwitchOf(ObservableObject row) =>
-        this.GetVisualDescendants().OfType<ScopeRowView>().FirstOrDefault(view => view.DataContext == row)?.GetVisualDescendants().OfType<HeldSwitch>().FirstOrDefault();
+    private HeldSwitch? SwitchOf(ObservableObject row)
+    {
+        var view = this.GetVisualDescendants().OfType<ScopeRowView>().FirstOrDefault(view => view.DataContext == row);
+        view?.BringIntoView();
+        return view?.GetVisualDescendants().OfType<HeldSwitch>().FirstOrDefault();
+    }
 
     private Control? ProjectRow(SeenRow project)
     {
@@ -47,6 +50,8 @@ internal sealed partial class AgentScopeView : UserControl
 
         list.ScrollIntoView(project);
         UpdateLayout();
-        return list.ContainerFromItem(project);
+        var view = list.ContainerFromItem(project);
+        view?.BringIntoView();
+        return view;
     }
 }

@@ -609,6 +609,22 @@ public sealed class AgentsViewTests
         Assert.Equal(!hasMoved, button.Flyout.IsOpen);
     });
 
+    [Fact]
+    public Task A_row_opened_for_a_request_is_shown_whole() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out _);
+        app.Window.Height = 600;
+        RenderedShell.Drain();
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.ReadValues)] }));
+        RenderedShell.Drain();
+
+        var row = Assert.IsAssignableFrom<Control>(Focused(app)).FindAncestorOfType<ScopeRowView>()!;
+        var page = row.FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(page.Offset.Y > 0);
+        Assert.InRange(row.TranslatePoint(new Point(0, row.Bounds.Height), page)!.Value.Y, 0, page.Bounds.Height + 0.5);
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
