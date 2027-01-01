@@ -267,6 +267,12 @@ internal static class VaultSession
                 refused = ExitCode.Refused;
                 return false;
             }
+            catch (VaultUpgradeException ex)
+            {
+                context.Refuse($"keypaste: {ex.Message}");
+                refused = ExitCode.InternalError;
+                return false;
+            }
             catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException && ex is not InvalidMasterPasswordException)
             {
                 context.Refuse($"keypaste: {Needs}, and keypaste can't write it: {ex.Message} Open it where it can be written.");

@@ -466,9 +466,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
     }
 
-    /// <summary>Whether the upgrade the person said Upgrade now for couldn't save the file, so the ask offers Try again.</summary>
+    /// <summary>Whether the upgrade the person said Upgrade now for failed, so the ask offers Try again.</summary>
     [ObservableProperty]
     internal partial bool UpgradeFailed { get; private set; }
+
+    /// <summary>What the ask says once <see cref="UpgradeFailed"/>.</summary>
+    [ObservableProperty]
+    internal partial string UpgradeProblem { get; private set; } = Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten;
 
     /// <summary>Not now: the vault stays locked and unchanged.</summary>
     [RelayCommand]
@@ -1420,8 +1424,17 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 $"{QuickUnlockName} can't unlock this vault any more. Enter the master password; {QuickUnlockName} is offered again after that.",
             _ => $"{QuickUnlockName} didn't unlock this vault. Try again, or enter the master password.",
         },
+        UnlockOutcome.UpgradeStopped => ExplainStoppedUpgrade(),
         _ => Explain(outcome),
     };
+
+    private string ExplainStoppedUpgrade() => string.Join(
+        ' ',
+        [
+            Strings.CouldntUpgradeThisVault,
+            .. _session.IsUpgradeFileUnchanged ? [Strings.TheFileWasntChanged] : Array.Empty<string>(),
+            .. _session.IsUpgradeReported ? [Strings.ACrashReportWasKept] : Array.Empty<string>(),
+        ]);
 
     private static string Describe(VaultRestoreReport report)
     {
@@ -1503,9 +1516,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 return;
             }
 
-            // The upgrade couldn't save the file: the vault is unchanged, the ask stays with Try again, and the password waits for it.
-            if (outcome == UnlockOutcome.UpgradeFailed && IsAskingUpgrade)
+            // The upgrade failed or couldn't save the file: the vault is unchanged, the ask stays with Try again, and the password waits for it.
+            if (outcome is UnlockOutcome.UpgradeFailed or UnlockOutcome.UpgradeStopped && IsAskingUpgrade)
             {
+                UpgradeProblem = outcome == UnlockOutcome.UpgradeStopped ? ExplainStoppedUpgrade() : Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten;
                 UpgradeFailed = true;
                 _upgradeAgain = UnlockAsync;
                 return;
@@ -1546,6 +1560,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             Fail(outcome switch
             {
                 UnlockOutcome.KeyfileUnusable when keyfile is not null => ExplainKeyfile(VaultKeyfile.Inspect(keyfile).Outcome),
+                UnlockOutcome.UpgradeStopped => ExplainStoppedUpgrade(),
                 _ => Explain(outcome, slot is not null),
             });
             // A vault can't say which part of its key was wrong, so each part that was given is marked; a password never typed is not.

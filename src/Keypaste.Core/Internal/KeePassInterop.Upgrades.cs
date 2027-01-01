@@ -33,7 +33,10 @@ internal sealed partial class KeePassInterop
     /// Nothing here is a person's edit, so nothing here is dated now, which would make an old copy's names, notes and records the later ones
     /// in a merge: every group keeps its times, the vault's own only a second later so the version reaches another copy.
     /// </remarks>
-    internal VaultShapeChanges ConvertShapes(KeePassInterop? into = null)
+    /// <exception cref="VaultUpgradeException">It failed unexpectedly and may be half done, so nothing may be saved or used.</exception>
+    internal VaultShapeChanges ConvertShapes(KeePassInterop? into = null) => VaultUpgrade.Checked(() => ConvertEachShape(into));
+
+    private VaultShapeChanges ConvertEachShape(KeePassInterop? into)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -335,9 +338,9 @@ internal sealed partial class KeePassInterop
     {
         var title = home.Strings.ReadSafe(PwDefs.TitleField);
         List<EntryField> variables = HomeItems.IsHomeTitle(title)
-            ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name))
+            ? VariablesOf(home)
             : earlier
-                ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name) && !EnvConvention.IsVariableField(field.Name, title))
+                ? VariablesOf(home).FindAll(field => !EnvConvention.IsVariableField(field.Name, title))
                 : [];
 
         return WithoutPlaceholders(home, variables);

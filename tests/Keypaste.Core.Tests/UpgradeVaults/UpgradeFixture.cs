@@ -62,6 +62,15 @@ internal static class UpgradeFixture
         return path;
     }
 
+    /// <summary>Copies the vault 1.1.2 could no longer open, two copies it upgraded apart and KeePassXC merged (UpgradeVaults/README.md), into <paramref name="directory"/>.</summary>
+    /// <returns>The copy's path.</returns>
+    internal static string CopyMerged(string directory)
+    {
+        var path = Path.Combine(directory, "merged.kdbx");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeVaults", "v1.1.2", "merged.kdbx"), path);
+        return path;
+    }
+
     /// <summary>Sets an entry's stored layout straight in the file, as another device's keypaste 1.0.2 writes it.</summary>
     internal static void WriteLayout(string path, string title, string layout) =>
         ForeignEdit.InFile(path, Password, database =>

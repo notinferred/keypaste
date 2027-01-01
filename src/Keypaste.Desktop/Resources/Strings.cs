@@ -14,6 +14,7 @@ public static class Strings
     public static string ACommandUsed => Manager.GetString("ACommandUsed", CultureInfo.CurrentUICulture)!;
     public static string ACopyBesideTheFileAtEachSave => Manager.GetString("ACopyBesideTheFileAtEachSave", CultureInfo.CurrentUICulture)!;
     public static string ACopyIsKeptIn => Manager.GetString("ACopyIsKeptIn", CultureInfo.CurrentUICulture)!;
+    public static string ACrashReportWasKept => Manager.GetString("ACrashReportWasKept", CultureInfo.CurrentUICulture)!;
     public static string ADiagnosticReportWithNoSecretsInIt => Manager.GetString("ADiagnosticReportWithNoSecretsInIt", CultureInfo.CurrentUICulture)!;
     public static string AFormOfItsOwn => Manager.GetString("AFormOfItsOwn", CultureInfo.CurrentUICulture)!;
     public static string AKeePassFileOnThisComputer => Manager.GetString("AKeePassFileOnThisComputer", CultureInfo.CurrentUICulture)!;
@@ -431,6 +432,8 @@ public static class Strings
     public static string CouldntMergeValue => Manager.GetString("CouldntMergeValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntReadFileValue => Manager.GetString("CouldntReadFileValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntSaveTheUpgradeCheckTheFileCanBeWritten => Manager.GetString("CouldntSaveTheUpgradeCheckTheFileCanBeWritten", CultureInfo.CurrentUICulture)!;
+    public static string CouldntTakeInAnotherSave => Manager.GetString("CouldntTakeInAnotherSave", CultureInfo.CurrentUICulture)!;
+    public static string CouldntUpgradeThisVault => Manager.GetString("CouldntUpgradeThisVault", CultureInfo.CurrentUICulture)!;
     public static string CountInEnvironmentValue => Manager.GetString("CountInEnvironmentValue", CultureInfo.CurrentUICulture)!;
     public static string CountMissingValue => Manager.GetString("CountMissingValue", CultureInfo.CurrentUICulture)!;
     public static string CrashReports => Manager.GetString("CrashReports", CultureInfo.CurrentUICulture)!;
@@ -1801,6 +1804,7 @@ public static class Strings
     public static string TheCopiedValueIsStillThere => Manager.GetString("TheCopiedValueIsStillThere", CultureInfo.CurrentUICulture)!;
     public static string TheEnvFile => Manager.GetString("TheEnvFile", CultureInfo.CurrentUICulture)!;
     public static string TheFields => Manager.GetString("TheFields", CultureInfo.CurrentUICulture)!;
+    public static string TheFileWasntChanged => Manager.GetString("TheFileWasntChanged", CultureInfo.CurrentUICulture)!;
     public static string TheFolderIsDeleted => Manager.GetString("TheFolderIsDeleted", CultureInfo.CurrentUICulture)!;
     public static string TheFolderIsDeletedValue => Manager.GetString("TheFolderIsDeletedValue", CultureInfo.CurrentUICulture)!;
     public static string TheKeypasteCommand => Manager.GetString("TheKeypasteCommand", CultureInfo.CurrentUICulture)!;

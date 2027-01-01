@@ -329,7 +329,7 @@
         <Grid ColumnDefinitions="Auto,*">
           <ctl:KpIcon Icon="alert-triangle" />
           <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.UpdateKeypasteOnYourOtherDevicesFirst}" ToolTip.Tip="{Binding UpgradeAsk}" IsVisible="{Binding !UpgradeFailed}" />
-          <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten}" IsVisible="{Binding UpgradeFailed}" ctl:Announcer.Says="{x:Static res:Strings.CouldntSaveTheUpgradeCheckTheFileCanBeWritten}" />
+          <TextBlock Grid.Column="1" Classes="secondary" TextWrapping="Wrap" Text="{Binding UpgradeProblem}" IsVisible="{Binding UpgradeFailed}" ctl:Announcer.Says="{Binding UpgradeProblem}" />
         </Grid>
       </ctl:Note>
       <StackPanel Classes="fw-actions">
