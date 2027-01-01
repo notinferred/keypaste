@@ -1,4 +1,3 @@
-using System.Globalization;
 using KeePassLib;
 using KeePassLib.Security;
 using Keypaste.Core;
@@ -85,27 +84,20 @@ public sealed class VaultUpgradeVerbTests : IDisposable
     [InlineData("project", "set", "shop", "NEW_KEY=new-value")]
     public void An_unexpected_error_in_the_upgrade_is_said_and_changes_nothing(params string[] command)
     {
+        using FailingTouch touch = new();
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, touch.Mark);
         var before = File.ReadAllBytes(_path);
-        var culture = CultureInfo.CurrentCulture;
         _harness.Prompt.Interactive = true;
         _harness.Prompt.Enqueue(UpgradeFixture.Password, "y");
-        _harness.Prompt.OnPrompt = prompt => CultureInfo.CurrentCulture = prompt.Contains("Upgrade now?", StringComparison.Ordinal) ? new FailingCulture() : culture;
 
-        try
-        {
-            _harness.AssertExit(ExitCode.InternalError, _harness.Run([.. command, "--vault", _path]));
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = culture;
-        }
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run([.. command, "--vault", _path]));
 
         Assert.Contains("keypaste: keypaste couldn't upgrade this vault. The file wasn't changed. The error: InvalidOperationException at ", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain(FailingCulture.Message, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(FailingTouch.Message, _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_path));
         Assert.Empty(VaultBackups.List(_path));
 
-        _harness.Prompt.OnPrompt = null;
+        touch.Fails = false;
         _harness.Prompt.Enqueue(UpgradeFixture.Password, "y");
         _harness.AssertExit(ExitCode.Success, _harness.Run([.. command, "--vault", _path]));
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(_path));
