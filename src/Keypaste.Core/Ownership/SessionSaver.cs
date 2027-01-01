@@ -174,7 +174,7 @@ public sealed partial class SessionSaver
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
         var question = decider.Question(access, asked, [decider.KeysOf(access, item, request.Named, decided, place)[0] with { Title = holder.Title }], new Requester(request.ClientName, request.ClientLabel, request.Reason));
-        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces || isHidden ? null : offer?.Environment, HiddenKeyExists = isHidden }, OtherValue = check.Replaces || isHidden ? null : offer?.Read };
+        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces || isHidden ? null : offer?.Environment, HiddenKeyExists = isHidden }, OtherValue = check.Replaces || isHidden ? null : offer?.Read, Standing = decider.StandingOf(access, Stands) };
 
         var isAllowed = !isHidden && allowed is not null && allowed.Question.IsSame(question);
         var isAsked = isAllowed || !request.Supplied || isHidden || check.Replaces || decided.Rule != AccessRule.Allow;
@@ -205,6 +205,11 @@ public sealed partial class SessionSaver
             if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
                 return said.Allows ? Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting)) : Withdrawn(lifetime);
+            }
+
+            if (said.Answer == ApprovalAnswer.SettingsChanged)
+            {
+                return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
             }
 
             if (said.Allows)
@@ -250,8 +255,8 @@ public sealed partial class SessionSaver
             {
                 try
                 {
-                    // What is there by now is what the person was asked about, or it is asked about.
-                    if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene) || ValueSaves.Check(open, request, scene).Replaces != check.Replaces)
+                    // What is there by now is what the person was asked about, or it is asked about; what is set by now may refuse it.
+                    if (isOutdated = question.Standing().Stops is not null || ValueSaves.HasChangedSince(open, request, check, scene) || ValueSaves.Check(open, request, scene).Replaces != check.Replaces)
                     {
                         return false;
                     }
@@ -323,6 +328,22 @@ public sealed partial class SessionSaver
 
         _narrate?.Invoke(request.Supplied ? $"saved {EntryNameSanitizer.Sanitize(request.Named).Text} from {client} at {made.Where}, marked as supplied by it" : $"saved {EntryNameSanitizer.Sanitize(request.Named).Text} at {where} for {client}; the agent was not given it");
         return Ended(made with { Recorded = true }, null);
+
+        // Only what asks for nothing but leave can go through: a value to type, one to replace or a key the agent can't see is always the person's.
+        Standing Stands(AgentAccess now)
+        {
+            var nowAt = request.ForProject ? now.Linked.PlaceNamed(request.Project, request.Environment) : null;
+
+            if (Unseen(vault, request, now, nowAt) is { } unseen)
+            {
+                return (unseen.IsThere ? now.WhyRefused(asked, unseen.Item, unseen.Tags, request.Named, nowAt) : now.WhyUnseen(unseen.Item, unseen.Tags, request.Named, nowAt)) is { } why ? Standing.Refused(why)
+                    : isHidden ? Standing.Asked
+                    : new(StandsAs.AskedOtherwise);
+            }
+
+            return isHidden ? new(StandsAs.AskedOtherwise)
+                : Standing.Of([decider.Decide(now, asked, item, RequestSubject.OfField(request.Named), nowAt, check.Replaces)], mayGoThrough: request.Supplied && !check.Replaces);
+        }
     }
 
     /// <summary>The first item a save at the request's place could concern that the agent can't see, and whether it is there: the ones holding the variable, or the item named.</summary>

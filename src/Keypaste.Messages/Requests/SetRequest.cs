@@ -144,6 +144,9 @@ public sealed record SetReply
     /// <summary>What the granted values leave through together, without which none is sent; never on the wire.</summary>
     internal IRelease? Release { get; init; }
 
+    /// <summary>What refuses it by the settings of now, asked at each step it takes until its agent has it; null where nothing does.</summary>
+    internal Func<LoggedAs?>? Stops { get; init; }
+
     /// <summary>A description with every value left out.</summary>
     /// <returns>The decision, method and how many fields, never a value.</returns>
     public override string ToString() => $"SetReply {{ Decision = {Decision}, Method = {Method}, Fields = {Fields.Count} }}";

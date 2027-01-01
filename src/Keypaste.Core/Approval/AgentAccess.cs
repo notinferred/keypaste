@@ -40,14 +40,15 @@ public sealed class AgentAccess : IAgentSight
     /// <param name="asker">Who asks.</param>
     /// <param name="line">The patterns its setup line showed it, which hold only an agent without a name.</param>
     /// <param name="now">The moment.</param>
-    public AgentAccess(LinkedAccess linked, AgentRules rules, AskingAgent asker, IReadOnlyList<string> line, DateTimeOffset now)
+    /// <param name="asOf">Which of the owner's changes to what is set it was read after.</param>
+    public AgentAccess(LinkedAccess linked, AgentRules rules, AskingAgent asker, IReadOnlyList<string> line, DateTimeOffset now, int asOf = 0)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(asker);
         ArgumentNullException.ThrowIfNull(line);
 
-        (Asker, Rules, Who, Now) = (asker, rules, Who.Asking(asker.Label), now);
+        (Asker, Rules, Who, Now, Line, AsOf) = (asker, rules, Who.Asking(asker.Label), now, line, asOf);
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
         _known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
         IsConnected = Who.Name is null || _known is not null;
@@ -71,6 +72,12 @@ public sealed class AgentAccess : IAgentSight
 
     /// <summary>Who asks, as it was checked.</summary>
     internal AskingAgent Asker { get; }
+
+    /// <summary>The patterns its setup line showed it.</summary>
+    internal IReadOnlyList<string> Line { get; }
+
+    /// <summary>Which of the owner's changes to what is set it was read after.</summary>
+    internal int AsOf { get; }
 
     /// <summary>Whether what the person lets the agent and all agents do without asking counts for the program that asks.</summary>
     internal bool HasItsYeses { get; }

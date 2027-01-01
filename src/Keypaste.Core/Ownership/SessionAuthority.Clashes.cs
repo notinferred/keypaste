@@ -79,7 +79,7 @@ public sealed partial class SessionAuthority
     /// <param name="environments">Where the person is asked.</param>
     /// <param name="cancellationToken">Withdraws the questions.</param>
     /// <returns>Null once every variable is picked; otherwise how and why the set is refused.</returns>
-    private async ValueTask<(AuditMethod Method, string Reason)?> AskClashesAsync(
+    private async ValueTask<(ApprovalAnswer Answer, AuditMethod Method, string Reason)?> AskClashesAsync(
         IReadOnlyList<EnvClash> clashes,
         RunPicks picks,
         RunRequest request,
@@ -94,7 +94,7 @@ public sealed partial class SessionAuthority
         if (clashes.Count > SessionValues.MaximumAskedPerRequest)
         {
             var named = string.Join(", ", clashes.Select(clash => clash.Key).Distinct(StringComparer.Ordinal));
-            return (AuditMethod.InvalidRequest, string.Create(
+            return (ApprovalAnswer.NoChannel, AuditMethod.InvalidRequest, string.Create(
                 CultureInfo.InvariantCulture,
                 $"{clashes.Count} variables are each on more than one item with different values, more than the {SessionValues.MaximumAskedPerRequest} keypaste asks about at once: {named}"));
         }
@@ -106,13 +106,25 @@ public sealed partial class SessionAuthority
             var place = access.Linked.PlaceNamed(clash.Project, clash.Stage);
             List<AskedKey> keys = [.. clash.Holders.Select(holder => holder.Source).Select(source =>
                 _inner.KeysOf(access, source.HeldBy, RequestSubject.Parse(source.Field), DecideHolder(access, source, place), place, clash.Key)[0])];
-            var question = _inner.Question(access, AskedFor.Pick, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
+            var question = _inner.Question(access, AskedFor.Pick, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)) with
+            {
+                // A pick is always the person's; one fewer to pick from, or none, is for the run to be judged anew.
+                Standing = _inner.StandingOf(access, now => clash.Holders.Any(holder =>
+                        !now.Permits(holder.Source.HeldBy, _inner.Tags(holder.Source.HeldBy), RequestSubject.Parse(holder.Source.Field).Name, place) || DecideHolder(now, holder.Source, place).Rule == AccessRule.Block)
+                    ? new(StandsAs.AskedOtherwise)
+                    : Standing.Asked),
+            };
             var waiting = lifetime.Waiting;
             var said = await environments.Gate.AskAsync([cooldownKey], question, cancellationToken, asker).ConfigureAwait(false);
 
             if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
-                return lifetime.IsLive ? (AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before a pick was made") : (AuditMethod.VaultLocked, "the vault was locked before a pick was made");
+                return lifetime.IsLive ? (said.Answer, AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before a pick was made") : (said.Answer, AuditMethod.VaultLocked, "the vault was locked before a pick was made");
+            }
+
+            if (said.Answer == ApprovalAnswer.SettingsChanged)
+            {
+                return (said.Answer, AuditMethod.Failed, string.Empty);
             }
 
             bool Record(AuditDecision decision, AuditMethod method, string reason, string? item) =>
@@ -123,14 +135,14 @@ public sealed partial class SessionAuthority
                 var why = said.Answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately([cooldownKey]) : NotPicked(said.Answer);
                 Record(AuditDecision.Denied, said.Answer.ToAuditMethod(), why, null);
                 environments.Narrate?.Invoke($"no pick for {clash.Key} in {clash.Project} · {clash.Stage}: {why}");
-                return (said.Answer.ToAuditMethod(), $"{clash.Key} {EnvResolution.OnSeveralItems} with different values, and {why}");
+                return (said.Answer, said.Answer.ToAuditMethod(), $"{clash.Key} {EnvResolution.OnSeveralItems} with different values, and {why}");
             }
 
             var path = TerminalEdit.PathOf(chosen.Source.Entry);
 
             if (!Record(AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {path} to answer for {clash.Key} in this run", path))
             {
-                return (AuditMethod.Failed, LoggedWrite.Unrecorded);
+                return (said.Answer, AuditMethod.Failed, LoggedWrite.Unrecorded);
             }
 
             picks.Add(clash, chosen);

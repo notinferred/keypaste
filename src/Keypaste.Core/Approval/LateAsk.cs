@@ -41,6 +41,9 @@ internal sealed class LateAsk(string connectionId, bool finishes, string request
     /// <summary>Whether the call has already spent some of its time, on an unlock or on an earlier question.</summary>
     internal bool HasWaited { get; set; }
 
+    /// <summary>When the question a changed setting ended was first asked, which the one asked in its place keeps; null when none was.</summary>
+    internal FirstAsked? First { get; set; }
+
     /// <summary>The question a request that <see cref="Finishes"/> was last left with, or null while its call still waits. It can ask a second one.</summary>
     internal OpenQuestion? Question { get; private set; }
 

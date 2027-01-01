@@ -139,7 +139,7 @@ public sealed partial class ApproverHandler
             _gate.ClearCooldowns(key => _gate.IsInCooldown(key) && Moved(before, after, key));
         }
 
-        RulesChanged?.Invoke(this, EventArgs.Empty);
+        SettingsChanged();
         return true;
     }
 
@@ -168,7 +168,7 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        RulesChanged?.Invoke(this, EventArgs.Empty);
+        SettingsChanged();
         return true;
     }
 
@@ -182,7 +182,7 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        RulesChanged?.Invoke(this, EventArgs.Empty);
+        SettingsChanged();
         return true;
     }
 
@@ -248,6 +248,9 @@ public sealed partial class ApproverHandler
     {
         (access, refusal) = (null, null);
 
+        // Read first, so a change meanwhile makes this older than it is rather than newer.
+        var asOf = Volatile.Read(ref _changes);
+
         if (!_rules.TryRead(out var rules, out var unusable))
         {
             _narrate?.Invoke($"refused a request: {Unusable(unusable)}");
@@ -261,7 +264,7 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        access = new AgentAccess(linked, rules, asker, line, _gate.Now);
+        access = new AgentAccess(linked, rules, asker, line, _gate.Now, asOf);
         return true;
     }
 
@@ -816,11 +819,11 @@ public sealed partial class ApproverHandler
                 .. Links(referred.Source).SelectMany(link => KeysOf(sight, link.Item, link.Field, decided)),
                 .. KeysOf(sight, name, subject, decided),
             ];
-        var question = Question(sight, AskedFor.Read, asked, new Requester(request.ClientName, request.ClientLabel, request.Reason));
+        var question = Question(sight, AskedFor.Read, asked, new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { Standing = StandingOf(sight, now => StandingOf(now, name, request, referred)) };
 
         if (allowed is not null && allowed.Question.IsSame(question))
         {
-            return Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, allowed.Approved, decided, cancellationToken);
+            return Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, allowed.Approved, decided, cancellationToken) with { Stops = () => question.Standing().Stops };
         }
 
         // Before Allow, not after. A person who refused this exact request a moment ago has said something more
@@ -834,14 +837,14 @@ public sealed partial class ApproverHandler
 
         if (decided.Rule == AccessRule.Allow)
         {
-            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDeciders.Of(decided), decided, cancellationToken);
+            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDeciders.Of(decided), decided, cancellationToken) with { Stops = () => question.Standing().Stops };
         }
 
         _askedAs[cooldownKey] = decided.Type;
         var answer = await _gate.AskAsync([cooldownKey], question, cancellationToken, sight.Asker.Key).ConfigureAwait(false);
 
-        return answer.Allows
-            ? new Judged(null, new PersonsYes(question, answer))
+        return answer.Allows || answer.Answer == ApprovalAnswer.SettingsChanged
+            ? new Judged(null, answer.Allows ? new PersonsYes(question, answer) : null)
             : Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, answer.Answer, string.Empty, decided, cancellationToken);
     }
 
@@ -919,7 +922,7 @@ public sealed partial class ApproverHandler
         var display = EntryName.Shown(offered[0]);
         List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item, subject)).Distinct(StringComparer.Ordinal)];
         var requester = new Requester(request.ClientName, request.ClientLabel, request.Reason);
-        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester);
+        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester) with { Standing = StandingOf(sight, Among) };
 
         if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
         {
@@ -936,6 +939,11 @@ public sealed partial class ApproverHandler
 
         var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, sight.Asker.Key).ConfigureAwait(false);
 
+        if (answer.Answer == ApprovalAnswer.SettingsChanged)
+        {
+            return new Judged(null);
+        }
+
         if (!answer.Allows)
         {
             var why = Explain(answer.Answer, cooldownKeys);
@@ -944,6 +952,17 @@ public sealed partial class ApproverHandler
         }
 
         return new Judged(null, new PersonsYes(question, answer));
+
+        // One fewer to pick from is another question, and none left is a refusal.
+        Standing Among(AgentAccess now)
+        {
+            List<DecidedRule> decisions = [.. offered.Where(item => Reaches(now, item, request.Field)).Select(item => Decide(now, AskedFor.Read, item, subject))];
+
+            return decisions.Count == 0 ? Standing.Refused(now.WhyUnseen(offered[0], _source.Tags(offered[0]), request.Field))
+                : decisions.TrueForAll(each => each.Rule == AccessRule.Block) ? Standing.Of(decisions)
+                : decisions.Count < offered.Count || decisions.Exists(each => each.Rule == AccessRule.Block) ? new(StandsAs.AskedOtherwise)
+                : Standing.Asked;
+        }
     }
 
     /// <summary>A prompted request once the person has answered.</summary>

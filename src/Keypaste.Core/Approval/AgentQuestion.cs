@@ -19,6 +19,9 @@ public sealed record AgentQuestion(AgentAsk Ask)
     /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
     internal AskingAgent? Asker { get; init; }
 
+    /// <summary>How it stands by the settings of now, which ends it once they answer it.</summary>
+    internal Func<Standing> Standing { get; init; } = () => Approval.Standing.Asked;
+
     /// <summary>What tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
     internal string Versions { get; init; } = string.Empty;
 
@@ -67,7 +70,8 @@ public sealed class CardAnswer(ApprovalAnswer answer)
     {
         if (!Allows)
         {
-            return new CardAnswer(Answer);
+            // Only the gate knows of a changed setting, so a card that says so went wrong.
+            return new CardAnswer(Answer == ApprovalAnswer.SettingsChanged ? ApprovalAnswer.Failed : Answer);
         }
 
         var ask = question.Ask;

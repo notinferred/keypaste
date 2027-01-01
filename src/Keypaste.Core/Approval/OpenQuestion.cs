@@ -4,7 +4,7 @@ namespace Keypaste.Core.Approval;
 
 /// <summary>A question nobody answered while its card was up, kept so the person can open it again.</summary>
 /// <remarks>
-/// It ends when the agent collects the answer, an hour after it was first asked unless the person is answering it, when the agent's connection ends, and when the vault
+/// It ends when the agent collects the answer, an hour after it was first asked unless the person is answering it, when the agent's connection ends, when a changed setting decides it, and when the vault
 /// locks or reloads, or keypaste quits. It never holds a value the agent would get: an approval only answers the agent's next identical
 /// request, which is decided, logged and released as any other. A value the person typed is held only until keypaste saves it.
 /// </remarks>
@@ -17,8 +17,9 @@ public sealed class OpenQuestion
     private readonly ExecutionContext? _flow;
     private TaskCompletionSource? _showing;
     private object _window;
+    private CancellationTokenSource? _card;
 
-    internal OpenQuestion(ApprovalGate gate, AgentQuestion question, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, OpenQuestion? earlier, TimeProvider clock)
+    internal OpenQuestion(ApprovalGate gate, AgentQuestion question, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, FirstAsked? first, TimeProvider clock)
     {
         Gate = gate;
         Question = question;
@@ -30,8 +31,8 @@ public sealed class OpenQuestion
         Same = same;
         CooldownKeys = cooldownKeys;
         Ask = ask;
-        Asked = earlier?.Asked ?? clock.GetUtcNow();
-        _window = earlier?.Window ?? Deadline.Starting(clock, KeptFor);
+        Asked = first?.Asked ?? clock.GetUtcNow();
+        _window = first?.Window ?? Deadline.Starting(clock, KeptFor);
         _ended = CancellationTokenSource.CreateLinkedTokenSource([.. Withdrawals.Owners, CancellationToken.None]);
 
         // Opened again from the app's own flow, the card must still be withdrawn by the lock or reload that ends this request.
@@ -50,6 +51,9 @@ public sealed class OpenQuestion
     internal ApprovalGate Gate { get; }
 
     internal Deadline Window => (Deadline)Volatile.Read(ref _window);
+
+    /// <summary>What a question asked again in its place keeps of its time.</summary>
+    internal FirstAsked First => new(Asked, Window);
 
     /// <summary>The card up for it now, or null.</summary>
     internal CardOutlook? Card { get; set; }
@@ -109,11 +113,28 @@ public sealed class OpenQuestion
     /// <summary>Whether the agent's own call still waits for the answer, so an allow is used at once.</summary>
     internal bool IsCallWaiting { get; set; }
 
+    /// <summary>How many later calls of the agent wait on the card that is up for it.</summary>
+    internal int CallsJoined { get; set; }
+
+    /// <summary>Whether a changed setting ended it, so a call that waited on it is decided again.</summary>
+    internal bool IsSettled { get; set; }
+
     /// <summary>Completes when the card that is up or in the line for it now has gone; null when there is none.</summary>
     internal Task? Showing => Volatile.Read(ref _showing)?.Task;
 
     internal bool TryShow() =>
         Interlocked.CompareExchange(ref _showing, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), null) is null;
+
+    /// <summary>What takes down the card about to be put up for it, and nothing else of it.</summary>
+    internal CancellationToken CardToken()
+    {
+        // Never disposed: taking a card down may race its end, and it holds no timer.
+        var card = CancellationTokenSource.CreateLinkedTokenSource(_ended.Token);
+        Volatile.Write(ref _card, card);
+        return card.Token;
+    }
+
+    internal void TakeCardDown() => Volatile.Read(ref _card)?.Cancel();
 
     internal void Closed() => Interlocked.Exchange(ref _showing, null)?.TrySetResult();
 

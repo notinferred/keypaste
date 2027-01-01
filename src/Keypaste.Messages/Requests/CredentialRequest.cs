@@ -125,6 +125,9 @@ public sealed record CredentialReply
     /// <summary>What a granted value leaves through, without which it is never sent; never on the wire.</summary>
     internal IRelease? Release { get; init; }
 
+    /// <summary>What refuses it by the settings of now, asked at each step it takes until its agent has it; null where nothing does.</summary>
+    internal Func<LoggedAs?>? Stops { get; init; }
+
     /// <summary>A description with the credential left out.</summary>
     /// <returns>The decision and method, and never the value.</returns>
     public override string ToString() =>

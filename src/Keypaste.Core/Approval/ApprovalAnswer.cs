@@ -43,4 +43,7 @@ public enum ApprovalAnswer
 
     /// <summary>The person is being asked, and the agent chose not to wait for them: its next identical request collects what they say.</summary>
     AskedOnly = 10,
+
+    /// <summary>What agents may do changed in a way that settles the request or what it asks, so it is decided again from the start. It allows nothing.</summary>
+    SettingsChanged = 11,
 }

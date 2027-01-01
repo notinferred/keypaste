@@ -472,6 +472,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
             }
 
+            release.Stops = reply.Stops;
             return reply.Decision == AuditDecision.Granted ? reply with { Release = release, HandOver = release.Id } : reply;
         }
 
@@ -582,6 +583,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 judged = SetRefused(method, reason, judged.Entries) with { Items = judged.Items };
             }
 
+            release.Stops = judged.Stops;
             return judged.Decision == AuditDecision.Granted ? judged with { Release = release, HandOver = release.Id } : judged;
         }
 
@@ -1403,6 +1405,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         DecidedRule? allowedBy = null;
 
         PersonsYes? yes = null;
+        Func<Standing> standing = () => Standing.Asked;
+        var isDecidedAgain = false;
         string? typedLine = null;
 
         // A whole environment goes without the variables agents may not use, which the agent and the person are told by name; a variable
@@ -1544,7 +1548,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             ];
 
             var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
-            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory) } };
+            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory) }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))) };
+            standing = question.Standing;
 
             if (yes is not null && yes.Question.IsSame(question))
             {
@@ -1553,7 +1558,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             yes = null;
 
-            // One refused a moment ago stays refused, whatever the rules allow since.
+            // Another run refused a moment ago holds this one back, whatever is allowed since.
             if (decisions.TrueForAll(each => each.Decided.Rule == AccessRule.Allow) && !cooldownKeys.Any(environments.Gate.IsInCooldown))
             {
                 allowedBy = decisions[0].Decided;
@@ -1570,6 +1575,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 throw new OperationCanceledException(withdrawn);
             }
 
+            isDecidedAgain = answer == ApprovalAnswer.SettingsChanged;
+
             if (!said.Allows)
             {
                 return false;
@@ -1577,6 +1584,42 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             yes = new PersonsYes(question, said);
             return null;
+
+            // A whole environment goes on without a variable it can't use any more, which is another question.
+            Standing Stands(AgentAccess now, AskedPlace? at)
+            {
+                List<DecidedRule> decided = [];
+
+                foreach (var (index, (name, field)) in entries.Index())
+                {
+                    var subject = RequestSubject.Parse(field);
+                    var there = request.References is null ? at : AskedIn(preview.Keys[index]);
+
+                    if (!now.Permits(name, _inner.Tags(name), subject.Name, there))
+                    {
+                        return Standing.Refused(now.WhyUnseen(name, _inner.Tags(name), RequestSubject.OfField(subject.Name), there));
+                    }
+
+                    ReferenceSource? source = null;
+
+                    if (!subject.IsAttachment)
+                    {
+                        _inner.Follow(name, field, out source, out _);
+                    }
+
+                    if (source is not null && !_inner.Reaches(now, source))
+                    {
+                        return Standing.Refused(_inner.WhyUnreached(now, name, field, source));
+                    }
+
+                    decided.Add(subject.IsAttachment ? _inner.Decide(now, AskedFor.Command, name, subject, there)
+                        : source is null ? _inner.DecideVariable(now, name, field, there)
+                        : _inner.DecideReference(now, AskedFor.Command, name, field, source, there));
+                }
+
+                var standing = Standing.Of(decided);
+                return standing.As == StandsAs.Refused && request.Keys is null && request.References is null && decided.Exists(each => each.Rule != AccessRule.Block) ? standing with { As = StandsAs.AskedOtherwise } : standing;
+            }
         }
 
         var picks = PicksOf(admitted);
@@ -1655,7 +1698,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             while (true)
             {
-                release = new Release(admitted, admitted.Waiting);
+                release = new Release(admitted, admitted.Waiting) { Stops = () => standing().Stops };
                 var set = document is not null
                     ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
                     : await resolver.ResolveAsync(request.Project!, request.Profile, wanted, Confirm, cancellationToken).ConfigureAwait(false);
@@ -1693,6 +1736,11 @@ public sealed partial class SessionAuthority : IApproverHandler
                 environments,
                 cancellationToken).ConfigureAwait(false) is { } pickRefused)
             {
+                if (pickRefused.Answer == ApprovalAnswer.SettingsChanged)
+                {
+                    return await DecideRunAsync(request, arguments, asker, admitted, cancellationToken).ConfigureAwait(false);
+                }
+
                 return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
             }
 
@@ -1704,6 +1752,11 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             (access, place) = (now, PlaceOf(now));
             resolved = await ResolveAsync().ConfigureAwait(false);
+        }
+
+        if (isDecidedAgain)
+        {
+            return await DecideRunAsync(request, arguments, asker, admitted, cancellationToken).ConfigureAwait(false);
         }
 
         if (resolved.Outcome == EnvOutcome.Resolved)

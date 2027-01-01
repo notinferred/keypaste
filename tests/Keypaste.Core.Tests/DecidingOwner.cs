@@ -25,6 +25,7 @@ internal sealed class DecidingOwner : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-deciding-").FullName;
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
+    private string? _session;
 
     internal DecidingOwner()
     {
@@ -42,7 +43,16 @@ internal sealed class DecidingOwner : IDisposable
         Vault.Save();
         Log = new OwnerLog(_directory);
         Gate = new ApprovalGate(Person, Clock, ApprovalLimits.Default) { KeepsUnanswered = true };
-        Handler = new ApproverHandler(new VaultCredentialSource(() => Unlocked(_lifetime), Clock), new VaultEntryNameLister(() => Unlocked(_lifetime)), Gate, Rules);
+        Handler = new ApproverHandler(new VaultCredentialSource(() => Unlocked(_lifetime), Clock), new VaultEntryNameLister(() => Unlocked(_lifetime)), Gate, Rules)
+        {
+            ExpiryReminderDays = () =>
+            {
+                var asked = AsItIsAsked;
+                AsItIsAsked = null;
+                asked?.Invoke();
+                return 0;
+            },
+        };
 
         _authority = new SessionAuthority(
             Identity,
@@ -67,6 +77,9 @@ internal sealed class DecidingOwner : IDisposable
     internal ApproverHandler Handler { get; }
 
     internal ApprovalGate Gate { get; }
+
+    /// <summary>Run once, between a request's judgement and its card.</summary>
+    internal Action? AsItIsAsked { get; set; }
 
     internal Vault Vault { get; }
 
@@ -141,6 +154,10 @@ internal sealed class DecidingOwner : IDisposable
         return await _authority.ReleaseRunAsync(with is null ? request : with(request), ConnectionOf(label), Token);
     }
 
+    /// <summary>Asks to give the agent what its bridge holds, as the bridge does before it answers.</summary>
+    internal async Task<HandOverReply> HandOverAsync(string release, string? label = Claude) =>
+        await _authority.HandOverAsync(new HandOverRequest(release) { Vault = VaultPath, Session = _session! }, ConnectionOf(label), Token);
+
     private AccessPlace InVault(AccessPlace place) => place with { Vault = LinkedAccess.Read(Vault, Identity, Rules.Rules.Sentences).Vault };
 
     private static string NameOf(string? label) => label ?? "a tool";
@@ -151,7 +168,7 @@ internal sealed class DecidingOwner : IDisposable
     {
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient(NameOf(label), "1.0", label) }, ConnectionOf(label), Token);
         Assert.True(attached.Attached, attached.Reason);
-        return attached.Session!;
+        return _session = attached.Session!;
     }
 
     private Vault? Unlocked(SessionLifetime asked) => ReferenceEquals(asked, _lifetime) && asked.IsLive ? Vault : null;
@@ -196,9 +213,13 @@ internal sealed class WaitingPerson : IApprovalChannel
 
         _cards.Writer.TryWrite(card);
 
-        await using (cancellationToken.Register(() => card.Closed.TrySetResult()).ConfigureAwait(false))
+        try
         {
             return await card.Answered.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            card.Closed.TrySetResult();
         }
     }
 }
@@ -212,7 +233,7 @@ internal sealed class WaitingCard(AgentQuestion question)
 
     internal TaskCompletionSource<CardAnswer> Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>Completes when the gate takes the card away.</summary>
+    /// <summary>Completes when the card is gone, answered or taken away.</summary>
     internal TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal void Answer(ApprovalAnswer answer) => Answered.TrySetResult(CardAnswers.To(answer, question.Ask.IsPick ? question.Ask.Keys[0] : null, Typed));

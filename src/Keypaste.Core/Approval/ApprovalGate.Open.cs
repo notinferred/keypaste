@@ -96,10 +96,9 @@ public sealed partial class ApprovalGate
     }
 
     // Its card has its own window once it is up, though the call may have been answered by then.
-    private async ValueTask<CardAnswer> AskedInTimeAsync(OpenQuestion question, LateAsk late, CancellationToken cancellationToken)
+    private async ValueTask<CardAnswer> AskedInTimeAsync(OpenQuestion question, LateAsk late, bool isShown, CancellationToken cancellationToken)
     {
         Called(late);
-        question.IsCallWaiting = true;
 
         try
         {
@@ -108,7 +107,10 @@ public sealed partial class ApprovalGate
             // The agent gave up, so its card goes and nothing is kept.
             await using (cancellationToken.Register(question.End).ConfigureAwait(false))
             {
-                _ = AskedForAgentAsync(question, LinePlaces.Told, CancellationToken.None);
+                if (isShown)
+                {
+                    _ = AskedForAgentAsync(question, LinePlaces.Told, CancellationToken.None);
+                }
 
                 if (await InTheCallAsync(question.Answered.Task, late.Call, ended.Token).ConfigureAwait(false))
                 {
@@ -199,7 +201,7 @@ public sealed partial class ApprovalGate
             return false;
         }
 
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, question.Ended);
+        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, question.CardToken());
 
         if (_turns.Join(question.Asker, front: isByPerson) is not { } entry)
         {
@@ -217,7 +219,7 @@ public sealed partial class ApprovalGate
             await _turns.TurnAsync(entry, withdrawn.Token).ConfigureAwait(false);
 
             // As for a request that waits: the person may have refused the same thing while this was in the line.
-            if (!isByPerson && RestsAfterARefusal(question))
+            if ((!isByPerson && RestsAfterARefusal(question)) || !IsOpen(question))
             {
                 return false;
             }
@@ -253,10 +255,7 @@ public sealed partial class ApprovalGate
 
             if (answer.Answer == ApprovalAnswer.Denied)
             {
-                foreach (var key in question.CooldownKeys)
-                {
-                    CoolDown(key);
-                }
+                CoolDown(question.CooldownKeys, question.Question);
             }
 
             OpenChanged?.Invoke(this, EventArgs.Empty);
@@ -319,7 +318,7 @@ public sealed partial class ApprovalGate
     }
 
     // A request whose question is still up waits for that card, or is told it is still open when its agent doesn't wait.
-    private async ValueTask<bool> AwaitsItsCardAsync(LateAsk late, string same, CancellationToken cancellationToken)
+    private async ValueTask<ApprovalAnswer?> AwaitsItsCardAsync(LateAsk late, string same, CancellationToken cancellationToken)
     {
         OpenQuestion? open;
 
@@ -330,26 +329,41 @@ public sealed partial class ApprovalGate
 
         if (open is null || open.Answered.Task.IsCompleted)
         {
-            return false;
+            return null;
         }
 
         if (late.AgentWaits)
         {
             if (open.Showing is not { } showing)
             {
-                return false;
+                return null;
             }
 
-            await InTheCallAsync(showing, late.Call, cancellationToken).ConfigureAwait(false);
+            Joins(open, 1);
+
+            try
+            {
+                await InTheCallAsync(showing, late.Call, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                Joins(open, -1);
+            }
+        }
+
+        if (open.IsSettled)
+        {
+            late.First = open.First;
+            return ApprovalAnswer.SettingsChanged;
         }
 
         if (!IsOpen(open))
         {
-            return false;
+            return null;
         }
 
         late.Reason = open.Reason;
-        return true;
+        return late.AgentWaits ? ApprovalAnswer.TimedOut : ApprovalAnswer.AskedOnly;
     }
 
     // What the person said to this same question since its card went, which one request uses up, or the question if they haven't said.
@@ -393,7 +407,7 @@ public sealed partial class ApprovalGate
     }
 
     // Whether KeepOpen would keep a question whose time ran out now, which its card asks before it says how it ended.
-    private bool StaysOpen(string asker, OpenQuestion? earlier)
+    private bool StaysOpen(string asker, FirstAsked? earlier)
     {
         lock (_openLock)
         {
@@ -404,14 +418,14 @@ public sealed partial class ApprovalGate
     private bool HasRoom(string asker) => _open.Count < MaximumOpen && _open.Count(open => open.Asker == asker) < MaximumOpenPerAsker;
 
     private OpenQuestion? KeepOpen(
-        AgentQuestion asked, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, OpenQuestion? earlier, bool isAskedForAgent = false)
+        AgentQuestion asked, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, FirstAsked? first, bool isAskedForAgent = false, bool isCallWaiting = false)
     {
         if (!KeepsUnanswered)
         {
             return null;
         }
 
-        var question = new OpenQuestion(this, asked, late, asker, same, cooldownKeys, ask, earlier, _clock) { IsAskedForAgent = isAskedForAgent };
+        var question = new OpenQuestion(this, asked, late, asker, same, cooldownKeys, ask, first, _clock) { IsAskedForAgent = isAskedForAgent, IsCallWaiting = isCallWaiting };
 
         lock (_openLock)
         {
@@ -432,8 +446,14 @@ public sealed partial class ApprovalGate
     private async Task EndedAsync(OpenQuestion question)
     {
         await question.OverAsync(_clock).ConfigureAwait(false);
+        var ranOut = !question.Ended.IsCancellationRequested && !question.Answered.Task.IsCompleted;
         question.End();
         Drop(question);
+
+        if (ranOut)
+        {
+            QuestionEnded?.Invoke(this, new QuestionEndedEventArgs(question.Question, QuestionEnd.RanOut));
+        }
     }
 
     private async ValueTask<CardAnswer> AnsweredLaterAsync(OpenQuestion question, CancellationToken cancellationToken)
