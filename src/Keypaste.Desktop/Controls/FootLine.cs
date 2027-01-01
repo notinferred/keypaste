@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>Lays out a card's foot on one line: the first at its start, the last at its end, and what is between halfway between them. The first and then what is between give way where they don't all fit.</summary>
+/// <summary>Lays out a card's foot on one line: the first at its start, the last at its end, and what is between halfway between them. What is between and then the first give way where they don't all fit.</summary>
 internal sealed class FootLine : Panel
 {
     internal static readonly StyledProperty<double> SpacingProperty = StackPanel.SpacingProperty.AddOwner<FootLine>();
@@ -20,7 +20,7 @@ internal sealed class FootLine : Panel
     {
         var left = availableSize.Width;
 
-        foreach (var child in Children.Skip(1).Reverse().Append(Children[0]))
+        foreach (var child in Children.Take(1).Concat(Children.Skip(1).SkipLast(1)).Prepend(Children[^1]))
         {
             child.Measure(new Size(Math.Max(0, left), availableSize.Height));
             left -= child.DesiredSize.Width + (child.IsVisible ? Spacing : 0);
