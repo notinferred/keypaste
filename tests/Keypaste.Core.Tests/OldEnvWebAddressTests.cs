@@ -166,7 +166,7 @@ public sealed class OldEnvWebAddressTests : IDisposable
         var failed = Assert.Throws<VaultUpgradeException>(() => VaultUpgrade.Run(vault));
 
         Assert.IsType<InvalidOperationException>(failed.InnerException);
-        Assert.Contains("nothing was changed", failed.Message, StringComparison.Ordinal);
+        Assert.Contains("The file wasn't changed.", failed.Message, StringComparison.Ordinal);
         Assert.Contains("InvalidOperationException at ", failed.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(FailingClock.Message, failed.Message, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(A));

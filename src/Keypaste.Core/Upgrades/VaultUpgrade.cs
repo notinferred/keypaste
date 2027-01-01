@@ -153,7 +153,7 @@ public static class VaultUpgrade
 /// <summary>Raised when converting a vault failed in a way keypaste doesn't expect, before anything was saved, so the caller must not use the vault it opened.</summary>
 public sealed class VaultUpgradeException : VaultException
 {
-    private const string _text = "keypaste couldn't upgrade this vault because of an unexpected error, so nothing was changed and the vault was not opened.";
+    private const string _text = "keypaste couldn't upgrade this vault. The file wasn't changed.";
 
     /// <summary>Creates the exception.</summary>
     public VaultUpgradeException()
@@ -179,7 +179,7 @@ public sealed class VaultUpgradeException : VaultException
     /// <summary>Creates the exception for what stopped the conversion, naming its type and where it was thrown but not its message, which can hold what the vault holds.</summary>
     /// <param name="cause">What the conversion threw.</param>
     internal VaultUpgradeException(Exception cause)
-        : base($"{_text} The error is {cause.GetType().Name}{cause.StackTrace?.Split('\n')[0].TrimEnd().Split(" in ")[0].Replace("   at ", " at ", StringComparison.Ordinal)}.", cause)
+        : base($"{_text} The error: {cause.GetType().Name}{cause.StackTrace?.Split('\n')[0].TrimEnd().Split(" in ")[0].Replace("   at ", " at ", StringComparison.Ordinal)}.", cause)
     {
     }
 }

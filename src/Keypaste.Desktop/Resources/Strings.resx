@@ -1440,6 +1440,8 @@
   <data name="Holds" xml:space="preserve"><value>Holds</value></data>
   <data name="Replaces" xml:space="preserve"><value>Replaces</value></data>
   <data name="CouldntSaveTheUpgradeCheckTheFileCanBeWritten" xml:space="preserve"><value>Couldn’t save the upgrade. Check the file can be written.</value></data>
+  <data name="CouldntUpgradeThisVault" xml:space="preserve"><value>keypaste couldn’t upgrade this vault. The file wasn’t changed.</value></data>
+  <data name="CouldntUpgradeThisVaultAReportWasKept" xml:space="preserve"><value>keypaste couldn’t upgrade this vault. The file wasn’t changed. A crash report was kept.</value></data>
   <data name="ACopyIsKeptIn" xml:space="preserve"><value>A copy is kept in</value></data>
   <data name="TimeMinuteAgo" xml:space="preserve"><value>1 minute ago</value></data>
   <data name="TimeMinutesAgo" xml:space="preserve"><value>{0} minutes ago</value></data>

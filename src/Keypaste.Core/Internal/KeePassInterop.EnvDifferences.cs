@@ -250,14 +250,14 @@ internal sealed partial class KeePassInterop
             List<PwEntry> owners = OwnersOf(work, id, name, tags);
 
             // A variable first set after the split is not one removed before that.
-            List<EnvFact> facts = [.. FactsOf(home, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
+            List<EnvFact> facts = [.. FactsOf(work, home, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
             string at = string.Create(CultureInfo.InvariantCulture, $"{_seenMoved}{Seconds(home.LocationChanged)}");
 
             if (moved && recycled && wasHome)
             {
                 facts.Add(new EnvFact(_envAbsent, null, at, home.LocationChanged));
             }
-            else if (back && VersionsByDate(home).LastOrDefault(IsHomeVersion)?.Strings.Get(name) is { } held)
+            else if (back && VersionsByDate(home).LastOrDefault(IsHomeVersion) is { } last && work.Read(last).ValueOf(name) is { } held)
             {
                 facts.Add(new EnvFact(PrintOf(id, name, held), held, at, home.LocationChanged));
             }
@@ -283,7 +283,7 @@ internal sealed partial class KeePassInterop
                 // A value that came back was set again then, or is what another copy still had when it changed something else.
                 List<DateTime> set = fact.Value is null
                     ? [same.Min(each => each.At)]
-                    : [.. Dated(home, version => version.Strings.Get(name)).Where(version => SameValue(version.Value, fact.Value)).Select(version => version.Since)];
+                    : [.. Dated(home, version => work.Read(version).ValueOf(name)).Where(version => SameValue(version.Value, fact.Value)).Select(version => version.Since)];
                 WriteEnvFinding(work, new EnvFinding(null, id, name, fact.Print, fact.Value, set[0], set[^1], [.. same.Select(each => each.Seen)], tags));
             }
         }
@@ -309,14 +309,15 @@ internal sealed partial class KeePassInterop
     private static bool IsHomeVersion(PwEntry version) => HomeItems.IsHomeTitle(version.Strings.ReadSafe(PwDefs.TitleField));
 
     /// <summary>What each version of a home item says of one variable. One without it says it was removed only while the title is a home item's: the split takes both away.</summary>
-    private static List<EnvFact> FactsOf(PwEntry home, string name)
+    private static List<EnvFact> FactsOf(HomeItemWork work, PwEntry home, string name)
     {
         Guid id = IdOf(home);
         return
         [
             .. VersionsByDate(home)
-                .Where(version => version.Strings.Exists(name) || IsHomeVersion(version))
-                .Select(version => new EnvFact(PrintOf(id, name, version.Strings.Get(name)), version.Strings.Get(name), Seconds(version.LastModificationTime).ToString(CultureInfo.InvariantCulture), version.LastModificationTime)),
+                .Select(version => (Version: version, Value: work.Read(version).ValueOf(name)))
+                .Where(held => held.Value is not null || IsHomeVersion(held.Version))
+                .Select(held => new EnvFact(PrintOf(id, name, held.Value), held.Value, Seconds(held.Version.LastModificationTime).ToString(CultureInfo.InvariantCulture), held.Version.LastModificationTime)),
         ];
     }
 
@@ -341,7 +342,12 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static List<EntryField> VariablesOf(PwEntry home) => FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name));
+    private static List<EntryField> VariablesOf(PwEntry home)
+    {
+        // A layout can still name a field by a spelling the item no longer has.
+        HashSet<string> held = [.. home.Strings.Select(field => field.Key)];
+        return FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name) && held.Contains(field.Name));
+    }
 
     private static List<EntryField> LeavingVariables(PwEntry home) => WithoutPlaceholders(home, VariablesOf(home));
 
@@ -422,7 +428,7 @@ internal sealed partial class KeePassInterop
                 }
                 else if (!work.Findings.Exists(finding => finding.Home == home && finding.Name == name && finding.Print == print && !IsAnswered(work.Readings, finding)))
                 {
-                    WriteEnvFinding(work, new EnvFinding(null, home, name, print, version?.Value, version?.Since ?? AbsentSince(item, name), version?.Since ?? AbsentSince(item, name), [_seenTaken], tags));
+                    WriteEnvFinding(work, new EnvFinding(null, home, name, print, version?.Value, version?.Since ?? AbsentSince(work, item, name), version?.Since ?? AbsentSince(work, item, name), [_seenTaken], tags));
                 }
             }
         }
@@ -442,8 +448,8 @@ internal sealed partial class KeePassInterop
             && splits.Where(split => split.Value.Taken[name] == print).SelectMany(split => split.Value.VersionsRead(name, print)).ToList() is { Count: > 0 } versions
             && splits.Where(split => split.Value.Taken[name] != print).All(split => versions.TrueForAll(split.Value.VersionsRead(name, print).Contains));
 
-    private static DateTime AbsentSince(PwEntry? home, string name) =>
-        home is null ? DateTime.UnixEpoch : VersionsByDate(home).Where(version => !version.Strings.Exists(name)).Select(version => version.LastModificationTime).DefaultIfEmpty(home.LocationChanged).Max();
+    private static DateTime AbsentSince(HomeItemWork work, PwEntry? home, string name) =>
+        home is null ? DateTime.UnixEpoch : VersionsByDate(home).Where(version => work.Read(version).ValueOf(name) is null).Select(version => version.LastModificationTime).DefaultIfEmpty(home.LocationChanged).Max();
 
     /// <summary>Each value an item's variable had, the earliest first.</summary>
     private static List<VariableVersion> OwnVersionsOf(PwEntry own, string name)
@@ -491,7 +497,7 @@ internal sealed partial class KeePassInterop
             && VariablesEverIn(entry).Any()).ToList())
         {
             EnvRecordLines read = new();
-            read.Read(home, []);
+            read.Read(work, home, []);
             read.Place(home);
 
             foreach (string name in VariablesEverIn(home))
@@ -562,7 +568,7 @@ internal sealed partial class KeePassInterop
             waiting.AddRange(gone.Select(finding => finding.Print));
 
             // An answer covers whatever was there before what it was about, and so does deleting one of the variable's items.
-            List<(EnvFact Fact, bool IsDecided)> facts = LatestFactsOf(item, own, deleted, home, name, known);
+            List<(EnvFact Fact, bool IsDecided)> facts = LatestFactsOf(work, item, own, deleted, home, name, known);
             facts.AddRange(FactsOfOtherItems(work, home, name, known, isOnNone: owners.Count == 0));
             DateTime since = owners.Select(owner => OwnVersionsOf(owner, name)[^1].Since)
                 .Concat(facts.Where(fact => fact.IsDecided).Select(fact => fact.Fact.At))
@@ -646,9 +652,9 @@ internal sealed partial class KeePassInterop
     private static string LaterAt(DateTime at) => string.Create(CultureInfo.InvariantCulture, $"{_seenLater}{Seconds(at)}");
 
     /// <summary>What the home item last held of a variable, each move of it, and what the variable's own item last held or that it is deleted, each with whether the person answered it.</summary>
-    private List<(EnvFact Fact, bool IsDecided)> LatestFactsOf(PwEntry? item, PwEntry? own, DateTime? deleted, Guid home, string name, EnvReading known)
+    private List<(EnvFact Fact, bool IsDecided)> LatestFactsOf(HomeItemWork work, PwEntry? item, PwEntry? own, DateTime? deleted, Guid home, string name, EnvReading known)
     {
-        List<EnvFact> versions = item is null ? [] : [.. FactsOf(item, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
+        List<EnvFact> versions = item is null ? [] : [.. FactsOf(work, item, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
         List<(EnvFact Fact, bool IsDecided)> facts = [];
         void Add(string print, ProtectedString? value, DateTime at, params string[] seen) =>
             facts.Add((new EnvFact(print, value, LaterAt(at), at), known.IsDecided(name, print, [LaterAt(at), .. seen])));
@@ -753,7 +759,7 @@ internal sealed partial class KeePassInterop
         List<EnvFinding> answered = work.Findings.FindAll(finding => finding.Home == home && finding.Name == name && finding.Print == print);
         List<string> seen =
         [
-            .. work.Entries.GetValueOrDefault(ToPwUuid(home)) is { } item ? FactsOf(item, name).Where(fact => fact.Print == print).Select(fact => fact.Seen) : [],
+            .. work.Entries.GetValueOrDefault(ToPwUuid(home)) is { } item ? FactsOf(work, item, name).Where(fact => fact.Print == print).Select(fact => fact.Seen) : [],
             .. answered.SelectMany(finding => finding.Seen),
             .. also,
         ];
@@ -996,11 +1002,11 @@ internal sealed partial class KeePassInterop
             _lines.Add(string.Create(CultureInfo.InvariantCulture, $"read {name} {PrintOf(IdOf(home), name, value)} {_seenMoved}{Seconds(home.LocationChanged)}"));
 
         /// <summary>Each value every version of a home item has for each variable it ever held but <paramref name="except"/>, with the versions that have it.</summary>
-        internal void Read(PwEntry home, HashSet<string> except)
+        internal void Read(HomeItemWork work, PwEntry home, HashSet<string> except)
         {
             foreach (string name in VariablesEverIn(home).Where(name => !except.Contains(name)))
             {
-                foreach (IGrouping<string, EnvFact> same in FactsOf(home, name).GroupBy(fact => fact.Print, StringComparer.Ordinal))
+                foreach (IGrouping<string, EnvFact> same in FactsOf(work, home, name).GroupBy(fact => fact.Print, StringComparer.Ordinal))
                 {
                     _lines.Add($"read {name} {same.Key} {string.Join(' ', same.Select(fact => fact.Seen).Distinct(StringComparer.Ordinal))}");
                 }

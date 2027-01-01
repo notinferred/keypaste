@@ -111,6 +111,7 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         File.Delete(backups);
 
         Assert.True(unlock.UpgradeFailed);
+        Assert.Equal("Couldn’t save the upgrade. Check the file can be written.", unlock.UpgradeProblem);
         Assert.True(unlock.IsAskingUpgrade);
         Assert.False(session.IsUnlocked);
         Assert.Equal(before, File.ReadAllBytes(path));
@@ -258,15 +259,18 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
 
     /// <summary>An error nobody expected, in a vault's first upgrade or a later one: the person is told the upgrade failed, a crash report is kept, the vault stays locked and as it was, and its claim is free.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_unexpected_error_in_the_upgrade_fails_it_and_leaves_the_vault_locked_and_unchanged(bool first)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task An_unexpected_error_in_the_upgrade_fails_it_and_leaves_the_vault_locked_and_unchanged(bool first, bool reports)
     {
         var path = first ? UpgradeFixture.Copy(_directory) : UpgradeFixture.CopyMerged(_directory);
         var home = Path.Combine(_directory, "home");
         var before = File.ReadAllBytes(path);
         var clock = new FailingClock(new ManualClock(AppClock.Start));
         using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
+        Assert.Null(crashes.SetSending(reports));
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home) { Unexpected = crashes.Unexpected };
         using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
         Assert.True(unlock.Offer(path));
@@ -284,13 +288,19 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
 
         Assert.False(session.IsUnlocked);
         Assert.Equal(first, unlock.UpgradeFailed);
-        Assert.Equal(!first, unlock.Message.Contains("one-time upgrade", StringComparison.Ordinal));
+        Assert.Equal(
+            "keypaste couldn’t upgrade this vault. The file wasn’t changed." + (reports ? " A crash report was kept." : string.Empty),
+            first ? unlock.UpgradeProblem : unlock.Message);
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Empty(VaultBackups.List(path));
-        var report = Assert.Single(crashes.Waiting()).Text;
-        Assert.Contains("\"kind\":\"unexpected\",\"site\":\"VaultUpgrade.Run\"", report, StringComparison.Ordinal);
-        Assert.Contains("\"type\":\"System.InvalidOperationException\"", report, StringComparison.Ordinal);
-        Assert.DoesNotContain(FailingClock.Message, report, StringComparison.Ordinal);
+        Assert.Equal(reports ? 1 : 0, crashes.Waiting().Count);
+
+        foreach (var report in crashes.Waiting().Select(waiting => waiting.Text))
+        {
+            Assert.Contains("\"kind\":\"unexpected\",\"site\":\"VaultUpgrade.Run\"", report, StringComparison.Ordinal);
+            Assert.Contains("\"type\":\"System.InvalidOperationException\"", report, StringComparison.Ordinal);
+            Assert.DoesNotContain(FailingClock.Message, report, StringComparison.Ordinal);
+        }
 
         using (var other = Core.Ownership.VaultClaim.TryAcquire(home, path, Core.Ownership.OwnerKind.CommandLine, out var claim, out _) ? claim : null)
         {

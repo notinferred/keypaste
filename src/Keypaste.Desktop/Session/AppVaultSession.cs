@@ -142,8 +142,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>
     internal InternetAccess Internet { get; init; }
 
-    /// <summary>Keeps a report of an unexpected failure in a vault's upgrade, at <see cref="CrashSites.UpgradeSite"/>, or null.</summary>
-    internal Action<Exception, string>? Unexpected { get; init; }
+    /// <summary>Keeps a report of an unexpected failure in a vault's upgrade, at <see cref="CrashSites.UpgradeSite"/>, and says whether it did; or null.</summary>
+    internal Func<Exception, string, bool>? Unexpected { get; init; }
+
+    /// <summary>Whether a crash report was kept of the last upgrade that answered <see cref="UnlockOutcome.UpgradeStopped"/>.</summary>
+    internal bool IsUpgradeReported { get; private set; }
 
     /// <summary>What vaults are created with and called weak against.</summary>
     internal KeyDerivationPolicy KeyDerivation { get; }
@@ -1759,14 +1762,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             refused = UnlockOutcome.UpgradeFileChanged;
         }
+        catch (Core.Upgrades.VaultUpgradeException ex)
+        {
+            refused = UnlockOutcome.UpgradeStopped;
+            IsUpgradeReported = Unexpected?.Invoke(ex.InnerException ?? ex, CrashSites.UpgradeSite) == true;
+        }
         catch (Exception ex)
         {
             refused = UnlockOutcome.UpgradeFailed;
 
             // A file that can't be written is no fault of keypaste's.
-            if (ex is not (VaultException or IOException or UnauthorizedAccessException) || ex is Core.Upgrades.VaultUpgradeException)
+            if (ex is not (VaultException or IOException or UnauthorizedAccessException))
             {
-                Unexpected?.Invoke(ex.InnerException ?? ex, CrashSites.UpgradeSite);
+                Unexpected?.Invoke(ex, CrashSites.UpgradeSite);
             }
         }
 

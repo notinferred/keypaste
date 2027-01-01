@@ -335,9 +335,9 @@ internal sealed partial class KeePassInterop
     {
         var title = home.Strings.ReadSafe(PwDefs.TitleField);
         List<EntryField> variables = HomeItems.IsHomeTitle(title)
-            ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name))
+            ? VariablesOf(home)
             : earlier
-                ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name) && !EnvConvention.IsVariableField(field.Name, title))
+                ? VariablesOf(home).FindAll(field => !EnvConvention.IsVariableField(field.Name, title))
                 : [];
 
         return WithoutPlaceholders(home, variables);

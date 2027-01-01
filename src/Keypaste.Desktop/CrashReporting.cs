@@ -166,10 +166,11 @@ internal sealed class CrashReporting : IDisposable
     }
 
     /// <summary>Keeps a report of an exception a catch-everything block caught at <paramref name="site"/>, one of this class's constants.</summary>
-    internal void Unexpected(Exception exception, string site)
+    /// <returns>Whether a report was kept.</returns>
+    internal bool Unexpected(Exception exception, string site)
     {
         Remember(exception);
-        Keep(() => CrashScrubber.Unexpected(exception, site, Context()));
+        return Keep(() => CrashScrubber.Unexpected(exception, site, Context()));
     }
 
     /// <summary>The reports waiting, oldest first.</summary>
