@@ -2306,7 +2306,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         lifetime is null ? new WriteResult<T>(WriteOutcome.Locked) : WriteFor(lifetime, edit, changed, lockApart: false, about);
 
     /// <summary>Runs one edit and its save as <see cref="Write{T}(Func{Vault, T}, Func{T, bool}, DroppedEdit)"/> does, on the thread pool, with <see cref="IsWriting"/> set from the call until it returns.</summary>
-    /// <remarks>A save derives the vault's key, which takes a second or more at a strong setting, so the window's own writes come here and the window keeps answering.</remarks>
+    /// <remarks>A save can derive the vault's key, as with a hardware key or a new password, which takes a second or more at a strong setting, so the window's own writes come here and the window keeps answering.</remarks>
     /// <typeparam name="T">What the edit returns.</typeparam>
     /// <param name="edit">The edit, given the open vault; it runs off the caller's thread, so it reads nothing the window owns.</param>
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>

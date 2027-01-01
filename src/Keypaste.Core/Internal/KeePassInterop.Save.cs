@@ -60,13 +60,20 @@ internal sealed partial class KeePassInterop
     /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
     /// <remarks>
     /// <para>
-    /// The bytes are made outside <paramref name="state"/>, the vault's lock, because KeePassLib derives the key, and asks a
+    /// The bytes are made outside <paramref name="state"/>, the vault's lock, because KeePassLib can derive the key, and ask a
     /// hardware key for its touch, inside its save, and nothing reading the vault should wait for either. They are kept only
     /// if <paramref name="version"/>, read under the lock, says no edit changed the vault while they were made; otherwise they
     /// are made again, and the last of <see cref="ProduceAttempts"/>, or the second with a hardware key, which each attempt asks for a touch, is made under the lock. The entries, the save count,
     /// the digests the comparison and a later merge use are read once under the lock at the moment the bytes are kept, so
-    /// they describe exactly what the bytes hold. The read-back derives the key again on its own, so a wrong derivation is
-    /// caught rather than passing its own check (docs/security-model.md law 12).
+    /// they describe exactly what the bytes hold.
+    /// </para>
+    /// <para>
+    /// The read-back shows that the person's password opens the bytes (docs/security-model.md law 12). Bytes made with a key derived for
+    /// this save are opened by deriving it again, so a wrong derivation is caught rather than passing its own check, and the key is
+    /// then kept. Bytes made with a kept key are opened with that key: it opened a file by being derived from this same
+    /// composite key, and a derivation gives one answer for one composite key and one set of settings, so the password gives it again
+    /// if the bytes' own header holds exactly those settings, salt included. <see cref="ProvenKey.Opens"/> checks that and that the
+    /// key is still the one that was proven. After a refusal the kept key is dropped and the next save derives.
     /// </para>
     /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
     /// </remarks>
@@ -76,6 +83,7 @@ internal sealed partial class KeePassInterop
         CompositeKey key = _database.MasterKey;
         byte[]? bytes = null;
         Produced produced = null!;
+        ProvenKey? under = null;
         List<string> fingerprint = [];
 
         using ContentDigests digests = new(baseKey);
@@ -96,7 +104,7 @@ internal sealed partial class KeePassInterop
                 // The last is made and kept in one hold of the lock, so no edit can land between them and send it round again.
                 if (attempt == ProduceAttempts || (attempt > 1 && HardwareKey is not null))
                 {
-                    bytes = Serialize();
+                    bytes = Serialize(out under);
                     produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
                     TakeWritten();
                     continue;
@@ -105,7 +113,7 @@ internal sealed partial class KeePassInterop
 
             try
             {
-                made = Serialize();
+                made = Serialize(out under);
             }
             catch (InvalidOperationException) when (Changed(state, version, seen))
             {
@@ -134,16 +142,29 @@ internal sealed partial class KeePassInterop
         }
 
         PwDatabase check = new();
+        KdbxFile reader = new(check) { TransformedKey = under?.Derived };
+        var isKeyKept = false;
 
         try
         {
             try
             {
                 check.MasterKey = keyChange is null ? key : Reread(keyChange.Verify);
-                new KdbxFile(check).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
+                reader.Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
+
+                if (under?.Opens(check.KdfParameters) == false)
+                {
+                    throw new InvalidDataException("The kept key is not the one the file's settings derive.");
+                }
             }
             catch (Exception ex)
             {
+                if (Volatile.Read(ref _disposed))
+                {
+                    // Closed meanwhile, which zeroed the kept key.
+                    throw CouldNotSave(new ObjectDisposedException(nameof(Vault)));
+                }
+
                 throw new VaultException(
                     keyChange is null
                         ? "keypaste could not read back what it was about to save. Nothing was replaced."
@@ -152,15 +173,34 @@ internal sealed partial class KeePassInterop
             }
 
             RefuseUnfaithful(check, fingerprint, digests);
+
+            // After an access change the vault is opened again, which proves the new key.
+            if (under is null && keyChange is null)
+            {
+                Keep(ProvenKey.Of(key, check.KdfParameters, reader.TransformedKey!));
+            }
+
+            isKeyKept = keyChange is null;
             return produced;
         }
         catch
         {
             CryptographicOperations.ZeroMemory(bytes);
+
+            if (under is not null)
+            {
+                Keep(null);
+            }
+
             throw;
         }
         finally
         {
+            if (!isKeyKept)
+            {
+                reader.TransformedKey?.Erase();
+            }
+
             check.Close();
         }
 
@@ -223,18 +263,26 @@ internal sealed partial class KeePassInterop
     /// over the vault as a truncated file. Its file lock is off in keypaste and its hash fields
     /// have no reader here.
     /// </remarks>
-    private byte[] Serialize()
+    /// <param name="under">The kept key the bytes were made with, or null when one was derived for them under a new salt.</param>
+    private byte[] Serialize(out ProvenKey? under)
     {
+        under = Volatile.Read(ref _proven) is { } proven && proven.IsOf(_database.MasterKey, _database.KdfParameters) ? proven : null;
         MemoryStream buffer = new();
+        KdbxFile writer = new(_database) { TransformedKey = under?.Derived };
 
         try
         {
             // KdbxFile.Save closes the stream it is given; the buffer survives the close.
-            new KdbxFile(_database).Save(buffer, null, KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
+            writer.Save(buffer, null, KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
             return buffer.ToArray();
         }
         finally
         {
+            if (under is null)
+            {
+                writer.TransformedKey?.Erase();
+            }
+
             CryptographicOperations.ZeroMemory(buffer.GetBuffer());
             buffer.Dispose();
         }
@@ -473,10 +521,10 @@ internal sealed partial class KeePassInterop
     /// </para>
     /// <para>
     /// <b>The bytes are produced once, before the gate, and the disk is asked again before each rename.</b>
-    /// Key derivation and encryption are nearly all of a save, so they run before the first attempt,
+    /// Encryption and any key derivation are nearly all of a save, so they run before the first attempt,
     /// hold no gate, and every retry writes the same bytes. An attempt re-reads the file as it begins
     /// and asks again after its flush, immediately before the rename, so another program's save that
-    /// lands while keypaste derives keys, writes or reads is refused rather than overwritten. What remains is
+    /// lands while keypaste makes the bytes, writes or reads is refused rather than overwritten. What remains is
     /// a writer that commits between the last look at the file (<see cref="VaultFiles.StillHolds(string, ReadOnlySpan{byte}, Action?)"/>)
     /// and the rename that follows it at once: a detector, not a lock, since KDBX defines no file lock and KeePassXC takes none.
     /// </para>
@@ -569,7 +617,12 @@ internal sealed partial class KeePassInterop
             UnconfirmedFirstSave = null;
             _entriesOnDisk = produced.Entries;
             _saveCount = produced.SaveCount;
-            keyChange?.Committed = true;
+            if (keyChange is not null)
+            {
+                keyChange.Committed = true;
+                Keep(null);
+            }
+
             _database.Modified = false;
             return placement.Digest;
         }

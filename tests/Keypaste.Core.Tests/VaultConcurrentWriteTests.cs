@@ -116,7 +116,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
     /// A vault rewritten with the same contents is still a change.
     /// </summary>
     /// <remarks>
-    /// Every save regenerates the salt and the nonces, so two saves of identical contents produce
+    /// Every save regenerates the master seed and the nonces, so two saves of identical contents produce
     /// different bytes. A detector built on file length would miss this one entirely, and a
     /// second writer saving without changing a field is exactly what "I opened it in KeePassXC and
     /// pressed save" looks like.
