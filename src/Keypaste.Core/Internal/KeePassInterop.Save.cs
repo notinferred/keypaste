@@ -70,10 +70,12 @@ internal sealed partial class KeePassInterop
     /// <para>
     /// The read-back shows that the person's password opens the bytes (docs/security-model.md law 12). Bytes made with a key derived for
     /// this save are opened by deriving it again, so a wrong derivation is caught rather than passing its own check, and the key is
-    /// then kept. Bytes made with a kept key are opened with that key: it opened a file by being derived from this same
-    /// composite key, and a derivation gives one answer for one composite key and one set of settings, so the password gives it again
-    /// if the bytes' own header holds exactly those settings, salt included. <see cref="ProvenKey.Opens"/> checks that and that the
-    /// key is still the one that was proven. After a refusal the kept key is dropped and the next save derives.
+    /// then kept. Bytes made with a kept key are opened with that key, which shows they are whole under it but not that the password
+    /// gives it. <see cref="ProvenKey.Opened"/> shows that, without deriving: the settings in the bytes' own header, salt included, and the
+    /// key that opened them are, by one digest, those an earlier file opened with when its key was derived from this same composite key.
+    /// A derivation gives one answer for one composite key and one set of settings. That digest was taken from the settings as they
+    /// went into that derivation and the key as it opened that file, so damage to either since is refused. After a refusal the
+    /// kept key is dropped and the next save derives.
     /// </para>
     /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
     /// </remarks>
@@ -152,19 +154,13 @@ internal sealed partial class KeePassInterop
                 check.MasterKey = keyChange is null ? key : Reread(keyChange.Verify);
                 reader.Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
 
-                if (under?.Opens(check.KdfParameters) == false)
+                if (under?.Opened(reader) == false)
                 {
                     throw new InvalidDataException("The kept key is not the one the file's settings derive.");
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!Volatile.Read(ref _disposed))
             {
-                if (Volatile.Read(ref _disposed))
-                {
-                    // Closed meanwhile, which zeroed the kept key.
-                    throw CouldNotSave(new ObjectDisposedException(nameof(Vault)));
-                }
-
                 throw new VaultException(
                     keyChange is null
                         ? "keypaste could not read back what it was about to save. Nothing was replaced."
@@ -177,7 +173,7 @@ internal sealed partial class KeePassInterop
             // After an access change the vault is opened again, which proves the new key.
             if (under is null && keyChange is null)
             {
-                Keep(ProvenKey.Of(key, check.KdfParameters, reader.TransformedKey!));
+                Keep(ProvenKey.Of(key, check.KdfParameters, reader));
             }
 
             isKeyKept = keyChange is null;
@@ -600,7 +596,8 @@ internal sealed partial class KeePassInterop
         }
         catch (Exception ex) when (ex is not VaultException)
         {
-            throw CouldNotSave(ex);
+            // Closed meanwhile, which emptied what the bytes were being made from and zeroed the kept key.
+            throw CouldNotSave(Volatile.Read(ref _disposed) ? new ObjectDisposedException(nameof(Vault)) : ex);
         }
 
         var bytes = produced.Bytes;

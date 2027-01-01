@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Collections;
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -7,6 +6,7 @@ using System.Text;
 using KeePassLib;
 using KeePassLib.Cryptography.KeyDerivation;
 using KeePassLib.Keys;
+using KeePassLib.Security;
 using KeePassLib.Serialization;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Internal;
@@ -28,6 +28,8 @@ public sealed class KeptKeyTests : IDisposable
     private const string _master = "correct horse battery staple";
 
     private static readonly VaultAccessChange _newPassword = new(true, AccessKeyfileChange.Keep);
+
+    private static readonly KeyDerivationPolicy _stronger = new(new VaultKeyDerivation(KeyDerivationFunction.Argon2d, 2, CheapKeyDerivation.Memory, KdbxFormat.Argon2Parallelism));
 
     private static readonly byte[] _yubiKeySecret = Convert.FromHexString("00112233445566778899aabbccddeeff00112233");
 
@@ -157,8 +159,7 @@ public sealed class KeptKeyTests : IDisposable
     {
         Seed();
         using var vault = ClaimedVault.Open(VaultPath, _master);
-        KeyDerivationPolicy stronger = new(new VaultKeyDerivation(KeyDerivationFunction.Argon2d, 2, CheapKeyDerivation.Memory, KdbxFormat.Argon2Parallelism));
-        Assert.True(vault.StrengthenKeyDerivation(stronger));
+        Assert.True(vault.StrengthenKeyDerivation(_stronger));
 
         Assert.Equal(2, Derivations(vault.Save));
         Assert.Equal(0, Derivations(() => AddAndSave(vault, "after")));
@@ -265,6 +266,63 @@ public sealed class KeptKeyTests : IDisposable
         Assert.Equal(["after", "seed"], Titles(_master));
     }
 
+    /// <summary>One bit of the key, or of the salt it was derived under, goes wrong once it opened the file and before anything is recorded of it.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_key_or_salt_damaged_once_it_was_used_is_not_recorded_as_proven(bool key, bool atUnlock)
+    {
+        Seed();
+        using var vault = atUnlock ? null : ClaimedVault.Open(VaultPath, _master);
+        Assert.NotEqual(false, vault?.StrengthenKeyDerivation(_stronger));
+        using DamageOnceUsed damage = new(_derivations, key, derivation: atUnlock ? 1 : 2);
+
+        if (!atUnlock)
+        {
+            vault!.Save();
+        }
+
+        using var opened = atUnlock ? ClaimedVault.Open(VaultPath, _master) : null;
+        damage.Dispose();
+        Assert.True(damage.Done);
+        var saving = vault ?? opened!;
+        var before = File.ReadAllBytes(VaultPath);
+        saving.AddEntry(new VaultEntry { Title = "after", Password = "p" });
+
+        // Damage only the kept key's own copy can hold is refused; where the settings differ from the vault's own, the save derives.
+        if (Record.Exception(saving.Save) is { } refused)
+        {
+            Assert.IsType<VaultException>(refused);
+            Assert.Equal(before, File.ReadAllBytes(VaultPath));
+            saving.Save();
+        }
+
+        Assert.Equal(["after", "seed"], Titles(_master));
+    }
+
+    [Fact]
+    public void A_salt_shorter_than_KeePassLibs_is_replaced_at_the_next_save_whose_key_is_then_kept()
+    {
+        Seed();
+        InFile(VaultPath, _master, database =>
+        {
+            database.KdfParameters.SetByteArray(Argon2Kdf.ParamSalt, RandomNumberGenerator.GetBytes(31));
+            using var file = File.Create(VaultPath);
+            new KdbxFile(database) { TransformedKey = database.MasterKey.GenerateKey32(database.KdfParameters) }.Save(file, null, KeePassLib.Serialization.KdbxFormat.Default, null);
+        });
+        Assert.Equal(31, SaltLength());
+        using var vault = ClaimedVault.Open(VaultPath, _master);
+        Assert.Null(KeptBy(vault));
+
+        Assert.Equal(2, Derivations(() => AddAndSave(vault, "first")));
+        Assert.Equal(32, SaltLength());
+        Assert.Equal(0, Derivations(() => AddAndSave(vault, "second")));
+        Assert.Equal(["first", "second", "seed"], Titles(_master));
+
+        int SaltLength() => KdfParameters.DeserializeExt(Header(VaultPath)[11]).GetByteArray(Argon2Kdf.ParamSalt).Length;
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -337,6 +395,25 @@ public sealed class KeptKeyTests : IDisposable
 
         Assert.Null(KeptBy(vault));
         Assert.Empty(kept.Derived.ReadData());
+        Assert.All((byte[])Field(kept, "_used")!, part => Assert.Equal(0, part));
+    }
+
+    [Fact]
+    public void A_lock_just_before_a_save_reads_the_kept_key_says_the_vault_was_locked()
+    {
+        Seed();
+        var before = File.ReadAllBytes(VaultPath);
+        using var vault = ClaimedVault.Open(VaultPath, _master);
+        _derivations.LookedUp = () =>
+        {
+            _derivations.LookedUp = null;
+            Task.Run(vault.Dispose, TestContext.Current.CancellationToken).Wait(TestContext.Current.CancellationToken);
+        };
+
+        var failure = Assert.IsType<VaultNotSavedException>(Record.Exception(vault.Save));
+
+        Assert.Equal("the vault was locked", failure.Why);
+        Assert.Equal(before, File.ReadAllBytes(VaultPath));
     }
 
     [Fact]
@@ -481,7 +558,7 @@ public sealed class KeptKeyTests : IDisposable
         }
     }
 
-    private static byte[] WithAnotherSalt(byte[] bytes, KeePassLib.Security.ProtectedBinary kept)
+    private static byte[] WithAnotherSalt(byte[] bytes, ProtectedBinary kept)
     {
         CompositeKey key = new();
         key.AddUserKey(new KcpPassword(Encoding.UTF8.GetBytes(_master), false));
@@ -513,7 +590,7 @@ public sealed class KeptKeyTests : IDisposable
     /// <summary>A KDBX 4 file's outer header fields by their number: 4 is the master seed, 7 the encryption IV and 11 the key derivation's settings.</summary>
     private static Dictionary<int, byte[]> Header(string path) => Header(File.ReadAllBytes(path), out _);
 
-    private static Dictionary<int, byte[]> Header(byte[] file, out int length)
+    internal static Dictionary<int, byte[]> Header(byte[] file, out int length)
     {
         Dictionary<int, byte[]> fields = [];
         length = 12;
@@ -571,46 +648,52 @@ public sealed class KeptKeyTests : IDisposable
         }
     }
 
-    /// <summary>Counts every derivation KeePassLib makes while it lives.</summary>
-    private sealed class CountedDerivations : IDisposable
+    /// <summary>Flips one bit of the key a given derivation gave, in KeePassLib's own copy right after its first read, or of the salt right after the derivation.</summary>
+    /// <remarks>It sees KeePassLib's copies through the hook its plugins protect them in memory with, so nothing of keypaste or KeePassLib changes for it.</remarks>
+    private sealed class DamageOnceUsed : IDisposable
     {
-        private readonly IList _engines = (IList)typeof(KdfPool).GetField("g_l", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-        private readonly KdfEngine[] _own = [.. KdfPool.Engines];
-        private int _count;
+        private readonly CountedDerivations _derivations;
+        private byte[]? _key;
+        private int _protected;
 
-        internal CountedDerivations()
+        internal DamageOnceUsed(CountedDerivations derivations, bool key, int derivation)
         {
-            for (var at = 0; at < _own.Length; at++)
+            _derivations = derivations;
+            derivations.Derived = (derived, settings) =>
             {
-                _engines[at] = new Counted(_own[at], this);
-            }
+                if (--derivation != 0)
+                {
+                    return;
+                }
+
+                if (key)
+                {
+                    _key = [.. derived];
+                    return;
+                }
+
+                var salt = settings.GetByteArray(Argon2Kdf.ParamSalt);
+                salt[0] ^= 1;
+                settings.SetByteArray(Argon2Kdf.ParamSalt, salt);
+                Done = true;
+            };
+            ProtectedBinary.ExtCrypt = (data, direction, _) =>
+            {
+                // Protected when it is made, and again after each read.
+                if (direction == PbCryptFlags.Encrypt && _key is not null && data.AsSpan().SequenceEqual(_key) && ++_protected == 2)
+                {
+                    data[0] ^= 1;
+                    Done = true;
+                }
+            };
         }
 
-        internal int Count => Volatile.Read(ref _count);
+        internal bool Done { get; private set; }
 
         public void Dispose()
         {
-            for (var at = 0; at < _own.Length; at++)
-            {
-                _engines[at] = _own[at];
-            }
-        }
-
-        private sealed class Counted(KdfEngine own, CountedDerivations by) : KdfEngine
-        {
-            public override PwUuid Uuid => own.Uuid;
-
-            public override string Name => own.Name;
-
-            public override KdfParameters GetDefaultParameters() => own.GetDefaultParameters();
-
-            public override void Randomize(KdfParameters p) => own.Randomize(p);
-
-            public override byte[] Transform(byte[] pbMsg, KdfParameters p)
-            {
-                Interlocked.Increment(ref by._count);
-                return own.Transform(pbMsg, p);
-            }
+            ProtectedBinary.ExtCrypt = null;
+            _derivations.Derived = null;
         }
     }
 }

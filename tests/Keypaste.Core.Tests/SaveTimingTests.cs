@@ -161,9 +161,9 @@ public sealed class SaveTimingTests : IDisposable
     [Fact]
     public void ASaveDoingRealWorkAlone_IsReportedAsProducing_OutsideTheGate()
     {
-        // The work this weighs against the gate is mostly the save's key derivation, so the vault keeps the production cost.
-        using var vault = SavedVault("work", KeyDerivationPolicy.Production).Vault;
-        vault.AddEntry(new VaultEntry { Title = "T", Password = "p" });
+        // The work this weighs against the gate is mostly the save's key derivation, so the save derives one at the production cost.
+        using var vault = SavedVault("work").Vault;
+        Assert.True(vault.StrengthenKeyDerivation(KeyDerivationPolicy.Production));
 
         var timing = SaveTimings.Of(vault.Save);
 
@@ -185,9 +185,12 @@ public sealed class SaveTimingTests : IDisposable
     [Fact]
     public void A_save_derives_its_key_while_another_save_holds_the_gate()
     {
-        using var holder = SavedVault("holder", KeyDerivationPolicy.Production).Vault;
-        using var waiter = SavedVault("waiter", KeyDerivationPolicy.Production).Vault;
-        waiter.AddEntry(new VaultEntry { Title = "T", Password = "p" });
+        using var holder = SavedVault("holder").Vault;
+        using var waiter = SavedVault("waiter").Vault;
+        Assert.True(waiter.StrengthenKeyDerivation(KeyDerivationPolicy.Production));
+
+        using var derivations = new CountedDerivations();
+        var derived = 0;
 
         using var inside = new ManualResetEventSlim();
         using var produced = new ManualResetEventSlim();
@@ -196,6 +199,7 @@ public sealed class SaveTimingTests : IDisposable
 
         waiter.AfterSerializing = bytes =>
         {
+            derived = derivations.Count;
             produced.Set();
             return bytes;
         };
@@ -211,6 +215,7 @@ public sealed class SaveTimingTests : IDisposable
             waiter.Save,
             "the holder never entered its attempt");
 
+        Assert.Equal(1, derived);
         Assert.True(producedWhileHeld, $"a save did not produce its bytes while another held the gate: {SaveTimings.Describe(waited)}");
         Assert.True(waited.Succeeded, SaveTimings.Describe(waited));
     }
@@ -393,12 +398,12 @@ public sealed class SaveTimingTests : IDisposable
         Assert.True(parts <= timing.Total, $"the components exceed the whole: {SaveTimings.Describe(timing)}");
     }
 
-    /// <summary>A vault saved once, so its file exists and a save of it gates; at the token key-derivation cost unless one is given.</summary>
-    private (Vault Vault, string Path) SavedVault(string name, KeyDerivationPolicy? keyDerivation = null)
+    /// <summary>A vault saved once, so its file exists and a save of it gates.</summary>
+    private (Vault Vault, string Path) SavedVault(string name)
     {
         var home = Directory.CreateDirectory(Path.Combine(_directory, name)).FullName;
         var path = Path.Combine(home, "vault.kdbx");
-        var vault = ClaimedVault.Create(path, VaultSaveTests.MasterPassword, keyDerivation ?? CheapKeyDerivation.Policy);
+        var vault = ClaimedVault.Create(path, VaultSaveTests.MasterPassword);
         vault.AddEntry(new VaultEntry { Title = "seeded", Password = "seed" });
         vault.Save();
         return (vault, path);

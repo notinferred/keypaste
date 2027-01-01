@@ -206,7 +206,7 @@ internal sealed partial class KeePassInterop : IDisposable
             database.New(file, composite);
             reader.Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
             database.Modified = false;
-            return (database, ProvenKey.Of(composite, database.KdfParameters, reader.TransformedKey));
+            return (database, ProvenKey.Of(composite, database.KdfParameters, reader));
         }
         catch (InvalidCompositeKeyException ex)
         {
@@ -298,7 +298,7 @@ internal sealed partial class KeePassInterop : IDisposable
     }
 
     /// <summary>
-    /// Derives one small Argon2d key from constant bytes through KeePassLib's own native call, as every unlock and save does,
+    /// Derives one small Argon2d key from constant bytes through KeePassLib's own native call, as every unlock does,
     /// and returns the library that call was bound to, or <see langword="null"/> when the key came from KeePassLib's managed
     /// Argon2.
     /// </summary>
