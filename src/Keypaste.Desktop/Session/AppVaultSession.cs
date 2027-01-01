@@ -2326,15 +2326,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="edit">The edit, given the open vault.</param>
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
     /// <param name="about">What the notice after a lock names when the lock loses this change; the vault when null.</param>
+    /// <param name="ahead">Reads what the window shows next, as <see cref="WritingAsync{T}"/> has it, of the vault as the write left it; not run once that unlock has ended.</param>
     /// <returns>What happened.</returns>
-    internal async Task<WriteResult<T>> WriteForAsync<T>(SessionLifetime? lifetime, Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
+    internal async Task<WriteResult<T>> WriteForAsync<T>(SessionLifetime? lifetime, Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null, Action<Vault>? ahead = null)
     {
         if (lifetime is null || UnlockedFor(lifetime) is null)
         {
             return new WriteResult<T>(WriteOutcome.Locked);
         }
 
-        var written = await WritingAsync(() => WriteAndLook(lifetime, edit, changed, lockApart: false)).ConfigureAwait(true);
+        var written = await WritingAsync(
+            () => WriteAndLook(lifetime, edit, changed, lockApart: false),
+            ahead is null ? null : () => ReadFor(lifetime, vault => { ahead(vault); return true; }, false)).ConfigureAwait(true);
 
         // Asked as the window learns of it, since a lock between the save's end and now found the window still waiting for the save to say.
         SayIfNotSaved(written.Outcome, lifetime, about);
@@ -2509,10 +2512,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </summary>
     /// <typeparam name="T">What the work returns.</typeparam>
     /// <param name="work">The work, which reads nothing the window owns.</param>
+    /// <param name="ahead">Reads on the thread pool, once the work ended and before it returns here, what its asker shows next, or null. It may fail or be left out, so the asker reads what it lacks itself.</param>
     /// <returns>What the work returned.</returns>
-    internal async Task<T> WritingAsync<T>(Func<T> work)
+    internal async Task<T> WritingAsync<T>(Func<T> work, Action? ahead = null)
     {
         Task<T> queued;
+        Task read;
 
         lock (_writingEverywhere)
         {
@@ -2521,12 +2526,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         lock (_writeQueue)
         {
-            queued = _queuedWrites.ContinueWith(
-                _ =>
+            queued = _queuedWrites.ContinueWith(_ => work(), CancellationToken.None, TaskContinuationOptions.DenyChildAttach, TaskScheduler.Default);
+
+            read = queued.ContinueWith(
+                written =>
                 {
                     try
                     {
-                        return work();
+                        if (written.IsCompletedSuccessfully)
+                        {
+                            ahead?.Invoke();
+                            WriteEnding?.Invoke(this, EventArgs.Empty);
+                        }
                     }
                     finally
                     {
@@ -2553,7 +2564,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         try
         {
             // Always later, never at once, since a write that ended already would be over before its asker could show it as running.
-            return await queued.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
+            await read.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.SuppressThrowing);
+            return await queued.ConfigureAwait(true);
         }
         finally
         {
@@ -2577,7 +2589,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// The vaults of the sessions not yet disposed whose write <see cref="WriteAsync{T}"/> started is still being made and saved, until its
-    /// work ends on the thread pool; a disposed session's write no longer belongs to anyone waiting for Saved.
+    /// work and what it reads ahead end on the thread pool; a disposed session's write no longer belongs to anyone waiting for Saved.
     /// </summary>
     internal static IReadOnlyList<string> WritingVaults
     {
@@ -2597,6 +2609,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>Raised on the caller's thread as a <see cref="WriteAsync{T}"/> starts and as it ends.</summary>
     internal event EventHandler? WritingChanged;
+
+    /// <summary>Raised on the thread pool once a write <see cref="WriteAsync{T}"/> started is made and before it returns to the window, which waits for whoever reads ahead here what it shows next.</summary>
+    internal event EventHandler? WriteEnding;
+
+    /// <summary>Whether a write is ending with no other after it yet, so what is read of the vault now is what the window shows next.</summary>
+    internal bool IsLastWrite => Volatile.Read(ref _writesInFlight) <= 1;
 
     /// <summary>Runs one edit against the vault <paramref name="lifetime"/> unlocked and saves it, as <see cref="Write{T}(Func{Vault, T}, Func{T, bool}, DroppedEdit)"/> does.</summary>
     /// <typeparam name="T">What the edit returns.</typeparam>

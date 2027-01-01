@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.ViewModels.Shell;
 /// <summary>One open vault in the sidebar: its title, whether it is unfolded, and how many items each of its places holds; never a value.</summary>
 internal sealed class VaultSection
 {
-    private readonly Dictionary<ItemPlace, int> _counts = [];
+    private IReadOnlyDictionary<ItemPlace, int> _counts = new Dictionary<ItemPlace, int>();
     private readonly Func<string?> _heldPath;
 
     // Weak, so a count never keeps a locked vault's copy alive.
@@ -89,20 +89,25 @@ internal sealed class VaultSection
     // A saved search can ask for what changed today or expires soon, so its count is never an earlier one.
     private bool StillHolds => Session.Unlocked is { } vault && CountsVaultOpenNow && SmartGroups.Count == 0 && vault.ChangeNumber == _countedAt;
 
+    /// <summary>What one count read of a vault, with no item kept.</summary>
+    internal sealed record Counted(
+        IReadOnlyDictionary<ItemPlace, int> Places,
+        int Searchable,
+        IReadOnlyList<ProjectListing> Projects,
+        IReadOnlyList<VaultFolder> Folders,
+        IReadOnlyList<(SmartGroup Group, int Count)> SmartGroups);
+
     /// <summary>Counts each place from the vault's items and projects, dropping each item once counted, unless nothing in the vault changed since the last count; a locked vault counts nothing.</summary>
-    internal void Count()
+    /// <param name="ahead">What a write counted off the window's thread as it ended, taken only while the vault is still as it was read.</param>
+    internal void Count(ReadAhead<Counted>? ahead = null)
     {
         if (StillHolds)
         {
             return;
         }
 
-        _counts.Clear();
-        SearchableCount = 0;
         _counted = null;
-        Projects = [];
-        Folders = [];
-        SmartGroups = [];
+        Take(new Counted(new Dictionary<ItemPlace, int>(), 0, [], [], []));
 
         using var read = Session.Read();
 
@@ -113,43 +118,49 @@ internal sealed class VaultSection
 
         try
         {
+            // Before the reading, so a change that lands while it runs is counted next time.
             var changes = vault.ChangeNumber;
-            var items = vault.ReadItems(seesTypes: true);
-            SearchableCount = items.Count;
-
-            foreach (var (kind, held) in items.Where(item => item.Variable is null).CountBy(item => EntryKinds.Of(item.Kind)))
-            {
-                foreach (var place in ItemPlaces.InOrder.Where(place => ItemPlaces.Holds(place, kind)))
-                {
-                    _counts[place] = _counts.GetValueOrDefault(place) + held;
-                }
-            }
-
-            var projects = ProjectCatalog.Read(items.Select(item => new EntryTags(item.Name, item.Tags))).Projects;
-            _counts[ItemPlace.Environments] = projects.Count;
-            _counts[ItemPlace.Favorites] = items.Count(item => Favorites.AreFavorite(item.Tags));
-            _counts[ItemPlace.Shared] = items.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
-            Projects = projects;
-            Folders = FoldersOf(vault);
-            var groups = vault.ReadSmartGroups();
-
-            if (groups.Count > 0)
-            {
-                var searched = Core.SmartGroups.ItemsOf(vault, groups.Any(Core.SmartGroups.Searches));
-                var now = Session.Clock.GetLocalNow();
-                SmartGroups = [.. groups.Select(group => (group, searched.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
-            }
-
+            Take(ahead?.For(vault) ?? Read(vault, Session.Clock));
             _countedAt = changes;
             _counted = new WeakReference<Vault>(vault);
         }
         catch (ObjectDisposedException)
         {
-            _counts.Clear();
-            SearchableCount = 0;
             Projects = null;
-            Folders = [];
-            SmartGroups = [];
         }
+    }
+
+    private void Take(Counted counted) =>
+        (_counts, SearchableCount, Projects, Folders, SmartGroups) = (counted.Places, counted.Searchable, counted.Projects, counted.Folders, counted.SmartGroups);
+
+    /// <summary>Counts a vault, on any thread.</summary>
+    internal static Counted Read(Vault vault, TimeProvider clock)
+    {
+        Dictionary<ItemPlace, int> counts = [];
+        var items = vault.ReadItems(seesTypes: true);
+
+        foreach (var (kind, held) in items.Where(item => item.Variable is null).CountBy(item => EntryKinds.Of(item.Kind)))
+        {
+            foreach (var place in ItemPlaces.InOrder.Where(place => ItemPlaces.Holds(place, kind)))
+            {
+                counts[place] = counts.GetValueOrDefault(place) + held;
+            }
+        }
+
+        var projects = ProjectCatalog.Read(items.Select(item => new EntryTags(item.Name, item.Tags))).Projects;
+        counts[ItemPlace.Environments] = projects.Count;
+        counts[ItemPlace.Favorites] = items.Count(item => Favorites.AreFavorite(item.Tags));
+        counts[ItemPlace.Shared] = items.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
+        var groups = vault.ReadSmartGroups();
+        List<(SmartGroup, int)> searches = [];
+
+        if (groups.Count > 0)
+        {
+            var searched = Core.SmartGroups.ItemsOf(vault, groups.Any(Core.SmartGroups.Searches));
+            var now = clock.GetLocalNow();
+            searches = [.. groups.Select(group => (group, searched.Count(item => Core.SmartGroups.Matches(group, item, now, clock.LocalTimeZone))))];
+        }
+
+        return new Counted(counts, items.Count, projects, FoldersOf(vault), searches);
     }
 }

@@ -936,7 +936,8 @@ internal sealed partial class ShellViewModel
 
     /// <summary>Counts each vault's places and the projects of the vault in view for the sidebar, and its lock state.</summary>
     /// <param name="edited">The vault an edit changed, which with any vault opened, closed, locked or unlocked since its count is all that is counted again; null counts every vault.</param>
-    private void Count(AppVaultSession? edited = null)
+    /// <param name="ahead">What the write that edited it counted as it ended, or null.</param>
+    private void Count(AppVaultSession? edited = null, ReadAhead<VaultSection.Counted>? ahead = null)
     {
         if (_disposed)
         {
@@ -948,7 +949,7 @@ internal sealed partial class ShellViewModel
         // Every edit raises its own vault's count, so a vault neither edited nor opened again since its count still holds it.
         foreach (var section in sections.Where(section => edited is null || ReferenceEquals(section.Session, edited) || !section.CountsVaultOpenNow))
         {
-            section.Count();
+            section.Count(ReferenceEquals(section.Session, edited) ? ahead : null);
         }
 
         Toasts.KeepReportsFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));

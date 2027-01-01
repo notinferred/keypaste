@@ -337,7 +337,9 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     /// <summary>Reads the table again, bringing back rows let go of before with what is unsaved in them.</summary>
     private void Load(IReadOnlyList<TableKeyRow>? broughtBack = null)
     {
-        if (Read<ProjectTable?>(vault => ProjectTable.Read(vault, Project, _marks, TimeProvider.System), null) is not { } table)
+        var ahead = Interlocked.Exchange(ref _ahead, null);
+
+        if (Read<ProjectTable?>(vault => ahead?.For(vault) ?? ReadTable(vault, Project), null) is not { } table)
         {
             return;
         }
@@ -396,6 +398,27 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         Arrange();
     }
 
+    private ProjectTable ReadTable(Vault vault, string project) => ProjectTable.Read(vault, project, _marks, TimeProvider.System);
+
+    // The table as a write left it, read on the write's own thread so the window never stands still for it, until the next reading or the table closes.
+    private ReadAhead<ProjectTable>? _ahead;
+
+    /// <summary>What reads the table ahead at the end of a write under the name the project has now.</summary>
+    private Action<Vault> ReadsAhead()
+    {
+        var project = Project;
+        return vault =>
+        {
+            Interlocked.Exchange(ref _ahead, ReadAhead<ProjectTable>.Of(vault, now => ReadTable(now, project)));
+
+            // Closed meanwhile, as by a lock.
+            if (Volatile.Read(ref _disposed))
+            {
+                _ahead = null;
+            }
+        };
+    }
+
     // What each environment holds of a key the project lacks, for the cells of one being added.
     private IReadOnlyDictionary<string, ProjectTableCell> _missing = new Dictionary<string, ProjectTableCell>(StringComparer.Ordinal);
 
@@ -421,6 +444,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     /// <summary>Follows the project's new name once it is saved, with all that is unsaved here.</summary>
     internal void ProjectRenamed(string to)
     {
+        _ahead = null;
         Project = to;
         DroppedEdit = DroppedEdit.Of(_session.Identity, DisplayName);
     }
@@ -608,6 +632,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _keys.ForEach(Drop);
         _keys = [];
         Rows = [];
+        Interlocked.Exchange(ref _ahead, null);
         _marks.Dispose();
     }
 }

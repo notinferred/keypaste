@@ -141,6 +141,22 @@ public sealed class WholeReadsTests : IDisposable
     }
 
     [Fact]
+    public async Task Saving_a_projects_value_leaves_the_window_nothing_to_read()
+    {
+        // Before the shell's own, so it sees what the window has left to read as the save comes back to it.
+        (int Items, int Secrets, int Projects) back = default;
+        _session.WritingChanged += (_, _) => back = Vault.WholeReads;
+        Shell.OpenProjectCommand.Execute("shop");
+        var table = Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Table;
+        table.Type("API_KEY", "dev", "changed");
+
+        Assert.True(await table.SaveAllAsync());
+
+        Assert.Equal("changed", table.SavedCell("API_KEY", "dev")!.Read());
+        Assert.Equal((0, 0, 0), Since(back));
+    }
+
+    [Fact]
     public void Typing_in_a_projects_own_value_reads_nothing_once_the_cell_is_open()
     {
         Shell.OpenProjectCommand.Execute("shop");

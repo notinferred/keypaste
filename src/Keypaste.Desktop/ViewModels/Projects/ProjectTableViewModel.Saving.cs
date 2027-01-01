@@ -424,7 +424,8 @@ internal sealed partial class ProjectTableViewModel
                 return undo;
             },
             undo => undo is not null,
-            DroppedEdit).ConfigureAwait(true);
+            DroppedEdit,
+            ReadsAhead()).ConfigureAwait(true);
 
         if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
@@ -438,6 +439,8 @@ internal sealed partial class ProjectTableViewModel
 
         if (marked.Count > 0 && undo is not null)
         {
+            // Read before this computer took the keys' new types.
+            _ahead = null;
             Read(vault => { undo.Confirmed(vault); return true; }, false);
         }
 
@@ -538,6 +541,7 @@ internal sealed partial class ProjectTableViewModel
     private void EndSaving()
     {
         IsSaving = false;
+        _ahead = null;
         OnPropertyChanged(string.Empty);
 
         if (_readsAfterSaving)
@@ -611,7 +615,7 @@ internal sealed partial class ProjectTableViewModel
             _session.Locked -= OnLocked;
             await RenamedAsync().ConfigureAwait(true);
             string? changed = null;
-            var write = await _session.WriteForAsync(_unlock, vault => taken.TryApply(vault, out changed), done => done, DroppedEdit).ConfigureAwait(true);
+            var write = await _session.WriteForAsync(_unlock, vault => taken.TryApply(vault, out changed), done => done, DroppedEdit, ReadsAhead()).ConfigureAwait(true);
 
             // In a notice, which shows whatever screen is in view.
             if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
@@ -631,6 +635,8 @@ internal sealed partial class ProjectTableViewModel
                 Load();
                 _actions.ProjectsChanged();
             }
+
+            _ahead = null;
         }
 
         void OnLocked(object? sender, VaultLockReason reason)

@@ -3841,16 +3841,8 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Rises with every change of the vault and every save, never with a counted use: what a screen read of this vault still holds while it is the same.</summary>
-    public long ChangeNumber
-    {
-        get
-        {
-            lock (_state)
-            {
-                return _changes;
-            }
-        }
-    }
+    /// <remarks>Read without the vault's lock, so the window never waits for a long read elsewhere to learn that nothing changed. An edit still being made counts once it is done.</remarks>
+    public long ChangeNumber => Volatile.Read(ref _changes);
 
     /// <summary>Whether anything in the vault changed, or was saved, since <paramref name="checkpoint"/>; a counted use is neither.</summary>
     /// <param name="checkpoint">What <see cref="Checkpoint"/> took of this vault.</param>

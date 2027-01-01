@@ -66,6 +66,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     // The vaults changed since the sidebar last counted them. A save marks its own on the thread pool.
     private readonly ConcurrentDictionary<AppVaultSession, byte> _uncounted = [];
+    private readonly ConcurrentDictionary<AppVaultSession, ReadAhead<VaultSection.Counted>> _countedAhead = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
@@ -2283,6 +2284,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Saved += OnSaved;
                 session.TypesConfirmed += OnTypesConfirmed;
                 session.WritingChanged += OnWritingChanged;
+                session.WriteEnding += OnWriteEnding;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
                 session.WrittenFromOutside += OnWrittenFromOutside;
@@ -2308,6 +2310,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Saved -= OnSaved;
         session.TypesConfirmed -= OnTypesConfirmed;
         session.WritingChanged -= OnWritingChanged;
+        session.WriteEnding -= OnWriteEnding;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
         session.WrittenFromOutside -= OnWrittenFromOutside;
@@ -2329,6 +2332,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         _updatedAt.Remove(session);
         _uncounted.TryRemove(session, out _);
+        _countedAhead.TryRemove(session, out _);
     }
 
     /// <summary>One vault's watch and what shows its changes. It asks the file on the watch's own thread, and a slow drive can answer after the shell is replaced, so it holds the shell only until <see cref="Stop"/>.</summary>
@@ -2978,8 +2982,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Counts a vault changed since its last count, unless a save of it is still being made: a count reads the whole vault on the window's
-    /// thread and a save can hold hundreds of edits, so the end of the last save under way counts them all at once.
+    /// Counts a vault changed since its last count, unless a save of it is still being made: a count reads the whole vault
+    /// and a save can hold hundreds of edits, so the end of the last save under way counts them all at once (<see cref="OnWriteEnding"/>).
     /// </summary>
     /// <returns>Whether it was counted.</returns>
     private bool CountChanged(AppVaultSession session)
@@ -2989,8 +2993,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        Count(session);
+        _countedAhead.TryRemove(session, out var ahead);
+        Count(session, ahead);
         return true;
+    }
+
+    // On the write's own thread, so the window never stands still for a count of the whole vault.
+    private void OnWriteEnding(object? sender, EventArgs e)
+    {
+        if (sender is AppVaultSession { IsLastWrite: true } session && _uncounted.ContainsKey(session)
+            && session.Read<ReadAhead<VaultSection.Counted>?>(vault => ReadAhead<VaultSection.Counted>.Of(vault, now => VaultSection.Read(now, session.Clock)), null) is { } ahead)
+        {
+            _countedAhead[session] = ahead;
+        }
     }
 
     /// <summary>Runs <paramref name="action"/> on the window's thread, unless the shell is disposed by then: what it built would outlive the lock.</summary>
