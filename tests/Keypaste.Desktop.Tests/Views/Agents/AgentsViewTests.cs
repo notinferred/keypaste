@@ -581,6 +581,34 @@ public sealed class AgentsViewTests
         Assert.Equal("Decides the request", AutomationProperties.GetHelpText(button));
     });
 
+    /// <summary>A card is another window, so the menu waits for keypaste's own to come forward, and for a person who went elsewhere meanwhile it stays closed.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_rows_menu_opens_only_once_the_window_is_in_front(bool hasMoved) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out var screen);
+        WindowInput.Deactivate(app.Window);
+
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, "shopfront")] }));
+        RenderedShell.Drain();
+
+        screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
+        var button = ButtonOf(app, Row(screen, "shopfront dev"));
+        Assert.Same(button, Focused(app));
+        Assert.False(button.Flyout!.IsOpen);
+
+        if (hasMoved)
+        {
+            ButtonOf(app, screen.Page!.Access.Everything[0]).Focus(NavigationMethod.Tab);
+        }
+
+        WindowInput.ActivateFromAnotherApp(app.Window);
+        RenderedShell.Drain();
+        Assert.Equal(!hasMoved, button.Flyout.IsOpen);
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

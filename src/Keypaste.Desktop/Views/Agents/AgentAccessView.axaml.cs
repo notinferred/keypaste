@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.ViewModels.Agents;
 
@@ -30,6 +31,40 @@ internal sealed partial class AgentAccessView : UserControl
             first = tables.Select(table => table.BringIn(row)).OfType<SettingRowView>().FirstOrDefault() ?? first;
         }
 
-        first?.TakeKeyboard(opensMenu: rows.Count == 1);
+        if (first is null)
+        {
+            return;
+        }
+
+        if (rows.Count > 1 || TopLevel.GetTopLevel(this) is not Window { IsActive: false } window)
+        {
+            first.TakeKeyboard(opensMenu: rows.Count == 1);
+            return;
+        }
+
+        first.TakeKeyboard(opensMenu: false);
+        OpenOnceInFront(window, first);
+    }
+
+    // A menu opened behind another program closes again as its window comes forward.
+    private void OpenOnceInFront(Window window, SettingRowView row)
+    {
+        var asked = row.DataContext;
+        window.Activated += OnActivated;
+
+        void OnActivated(object? sender, EventArgs e)
+        {
+            window.Activated -= OnActivated;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    // Wherever the person went meanwhile, the keyboard stays there.
+                    if (row.IsKeyboardFocusWithin && ReferenceEquals(row.DataContext, asked))
+                    {
+                        row.TakeKeyboard(opensMenu: true);
+                    }
+                },
+                DispatcherPriority.Input);
+        }
     }
 }

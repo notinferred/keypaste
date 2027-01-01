@@ -115,6 +115,44 @@ public sealed class SettingsDecideAgainTests : IDisposable
         Assert.Equal((AuditMethod.Prompt, 1), ((await InTimeAsync(asked)).Method, _owner.Writes));
     }
 
+    /// <summary>The question says whether an Allow is enough for it, so a screen never promises that what is the person's each time goes through.</summary>
+    [Theory]
+    [InlineData("read", true)]
+    [InlineData("save", true)]
+    [InlineData("edit", true)]
+    [InlineData("run", true)]
+    [InlineData("type", false)]
+    [InlineData("replace", false)]
+    [InlineData("hidden", false)]
+    public async Task A_question_says_whether_an_allow_is_enough_for_it(string request, bool isEnough)
+    {
+        if (request == "hidden")
+        {
+            _owner.Hide(_owner.ItemAt("HIDDEN_KEY"));
+        }
+
+        Task asked = request switch
+        {
+            "replace" => _owner.SaveAsync("shop", "STRIPE_KEY"),
+            "hidden" => _owner.SaveAsync("shop", "HIDDEN_KEY"),
+            _ => AskAsync(request),
+        };
+        var card = await _owner.Person.NextAsync();
+        Assert.Equal(isEnough, card.Question.CanGoThrough);
+
+        AllowAll();
+
+        if (isEnough)
+        {
+            await InTimeAsync(asked);
+            return;
+        }
+
+        Assert.False(card.Closed.Task.IsCompleted);
+        card.Answer(ApprovalAnswer.Denied);
+        await InTimeAsync(asked);
+    }
+
     /// <summary>A question past its hour, or whose vault locked, isn't carried out by a setting that comes after.</summary>
     [Theory]
     [InlineData(true)]

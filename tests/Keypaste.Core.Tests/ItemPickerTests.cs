@@ -70,7 +70,9 @@ public sealed class ItemPickerTests : IDisposable
     {
         var reply = await AskAsync("services/Mail");
 
-        var asked = Assert.Single(_fixture.Channel.Questions).Ask;
+        var question = Assert.Single(_fixture.Channel.Questions);
+        Assert.False(question.CanGoThrough);
+        var asked = question.Ask;
         Assert.Equal(AskedFor.PickToRead, asked.For);
         Assert.All(asked.Keys, key => Assert.Equal(("Mail", "services", RequestSubject.OfField("password")), (key.Title, key.Where, key.Field)));
         Assert.Equal([Uuid("alice"), Uuid("bob")], asked.Keys.Select(key => key.Item));

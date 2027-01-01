@@ -121,6 +121,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             request.Withdrawn += OnWithdrawn;
             request.MarkedRows = Tabs.ShowsAccess ? Access.Reached.Count : Scope.Reached.Count;
             request.Follow();
+            request.PropertyChanged += OnRequestChanged;
         }
     }
 
@@ -138,10 +139,20 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private void Drop()
     {
         Request?.Withdrawn -= OnWithdrawn;
+        Request?.PropertyChanged -= OnRequestChanged;
         Request?.Dispose();
     }
 
     private void OnWithdrawn(object? sender, EventArgs e) => DismissRequest();
+
+    // A menu read while it waited says what each answer would do to it.
+    private void OnRequestChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName) && Request is { HasEnded: true })
+        {
+            FillShown();
+        }
+    }
 
     /// <summary>Marks the rows of settings and has the view bring the person to them. Its page for them is in view, and from then on it changes this agent alone, also where it is the only one.</summary>
     /// <param name="settings">The settings.</param>

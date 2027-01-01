@@ -92,6 +92,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(SetOf(most), "conn-1", Token);
         Assert.Equal((AuditDecision.Granted, most, 1), (reply.Decision, reply.Fields.Count, fixture.Channel.Asked));
         Assert.Equal(most, fixture.Channel.LastAsk!.Keys.Count);
+        Assert.False(fixture.Channel.Questions[^1].CanGoThrough);
     }
 
     [Fact]

@@ -91,6 +91,7 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(_other, Assert.Single(first.Set.Variables).Value);
         Assert.Equal(_other, Assert.Single(second.Set.Variables).Value);
         Assert.Equal(2, _channel.PickersAsked);
+        Assert.All(_channel.Questions.Where(question => question.Ask.IsPick), question => Assert.False(question.CanGoThrough));
         var shown = _channel.Questions.First(question => question.Ask.IsPick).Ask;
         Assert.Equal((AskedFor.Pick, "acme", "dev", 2), (shown.For, shown.In!.Project, shown.In.Environment, shown.Keys.Count));
         Assert.All(shown.Keys, key => Assert.Equal("STRIPE_KEY", key.Name));
