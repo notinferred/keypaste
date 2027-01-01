@@ -133,7 +133,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>What one version of a home item says of its fields, each by exactly its name: where the culture passes over a character nobody sees, KeePassLib would find another name's.</summary>
+    /// <summary>What one version of a home item says of its fields, each by exactly its name.</summary>
     /// <param name="Values">Its fields' values.</param>
     /// <param name="Fields">Its custom fields by name.</param>
     /// <param name="UnreadHidden">Its mark of hidden notes when this version can't read it (<see cref="HiddenNotes.Unread"/>).</param>
@@ -146,9 +146,7 @@ internal sealed partial class KeePassInterop
     private sealed class FolderItems
     {
         private readonly Dictionary<string, int> _titles = new(StringComparer.Ordinal);
-
-        // KeePassLib's own comparison of field names, by the culture, so a field is found here exactly where an item says it holds it.
-        private readonly SortedDictionary<string, List<PwEntry>> _holding = [];
+        private readonly Dictionary<string, List<PwEntry>> _holding = new(StringComparer.Ordinal);
 
         internal FolderItems(PwGroup folder)
         {

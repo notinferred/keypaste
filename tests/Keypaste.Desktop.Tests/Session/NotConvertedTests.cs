@@ -28,12 +28,11 @@ public sealed class NotConvertedTests : IDisposable
 
     private readonly TempVault _fixture = new();
     private readonly ManualClock _time = new(AppClock.Start);
-    private readonly FailingClock _clock;
+    private readonly FailingTouch _touch = new();
     private readonly CrashReporting _crashes;
 
     public NotConvertedTests()
     {
-        _clock = new FailingClock(_time) { Within = ["ConvertShapes"] };
         _crashes = new CrashReporting(_fixture.Home, new DesktopPreferences(_fixture.Home), endpoint: null);
         _crashes.HookUpgrades();
     }
@@ -42,6 +41,7 @@ public sealed class NotConvertedTests : IDisposable
 
     public void Dispose()
     {
+        _touch.Dispose();
         _crashes.Dispose();
         _fixture.Dispose();
     }
@@ -51,12 +51,11 @@ public sealed class NotConvertedTests : IDisposable
     {
         using var authority = Opened();
         var session = authority.Session;
-        using var shell = new ShellViewModel(session, _fixture.Home, authority, clock: _clock);
+        using var shell = new ShellViewModel(session, _fixture.Home, authority, clock: _time);
         var merges = 0;
         session.Merged += (_, _) => Interlocked.Increment(ref merges);
         SaveElsewhere();
         var theirs = File.ReadAllBytes(_fixture.Path_);
-        _clock.Fails = true;
 
         await Until(shell, () => shell.HasVaultChanged);
 
@@ -82,7 +81,7 @@ public sealed class NotConvertedTests : IDisposable
         await shell.Merging.WaitAsync(_wait, Token);
         Assert.Equal(2, merges);
 
-        _clock.Fails = false;
+        _touch.Fails = false;
         write = session.Write(Add, added => added);
         await shell.Merging.WaitAsync(_wait, Token);
 
@@ -101,7 +100,6 @@ public sealed class NotConvertedTests : IDisposable
         Assert.True(Add(session.Unlocked!));
         SaveElsewhere();
         var theirs = File.ReadAllBytes(_fixture.Path_);
-        _clock.Fails = true;
         Assert.Equal(VaultMergeSaveOutcome.NotConverted, session.Merge()!.Outcome);
 
         session.Lock(VaultLockReason.Manual);
@@ -122,7 +120,6 @@ public sealed class NotConvertedTests : IDisposable
         var copy = Path.Combine(_fixture.Home, "copy.kdbx");
         File.Copy(_fixture.Path_, copy);
         SaveElsewhere(what is "conflicted copy" or "import" ? copy : _fixture.Path_);
-        _clock.Fails = true;
 
         switch (what)
         {
@@ -137,16 +134,16 @@ public sealed class NotConvertedTests : IDisposable
                 Assert.Equal(VaultMergeSaveOutcome.NotConverted, session.Unlocked!.MergeConflictedCopy(copy, save: true).Outcome);
                 break;
             default:
-                new FailingCulture("ConvertShapes").During(() => Assert.True(Assert.Throws<Core.Upgrades.VaultUpgradeException>(() => KdbxImport.Open(copy, TempVault.Password, null)).IsReported));
+                Assert.True(Assert.Throws<Core.Upgrades.VaultUpgradeException>(() => KdbxImport.Open(copy, TempVault.Password, null)).IsReported);
                 break;
         }
 
         var report = Assert.Single(_crashes.Waiting()).Text;
         Assert.Contains("\"kind\":\"unexpected\",\"site\":\"VaultUpgrade.Run\"", report, StringComparison.Ordinal);
         Assert.Contains("\"type\":\"System.InvalidOperationException\"", report, StringComparison.Ordinal);
-        Assert.Contains("ConvertShapes", report, StringComparison.Ordinal);
+        Assert.Contains("ConvertEachShape", report, StringComparison.Ordinal);
 
-        foreach (var hidden in (string[])[FailingClock.Message, FailingCulture.Message, "secret-", "FOO", "shop", Path.GetFileName(_fixture.Path_), "copy.kdbx", _fixture.Home])
+        foreach (var hidden in (string[])[FailingTouch.Message, "secret-", "FOO", "shop", Path.GetFileName(_fixture.Path_), "copy.kdbx", _fixture.Home])
         {
             Assert.DoesNotContain(hidden, report, StringComparison.Ordinal);
         }
@@ -161,16 +158,18 @@ public sealed class NotConvertedTests : IDisposable
     private AppAuthority Opened()
     {
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-        var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home), null, () => new NobodyToAsk());
+        var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, _time, home: _fixture.Home), null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(_fixture.Path_, TempVault.Password));
         return authority;
     }
 
-    /// <summary>A save by an older keypaste's rules: an old <c>.env</c> item, which opening the file converts.</summary>
+    /// <summary>A save by an older keypaste's rules: an earlier format and an old <c>.env</c> item, which opening the file converts, and fails to until told otherwise.</summary>
     private void SaveElsewhere(string? path = null) =>
         ForeignEdit.InFile(path ?? _fixture.Path_, TempVault.Password, database =>
         {
+            _touch.Mark(database);
+            database.RootGroup.CustomData.Remove(Core.Upgrades.VaultFormat.Key);
             var old = new PwEntry(true, true) { Tags = ["env:shop"] };
             old.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env"));
             old.Strings.Set("FOO", new ProtectedString(true, "secret-theirs"));

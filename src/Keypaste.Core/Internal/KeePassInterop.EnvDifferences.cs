@@ -342,12 +342,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static List<EntryField> VariablesOf(PwEntry home)
-    {
-        // A layout can still name a field by a spelling the item no longer has.
-        HashSet<string> held = [.. home.Strings.Select(field => field.Key)];
-        return FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name) && held.Contains(field.Name));
-    }
+    private static List<EntryField> VariablesOf(PwEntry home) => FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name));
 
     private static List<EntryField> LeavingVariables(PwEntry home) => WithoutPlaceholders(home, VariablesOf(home));
 

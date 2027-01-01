@@ -488,7 +488,10 @@ internal sealed partial class KeePassInterop
         {
             fields ??= PlaceholderFieldsOf(entry, groupPath);
             var read = KeePassPlaceholders.Reads(Uncached(field.Value), () => fields, field.Key).Where(filled => filled != PwDefs.TitleField && filled != field.Key).Select(KeePassPlaceholders.Requested);
-            fills[RequestSubject.OfField(KeePassPlaceholders.Requested(field.Key))] = [.. read.Select(RequestSubject.OfField)];
+            var requested = RequestSubject.OfField(KeePassPlaceholders.Requested(field.Key));
+
+            // A standard field and a custom one another program named as a request names it, such as password, are one subject.
+            fills[requested] = [.. fills.GetValueOrDefault(requested, []).Union(read.Select(RequestSubject.OfField))];
         }
 
         return fills;
