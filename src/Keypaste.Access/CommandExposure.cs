@@ -237,7 +237,8 @@ public sealed partial class CommandExposure
             {
                 if (at == 0 && PowerShellAssigns(words))
                 {
-                    return Mark(CommandEffect.Uses);
+                    var holds = words.Exists(word => word.Variable == Reference.Given || EnvFile(word));
+                    return Mark(holds && writes ? CommandEffect.Copies : CommandEffect.Uses, holds && !writes);
                 }
 
                 var shows = words[at].Variable == Reference.Given;

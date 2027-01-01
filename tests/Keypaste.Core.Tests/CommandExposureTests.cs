@@ -315,6 +315,8 @@ public sealed class CommandExposureTests
     [InlineData("sh", "-c", "cat .env | xclip -selection clipboard")]
     [InlineData("cmd", "/C", "type .env|clip.exe")]
     [InlineData("pwsh", "-Command", "Get-Content .env | Set-Clipboard")]
+    [InlineData("pwsh", "-Command", "$x=$env:STRIPE_SECRET_KEY | Set-Clipboard")]
+    [InlineData("pwsh", "-Command", "$x = $env:STRIPE_SECRET_KEY > out.txt")]
     [InlineData("mv", "./.env", "backup")]
     [InlineData("dd", "if=.env", "of=backup")]
     public void Copies_a_value(params string[] command) =>
