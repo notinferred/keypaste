@@ -804,6 +804,18 @@ public sealed partial class SessionAuthority : IApproverHandler
             isAny ? RequestRecords.IsAnyProgram : RequestRecords.IsNotAnyProgram);
     }
 
+    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, for the person at this owner, and records it. It answers no request.</summary>
+    /// <param name="agent">The name.</param>
+    /// <param name="surface">Where the person said so.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    public RulesChangeReply NeverLet(string agent, string surface)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(surface);
+
+        return Changed(agent, (out string problem) => _inner.TryNeverLet(agent, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out _);
+    }
+
     /// <summary>Settles for the person whether this vault moved here or is a copy, and records it.</summary>
     /// <param name="isMoved">Whether it moved, which keeps all its earlier rules; a copy keeps what they refuse.</param>
     /// <param name="surface">Where the person said so.</param>

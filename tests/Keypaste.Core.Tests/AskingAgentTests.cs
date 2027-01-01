@@ -172,6 +172,30 @@ public sealed class AskingAgentTests : IDisposable
         }
     }
 
+    /// <summary>A name nobody connected can be set to Never as any other, which refuses it unasked, outlives the unlock and ends when the person takes it back.</summary>
+    [Fact]
+    public async Task A_name_nobody_connected_can_be_set_to_never()
+    {
+        Set(rules => TestRules.Connected(rules));
+        const string stranger = "a-new-tool";
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, null, agent: stranger)).Decision);
+
+        Assert.True(_server.Authority.NeverLet(stranger, "keypaste app").Changed);
+        var said = Assert.Single(Read().Sentences.Access, sentence => sentence.Who == Who.Agent(stranger));
+        Assert.Equal((AccessRule.Block, AgentAccessTree.Every, null), (said.Answer, said.Actions, said.End));
+        Assert.DoesNotContain(Read().Agents, known => known.Name == stranger);
+
+        Unlock();
+        var asked = Cards;
+        Assert.Equal((NothingGiven.Method, asked), ((await ReadAsync(_run, null, agent: stranger)).Method, Cards));
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, _anthropic)).Decision);
+
+        asked = Cards;
+        Set(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access.Where(sentence => sentence.Id != said.Id)] } });
+        Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: stranger)).Decision, Cards));
+    }
+
     /// <summary>A program keypaste doesn't recognize, whatever the reason, reads the one refusal whatever refused it, a rest after a no included.</summary>
     [Theory]
     [InlineData(Asker.NoName)]

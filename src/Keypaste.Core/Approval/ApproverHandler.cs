@@ -150,6 +150,20 @@ public sealed partial class ApproverHandler
         return true;
     }
 
+    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, as an ordinary sentence of that agent.</summary>
+    /// <param name="agent">The name.</param>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether it holds now.</returns>
+    public bool TryNeverLet(string agent, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+
+        problem = Remember(rules => !_source.TryLink(rules.Sentences, out var linked, out var failure)
+            ? throw new InvalidOperationException(Explain(failure))
+            : rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(agent), AgentAccessTree.Every, new AccessPlace { Vault = linked.Vault }, null, AccessRule.Block)) }) ?? string.Empty;
+        return problem.Length == 0;
+    }
+
     /// <summary>Starts the ignored rules over as this owner does, once the person said so.</summary>
     /// <param name="said">Why the rules were ignored when the person was asked, or null when they couldn't be read; nothing changes when that is no longer so.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
