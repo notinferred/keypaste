@@ -827,7 +827,8 @@ internal sealed partial class KeePassInterop
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 names.AddRange(FieldNamesOf(entry));
-                (plain, hidden) = PlainFieldsOf(entry, shown);
+                (var plainNames, hidden) = PlainFieldsOf(entry, shown);
+                plain.AddRange(plainNames.Select(name => KeyValuePair.Create(name, ReadField(entry, name))));
                 laidOut.AddRange(LaidOutFieldsOf(entry));
                 files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)

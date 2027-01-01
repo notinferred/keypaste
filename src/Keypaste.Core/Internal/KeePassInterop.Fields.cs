@@ -226,9 +226,14 @@ internal sealed partial class KeePassInterop
         return Locate(name) is { } found ? ValueOf(found.Entry, field) : null;
     }
 
+    /// <summary>How many values <see cref="Uncached"/> made text of on this thread. A test seam.</summary>
+    [field: ThreadStatic]
+    internal static int TextsMade { get; private set; }
+
     /// <summary>A copy of the value that leaves it protected in the open database, where <see cref="ProtectedString.ReadString"/> would keep the plaintext for as long as the database stays open.</summary>
     private static string Uncached(ProtectedString value)
     {
+        TextsMade++;
         char[] chars = value.ReadChars();
 
         try
@@ -618,7 +623,7 @@ internal sealed partial class KeePassInterop
     /// <summary>The DATABASE_URL text the fields stand for, with the other options its address needs; null for an entry whose address doesn't follow them.</summary>
     private static DatabaseTemplate? AddressOf(PwEntry entry) =>
         KindOf(entry) == ItemKind.Database && AddressFollows(entry, entry.CustomData.Get(_address)) == true
-            ? new DatabaseTemplate(ReadField(entry, DatabaseEngines.UrlField), entry.Strings.Get(KindFieldNames.Options)?.ReadString())
+            ? new DatabaseTemplate(Uncached(entry.Strings.GetSafe(DatabaseEngines.UrlField)), entry.Strings.Get(KindFieldNames.Options) is { } options ? Uncached(options) : null)
             : null;
 
     private static bool ChangesExpiry(PwEntry entry, ItemExpiry expires) =>
@@ -755,9 +760,10 @@ internal sealed partial class KeePassInterop
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var (plain, hidden) = PlainFieldsOf(entry, ShownFieldsOf(entry, item ?? entry));
 
-        return PlaceholderFields.Of(
-            Read(entry, groupPath),
-            names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
+        return PlaceholderFields.Reading(
+            KindOf(entry),
+            field => entry.Strings.Get(field) is { } value ? Uncached(value) : string.Empty,
+            names,
             names,
             TypesOf(entry, groupPath),
             plain,
@@ -769,11 +775,11 @@ internal sealed partial class KeePassInterop
     /// <summary>The fields a placeholder of the same item may fill in though no request may name them, and those of them that are hidden.</summary>
     /// <param name="entry">The item or one of its revisions.</param>
     /// <param name="shown">Its fields as they show, from <see cref="ShownFieldsOf(PwEntry, PwEntry)"/>.</param>
-    private static (List<KeyValuePair<string, string>> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, List<EntryField> shown)
+    private static (List<string> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, List<EntryField> shown)
     {
         var kind = KindOf(entry);
         List<EntryField> plain = [.. shown.Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.FillsThoughHidden, kind))];
 
-        return ([.. plain.Select(field => KeyValuePair.Create(field.Name, ReadField(entry, field.Name)))], plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
+        return (plain.ConvertAll(field => field.Name), plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
     }
 }

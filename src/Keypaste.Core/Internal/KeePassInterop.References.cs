@@ -105,7 +105,7 @@ internal sealed partial class KeePassInterop
                     target.Field,
                     held,
                     type,
-                    PlaceholderFieldsOf(source.Entry, groupPath, follow: false),
+                    PlaceholderFieldsOf(source.Entry, groupPath, follow: false).ReadNow(),
                     steps);
             }
 

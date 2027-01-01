@@ -77,6 +77,9 @@ public static partial class KeePassPlaceholders
 
     private static readonly string[] _unfilledPrefixes = ["REF:", "URL:", "T-CONV:", "T-REPLACE-RX:"];
 
+    // What follows the opening brace of everything Scan gives a placeholder for, an escape inside other braces included.
+    private static readonly string[] _starts = [.. _fills.Select(fill => fill.Key), .. _unfilled, .. _unfilledPrefixes, _dateTime, _named, _escapeOpen];
+
     // KeePass 2 finds each by this text alone, with no closing brace needed, and takes {C:…} out first, so one can hide another.
     private static readonly string[] _acting =
     [
@@ -113,6 +116,27 @@ public static partial class KeePassPlaceholders
         ArgumentNullException.ThrowIfNull(value);
 
         return Scan(value).Any(token => token.Placeholder is not null);
+    }
+
+    /// <summary>Whether <see cref="HoldsPlaceholder"/> may find one, told from what follows each opening brace, so a value is looked through without being made a string.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="false"/> only when it holds none.</returns>
+    internal static bool MayHoldPlaceholder(ReadOnlySpan<char> value)
+    {
+        for (var open = value.IndexOf('{'); open >= 0; open = value.IndexOf('{'))
+        {
+            value = value[(open + 1)..];
+
+            foreach (var start in _starts)
+            {
+                if (value.StartsWith(start, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether a text from an agent or a page isn't taken as a value of its own: one <see cref="LeadsElsewhere"/> refuses from anyone but the person, or one KeePass 2 <see cref="FillsFromAround"/>.</summary>

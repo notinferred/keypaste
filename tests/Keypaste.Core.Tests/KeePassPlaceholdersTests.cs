@@ -506,6 +506,28 @@ public sealed class KeePassPlaceholdersTests
         Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
     }
 
+    [Fact]
+    public void A_value_that_holds_a_placeholder_is_never_taken_for_one_that_cannot()
+    {
+        string[] pieces = ["{", "}", "{", "}", "\\", "\\{", "\\}", "x", " ", "S:", "s:", "password", "URL", "url:", "TITLE", "Notes", "UserName", "UUID", "totp", "DT_", "dt_year", "DB_DIR", "REF:", "ref:P@I:", "T-CONV:", "T-REPLACE-RX:", "TIMEOTP", "é"];
+        var random = new Random(20270101);
+        var held = 0;
+
+        for (var i = 0; i < 200_000; i++)
+        {
+            var value = string.Concat(Enumerable.Range(0, random.Next(2, 9)).Select(_ => pieces[random.Next(pieces.Length)]));
+
+            if (KeePassPlaceholders.HoldsPlaceholder(value))
+            {
+                held++;
+                Assert.True(KeePassPlaceholders.MayHoldPlaceholder(value), value);
+            }
+        }
+
+        Assert.InRange(held, 1_000, 199_000);
+        Assert.False(KeePassPlaceholders.MayHoldPlaceholder("{\"json\": {\"a\": 1}} ${HOME} { }"));
+    }
+
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
         PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name), new Dictionary<string, FieldType>(StringComparer.Ordinal));
 
