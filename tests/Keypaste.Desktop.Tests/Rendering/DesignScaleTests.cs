@@ -90,6 +90,8 @@ public sealed partial class DesignScaleTests
     /// <summary>Every token that holds a negative margin, and the room it gives back. Anything else moves the element rather than joining this list.</summary>
     private static readonly Dictionary<string, string> _negativeMargins = new()
     {
+        ["KpAgentCardLeadLinkMargin"] = "The link that starts a card's foot is pressed 6px past its words, in the card's padding, so they keep the card's edge.",
+        ["KpAgentCardLinkMargin"] = "The link that ends a card's foot is pressed 6px past its words, in the card's padding, so they keep the card's edge.",
         ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
         ["KpFieldRowReach"] = "A field row on the pane fills and outlines 12px past each side, in the pane's margin, so its words keep the pane's edge.",
         ["KpFlowRowRemoveReach"] = "The × at a key's row reaches 2px past the row's end, so its icon stands 4px in with equal room around it.",

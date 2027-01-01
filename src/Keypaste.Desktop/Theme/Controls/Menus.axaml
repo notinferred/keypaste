@@ -70,7 +70,9 @@
 
     <!-- The last line of a setting's menu, under the words of its choices. -->
     <ControlTemplate x:Key="MenuEnds" TargetType="MenuItem">
-      <TextBlock Classes="caption" Text="{TemplateBinding Header}" TextWrapping="Wrap" MaxWidth="{StaticResource KpMenuWhyWidth}" HorizontalAlignment="Left" Margin="{StaticResource KpMenuEndsMargin}" />
+      <Border Padding="{StaticResource KpMenuEndsPad}">
+        <TextBlock Classes="caption" Text="{TemplateBinding Header}" TextWrapping="Wrap" MaxWidth="{StaticResource KpMenuWhyWidth}" HorizontalAlignment="Left" Margin="{StaticResource KpMenuEndsIndent}" />
+      </Border>
     </ControlTemplate>
 
     <!-- A sentence of a setting's menu, with its names apart and the part that stands out. -->

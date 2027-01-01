@@ -222,7 +222,7 @@
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />
   </Style>
   <Style Selector="ProgressBar.agent-card-time">
-    <Setter Property="CornerRadius" Value="{StaticResource KpTimerRadius}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpProgressRadius}" />
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
   </Style>
   <!-- The foot: the way to the settings, what Allow is for, and Details, each pressed on the whole height. -->

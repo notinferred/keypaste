@@ -239,7 +239,8 @@
   <x:Double x:Key="KpMenuAnswerLine">17</x:Double>
   <x:Double x:Key="KpMenuUnderLine">15</x:Double>
   <Thickness x:Key="KpMenuUnderMargin">0,0,0,2</Thickness>
-  <Thickness x:Key="KpMenuEndsMargin">50,5,10,5</Thickness>
+  <Thickness x:Key="KpMenuEndsPad">10,5</Thickness>
+  <Thickness x:Key="KpMenuEndsIndent">40,0,0,0</Thickness>
   <Thickness x:Key="KpMenuWhyMargin">10,4,10,8</Thickness>
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
   <x:Double x:Key="KpMenuHeadingMaxWidth">280</x:Double>
@@ -346,13 +347,13 @@
   <!-- An agent's card (AA4): the question, the lines under it at 1.5, and the agent's words, two lines whatever they say. -->
   <x:Double x:Key="KpAgentCardHeadHeight">19</x:Double>
   <x:Double x:Key="KpAgentCardNameLeastWidth">100</x:Double>
-  <Thickness x:Key="KpAgentCardQuestionMargin">0,13,0,5</Thickness>
+  <Thickness x:Key="KpAgentCardQuestionMargin">0,14,0,5</Thickness>
   <x:Double x:Key="KpAgentCardQuestionLine">20.8</x:Double>
   <x:Double x:Key="KpAgentCardQuestionMostHeight">41.6</x:Double>
   <x:Double x:Key="KpAgentCardLine">18.75</x:Double>
   <x:Double x:Key="KpAgentCardHintHeight">21.75</x:Double>
   <x:Double x:Key="KpAgentCardHintIconSize">14</x:Double>
-  <Thickness x:Key="KpAgentCardHintIconMargin">0,0,0,4.5</Thickness>
+  <Thickness x:Key="KpAgentCardHintIconMargin">0,0,0,4</Thickness>
   <Thickness x:Key="KpAgentCardHintTextMargin">0,1,0,0</Thickness>
   <x:Double x:Key="KpAgentCardSaidMostHeight">38</x:Double>
   <Thickness x:Key="KpAgentCardSaidMargin">0,9,0,1</Thickness>
@@ -373,7 +374,7 @@
   <Thickness x:Key="KpAgentCardWhenMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpAgentCardTellsUnderTableMargin">0,6,0,0</Thickness>
   <x:Double x:Key="KpAgentCardTellIconSize">14</x:Double>
-  <Thickness x:Key="KpAgentCardTellIconMargin">0,2.5,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardTellIconMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpAgentCardFootHeight">28</x:Double>
   <Thickness x:Key="KpAgentCardTableMargin">0,14,0,0</Thickness>
   <Thickness x:Key="KpAgentCardOptionsMargin">0,8,0,0</Thickness>
@@ -383,8 +384,8 @@
   <x:Double x:Key="KpAgentCardDetailsMostHeight">366</x:Double>
   <Thickness x:Key="KpAgentCardNoteMargin">0,8,0,0</Thickness>
   <!-- The mark on the part of a command that gives a secret away: how far it reaches past the letters, and the size of the space that makes room for it. -->
-  <Thickness x:Key="KpRevealMarkRoom">3,-0.5,3,-0.5</Thickness>
-  <CornerRadius x:Key="KpRevealMarkRadius">3,3,0,0</CornerRadius>
+  <Thickness x:Key="KpRevealMarkRoom">2,0</Thickness>
+  <CornerRadius x:Key="KpRevealMarkRadius">4,4,0,0</CornerRadius>
   <x:Double x:Key="KpRevealMarkBesideSize">8</x:Double>
   <x:Double x:Key="KpAgentCardMenuWidth">350</x:Double>
   <x:Double x:Key="KpAgentCardMenuGap">7.5</x:Double>
@@ -670,7 +671,6 @@
   <Thickness x:Key="KpSwitchCaptionGap">8,0,0,0</Thickness>
   <CornerRadius x:Key="KpRadiusSwitch">8</CornerRadius>
   <x:Double x:Key="KpTimerHeight">2</x:Double>
-  <CornerRadius x:Key="KpTimerRadius">1</CornerRadius>
   <x:Double x:Key="KpProgressHeight">3</x:Double>
   <x:Double x:Key="KpSpinnerSize">14</x:Double>
   <x:Double x:Key="KpSpinnerStroke">1.6</x:Double>
@@ -713,7 +713,7 @@
   <x:Double x:Key="KpRadioSelectedStroke">4</x:Double>
   <Thickness x:Key="KpRadioCaptionGap">10,0,0,0</Thickness>
   <Thickness x:Key="KpRadioRowPad">12,4</Thickness>
-  <!-- The rounded ends meet at half the height of the progress track. -->
+  <!-- The rounded ends meet at half the height of the progress track, and sooner on the thinner time left to answer. -->
   <CornerRadius x:Key="KpProgressRadius">1.5</CornerRadius>
   <x:Double x:Key="KpRadioRowHeight">38</x:Double>
   <x:Double x:Key="KpOptionRowHeight">34</x:Double>
