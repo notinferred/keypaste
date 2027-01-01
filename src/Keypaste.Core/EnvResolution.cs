@@ -17,11 +17,14 @@ public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> V
 
 /// <summary>One variable an environment holds before anything is judged, with the entry it came from.</summary>
 /// <param name="Key">The variable's name, which is its field's.</param>
-/// <param name="Value">Its value.</param>
+/// <param name="Held">Its value, made text only where it is used.</param>
 /// <param name="Entry">The entry holding it.</param>
 /// <param name="Field">The field holding it (<see cref="EnvSource.Field"/>), or for a File variable its attachment's <see cref="RequestSubject.Key"/>.</param>
-internal sealed record EnvMember(string Key, string Value, EnvEntry Entry, string Field)
+internal sealed record EnvMember(string Key, HeldValue Held, EnvEntry Entry, string Field)
 {
+    /// <summary><see cref="Held"/> as text.</summary>
+    public string Value => Held.Text();
+
     /// <summary>Whether it is a File variable, whose value is its content as base64.</summary>
     public bool IsFile { get; init; }
 
@@ -89,8 +92,9 @@ public static class EnvResolution
     /// <param name="clock">What expiry is judged against.</param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
     /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
+    /// <param name="isAsked">Whether this only asks about the set, so a value given as it is held stays unread and comes out empty.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null)
+    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null, bool isAsked = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
@@ -101,7 +105,7 @@ public static class EnvResolution
 
         return state switch
         {
-            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), usesExpired, picked),
+            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), usesExpired, picked, isAsked),
             SavedRead.Unsaved => EnvResolved.Refused(project, EnvOutcome.Unsaved, profile: profile),
             SavedRead.ChangedOnDisk => EnvResolved.Refused(project, EnvOutcome.ChangedOnDisk, profile: profile),
             _ => EnvResolved.Refused(project, EnvOutcome.Unreadable, profile: profile),
@@ -116,12 +120,13 @@ public static class EnvResolution
     /// <param name="now">What expiry is judged against.</param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
     /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
+    /// <param name="isAsked">Whether this only asks about the set, so a value given as it is held stays unread and comes out empty.</param>
     /// <returns>The set, or why it cannot be released.</returns>
     /// <remarks>A key subset is taken before any entry is judged, so an unusable key nobody asked for refuses nothing.</remarks>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null) =>
-        Resolve(snapshot, project, profile, keys, now, out _, usesExpired, picked);
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null, bool isAsked = false) =>
+        Resolve(snapshot, project, profile, keys, now, out _, usesExpired, picked, isAsked);
 
-    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool, Func{EnvClash, EnvHolder})"/>, handing back the members it judged.</summary>
+    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool, Func{EnvClash, EnvHolder}, bool)"/>, handing back the members it judged.</summary>
     /// <param name="snapshot">The vault's entries, tags and group paths, read together.</param>
     /// <param name="project">The project name.</param>
     /// <param name="profile">The profile name.</param>
@@ -133,8 +138,9 @@ public static class EnvResolution
     /// </param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
     /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
+    /// <param name="isAsked">Whether this only asks about the set, so a value given as it is held stays unread and comes out empty.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null)
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null, bool isAsked = false)
     {
         var members = Members(snapshot, project, profile, out var exists, files: true);
         filled = members;
@@ -177,11 +183,11 @@ public static class EnvResolution
         for (var i = 0; i < members.Count; i++)
         {
             var member = members[i];
-            var fill = Fill(member, now);
+            var fill = Fill(member, now, isAsked);
 
             if (fill.Value is { } value)
             {
-                members[i] = member with { Value = value };
+                members[i] = member with { Held = HeldValue.Of(value) };
                 parts[member.Key] = fill.Parts;
             }
             else
@@ -264,6 +270,10 @@ public static class EnvResolution
         return [.. Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), [], []).Select(member => member.Source)];
     }
 
+    /// <summary>The first place <see cref="List"/> gives a variable from, or null for none; no value is made text.</summary>
+    internal static EnvSource? SourceHolding(Vault vault, string project, string profile, string key) =>
+        Listed(vault.ReadEnvSnapshot(), project, profile, out _).Find(member => string.Equals(member.Key, key, StringComparison.Ordinal))?.Source;
+
     /// <summary>
     /// <see cref="List"/> with each value as it leaves keypaste, its own entry's placeholders filled in
     ///: what a plaintext export writes, which refuses an expired entry as a run does.
@@ -301,7 +311,7 @@ public static class EnvResolution
 
             if (fill.Value is { } value)
             {
-                filled.Add(member with { Value = value });
+                filled.Add(member with { Held = HeldValue.Of(value) });
             }
             else
             {
@@ -330,7 +340,7 @@ public static class EnvResolution
         return [.. tagged.SelectMany(entry => entry.VariableFields(project)
             .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key))
             .Concat(files
-                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64 ?? string.Empty, entry, RequestSubject.OfAttachment(file.Name).Key) { IsFile = true, Size = file.Size })
+                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64, entry, RequestSubject.OfAttachment(file.Name).Key) { IsFile = true, Size = file.Size })
                 : []))];
     }
 
@@ -369,6 +379,7 @@ public static class EnvResolution
     private static bool PassesThrough(FollowedReference followed, HashSet<string?> items, string field) =>
         followed.Steps.Any(step => items.Contains(step.Item) && string.Equals(step.Field, field, StringComparison.Ordinal))
         || (followed.Source is { } source && items.Contains(source.Uuid)
+            && followed.Held.HoldsPlaceholder()
             && KeePassPlaceholders.Reads(followed.Value, () => followed.Fields!, followed.Field).Contains(field));
 
     /// <summary>
@@ -431,8 +442,8 @@ public static class EnvResolution
 
         // The same text on two items gives two values where it fills in from each item's own fields.
         static bool Agree(List<EnvMember> holders) =>
-            holders.TrueForAll(holder => string.Equals(holder.Value, holders[0].Value, StringComparison.Ordinal))
-            && (holders[0].IsFile || !KeePassPlaceholders.HoldsPlaceholder(holders[0].Value) || holders.Select(Given).Distinct(StringComparer.Ordinal).Count() == 1);
+            holders.TrueForAll(holder => holder.Held.Is(holders[0].Held))
+            && (holders[0].IsFile || !holders[0].Held.HoldsPlaceholder() || holders.Select(Given).Distinct(StringComparer.Ordinal).Count() == 1);
 
         static string? Given(EnvMember member) => KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders, field: member.Field).Value;
 
@@ -492,20 +503,26 @@ public static class EnvResolution
     /// A member's value as it leaves: its placeholders filled in, then in its type's environment form, a one-time code as its current code
     /// (<see cref="FieldRelease.TryGiveToEnvironment"/>).
     /// </summary>
-    private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now)
+    private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now, bool isAsked = false)
     {
         if (member.IsFile)
         {
-            return FileFill(member);
+            return FileFill(member, isAsked);
         }
 
         if (member.Entry.References.GetValueOrDefault(member.Field) is { } followed)
         {
-            return Through(followed, now, forEnvironment: true);
+            return isAsked && followed.Refusal is null && IsGivenAsHeld(followed.Type, followed.Held) ? PlaceholderFill.Filled(string.Empty, []) : Through(followed, now, forEnvironment: true);
         }
 
-        return Own(member.Entry.TypeOf(member.Field), member.Field, member.Value, () => member.Entry.Placeholders, now, forEnvironment: true);
+        return isAsked && IsGivenAsHeld(member.Entry.TypeOf(member.Field), member.Held) ? PlaceholderFill.Filled(string.Empty, []) : Own(member.Entry.TypeOf(member.Field), member.Field, member.Value, () => member.Entry.Placeholders, now, forEnvironment: true);
     }
+
+    /// <summary>Whether a run's environment gets a value exactly as it is held, told without making it text: nothing in it is filled in, and its type writes it no other way.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <param name="held">The value.</param>
+    internal static bool IsGivenAsHeld(FieldType type, HeldValue held) =>
+        FieldRelease.GivesStored(type) && type is not (FieldType.Checkbox or FieldType.Date) && !held.Meets(value => value.Contains('{'));
 
     /// <summary>What a value that is no reference gives on a path no agent rule decides, as its type releases it, its item's placeholders filled in; or why nothing.</summary>
     /// <param name="type">The field's type.</param>
@@ -572,7 +589,7 @@ public static class EnvResolution
     /// A File variable as it leaves for a run: its content as base64, which the run serves from memory, and the content as text where it
     /// reads as text, so what the run prints is scrubbed of it.
     /// </summary>
-    private static PlaceholderFill FileFill(EnvMember member)
+    private static PlaceholderFill FileFill(EnvMember member, bool isAsked)
     {
         if (member.Size == 0)
         {
@@ -585,21 +602,22 @@ public static class EnvResolution
         }
 
         // Read for no release, so judged by its size alone; nothing serves an empty value (ServedFiles).
-        if (member.Value.Length == 0)
+        if (isAsked || member.Held.IsEmpty)
         {
             return PlaceholderFill.Filled(string.Empty, []);
         }
 
-        var bytes = Convert.FromBase64String(member.Value);
+        var base64 = member.Value;
+        var bytes = Convert.FromBase64String(base64);
 
         try
         {
             var text = _strictText.GetString(bytes).Trim();
-            return PlaceholderFill.Filled(member.Value, text.Length > 0 ? [text] : []);
+            return PlaceholderFill.Filled(base64, text.Length > 0 ? [text] : []);
         }
         catch (DecoderFallbackException)
         {
-            return PlaceholderFill.Filled(member.Value, []);
+            return PlaceholderFill.Filled(base64, []);
         }
         finally
         {

@@ -40,6 +40,12 @@ public static partial class FieldReferences
         return KeePassPattern().IsMatch(value) || (value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && KpReferences.TryParseAny(value, anyField: true, out _, out _));
     }
 
+    /// <summary>Whether <see cref="IsReference"/> may take a value for one, told from how it begins, so a secret is looked at without being made a string.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="false"/> only when it is none.</returns>
+    internal static bool MayBeReference(ReadOnlySpan<char> value) =>
+        value.StartsWith(_opening, StringComparison.OrdinalIgnoreCase) || value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal);
+
     /// <summary>Where a whole-value reference leads, when keypaste follows it.</summary>
     /// <param name="value">The value as stored.</param>
     /// <param name="target">The target, when this returns true.</param>

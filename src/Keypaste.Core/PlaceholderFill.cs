@@ -55,28 +55,23 @@ internal sealed record PlantedPlaceholders(IReadOnlyList<string> Fills, Placehol
 
 /// <summary>A Database item's DATABASE_URL while its fields are the connection: the text KeePass apps fill in, which keypaste writes from the fields instead.</summary>
 /// <param name="Text">DATABASE_URL as stored.</param>
-/// <param name="Options">Its Options field, or null where it has none.</param>
-internal sealed record DatabaseTemplate(string Text, string? Options)
-{
-    /// <summary>Its type only, since the options can hold a secret.</summary>
-    /// <returns>The type's name.</returns>
-    public override string ToString() => nameof(DatabaseTemplate);
-}
+/// <param name="HasOptions">Whether the item has an Options field, which its address then needs.</param>
+internal sealed record DatabaseTemplate(HeldValue Text, bool HasOptions);
 
 /// <summary>What a placeholder in one item's value may fill in from: its standard fields, its custom fields keypaste releases by name, and its known plain fields.</summary>
 /// <remarks>Every custom field's name is kept, so a refusal can tell a field keypaste never releases from one the item lacks.</remarks>
 internal sealed class PlaceholderFields
 {
-    private readonly Func<string, string> _stored;
+    private readonly IReadOnlyDictionary<string, HeldValue> _stored;
     private readonly HashSet<string> _readable;
     private readonly HashSet<string> _given;
     private readonly HashSet<string> _names;
     private readonly HashSet<string> _plain;
     private readonly IReadOnlyDictionary<string, FollowedReference>? _references;
-    private readonly string? _address;
+    private readonly HeldValue? _address;
     private readonly Dictionary<string, string?> _values = new(StringComparer.Ordinal);
 
-    private PlaceholderFields(Func<string, string> stored, HashSet<string> readable, HashSet<string> given, HashSet<string> names, HashSet<string> plain, IReadOnlyDictionary<string, FollowedReference>? references, string? address)
+    private PlaceholderFields(IReadOnlyDictionary<string, HeldValue> stored, HashSet<string> readable, HashSet<string> given, HashSet<string> names, HashSet<string> plain, IReadOnlyDictionary<string, FollowedReference>? references, HeldValue? address)
     {
         _stored = stored;
         _readable = readable;
@@ -99,33 +94,24 @@ internal sealed class PlaceholderFields
     /// The type that decides each custom field, a field it does not name counting as Secret; a field released as anything but its value,
     /// such as a one-time code or a private key, is named and never filled in, so a placeholder naming it is refused.
     /// </param>
-    /// <param name="references">
-    /// Each field whose whole value is a reference, by the name a placeholder gives it, followed to its source; a reference it does not
-    /// hold fills in nothing.
-    /// </param>
-    /// <param name="hidden">Those of <paramref name="plainFields"/> that are hidden, whose value is a secret once filled in; null for none.</param>
-    /// <param name="address">Its DATABASE_URL when the item's fields are its connection, or null.</param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Of(
         VaultEntry entry,
         IEnumerable<KeyValuePair<string, string>> fields,
         IEnumerable<string> names,
         IReadOnlyDictionary<string, FieldType> types,
-        IEnumerable<KeyValuePair<string, string>>? plainFields = null,
-        IReadOnlyDictionary<string, FollowedReference>? references = null,
-        IReadOnlySet<string>? hidden = null,
-        DatabaseTemplate? address = null)
+        IEnumerable<KeyValuePair<string, string>>? plainFields = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
 
-        Dictionary<string, string> stored = new(StringComparer.Ordinal)
+        Dictionary<string, HeldValue> stored = new(StringComparer.Ordinal)
         {
-            ["Title"] = entry.Title,
-            ["UserName"] = entry.Username,
-            ["Password"] = entry.Password,
-            ["URL"] = entry.Url,
-            ["Notes"] = entry.Notes,
+            ["Title"] = HeldValue.Of(entry.Title),
+            ["UserName"] = HeldValue.Of(entry.Username),
+            ["Password"] = HeldValue.Of(entry.Password),
+            ["URL"] = HeldValue.Of(entry.Url),
+            ["Notes"] = HeldValue.Of(entry.Notes),
         };
 
         List<string> custom = [];
@@ -133,33 +119,30 @@ internal sealed class PlaceholderFields
 
         foreach (var (held, into) in fields.Select(field => (field, custom)).Concat((plainFields ?? []).Select(field => (field, plain))))
         {
-            stored[held.Key] = held.Value;
+            stored[held.Key] = HeldValue.Of(held.Value);
             into.Add(held.Key);
         }
 
-        // A project's reading leaves Options out, since no project variable is named so; the address needs it.
-        if (address?.Options is { } options)
-        {
-            stored.TryAdd(KindFieldNames.Options, options);
-        }
-
-        return Reading(entry.Kind, name => stored[name], custom, names, types, plain, references, hidden, address);
+        return Reading(entry.Kind, stored, custom, names, types, plain, references: null, hidden: null, address: null);
     }
 
-    /// <summary>One item's fields, each read only once a placeholder names it, so every use is under the lock the item is read under.</summary>
+    /// <summary>One item's fields, each made text only once a placeholder names it.</summary>
     /// <param name="kind">The item's kind.</param>
-    /// <param name="stored">A field's value as the item holds it, a standard one it lacks being empty.</param>
+    /// <param name="stored">Each value the item holds, by its KeePass name; a standard one left out is empty.</param>
     /// <param name="fields">Its custom fields by name.</param>
     /// <param name="names">The name of each of its custom fields, whatever keypaste does with it.</param>
     /// <param name="types">The type that decides each custom field.</param>
     /// <param name="plainFields">The custom fields <see cref="KnownPlainFields.FillsIn"/> accepts.</param>
-    /// <param name="references">Each field that is a reference, followed.</param>
-    /// <param name="hidden">Those of <paramref name="plainFields"/> that are hidden.</param>
+    /// <param name="references">
+    /// Each field whose whole value is a reference, by the name a placeholder gives it, followed to its source; a reference it does not
+    /// hold fills in nothing.
+    /// </param>
+    /// <param name="hidden">Those of <paramref name="plainFields"/> that are hidden, whose value is a secret once filled in; null for none.</param>
     /// <param name="address">Its DATABASE_URL when the item's fields are its connection, or null.</param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Reading(
         ItemKind kind,
-        Func<string, string> stored,
+        IReadOnlyDictionary<string, HeldValue> stored,
         IEnumerable<string> fields,
         IEnumerable<string> names,
         IReadOnlyDictionary<string, FieldType> types,
@@ -179,7 +162,7 @@ internal sealed class PlaceholderFields
         List<string> plain = [.. plainFields.Where(name => KnownPlainFields.IsPlain(name, isProtected: false, kind) && GivesValue(name))];
         HashSet<string> given = new(["Title", "UserName", "Password", "URL", "Notes", .. custom.Where(GivesValue), .. plain], StringComparer.Ordinal);
 
-        if (address?.Options is not null)
+        if (address?.HasOptions == true)
         {
             given.Add(KindFieldNames.Options);
         }
@@ -219,7 +202,7 @@ internal sealed class PlaceholderFields
     /// <summary>Whether a value is the item's DATABASE_URL while its fields are the connection, so it is written from them.</summary>
     /// <param name="value">The value as stored.</param>
     /// <returns><see langword="true"/> when it is.</returns>
-    internal bool IsAddress(string value) => _address is not null && string.Equals(value, _address, StringComparison.Ordinal);
+    internal bool IsAddress(string value) => _address?.Is(value) == true;
 
     /// <summary>Whether the item has a field of this name, a standard one or any custom one, matched exactly.</summary>
     /// <param name="field">The field's name.</param>
@@ -231,18 +214,6 @@ internal sealed class PlaceholderFields
     /// <returns>The value, or null when the item has no such field or keypaste never releases it.</returns>
     internal string? Value(string field) => _values.TryGetValue(field, out var value) ? value : _values[field] = Read(field);
 
-    /// <summary>Reads every field now, for fields used once the lock their item is read under is gone.</summary>
-    /// <returns>These fields.</returns>
-    internal PlaceholderFields ReadNow()
-    {
-        foreach (var field in _readable)
-        {
-            _ = Value(field);
-        }
-
-        return this;
-    }
-
     // A field whose whole value is a reference fills in its source's value, only where the source's type gives it as stored and it holds
     // no placeholder of the source's own; otherwise it fills in nothing, so its text never stands in for a value.
     private string? Read(string field)
@@ -252,20 +223,21 @@ internal sealed class PlaceholderFields
             return null;
         }
 
-        var stored = _stored(field);
+        var stored = _stored.GetValueOrDefault(field, HeldValue.Empty);
 
-        if (!FieldReferences.IsReference(stored))
+        if (!stored.IsReference())
         {
-            return _given.Contains(field) ? stored : null;
+            return _given.Contains(field) ? stored.Text() : null;
         }
 
         if (_references?.GetValueOrDefault(field) is { Source: not null } followed
             && FieldRelease.Reaches(followed.Type)
             && FieldTypes.Of(followed.Type).Release == ReleaseForm.Value
-            && !KeePassPlaceholders.Holds(followed.Value))
+            && followed.Value is var value
+            && !KeePassPlaceholders.Holds(value))
         {
             _plain.Remove(field);
-            return followed.Value;
+            return value;
         }
 
         return null;

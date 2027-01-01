@@ -39,19 +39,26 @@ internal sealed partial class KeePassInterop
         CountWholeRead();
 
         List<EntryName> names = [];
-        Collect(_database.RootGroup, string.Empty, names, Bin(), (entry, groupPath) => new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() });
+        Collect(_database.RootGroup, string.Empty, names, Bin(), NameIn);
         return names;
     }
 
     /// <summary>Each entry <see cref="ReadEntries"/> returns whose <see cref="VaultEntry.Path"/> is <paramref name="entryPath"/>, in its order; no other entry's value is read.</summary>
-    internal IReadOnlyList<VaultEntry> ReadEntriesAt(string entryPath)
+    internal IReadOnlyList<VaultEntry> ReadEntriesAt(string entryPath) => At(entryPath, Read);
+
+    /// <summary>The name of each entry <see cref="ReadEntriesAt"/> returns; no value is read.</summary>
+    internal IReadOnlyList<EntryName> ReadNamesAt(string entryPath) => At(entryPath, NameIn);
+
+    private List<T> At<T>(string entryPath, Func<PwEntry, string, T> read)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        List<VaultEntry> entries = [];
-        CollectAt(_database.RootGroup, string.Empty, entryPath, entries, Bin());
+        List<T> entries = [];
+        CollectAt(_database.RootGroup, string.Empty, entryPath, entries, Bin(), read);
         return entries;
     }
+
+    private static EntryName NameIn(PwEntry entry, string groupPath) => new(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() };
 
     /// <summary>
     /// Each live entry directly in one of keypaste's own groups, found as <see cref="InNamedGroups"/> finds it, in its order,
@@ -367,7 +374,7 @@ internal sealed partial class KeePassInterop
 
         if (projects is null)
         {
-            CountWholeRead(secrets: true);
+            CountWholeRead();
         }
         else if (keys is null)
         {
@@ -393,7 +400,7 @@ internal sealed partial class KeePassInterop
         static EnvEntry NamesOnly(PwEntry entry)
         {
             List<string> tags = TagsOf(entry);
-            EnvEntry named = new(new VaultEntry { Title = ReadField(entry, PwDefs.TitleField), Uuid = entry.Uuid.ToHexString() }, tags, []);
+            EnvEntry named = new(new EntryName(string.Empty, ReadField(entry, PwDefs.TitleField)), tags, new Dictionary<string, HeldValue>(StringComparer.Ordinal)) { Uuid = entry.Uuid.ToHexString() };
 
             return tags.Exists(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)
                 ? named with { FieldNames = FieldNamesOf(entry), LaidOutFields = LaidOutFieldsOf(entry) }
@@ -426,7 +433,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectAt(PwGroup group, string groupPath, string entryPath, List<VaultEntry> entries, PwGroup? bin)
+    private static void CollectAt<T>(PwGroup group, string groupPath, string entryPath, List<T> entries, PwGroup? bin, Func<PwEntry, string, T> read)
     {
         foreach (PwEntry entry in group.Entries)
         {
@@ -435,7 +442,7 @@ internal sealed partial class KeePassInterop
             // Joined as VaultEntry.Path joins it, so this finds exactly what comparing every read entry's path found.
             if (string.Equals(groupPath.Length == 0 ? title : groupPath + "/" + title, entryPath, StringComparison.Ordinal))
             {
-                entries.Add(Read(entry, groupPath));
+                entries.Add(read(entry, groupPath));
             }
         }
 
@@ -443,7 +450,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectAt(child, ChildPath(groupPath, child.Name), entryPath, entries, bin);
+                CollectAt(child, ChildPath(groupPath, child.Name), entryPath, entries, bin, read);
             }
         }
     }
@@ -723,8 +730,9 @@ internal sealed partial class KeePassInterop
     /// when that is one never released as stored, such as a one-time code's address: a command reads a vault without typing its fields first.
     /// </summary>
     private static FieldType? TypeOrShape(PwEntry entry, EntryField field) =>
-        field.Type ?? (FieldTypeGuesser.Guess(field.Name, Uncached(entry.Strings.Get(field.Name)!), isProtected: true) is
-            (FieldType.OneTimeCode or FieldType.PrivateKey) and var proved ? proved : null);
+        field.Type ?? (Held(entry.Strings.Get(field.Name)!) is var held
+            && held.Meets(value => FieldTypeGuesser.MayProveUnstored(field.Name, value))
+            && FieldTypeGuesser.Guess(field.Name, held.Text(), isProtected: true) is (FieldType.OneTimeCode or FieldType.PrivateKey) and var proved ? proved : null);
 
     /// <summary>One custom field's type as <see cref="TypeOrShape"/> reads it, or null for no such entry, no such field or none.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -809,34 +817,34 @@ internal sealed partial class KeePassInterop
 
             List<string> tags = TagsOf(entry);
             List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
-            List<KeyValuePair<string, string>> fields = [];
-            List<KeyValuePair<string, string>> plain = [];
+            List<string> variables = [];
+            List<string> plain = [];
             IReadOnlySet<string> hidden = new HashSet<string>(StringComparer.Ordinal);
             List<string> names = [];
             List<string> laidOut = [];
             List<EnvAttachment> files = [];
 
-            // A value is read only from an entry a project tag names, so no other entry's fields are held.
             List<ProjectTag> members = [.. tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)];
 
             if (members.Count > 0)
             {
                 // A lower-case variable counts on the item titled with it; which project's it is is EnvResolution's to say.
                 string title = entry.Strings.ReadSafe(PwDefs.TitleField);
-                fields.AddRange(VariableFieldsOf(entry, title)
-                    .OrderBy(field => field.Key, StringComparer.Ordinal)
-                    .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
+                variables.AddRange(VariableFieldsOf(entry, title).Select(field => field.Key).Order(StringComparer.Ordinal));
                 names.AddRange(FieldNamesOf(entry));
-                (var plainNames, hidden) = PlainFieldsOf(entry, shown);
-                plain.AddRange(plainNames.Select(name => KeyValuePair.Create(name, ReadField(entry, name))));
+                (plain, hidden) = PlainFieldsOf(entry, shown);
                 laidOut.AddRange(LaidOutFieldsOf(entry));
                 files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
                     .Select(file => Attached(file.Key, file.Value, fileContents)));
             }
 
-            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields)
+            found.Add(new EnvEntry(new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)), tags, HeldBy(entry))
             {
+                Uuid = entry.Uuid.ToHexString(),
+                Kind = KindOf(entry),
+                Expires = ExpiryOf(entry),
+                Variables = variables,
                 GroupNames = NamesOf(group),
                 FieldNames = names,
                 PlainFields = plain,
@@ -859,19 +867,19 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>An attachment as project resolution reads it, its content read only when it is one keypaste serves.</summary>
-    private static EnvAttachment Attached(string name, ProtectedBinary content, bool read)
-    {
-        if (!read || content.Length is 0 or > EntryAttachment.MaximumSize)
-        {
-            return new EnvAttachment(name, content.Length, null);
-        }
+    /// <summary>An attachment as project resolution reads it, its content held only when it is one keypaste serves.</summary>
+    private static EnvAttachment Attached(string name, ProtectedBinary content, bool read) =>
+        new(name, content.Length, !read || content.Length is 0 or > EntryAttachment.MaximumSize ? HeldValue.Empty : new HeldValue(() => Base64Of(content), isEmpty: false));
 
+    private static char[] Base64Of(ProtectedBinary content)
+    {
         var bytes = content.ReadData();
 
         try
         {
-            return new EnvAttachment(name, bytes.Length, Convert.ToBase64String(bytes));
+            var base64 = new char[(bytes.Length + 2) / 3 * 4];
+            Convert.ToBase64CharArray(bytes, 0, bytes.Length, base64, 0);
+            return base64;
         }
         finally
         {

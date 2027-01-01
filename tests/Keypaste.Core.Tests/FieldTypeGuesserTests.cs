@@ -149,6 +149,28 @@ public sealed class FieldTypeGuesserTests
     public void A_plain_web_address_is_a_url(string value) =>
         Assert.Equal(FieldType.Url, FieldTypeGuesser.Guess("Endpoint", value, isProtected: false));
 
+    /// <summary>A secret is made a string to tell its type only where this says so, so one it misses would leave keypaste as stored.</summary>
+    [Fact]
+    public void Every_code_setup_and_private_key_is_told_before_its_value_is_made_a_string()
+    {
+        string[] names = ["otp", "TOTP Seed", "TimeOtp-Secret", "TimeOtp-Secret-Base32", "GITHUB_2FA", "MFA key", "Authenticator", "recovery seed", "API_KEY", "otp key"];
+        string[] values = [_seed, "anything", _privateKey, _certificate + "\n" + _privateKey, "PuTTY-User-Key-File-3: ssh-ed25519", $"otpauth://totp/GitHub:me?secret={_seed}", $"OTPAUTH://TOTP/GitHub:me?secret={_seed}"];
+        var told = 0;
+
+        foreach (var (name, value) in names.SelectMany(name => values.SelectMany(value => new[] { (name, value), (name, $" \n{value}\n") })))
+        {
+            if (FieldTypeGuesser.Guess(name, value, isProtected: true) is FieldType.OneTimeCode or FieldType.PrivateKey)
+            {
+                told++;
+                Assert.True(FieldTypeGuesser.MayProveUnstored(name, value), name);
+            }
+        }
+
+        Assert.InRange(told, names.Length, names.Length * values.Length * 2);
+        Assert.False(FieldTypeGuesser.MayProveUnstored("API_KEY", "sk-live-1"));
+        Assert.False(FieldTypeGuesser.MayProveUnstored("API_KEY", _seed));
+    }
+
     [Theory]
     [InlineData("GITHUB_2FA", _seed)]
     [InlineData("MFA seed", "jbsw y3dp ehpk 3pxp")]

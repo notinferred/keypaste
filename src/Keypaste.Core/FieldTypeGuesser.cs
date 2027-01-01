@@ -61,6 +61,20 @@ public static partial class FieldTypeGuesser
         return isProtected && (type == FieldType.Note || FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown) ? FieldType.Secret : type;
     }
 
+    /// <summary>
+    /// Whether <see cref="Guess"/> may take a value for one never released as stored, a one-time code's setup or a private key, told without
+    /// making it a string, so any other secret is only looked through.
+    /// </summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="value">Its value.</param>
+    /// <returns><see langword="false"/> only when it does not.</returns>
+    internal static bool MayProveUnstored(string name, ReadOnlySpan<char> value) =>
+        ByName(name, string.Empty) == FieldType.OneTimeCode
+        || HoldsAny(name, _setupKeyWords)
+        || value.TrimStart().StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase)
+        || value.TrimStart().StartsWith(_puttyKey, StringComparison.Ordinal)
+        || value.Contains("PRIVATE KEY", StringComparison.Ordinal);
+
     /// <summary>Whether a name or value shows it is a secret, where <see cref="Guess"/> also takes one for a secret that nothing shows to be plain.</summary>
     /// <param name="name">The field's name.</param>
     /// <param name="value">Its value.</param>

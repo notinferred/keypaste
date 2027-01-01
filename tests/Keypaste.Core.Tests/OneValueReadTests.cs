@@ -14,7 +14,7 @@ namespace Keypaste.Core.Tests;
 /// which keeps a protected value as text for as long as the vault is open once anything reads it as a string.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class OneValueReadTests : IDisposable
+public sealed partial class OneValueReadTests : IDisposable
 {
     private const string _master = "correct horse battery staple";
 
@@ -58,6 +58,7 @@ public sealed class OneValueReadTests : IDisposable
             // As another program writes one: with no type kept.
             StringsOf(vault, _stripe).Set("UNTYPED", new ProtectedString(true, "Stripe-untyped"));
             vault.AddEntry(new VaultEntry { GroupPath = "elsewhere", Title = "Other", Password = "Other-password" });
+            AddProjects(vault);
             vault.Save();
         }
 
@@ -98,9 +99,9 @@ public sealed class OneValueReadTests : IDisposable
         var before = ReadSoFar();
 
         var listed = await _handler.ListAsync(new NamesRequest(_exposure) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
-        var found = await _handler.FindAsync(new FindRequest(_exposure, "Stripe", null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
+        var found = await _handler.FindAsync(new FindRequest(_exposure, "ledger", null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
-        Assert.Equal(2, listed.Names.Count);
+        Assert.Equal(["api", "env/store", "env/billing"], listed.Names.Select(listing => listing.Name.GroupPath).Distinct());
         Assert.Single(found.Found);
         Assert.Equal(_nothing, Since(before));
     }
@@ -133,12 +134,13 @@ public sealed class OneValueReadTests : IDisposable
 
         var source = new VaultCredentialSource(() => _vault);
         var before = ReadSoFar();
-        var made = KeePassInterop.TextsMade;
+        var made = 0;
+        HeldValue.MadeText = value => made += value.Meets(FieldReferences.MayBeReference) ? 0 : 1;
 
         Assert.True(source.TryLink(TestRules.Open.Sentences, out _, out _));
 
         // The address that holds {USERNAME}, read to find it and to follow it, and the username it names.
-        Assert.Equal(3, KeePassInterop.TextsMade - made);
+        Assert.Equal(3, made);
         Assert.Equal(_nothing, Since(before));
     }
 
@@ -281,16 +283,18 @@ public sealed class OneValueReadTests : IDisposable
     private (int WholeReads, string HeldAsText) Since((int WholeReads, List<string> HeldAsText) before) =>
         (_vault.WholeReads.Secrets - before.WholeReads, string.Join(", ", ProtectedValuesHeldAsText().Except(before.HeldAsText)));
 
-    private List<string> ProtectedValuesHeldAsText()
+    private List<string> ProtectedValuesHeldAsText() => [.. ProtectedStringsHeldAsText(_vault).Select(held => $"{held.Item} {held.Field}")];
+
+    private static List<(string Item, string Field, ProtectedString Value)> ProtectedStringsHeldAsText(Vault vault)
     {
         var sealedText = Field(typeof(ProtectedString), "m_pbUtf8");
 
         return
         [
-            .. from entry in DatabaseOf(_vault).RootGroup.GetEntries(true)
+            .. from entry in DatabaseOf(vault).RootGroup.GetEntries(true)
                from held in entry.Strings
                where held.Value.IsProtected && sealedText.GetValue(held.Value) is null
-               select $"{entry.Strings.ReadSafe(PwDefs.TitleField)} {held.Key}",
+               select (entry.Strings.ReadSafe(PwDefs.TitleField), held.Key, held.Value),
         ];
     }
 

@@ -25,8 +25,9 @@ public static class EnvReferenceResolution
     /// <param name="clock">What expiry is judged against.</param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
     /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
+    /// <param name="isAsked">Whether this only asks about the set, so a value given as it is held stays unread and comes out empty.</param>
     /// <returns>The variables in the order the run names them, or why none of them.</returns>
-    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null)
+    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null, bool isAsked = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(document);
@@ -91,7 +92,7 @@ public static class EnvReferenceResolution
                 case EnvReference env:
                     if (!sets.TryGetValue((env.Project, env.Profile), out var set))
                     {
-                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now, usesExpired, picked);
+                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now, usesExpired, picked, isAsked);
                         sets[(env.Project, env.Profile)] = set;
                     }
 
@@ -118,7 +119,7 @@ public static class EnvReferenceResolution
                     break;
 
                 case EntryReference entry:
-                    (value, why, var named, parts) = Read(vault, snapshot!.Entries, entry, now, usesExpired);
+                    (value, why, var named, parts) = Read(vault, snapshot!.Entries, entry, now, usesExpired, isAsked);
 
                     if (named is not null)
                     {
@@ -256,7 +257,7 @@ public static class EnvReferenceResolution
 
     /// <summary>An entry reference's value with its item's placeholders filled in, its entry and each text filled in; or why it cannot be released.</summary>
     private static (string? Value, string? Why, EnvEntry? Entry, IReadOnlyList<string> Parts) Read(
-        Vault vault, IReadOnlyList<EnvEntry> entries, EntryReference reference, DateTimeOffset now, bool usesExpired)
+        Vault vault, IReadOnlyList<EnvEntry> entries, EntryReference reference, DateTimeOffset now, bool usesExpired, bool isAsked)
     {
         if (ReservedGroups.IsReserved(reference.Entry.GroupPath))
         {
@@ -289,6 +290,12 @@ public static class EnvReferenceResolution
 
         string value;
         var type = CredentialFields.IsCustom(reference.Field) ? found.TypeOf(reference.Field) : FieldTypes.OfRequest(reference.Field, ItemKind.None, null, isProtected: false);
+        var held = found.ValueOf(reference.Field);
+
+        if (isAsked && !held.IsEmpty && !held.IsReference() && EnvResolution.IsGivenAsHeld(type, held))
+        {
+            return (string.Empty, null, found, []);
+        }
 
         if (CredentialFields.IsCustom(reference.Field))
         {
@@ -304,7 +311,7 @@ public static class EnvReferenceResolution
         }
         else
         {
-            value = found.StandardValue(reference.Field);
+            value = held.Text();
         }
 
         // A field that is itself a reference gives its source's value, under the source's type, never its own text.
@@ -313,6 +320,11 @@ public static class EnvReferenceResolution
             if (vault.FollowReference(named, reference.Field) is not { } followed)
             {
                 return (null, _stale, null, []);
+            }
+
+            if (isAsked && followed.Refusal is null && !followed.Held.IsEmpty && EnvResolution.IsGivenAsHeld(followed.Type, followed.Held))
+            {
+                return (string.Empty, null, found, []);
             }
 
             var through = EnvResolution.Through(followed, now, forEnvironment: true);

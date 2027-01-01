@@ -1687,6 +1687,18 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.UpdateEntry(name, values) > 0, updated => updated ? VaultEdit.Of(name) : null);
     }
 
+    /// <summary>Replaces one item's password as <see cref="UpdateEntry(EntryName, VaultEntry)"/> does, leaving its other fields unread.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="password">The new password.</param>
+    /// <returns><see langword="true"/> if an entry was updated.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name, or the file can't hold the password. Nothing is changed.</exception>
+    internal bool SetPassword(EntryName name, string password)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Change(() => _interop.SetPassword(name, password) > 0, updated => updated ? VaultEdit.Of(name) : null);
+    }
+
     /// <summary>Each group's own name from the top of the vault down to the one entry with this name, which a joined path cannot tell apart from a name holding a <c>/</c>.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>The names, empty for No folder, or null when the vault holds no such entry.</returns>
@@ -1791,12 +1803,12 @@ public sealed class Vault : IDisposable
 
             var stored = field switch { "username" => "UserName", "password" => "Password", "url" => "URL", "notes" => "Notes", _ => field };
 
-            if (_interop.ReadStoredField(name, stored) is not { } value || !KeePassPlaceholders.HoldsPlaceholder(value) || _interop.ReadPlaceholderFields(name) is not { } fields)
+            if (_interop.ReadHeldField(name, stored) is not { } value || !value.HoldsPlaceholder() || _interop.ReadPlaceholderFields(name) is not { } fields)
             {
                 return [];
             }
 
-            read = KeePassPlaceholders.Reads(value, () => fields, stored);
+            read = KeePassPlaceholders.Reads(value.Text(), () => fields, stored);
         }
 
         return
@@ -1838,7 +1850,7 @@ public sealed class Vault : IDisposable
     /// <param name="field">The field, a custom one's name or <c>password</c>.</param>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal AddressChange AddressChangedBy(EntryName name, string field) =>
-        !DatabaseEngines.ConnectionFields.Contains(field) || Find(name) is not { Kind: ItemKind.Database } ? AddressChange.None
+        !DatabaseEngines.ConnectionFields.Contains(field) || KindAndExpiry(name)?.Kind != ItemKind.Database ? AddressChange.None
         : AddressFollowsFields(name) switch { true => AddressChange.Changes, false => AddressChange.None, null => AddressChange.Joins };
 
     /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>
@@ -3080,6 +3092,17 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The name of every entry <see cref="ReadEntries"/> returns, each with its UUID, in its order; no value is read.</summary>
+    internal IReadOnlyList<EntryName> ReadNames()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return [.. _interop.ReadNames().Where(name => !ReservedGroups.IsReserved(name.GroupPath))];
+        }
+    }
+
     /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password or note is read, and no custom field's value is given.</summary>
     /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule. That reads the value of a field with no type to guess one.</param>
     /// <returns>The items.</returns>
@@ -3594,10 +3617,9 @@ public sealed class Vault : IDisposable
     /// <param name="name">The item holding the field.</param>
     /// <param name="field">The field as a request names it: <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
     /// <param name="followed">When the answer is <see cref="SavedRead.Current"/>, where its reference led, or null when it holds none; otherwise null.</param>
-    /// <param name="gives">Whether its value is then given, rather than only asked about.</param>
     /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal SavedRead ReadSavedReference(EntryName name, string field, out FollowedReference? followed, bool gives = true)
+    internal SavedRead ReadSavedReference(EntryName name, string field, out FollowedReference? followed)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
@@ -3614,7 +3636,7 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            followed = _interop.FollowReference(name, field, gives);
+            followed = _interop.FollowReference(name, field);
             return SavedRead.Current;
         }
     }
@@ -4117,7 +4139,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return ResolveByPath(entryPath);
+            return ResolveByPath(_interop.ReadEntriesAt(entryPath), entryPath);
         }
     }
 
@@ -4415,7 +4437,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            found = ResolveByPath(entryPath);
+            found = ResolveByPath(_interop.ReadEntriesAt(entryPath), entryPath);
         }
 
         return found is not null
@@ -5804,15 +5826,27 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Whether <see cref="Find(string)"/> finds an entry at this path, told without reading its values.</summary>
+    /// <param name="entryPath">The path.</param>
+    /// <exception cref="VaultException">More than one entry answers to that path.</exception>
+    internal bool HoldsPath(string entryPath)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return ResolveByPath(_interop.ReadNamesAt(entryPath), entryPath) is not null;
+        }
+    }
+
     /// <summary>
     /// The whole of what a typed path means, in one place. Reading and removing ask this same question
     /// so they cannot reach different answers about the same file — three resolvers that disagreed is
     /// the duplicate-name defect, and a fourth would be the same mistake again.
     /// </summary>
-    private VaultEntry? ResolveByPath(string entryPath)
+    private static T? ResolveByPath<T>(IReadOnlyList<T> found, string entryPath)
+        where T : class
     {
-        var found = _interop.ReadEntriesAt(entryPath);
-
         if (found.Count > 1)
         {
             throw new VaultException(

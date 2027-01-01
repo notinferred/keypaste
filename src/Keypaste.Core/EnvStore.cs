@@ -300,7 +300,7 @@ public sealed class EnvStore(Vault vault)
                 var retyped = becomes is { } retype && retype != member.Entry.TypeOf(member.Field);
                 keys.Add(new EnvKeyWrite(
                     key,
-                    string.Equals(member.Value, value, StringComparison.Ordinal) && !retyped ? EnvWriteChange.Unchanged : EnvWriteChange.Replaces,
+                    member.Held.Is(value) && !retyped ? EnvWriteChange.Unchanged : EnvWriteChange.Replaces,
                     member.Entry.Name,
                     member.Field)
                 {

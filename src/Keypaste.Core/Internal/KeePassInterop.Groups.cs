@@ -478,32 +478,13 @@ internal sealed partial class KeePassInterop
     // Whether each value holds a placeholder, told once for as long as the vault holds that value, so no reading of the places reads every secret again.
     private readonly ConditionalWeakTable<ProtectedString, object> _filling = [];
 
-    private static bool HoldsPlaceholder(ProtectedString value)
-    {
-        char[] chars = value.ReadChars();
-
-        try
-        {
-            if (!KeePassPlaceholders.MayHoldPlaceholder(chars))
-            {
-                return false;
-            }
-        }
-        finally
-        {
-            Array.Clear(chars);
-        }
-
-        return KeePassPlaceholders.HoldsPlaceholder(Uncached(value));
-    }
-
     /// <summary>The fields each of an entry's values fills in from, by the names a request gives them.</summary>
     private Dictionary<RequestSubject, IReadOnlyList<RequestSubject>> FillsOf(PwEntry entry, string groupPath)
     {
         Dictionary<RequestSubject, IReadOnlyList<RequestSubject>> fills = [];
         PlaceholderFields? fields = null;
 
-        foreach (var field in entry.Strings.Where(field => (bool)_filling.GetValue(field.Value, value => HoldsPlaceholder(value))))
+        foreach (var field in entry.Strings.Where(field => (bool)_filling.GetValue(field.Value, value => Held(value).HoldsPlaceholder())))
         {
             fields ??= PlaceholderFieldsOf(entry, groupPath);
             var read = KeePassPlaceholders.Reads(Uncached(field.Value), () => fields, field.Key).Where(filled => filled != PwDefs.TitleField && filled != field.Key).Select(KeePassPlaceholders.Requested);

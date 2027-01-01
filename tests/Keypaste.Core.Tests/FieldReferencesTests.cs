@@ -29,6 +29,7 @@ public sealed class FieldReferencesTests
     [Fact]
     public void A_lower_case_reference_reads_as_the_same_target()
     {
+        Assert.True(FieldReferences.MayBeReference("{ref:p@i:46c9b1ffbd4abc4bbb260c6190bad20c}"));
         Assert.True(FieldReferences.TryTarget("{ref:p@i:" + "46c9b1ffbd4abc4bbb260c6190bad20c" + "}", out var target));
         Assert.Equal(new ReferenceTarget(_uuid, "password"), target);
     }
@@ -64,6 +65,7 @@ public sealed class FieldReferencesTests
     public void A_reference_that_names_no_one_item_is_a_reference_keypaste_does_not_follow(string value)
     {
         Assert.True(FieldReferences.IsReference(value));
+        Assert.True(FieldReferences.MayBeReference(value));
         Assert.False(FieldReferences.TryTarget(value, out _));
     }
 

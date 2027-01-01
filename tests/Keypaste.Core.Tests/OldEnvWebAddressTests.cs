@@ -242,7 +242,7 @@ public sealed class OldEnvWebAddressTests : IDisposable
     private static List<string> Live(string path)
     {
         using var vault = Vault.OpenReadOnly(path, _password);
-        return [.. vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto("shop", "dev")).SelectMany(entry => entry.VariableFields("shop")).Select(field => $"{field.Key}={field.Value}").Order(StringComparer.Ordinal)];
+        return [.. vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto("shop", "dev")).SelectMany(entry => entry.VariableFields("shop")).Select(field => $"{field.Key}={field.Value.Text()}").Order(StringComparer.Ordinal)];
     }
 
     /// <summary>Every value in the file but keypaste's own records', each version's and the Trash's included, by field.</summary>

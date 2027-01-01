@@ -157,23 +157,23 @@ public sealed partial class SessionValues
             return ValueSurvey.Unfound(Unfound.Missing("the item is in a group keypaste keeps for itself"));
         }
 
-        var entry = vault.Find(name);
+        var isThere = vault.EntryUuid(name) is not null;
 
-        if (!sight.Permits(name, entry is null ? [] : vault.Tags(name) ?? [], field))
+        if (!sight.Permits(name, isThere ? vault.Tags(name) ?? [] : [], field))
         {
-            return entry is null ? ValueSurvey.Unfound(sight.WhyUnseen(name, [], field))
+            return !isThere ? ValueSurvey.Unfound(sight.WhyUnseen(name, [], field))
                 : sight.WhyRefused(AskedFor.Add, name, vault.Tags(name) ?? [], field, place: null) is { } why ? ValueSurvey.Unfound(why)
                 : new ValueSurvey { Item = TerminalEdit.PathOf(name), Variable = field };
         }
 
-        if (entry is null && SaveRequestRules.NameRefusal(name) is { } named)
+        if (!isThere && SaveRequestRules.NameRefusal(name) is { } named)
         {
             return ValueSurvey.Refused(AuditMethod.InvalidRequest, named);
         }
 
         var survey = new ValueSurvey { Item = TerminalEdit.PathOf(name), Variable = field };
-        var holds = entry is not null && (string.Equals(field, SaveRequestRules.Password, StringComparison.Ordinal)
-            ? entry.Password.Length > 0
+        var holds = isThere && (string.Equals(field, SaveRequestRules.Password, StringComparison.Ordinal)
+            ? !vault.IsFieldEmpty(name, "Password")
             : vault.Fields(name)?.Any(held => string.Equals(held.Name, field, StringComparison.Ordinal)) == true && !vault.IsFieldEmpty(name, field));
 
         return holds ? survey with { Holder = name, HolderField = field } : survey;
@@ -205,23 +205,17 @@ public sealed partial class SessionValues
     public static string ReferenceOf(Vault vault, string project, string variable, string where)
     {
         ProjectRecords.Ensure(vault, project);
-        var item = vault.Find(EntryName.Parse(where))?.Uuid;
+        var item = vault.EntryUuid(EntryName.Parse(where));
         var id = ProjectRecords.Find(vault, project)?.VariableId(item, variable);
 
         return KpReferences.WithId(KpReferences.For(project, variable), id);
     }
 
     /// <summary>The item that holds a variable in one stage, and its field, or null.</summary>
-    private static (EntryName Entry, string Field)? Holder(Vault vault, string project, string stage, string variable)
-    {
-        var listing = EnvResolution.List(vault, project, stage);
-
-        return listing.Outcome == EnvOutcome.Resolved && listing.Sources.FirstOrDefault(source => string.Equals(source.Key, variable, StringComparison.Ordinal)) is { } source
-            ? (source.Entry, source.Field)
-            : null;
-    }
+    private static (EntryName Entry, string Field)? Holder(Vault vault, string project, string stage, string variable) =>
+        EnvResolution.SourceHolding(vault, project, stage, variable) is { } source ? (source.Entry, source.Field) : null;
 
     /// <summary>The names more than one item answers to. A save writes by name, so none of these is seen by an item's own tags.</summary>
     internal static HashSet<EntryName> SharedNames(Vault vault) =>
-        [.. vault.ReadEntries().Select(EntryName.Of).GroupBy(name => name).Where(same => same.Skip(1).Any()).Select(same => same.Key)];
+        [.. vault.ReadNames().GroupBy(name => name).Where(same => same.Skip(1).Any()).Select(same => same.Key)];
 }

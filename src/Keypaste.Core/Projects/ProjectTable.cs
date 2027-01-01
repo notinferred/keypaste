@@ -296,7 +296,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
 
     internal static bool IsEmptyOwn(EnvEntry entry, string project) =>
         EnvConvention.IsHomeGroup(entry.GroupNames, project) && entry.FieldNames.Count == 0 && entry.Files.Count == 0
-        && entry.StandardValue("username").Length + entry.StandardValue("password").Length + entry.StandardValue("url").Length + entry.StandardValue("notes").Length == 0;
+        && entry.ValueOf("username").IsEmpty && entry.ValueOf("password").IsEmpty && entry.ValueOf("url").IsEmpty && entry.ValueOf("notes").IsEmpty;
 
     internal static ProjectLogin? LoginOf(EnvMember member, string project) =>
         member.Entry.References.GetValueOrDefault(member.Field) is { } followed

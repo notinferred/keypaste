@@ -129,7 +129,7 @@ internal sealed partial class KeePassInterop
     {
         var (type, unknown) = FieldTypes.Read(stored.Type!);
         ProtectedString held = entry.Strings.Get(name)!;
-        var stands = type == FieldType.Reference ? FieldReferences.IsReference(Uncached(held))
+        var stands = type == FieldType.Reference ? Held(held).IsReference()
             : !FieldTypes.Of(type).IsFingerprinted || (!held.IsProtected && string.Equals(stored.Fingerprint, FingerprintOf(entry, name), StringComparison.Ordinal));
 
         return stands ? new LayoutField(name, type, unknown || stored.Guessed == true) : null;

@@ -41,19 +41,19 @@ internal readonly record struct ReferenceStep(string Item, string Field);
 /// <remarks><see cref="ToString"/> never shows a value.</remarks>
 public sealed class FollowedReference
 {
-    private FollowedReference(EntryName? source, string field, string? refusal, string value, FieldType type, PlaceholderFields? fields, IReadOnlyList<ReferenceStep> steps)
+    private FollowedReference(EntryName? source, string field, string? refusal, HeldValue held, FieldType type, PlaceholderFields? fields, IReadOnlyList<ReferenceStep> steps)
     {
         Source = source;
         Field = field;
         Refusal = refusal;
-        Value = value;
+        Held = held;
         Type = type;
         Fields = fields;
         Steps = steps;
     }
 
     /// <summary>The same with its source's field as another type, for a caller that gives what its own type would not.</summary>
-    internal FollowedReference As(FieldType type) => new(Source, Field, Refusal, Value, type, Fields, Steps);
+    internal FollowedReference As(FieldType type) => new(Source, Field, Refusal, Held, type, Fields, Steps);
 
     /// <summary>The item the chain of references ends at, with its UUID; null when <see cref="Refusal"/> says why it ends nowhere.</summary>
     public EntryName? Source { get; }
@@ -74,12 +74,15 @@ public sealed class FollowedReference
     public EntryName? Lacking { get; private init; }
 
     /// <summary>The source's value as stored, never itself a reference; empty with a refusal.</summary>
-    internal string Value { get; }
+    internal HeldValue Held { get; }
+
+    /// <summary><see cref="Held"/> as text, for where it is given.</summary>
+    internal string Value => Held.Text();
 
     /// <summary>The type that decides the source's field: its name, its item's kind, its protection and the type it keeps (<see cref="FieldTypes.OfRequest"/>), never looser than this computer recorded.</summary>
     public FieldType Type { get; }
 
-    /// <summary>The source item's fields its own placeholders fill in from; null where it was followed only to see where it leads.</summary>
+    /// <summary>The source item's fields its own placeholders fill in from; null with a refusal.</summary>
     internal PlaceholderFields? Fields { get; }
 
     /// <summary>The source as a request for it names it, or null with a refusal.</summary>
@@ -91,11 +94,11 @@ public sealed class FollowedReference
     /// <summary>How a prompt and a log line name the source, such as <c>work/Stripe › password</c>.</summary>
     public string Shown => Source is { } source ? $"{EntryName.Shown(source)} › {EntryNameSanitizer.Sanitize(Field).Text}" : string.Empty;
 
-    internal static FollowedReference To(EntryName source, string field, string value, FieldType type, PlaceholderFields? fields, IReadOnlyList<ReferenceStep> steps) =>
+    internal static FollowedReference To(EntryName source, string field, HeldValue value, FieldType type, PlaceholderFields fields, IReadOnlyList<ReferenceStep> steps) =>
         new(source, field, null, value, type, fields, steps);
 
     internal static FollowedReference Refused(ReferenceProblem problem, string refusal, IReadOnlyList<ReferenceStep> steps, ReferenceTarget? missing = null, EntryName? lacking = null) =>
-        new(null, string.Empty, refusal, string.Empty, FieldType.Secret, null, steps) { Problem = problem, Missing = missing, Lacking = lacking };
+        new(null, string.Empty, refusal, HeldValue.Empty, FieldType.Secret, null, steps) { Problem = problem, Missing = missing, Lacking = lacking };
 
     /// <summary>The source, or the refusal.</summary>
     /// <returns>Never a value.</returns>
