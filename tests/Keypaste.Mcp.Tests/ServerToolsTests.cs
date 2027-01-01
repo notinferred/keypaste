@@ -129,6 +129,23 @@ public sealed class ServerToolsTests
         Assert.Equal(expected.Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>No refusal says that a key isn't there, so the descriptions, which are the same for every vault, say that one can be asked for.</summary>
+    [Fact]
+    public async Task What_run_and_ask_say_of_themselves_tells_how_to_ask_for_a_key_that_is_not_there()
+    {
+        await using var harness = new McpHarness();
+        var client = await harness.StartAsync();
+
+        var described = (await ToolsAsync(client)).Where(tool => tool.Name is ToolText.RunToolName or ToolText.AskToolName).Select(tool => tool.Description).ToList();
+
+        Assert.Equal(2, described.Count);
+        Assert.All(described, said =>
+        {
+            Assert.Matches("missing (project )?key", said);
+        });
+        Assert.DoesNotContain("kp://", NothingGiven.Reason, StringComparison.Ordinal);
+    }
+
     /// <summary>Every conversation pays for the list before any tool is called, so it may not grow unnoticed.</summary>
     [Fact]
     public async Task The_whole_tool_list_costs_an_agent_little()

@@ -39,11 +39,11 @@ internal static class ToolText
         """;
 
     internal const string RunDescription = """
-        Runs one program and its arguments with secrets in the environment, and returns its output with them hidden. Name them with project, and keys for only some, or with env. No shell, and nothing can be typed into it.
+        Runs one program with secrets in its environment and returns its output with them hidden. Name them with project, and keys for some, or env. Get a missing key with ask. No shell and no typed input.
         """;
 
     internal const string AskDescription = """
-        Asks the person for one to four values to read here, by id, more if allowed. They type a missing project key, saved unseen by you. Never print, commit or repeat a value. A file is k2_…#attachment/name.
+        Asks the person for one to four values to read here, by id, more if allowed. A missing project key works too: they type it, saved unseen by you. Never print, commit or repeat a value. A file is k2_…#attachment/name.
         """;
 
     internal const string SaveDescription = """
