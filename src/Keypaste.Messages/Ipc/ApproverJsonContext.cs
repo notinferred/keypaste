@@ -401,6 +401,7 @@ internal sealed class RunRequestFrame(RunRequest request)
     public IReadOnlyList<string>? Keys => request.Keys;
     public IEnumerable<ReferenceRow>? References => request.References?.Select(reference => new ReferenceRow(reference));
     public string Reason => request.Reason;
+    public int? TimeoutSeconds => request.TimeoutSeconds;
     public IReadOnlyList<string> Exposure => request.Exposure;
     public string? ClientName => request.ClientName;
     public string? ClientVersion => request.ClientVersion;

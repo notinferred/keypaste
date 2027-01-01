@@ -494,6 +494,7 @@ public static class RequestRecords
             Entries = entries,
             Command = shown.Length > AuditRecord.CommandLength ? shown[..(AuditRecord.CommandLength - 1)] + "…" : shown,
             CommandSha256 = asked.Command.Count == 0 ? null : AuditRecord.HashOf([program ?? asked.Command[0], .. asked.Command.Skip(1)]),
+            TimeLimitSeconds = asked.TimeoutSeconds,
         };
     }
 

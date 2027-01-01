@@ -333,6 +333,17 @@ public sealed class ApproverFrameBytesTests
                 Exposure = ["Work/**"],
                 Waits = false,
             })),
+        new("RunRequestFrame.timeout", typeof(RunRequestFrame), () => ApproverProtocol.Encode(
+            new RunRequest
+            {
+                Program = "npm",
+                Command = ["npm", "test"],
+                Directory = "/home/dev/api",
+                Project = "api",
+                Reason = "run the tests",
+                TimeoutSeconds = 300,
+                Exposure = ["Work/**"],
+            })),
         new("RunReplyFrame.released", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(
                 EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev", fills: [new EnvVariable("CONFIG", "key=sk_test_fake")]),

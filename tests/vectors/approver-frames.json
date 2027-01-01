@@ -197,6 +197,10 @@
       "frame": "{\"v\":3,\"kind\":\"run\",\"vault\":\"\",\"session\":\"\",\"program\":\"npm\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"project\":\"api\",\"profile\":\"dev\",\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"wait\":false}"
     },
     {
+      "name": "RunRequestFrame.timeout",
+      "frame": "{\"v\":3,\"kind\":\"run\",\"vault\":\"\",\"session\":\"\",\"program\":\"npm\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"project\":\"api\",\"profile\":\"dev\",\"reason\":\"run the tests\",\"timeout_seconds\":300,\"exposure\":[\"Work/**\"]}"
+    },
+    {
       "name": "RunReplyFrame.released",
       "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[\"Work/Projects/api\"],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"release\":\"0123456789abcdef\",\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}],\"fills\":[{\"key\":\"CONFIG\",\"value\":\"key=sk_test_fake\"}]}"
     },

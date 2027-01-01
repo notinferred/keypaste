@@ -146,6 +146,9 @@ public sealed record AuditEntry
     /// <summary>The command a run line names, sanitized, or empty.</summary>
     public string Command { get; init; } = string.Empty;
 
+    /// <summary>How many seconds a run line says its command could go on, or null where it says none.</summary>
+    public int? TimeLimitSeconds { get; init; }
+
     /// <summary>For a request through keypaste's bridge, the signature of the AI tool that asked as it was found then, or null on a line written before it was recorded.</summary>
     public AuditCaller? Asker { get; init; }
 
@@ -637,6 +640,7 @@ public static class AuditReader
             Located = ShownOf(root, "located", sanitized),
             Answered = ShownOf(root, "answered", sanitized),
             Command = Text(root, "command"),
+            TimeLimitSeconds = Number(root, "time_limit_seconds") is > 0 and var limit ? limit : null,
             Asker = AskerOf(root),
             Summary = SummaryOf(root),
             Removal = RemovalOf(root),

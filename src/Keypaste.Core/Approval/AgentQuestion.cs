@@ -30,7 +30,7 @@ public sealed record AgentQuestion(AgentAsk Ask)
 
     /// <summary>What the person was shown that a yes is for, and which items it was about.</summary>
     internal string Same => string.Join('\0', [
-        Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), Versions,
+        Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), Versions,
         .. Ask.Keys.SelectMany(key => new[]
         {
             key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",

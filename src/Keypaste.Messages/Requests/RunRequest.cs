@@ -66,6 +66,9 @@ public sealed record RunRequest
     /// <summary>The agent's stated reason, verbatim and untrusted (THREATS.md T-2).</summary>
     public required string Reason { get; init; }
 
+    /// <summary>How many seconds its bridge lets the command run before it stops it, or null from a bridge that doesn't say.</summary>
+    public int? TimeoutSeconds { get; init; }
+
     /// <summary>The globs the bridge was configured with.</summary>
     public required IReadOnlyList<string> Exposure { get; init; }
 

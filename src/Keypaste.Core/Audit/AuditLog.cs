@@ -922,6 +922,12 @@ public sealed class AuditLog : IDisposable
             WriteShown(writer, "answered", record.Answered);
             WriteOptional(writer, "command", record.Command);
             WriteOptional(writer, "command_sha256", record.CommandSha256);
+
+            if (record.TimeLimitSeconds is { } limit)
+            {
+                writer.WriteNumber("time_limit_seconds", limit);
+            }
+
             WriteSummary(writer, record.Summary);
             WriteRemoval(writer, record.Removal);
             WriteOptional(writer, "checkpoint", record.Checkpoint);

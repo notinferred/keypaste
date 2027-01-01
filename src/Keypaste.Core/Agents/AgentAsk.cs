@@ -109,6 +109,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>The folder a command runs in, as the person reads it, such as <c>~/code/shopfront</c>.</summary>
     public string Folder { get; init; } = string.Empty;
 
+    /// <summary>How long a command may run before the agent's bridge stops it, or null when the bridge didn't say.</summary>
+    public TimeSpan? TimeLimit { get; init; }
+
     /// <summary>The day an item is to be marked as expired on, or null for now.</summary>
     public DateOnly? Expires { get; init; }
 

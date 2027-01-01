@@ -12,7 +12,7 @@ namespace Keypaste.Core.Launch;
 /// <param name="Keys">Only these keys of the set, or null for the whole set.</param>
 /// <param name="References">Each variable name and the <c>kp://</c> reference it takes, or null in set mode.</param>
 /// <param name="Reason">The agent's stated reason.</param>
-/// <param name="TimeoutSeconds">How long the command may run once started.</param>
+/// <param name="TimeoutSeconds">How long the command may run once started, or null when its bridge didn't say.</param>
 public sealed record RunArguments(
     IReadOnlyList<string> Command,
     string Directory,
@@ -21,7 +21,7 @@ public sealed record RunArguments(
     IReadOnlyList<string>? Keys,
     IReadOnlyList<RunReference>? References,
     string Reason,
-    int TimeoutSeconds);
+    int? TimeoutSeconds);
 
 /// <summary>What a <c>run</c> request must satisfy before anybody is asked about it.</summary>
 /// <remarks>

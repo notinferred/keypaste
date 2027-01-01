@@ -433,8 +433,29 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError);
-        Assert.Equal(2, JsonOf(result).GetProperty("stopped_after_seconds").GetInt32());
+        Assert.Equal((2, 2), (JsonOf(result).GetProperty("stopped_after_seconds").GetInt32(), owner.LastLimit));
         Assert.False(JsonOf(result).TryGetProperty("exit", out _));
+    }
+
+    /// <summary>The person is asked about the limit the bridge keeps to, which it also names when the agent didn't.</summary>
+    [Theory]
+    [InlineData(300, 300)]
+    [InlineData(null, 120)]
+    public async Task The_limit_the_bridge_keeps_to_is_what_its_owner_is_told(int? asked, int told)
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+        var run = Run();
+
+        if (asked is not null)
+        {
+            run["timeout"] = asked;
+        }
+
+        Assert.False((await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token)).IsError);
+
+        Assert.Equal(told, owner.LastLimit);
     }
 
     [Fact]
@@ -792,6 +813,9 @@ public sealed class RunToolTests : IDisposable
         /// <summary>The set the owner released for the last run, exactly as the bridge put it in the child's environment.</summary>
         internal RunReply? LastRun { get; private set; }
 
+        /// <summary>The limit the last run that reached the owner named.</summary>
+        internal int? LastLimit { get; private set; }
+
         /// <summary>The last run the person was asked about.</summary>
         internal AgentAsk? LastAsk { get; private set; }
 
@@ -871,6 +895,7 @@ public sealed class RunToolTests : IDisposable
             public async ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
             {
                 Interlocked.Increment(ref owner._runs);
+                owner.LastLimit = request.TimeoutSeconds;
                 var reply = await inner.ReleaseRunAsync(request, connectionId, cancellationToken);
                 owner.LastRun = reply;
                 return reply;
