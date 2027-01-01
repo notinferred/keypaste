@@ -149,7 +149,7 @@ public sealed class AskingAgentTests : IDisposable
 
         if (_channel.Questions.LastOrDefault() is { } asked)
         {
-            Assert.Equal((asker is not (Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker or Asker.NoName or Asker.NotConnected), asker == Asker.NotConnected), (asked.IsRecognized, asked.CanBeConnected));
+            Assert.Equal(asker is not (Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker or Asker.NoName or Asker.NotConnected), asked.IsRecognized);
         }
 
         got.Add($"read {Method(read.Method)}");

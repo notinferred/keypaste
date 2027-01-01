@@ -23,7 +23,7 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>Whether the agent can't find what it asks for, which it is told as if nothing were there.</summary>
     public bool IsOutOfSight { get; init; }
 
-    /// <summary>Whether it is refused since values may not be read into the conversation.</summary>
+    /// <summary>Whether it is refused, or for a command asked about, since values may not be read into the conversation.</summary>
     public bool IsReadingOff { get; init; }
 
     /// <summary>The field that what was asked for fills in, where that decided it.</summary>

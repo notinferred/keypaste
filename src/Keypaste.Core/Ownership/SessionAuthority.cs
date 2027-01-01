@@ -1480,7 +1480,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
             // A variable whose value is a reference is decided as itself and as its source, which the agent must see too, and its line names both fields.
             List<(EntryName Name, string Field, DecidedRule Decided)> decisions = [];
+            List<DecidedRule> deciding = [];
             List<AskedKey> keys = [];
+            var exposure = CommandExposure.Judge(request.Command, preview.Keys);
 
             foreach (var (index, (name, field)) in entries.Index())
             {
@@ -1489,7 +1491,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 // A File variable is an attachment, which no reference names.
                 if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
-                    var decidedFile = _inner.Decide(access, AskedFor.Command, name, file, at);
+                    var decidedFile = DecidedFor(name, field, null, at);
                     decisions.Add((name, field, decidedFile));
                     keys.AddRange(_inner.KeysOf(access, name, file, decidedFile, at, preview.Keys[index]));
                     continue;
@@ -1510,7 +1512,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                var decided = source is null ? _inner.DecideVariable(access, name, field, at) : _inner.DecideReference(access, AskedFor.Command, name, field, source, at);
+                var decided = DecidedFor(name, field, source, at);
                 decisions.Add((name, source is null ? field : $"{field} → {source.Shown}", decided));
                 keys.AddRange(_inner.KeysOf(access, name, field, decided, at, preview.Keys[index]));
                 keys.AddRange(source is null ? [] : _inner.KeysOf(access, source, decided));
@@ -1548,7 +1550,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             ];
 
             var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
-            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory), TimeLimit = request.TimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))), DecidedBy = AgentQuestion.SettingsOf(decisions.Select(each => each.Decided)) };
+            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Exposure = exposure, Folder = HomeFolder.Shorten(request.Directory), TimeLimit = request.TimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))), DecidedBy = AgentQuestion.SettingsOf(deciding), IsReadingOff = deciding.Exists(each => each.IsReadingOff) };
             standing = question.Standing;
 
             if (yes is not null && yes.Question.IsSame(question))
@@ -1585,6 +1587,13 @@ public sealed partial class SessionAuthority : IApproverHandler
             yes = new PersonsYes(question, said);
             return null;
 
+            DecidedRule DecidedFor(EntryName name, string field, ReferenceSource? source, AskedPlace? at)
+            {
+                var holding = _inner.DecideInCommand(access, exposure, name, field, source, at);
+                deciding.AddRange(holding);
+                return holding[0];
+            }
+
             // A whole environment goes on without a variable it can't use any more, which is another question.
             Standing Stands(AgentAccess now, AskedPlace? at)
             {
@@ -1612,9 +1621,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                         return Standing.Refused(_inner.WhyUnreached(now, name, field, source));
                     }
 
-                    decided.Add(subject.IsAttachment ? _inner.Decide(now, AskedFor.Command, name, subject, there)
-                        : source is null ? _inner.DecideVariable(now, name, field, there)
-                        : _inner.DecideReference(now, AskedFor.Command, name, field, source, there));
+                    decided.Add(_inner.DecideInCommand(now, exposure, name, field, source, there)[0]);
                 }
 
                 var standing = Standing.Of(decided);
@@ -1683,7 +1690,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             _inner.Follow(variable.HeldBy, variable.Field, out var source, out var broken);
 
             return broken is null && IsKeptBack(source is null
-                ? _inner.DecideVariable(access, variable.HeldBy, variable.Field, place)
+                ? _inner.DecideVariable(access, AskedFor.Command, variable.HeldBy, variable.Field, place)
                 : _inner.DecideReference(access, AskedFor.Command, variable.HeldBy, variable.Field, source, place));
         }
 

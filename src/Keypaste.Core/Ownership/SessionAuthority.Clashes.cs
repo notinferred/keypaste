@@ -62,7 +62,7 @@ public sealed partial class SessionAuthority
         clash.Holders.Where(holder => DecideHolder(access, holder.Source, place) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(PickOf(clash, holder), StringComparer.Ordinal)).ToList() is [var one] ? one : null;
 
     private DecidedRule DecideHolder(AgentAccess access, EnvSource source, AskedPlace? place) =>
-        RequestSubject.Parse(source.Field) is { IsAttachment: true } file ? _inner.Decide(access, AskedFor.Command, source.HeldBy, file, place) : _inner.DecideVariable(access, source.HeldBy, source.Field, place);
+        RequestSubject.Parse(source.Field) is { IsAttachment: true } file ? _inner.Decide(access, AskedFor.Command, source.HeldBy, file, place) : _inner.DecideVariable(access, AskedFor.Command, source.HeldBy, source.Field, place);
 
     /// <summary>
     /// Asks the person, for each variable a set has on two items with different values, which item answers for it, one at a time, its line

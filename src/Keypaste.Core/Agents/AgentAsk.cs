@@ -106,8 +106,8 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>The command.</summary>
     public string What { get; init; } = string.Empty;
 
-    /// <summary>The parts of <see cref="What"/> that could show a value the command is given, each as it stands there; empty where none was found.</summary>
-    public IReadOnlyList<string> RevealingParts { get; init; } = [];
+    /// <summary>What the command's parts appear to do with the values it is given, each marked as it stands in <see cref="What"/>; null for what runs no command.</summary>
+    public CommandExposure? Exposure { get; init; }
 
     /// <summary>The folder a command runs in, as the person reads it, such as <c>~/code/shopfront</c>.</summary>
     public string Folder { get; init; } = string.Empty;

@@ -13,14 +13,14 @@ public sealed record AgentQuestion(AgentAsk Ask)
     /// <summary>Whether the program is the tool the person connected here, or one they let use its name. Any other is asked about for each use, whatever is set.</summary>
     public bool IsRecognized { get; init; }
 
-    /// <summary>Whether the person can connect it in this vault: it gives a name nobody connected there, and no maker's check says that the program is another's.</summary>
-    public bool CanBeConnected { get; init; }
-
     /// <summary>
     /// Each setting that decides it, as it is kept: whom it is for, what it is about and its place, so a screen can open that one. A default is
     /// among them, marked as one (<see cref="AccessStatement.IsDefault"/>); empty where nothing set decides, as for what always asks.
     /// </summary>
     public IReadOnlyList<AccessStatement> DecidedBy { get; init; } = [];
+
+    /// <summary>Whether it asks since Read values is off for the tool, a switch that can be off with nothing set.</summary>
+    public bool IsReadingOff { get; init; }
 
     /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
     internal AskingAgent? Asker { get; init; }

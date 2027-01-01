@@ -302,17 +302,18 @@ public sealed partial class ApproverHandler
 
     /// <summary>How one text variable of a run's set is decided for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
     /// <param name="access">What decides.</param>
+    /// <param name="asked">What is done with it: a command that gets it, or one that can show it.</param>
     /// <param name="name">The entry holding it.</param>
     /// <param name="field">A standard field, or a custom field by its name.</param>
     /// <param name="place">The environment it is asked for in, or null when none was named.</param>
     /// <returns>The decision.</returns>
-    public DecidedRule DecideVariable(AgentAccess access, EntryName name, string field, AskedPlace? place)
+    public DecidedRule DecideVariable(AgentAccess access, AskedFor asked, EntryName name, string field, AskedPlace? place)
     {
         ArgumentNullException.ThrowIfNull(field);
 
         return CredentialFields.IsStandard(field)
-            ? Decide(access, AskedFor.Command, name, field, place)
-            : Decide(access, AskedFor.Command, name, field, HeldType(name, field), isWord: false, place);
+            ? Decide(access, asked, name, field, place)
+            : Decide(access, asked, name, field, HeldType(name, field), isWord: false, place);
     }
 
     private DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, FieldType type, bool isWord, AskedPlace? place, bool? hasValue = null)
@@ -414,6 +415,42 @@ public sealed partial class ApproverHandler
         }
 
         return decided;
+    }
+
+    /// <summary>
+    /// What holds for one variable of a command: how commands that use it are decided, and how reading it is too where the command can show, copy or
+    /// send it or nobody can tell, whichever is stricter. Reading that is off asks, since the person may still want the command.
+    /// </summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="exposure">What the command appears to do with what it is given.</param>
+    /// <param name="name">The entry holding it.</param>
+    /// <param name="field">The field or file, as the run's set names it.</param>
+    /// <param name="source">Where the field leads, or null for one that is no reference.</param>
+    /// <param name="place">The environment it is asked for in, or null when none was named.</param>
+    /// <returns>The decision, or both where they are as strict as each other, the one for commands first.</returns>
+    internal IReadOnlyList<DecidedRule> DecideInCommand(AgentAccess access, CommandExposure exposure, EntryName name, string field, ReferenceSource? source, AskedPlace? place)
+    {
+        var use = As(AskedFor.Command);
+
+        if (exposure.Strictest == CommandEffect.Uses)
+        {
+            return [use];
+        }
+
+        var read = As(AskedFor.Read);
+        var reveal = use with { Rule = read.IsReadingOff ? AccessRule.Ask : read.Rule, Level = read.Level, Said = read.Said, FilledIn = read.FilledIn, IsReadingOff = read.IsReadingOff };
+
+        return (DecidedRule.Strictness(use.Rule) - DecidedRule.Strictness(reveal.Rule)) switch
+        {
+            > 0 => [use],
+            < 0 => [reveal],
+            _ => [use, reveal],
+        };
+
+        DecidedRule As(AskedFor asked) =>
+            source is not null ? DecideReference(access, asked, name, field, source, place)
+            : RequestSubject.Parse(field) is { IsAttachment: true } file ? Decide(access, asked, name, file, place)
+            : DecideVariable(access, asked, name, field, place);
     }
 
     /// <summary>Whether an agent sees where a reference leads, and every reference on the way.</summary>
