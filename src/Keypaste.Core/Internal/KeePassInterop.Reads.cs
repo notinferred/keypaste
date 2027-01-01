@@ -28,8 +28,19 @@ internal sealed partial class KeePassInterop
         CountWholeRead(secrets: true);
 
         List<VaultEntry> entries = [];
-        Collect(_database.RootGroup, string.Empty, entries, Bin());
+        Collect(_database.RootGroup, string.Empty, entries, Bin(), Read);
         return entries;
+    }
+
+    /// <summary>The name of every entry <see cref="ReadEntries"/> returns, each with its UUID, in its order; no field but the title is read.</summary>
+    internal IReadOnlyList<EntryName> ReadNames()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead();
+
+        List<EntryName> names = [];
+        Collect(_database.RootGroup, string.Empty, names, Bin(), (entry, groupPath) => new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() });
+        return names;
     }
 
     /// <summary>Each entry <see cref="ReadEntries"/> returns whose <see cref="VaultEntry.Path"/> is <paramref name="entryPath"/>, in its order; no other entry's value is read.</summary>
@@ -111,6 +122,15 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         return Locate(name) is { } found ? Read(found.Entry, PathOf(found.Group)!) : null;
+    }
+
+    /// <summary>The kind and expiry <see cref="FindEntry"/> gives, without reading a value, or null when the vault holds no such entry.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal (ItemKind Kind, DateTimeOffset? Expires)? ReadKindAndExpiry(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found ? (KindOf(found.Entry), ExpiryOf(found.Entry)) : null;
     }
 
     /// <summary>Returns every group path in the vault, excluding the root group.</summary>
@@ -388,11 +408,11 @@ internal sealed partial class KeePassInterop
     /// <summary>The names an entry's stored field layout holds, held or not.</summary>
     private static List<string> LaidOutFieldsOf(PwEntry entry) => [.. (ReadStored(entry) ?? []).Select(field => field.Name)];
 
-    private static void Collect(PwGroup group, string groupPath, List<VaultEntry> entries, PwGroup? bin)
+    private static void Collect<T>(PwGroup group, string groupPath, List<T> entries, PwGroup? bin, Func<PwEntry, string, T> read)
     {
         foreach (PwEntry entry in group.Entries)
         {
-            entries.Add(Read(entry, groupPath));
+            entries.Add(read(entry, groupPath));
         }
 
         foreach (PwGroup child in group.Groups)
@@ -402,7 +422,7 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            Collect(child, ChildPath(groupPath, child.Name), entries, bin);
+            Collect(child, ChildPath(groupPath, child.Name), entries, bin, read);
         }
     }
 
@@ -763,7 +783,7 @@ internal sealed partial class KeePassInterop
         {
             Types = types,
             WithoutValue = [.. Custom(isEmpty: true)],
-            Expires = entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null,
+            Expires = ExpiryOf(entry),
             Item = entry.Uuid.ToHexString(),
         };
     }
@@ -976,11 +996,12 @@ internal sealed partial class KeePassInterop
             Url = ReadField(entry, PwDefs.UrlField),
             Notes = ReadField(entry, PwDefs.NotesField),
             GroupPath = groupPath,
-            Expires = entry.Expires
-                ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true))
-                : null,
+            Expires = ExpiryOf(entry),
             Uuid = entry.Uuid.ToHexString(),
             Kind = KindOf(entry),
         };
     }
+
+    private static DateTimeOffset? ExpiryOf(PwEntry entry) =>
+        entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null;
 }

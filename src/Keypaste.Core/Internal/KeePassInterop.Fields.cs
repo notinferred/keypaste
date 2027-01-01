@@ -217,6 +217,15 @@ internal sealed partial class KeePassInterop
             : null;
     }
 
+    /// <summary>One field's stored value as <see cref="ReadStoredField"/> reads it, named as a request names it.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal string? ReadRequestedField(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found ? ValueOf(found.Entry, field) : null;
+    }
+
     /// <summary>A copy of the value that leaves it protected in the open database, where <see cref="ProtectedString.ReadString"/> would keep the plaintext for as long as the database stays open.</summary>
     private static string Uncached(ProtectedString value)
     {

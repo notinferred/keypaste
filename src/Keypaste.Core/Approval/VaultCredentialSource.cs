@@ -3,6 +3,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Totp;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -17,7 +18,7 @@ namespace Keypaste.Core.Approval;
 /// <see cref="CredentialFailure.VaultLocked"/> rather than into a disposed-object exception.
 /// </para>
 /// <para>
-/// Every read is of the vault as its file holds it (<see cref="Vault.ReadSaved(out IReadOnlyList{VaultEntry}?)"/>), so an edit not yet
+/// Every read is of the vault as its file holds it (<see cref="Vault.ReadSavedRequest"/>), so an edit not yet
 /// saved and a file somebody else has written are refused rather than answered from memory.
 /// </para>
 /// <para>
@@ -120,7 +121,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            return _unlockedVault()?.Find(name)?.Kind ?? ItemKind.None;
+            return _unlockedVault()?.KindAndExpiry(name)?.Kind ?? ItemKind.None;
         }
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {
@@ -217,16 +218,16 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            if (_unlockedVault() is not { } vault || vault.Find(name) is not { } entry)
+            if (_unlockedVault() is not { } vault || vault.KindAndExpiry(name) is not { } item)
             {
                 return ItemFacts.None;
             }
 
-            List<RequestSubject> secrets = entry.Password.Length > 0 ? [SaveRequestRules.Password] : [];
-            secrets.AddRange(entry.Notes.Length > 0 ? ["notes"] : (IEnumerable<RequestSubject>)[]);
+            List<RequestSubject> secrets = !vault.IsFieldEmpty(name, "Password") ? [SaveRequestRules.Password] : [];
+            secrets.AddRange(!vault.IsFieldEmpty(name, "Notes") ? ["notes"] : (IEnumerable<RequestSubject>)[]);
             secrets.AddRange((vault.Fields(name) ?? []).Where(field => FieldTypes.Of(vault.TypeOfCustom(name, field.Name)).Group != FieldMenuGroup.CanBeShown && !vault.IsFieldEmpty(name, field.Name)).Select(field => RequestSubject.OfField(field.Name)));
             secrets.AddRange((vault.Attachments(name) ?? []).Select(attachment => RequestSubject.OfAttachment(attachment.Name)));
-            return new ItemFacts(entry.Expires, secrets, vault.VersionOf(name) ?? string.Empty);
+            return new ItemFacts(item.Expires, secrets, vault.VersionOf(name) ?? string.Empty);
         }
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {
@@ -293,7 +294,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         }
         catch (Exception)
         {
-            // As in TryReadEntries: whatever the vault throws, the answer is a refusal (law 7).
+            // As in TryReadItems: whatever the vault throws, the answer is a refusal (law 7).
             failure = CredentialFailure.Failed;
         }
 
@@ -310,7 +311,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         name = null;
 
-        if (!TryReadEntries(out var entries, out failure))
+        if (!TryReadItems(Naming(entryArgument), field: null, out var items, out _, out _, out failure))
         {
             return false;
         }
@@ -321,23 +322,19 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        if (Single(entries, Naming(entryArgument), out failure) is not { } entry)
-        {
-            return false;
-        }
-
-        name = Named(entry);
-        return true;
+        name = Single(items, out failure);
+        return name is not null;
     }
 
     /// <summary>What an <c>entry</c> argument names: one shaped like a handle is never tried as a path, which is text whoever edits the vault chooses.</summary>
-    private static Func<VaultEntry, bool> Naming(string entryArgument) =>
+    private static Func<EntryName, bool> Naming(string entryArgument) =>
         EntryHandle.Classify(entryArgument) == EntryAddressKind.Handle
-            ? entry => entry.Uuid is { } uuid && string.Equals(EntryHandle.OfUuid(uuid), entryArgument, StringComparison.Ordinal)
-            : entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal);
+            ? item => item.Uuid is { } uuid && string.Equals(EntryHandle.OfUuid(uuid), entryArgument, StringComparison.Ordinal)
+            : item => string.Equals(TerminalEdit.PathOf(item), entryArgument, StringComparison.Ordinal);
 
-    /// <summary>An entry's name with its UUID, so what is decided and read next is that item and never another of its name.</summary>
-    private static EntryName Named(VaultEntry entry) => EntryName.Of(entry) with { Uuid = entry.Uuid };
+    /// <summary>The item a request was decided for: by name, and by UUID where the name carries one, so an item renamed or moved meanwhile no longer answers.</summary>
+    private static Func<EntryName, bool> Decided(EntryName name) =>
+        item => item.Equals(name) && (name.Uuid is null || string.Equals(item.Uuid, name.Uuid, StringComparison.Ordinal));
 
     /// <inheritdoc/>
     public bool TryChoose(string entryArgument, out IReadOnlyList<EntryName> items, out CredentialFailure failure)
@@ -346,7 +343,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         items = [];
 
-        if (!TryReadEntries(out var entries, out failure))
+        if (!TryReadItems(Naming(entryArgument), field: null, out var named, out _, out _, out failure))
         {
             return false;
         }
@@ -358,7 +355,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        items = [.. entries.Where(Naming(entryArgument)).Where(entry => entry.Uuid is not null).Select(Named)];
+        items = named;
         return true;
     }
 
@@ -425,42 +422,26 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        if (!TryReadEntries(out var entries, out failure))
+        var isWithheld = release is ReleaseForm.Never or ReleaseForm.UseUnseen;
+        var isCode = string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal);
+
+        // Found again rather than carried over from TryResolve, because the vault can be edited while the human is deciding.
+        if (!TryReadItems(Decided(name), isWithheld || isCode ? null : field, out var items, out var stored, out var type, out failure)
+            || Single(items, out failure) is null)
         {
             return false;
         }
 
-        // Looked up by name rather than carried over from TryResolve, because the vault can be
-        // edited while the human is deciding, and the entry they approved is the one identified by
-        // name — not a position in a list read before they answered. A name carrying a UUID is that item
-        // alone, and only while it still has the name they saw.
-        var entry = Single(
-            entries,
-            candidate => string.Equals(candidate.GroupPath, name.GroupPath, StringComparison.Ordinal)
-                && string.Equals(candidate.Title, name.Title, StringComparison.Ordinal)
-                && (name.Uuid is null || string.Equals(candidate.Uuid, name.Uuid, StringComparison.Ordinal)),
-            out failure);
-
-        if (entry is null)
-        {
-            return false;
-        }
-
-        if (release is ReleaseForm.Never or ReleaseForm.UseUnseen)
+        if (isWithheld)
         {
             // Nothing of it leaves, whatever the answer (law 7).
             failure = CredentialFailure.NoSuchField;
             return false;
         }
 
-        if (string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal))
+        if (isCode)
         {
             return TryCompute(name, out value, out failure);
-        }
-
-        if (!TrySelect(entry, name, field, out var stored, out var type, out failure))
-        {
-            return false;
         }
 
         // Only an attachment is a File, and it is read apart from a field's text, so none leaves here (law 7).
@@ -509,19 +490,8 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         value = null;
 
-        if (!TryReadEntries(out var entries, out failure))
-        {
-            return false;
-        }
-
-        var entry = Single(
-            entries,
-            candidate => string.Equals(candidate.GroupPath, name.GroupPath, StringComparison.Ordinal)
-                && string.Equals(candidate.Title, name.Title, StringComparison.Ordinal)
-                && (name.Uuid is null || string.Equals(candidate.Uuid, name.Uuid, StringComparison.Ordinal)),
-            out failure);
-
-        if (entry is null)
+        if (!TryReadItems(Decided(name), field: null, out var items, out _, out _, out failure)
+            || Single(items, out failure) is not { } item)
         {
             return false;
         }
@@ -536,8 +506,8 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            // By the one entry found, so two items sharing its name never make the read guess.
-            bytes = vault.ReadAttachment(name with { Uuid = entry.Uuid }, attachment);
+            // By the one item found, so two items sharing its name never make the read guess.
+            bytes = vault.ReadAttachment(item, attachment);
         }
         catch (Exception)
         {
@@ -608,7 +578,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         }
         catch (Exception)
         {
-            // As in TryReadEntries: whatever the vault throws, the answer is a refusal (law 7).
+            // As in TryReadItems: whatever the vault throws, the answer is a refusal (law 7).
             failure = CredentialFailure.Failed;
             return false;
         }
@@ -619,46 +589,6 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         value = new ReleasedField(CredentialFields.Totp, code.Value) { CurrentFor = code.Remaining };
         return true;
-    }
-
-    /// <summary>The field's text and the type it keeps: a standard one from the entry read, a custom one from the saved file, read only now.</summary>
-    private bool TrySelect(VaultEntry entry, EntryName name, string field, out string text, out FieldType? type, out CredentialFailure failure)
-    {
-        text = string.Empty;
-        type = null;
-        failure = CredentialFailure.None;
-
-        if (CredentialFields.IsStandard(field))
-        {
-            text = field switch
-            {
-                "password" => entry.Password,
-                "username" => entry.Username,
-                "url" => entry.Url,
-                _ => entry.Notes,
-            };
-
-            return true;
-        }
-
-        if (_unlockedVault() is not { } vault)
-        {
-            failure = CredentialFailure.VaultLocked;
-            return false;
-        }
-
-        try
-        {
-            failure = Failure(vault.ReadSavedField(name, field, out var custom, out type));
-            text = custom ?? string.Empty;
-        }
-        catch (Exception)
-        {
-            // As in TryReadEntries: whatever the vault throws, the answer is a refusal (law 7).
-            failure = CredentialFailure.Failed;
-        }
-
-        return failure == CredentialFailure.None;
     }
 
     /// <summary>The current code of a field typed One-time code, computed from its saved setup key only now; the key goes no further than the spec, which is zeroed here.</summary>
@@ -683,7 +613,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         }
         catch (Exception)
         {
-            // As in TryReadEntries: whatever the computation throws, the answer is a refusal (law 7).
+            // As in TryReadItems: whatever the computation throws, the answer is a refusal (law 7).
             failure = CredentialFailure.Failed;
             return false;
         }
@@ -723,7 +653,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         }
         catch (Exception)
         {
-            // As in TryReadEntries: whatever the vault throws, the answer is a refusal (law 7).
+            // As in TryReadItems: whatever the vault throws, the answer is a refusal (law 7).
             failure = CredentialFailure.Failed;
         }
 
@@ -743,41 +673,33 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         return true;
     }
 
-    /// <summary>The one entry matching a predicate, or null with the reason there is not exactly one.</summary>
-    private static VaultEntry? Single(
-        IReadOnlyList<VaultEntry> entries,
-        Func<VaultEntry, bool> matches,
-        out CredentialFailure failure)
+    /// <summary>The one item found, or null with the reason there is not exactly one.</summary>
+    private static EntryName? Single(IReadOnlyList<EntryName> items, out CredentialFailure failure)
     {
-        VaultEntry? found = null;
-
-        for (var i = 0; i < entries.Count; i++)
+        // Two items answer to one name. Denying both is the only fail-closed answer,
+        // and the handle form is what keeps each of them individually addressable.
+        failure = items.Count switch
         {
-            if (!matches(entries[i]))
-            {
-                continue;
-            }
+            0 => CredentialFailure.NotFound,
+            1 => CredentialFailure.None,
+            _ => CredentialFailure.Ambiguous,
+        };
 
-            if (found is not null)
-            {
-                // Two entries answer to one name. Denying both is the only fail-closed answer,
-                // and the handle form is what keeps each of them individually addressable.
-                failure = CredentialFailure.Ambiguous;
-                return null;
-            }
-
-            found = entries[i];
-        }
-
-        failure = found is null ? CredentialFailure.NotFound : CredentialFailure.None;
-        return found;
+        return items is [var only] ? only : null;
     }
 
-    private bool TryReadEntries(
-        [NotNullWhen(true)] out IReadOnlyList<VaultEntry>? entries,
+    /// <summary>The items a request may mean and, where exactly one does, the text and kept type of the one field asked for, by <see cref="Vault.ReadSavedRequest"/>.</summary>
+    private bool TryReadItems(
+        Func<EntryName, bool> matches,
+        string? field,
+        [NotNullWhen(true)] out IReadOnlyList<EntryName>? items,
+        out string text,
+        out FieldType? type,
         out CredentialFailure failure)
     {
-        entries = null;
+        items = null;
+        text = string.Empty;
+        type = null;
 
         var vault = _unlockedVault();
 
@@ -787,22 +709,20 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        SavedRead state;
-
         try
         {
-            state = vault.ReadSaved(out entries);
+            failure = Failure(vault.ReadSavedRequest(matches, field, out items, out var value, out type));
+            text = value ?? string.Empty;
         }
         catch (Exception)
         {
             // Anything at all. A narrower filter lets an IOException or a cryptographic failure out
             // of the vault escape the approver and reach the bridge as an unlogged failure; failing
             // closed here is what makes the caller's refusal a decision (law 7).
+            items = null;
             failure = CredentialFailure.Failed;
-            return false;
         }
 
-        failure = Failure(state);
-        return entries is not null;
+        return items is not null;
     }
 }
