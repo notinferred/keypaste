@@ -16,6 +16,7 @@
 - The app icon has more room around its symbol again.
 - A failed copy no longer counts as a use, or returns you to another app, when a different copy succeeds.
 - **Opening an older vault.** Its one-time upgrade no longer takes close to a minute when projects hold thousands of variables.
+- **Names that look alike.** An item from another app with two fields or attachments whose names differ only by an invisible character, or by how an accent or a Japanese character is written, keeps both. The app used to keep one and lose the other at its next save.
 
 Restart your AI tools after updating.
 

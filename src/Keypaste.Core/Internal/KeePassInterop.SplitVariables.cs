@@ -139,9 +139,7 @@ internal sealed partial class KeePassInterop
     private sealed class FolderItems
     {
         private readonly Dictionary<string, int> _titles = new(StringComparer.Ordinal);
-
-        // KeePassLib's own comparison of field names, by the culture, so a field is found here exactly where an item says it holds it.
-        private readonly SortedDictionary<string, List<PwEntry>> _holding = [];
+        private readonly Dictionary<string, List<PwEntry>> _holding = new(StringComparer.Ordinal);
 
         internal FolderItems(PwGroup folder)
         {

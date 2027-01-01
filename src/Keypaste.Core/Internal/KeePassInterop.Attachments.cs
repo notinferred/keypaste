@@ -1,5 +1,6 @@
 extern alias KeePass;
 
+using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
 
 
@@ -20,6 +21,10 @@ internal sealed partial class KeePassInterop
                 .OrderBy(attachment => attachment.Name, StringComparer.Ordinal)]
             : null;
     }
+
+    /// <summary>An entry's attachments in the person's own alphabetical order, as a search and the history name them.</summary>
+    private static IEnumerable<KeyValuePair<string, ProtectedBinary>> FilesInShownOrder(PwEntry entry) =>
+        entry.Binaries.OrderBy(file => file.Key, StringComparer.CurrentCulture);
 
     /// <summary>A copy of one attachment's bytes, which the caller zeroes.</summary>
     /// <returns>Null when there is no such entry or attachment.</returns>

@@ -68,7 +68,7 @@ internal sealed partial class KeePassInterop
         return new(
             [
                 .. fields.Select(field => new SearchName(SearchField.FieldName, field.Name)),
-                .. entry.Binaries.Select(attachment => new SearchName(SearchField.Attachment, attachment.Key)),
+                .. FilesInShownOrder(entry).Select(attachment => new SearchName(SearchField.Attachment, attachment.Key)),
             ],
             [
                 .. (NotesOf(entry) is { } notes ? fields.Append(notes) : fields)

@@ -9,6 +9,7 @@ using Keypaste.Core.Settings;
 using Keypaste.Core.Upgrades;
 using Keypaste.Infrastructure;
 using Xunit;
+using static Keypaste.Core.Tests.TestCulture;
 using static System.FormattableString;
 
 namespace Keypaste.Core.Tests;
@@ -30,36 +31,6 @@ public sealed class CultureAgreementTests : IDisposable
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
-    }
-
-    private static bool HasIcu
-    {
-        get
-        {
-            try
-            {
-                return CultureInfo.GetCultureInfo("tr-TR").Name.Length > 0;
-            }
-            catch (CultureNotFoundException)
-            {
-                return false;
-            }
-        }
-    }
-
-    private static T Under<T>(string culture, Func<T> act)
-    {
-        var (before, beforeUi) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
-        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture.Length == 0 ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(culture);
-
-        try
-        {
-            return act();
-        }
-        finally
-        {
-            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (before, beforeUi);
-        }
     }
 
     [Fact]
@@ -295,15 +266,17 @@ public sealed class CultureAgreementTests : IDisposable
         });
     }
 
-    /// <summary>KeePassLib finds an item's field by the culture, which passes over a character nobody sees, so the upgrade must find the variable's item by the same name.</summary>
-    [Fact]
-    public void An_upgrade_keeps_a_variable_on_its_item_when_the_field_there_holds_an_invisible_character()
+    /// <summary>A name holding a character nobody sees is another name to the project, so the variable needs an item of its own for a run to get it.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("de-DE")]
+    public void An_upgrade_gives_a_variable_its_own_item_when_another_items_field_differs_by_an_invisible_character(string culture)
     {
-        Assert.SkipUnless(HasIcu, "needs ICU");
+        Assert.SkipUnless(HasIcu || culture.Length == 0, "needs ICU");
 
         var path = Path.Combine(_directory, "old.kdbx");
 
-        var split = Under("de-DE", () =>
+        Under(culture, () =>
         {
             using (var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
             {
@@ -314,15 +287,20 @@ public sealed class CultureAgreementTests : IDisposable
             {
                 database.RootGroup.CustomData.Remove(VaultFormat.Key);
                 var shop = database.RootGroup.FindCreateGroup("env", true).FindCreateGroup("shop", true);
-                AddTagged(shop, "FOO", "FO\u200BO");
+                AddTagged(shop, "Login", "FO\u200BO");
                 AddTagged(shop, ".env", "FOO");
             });
 
-            using var old = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
-            return Assert.Single(old.ConvertToCurrentFormat().Moved);
-        });
+            using (var old = ClaimedVault.Open(path, EnvStoreTests.MasterPassword))
+            {
+                Assert.Equal("FOO", Assert.Single(old.ConvertToCurrentFormat().Moved).Own.Title);
+                old.Save();
+            }
 
-        Assert.Equal("FOO", split.Own.Title);
+            using var upgraded = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+            Assert.Equal("same", Assert.Single(EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables, variable => variable.Key == "FOO").Value);
+            return true;
+        });
     }
 
     private static void AddTagged(PwGroup group, string title, string field)
