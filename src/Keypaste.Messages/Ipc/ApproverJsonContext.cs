@@ -220,6 +220,7 @@ internal sealed class AttachRequestFrame(AttachRequest request)
 
     public bool? HandsOver => request.HandsOver ? true : null;
     public bool? HandsOverAll => request.HandsOverAll ? true : null;
+    public bool? HidesNames => request.HidesNames ? true : null;
 }
 
 internal sealed class AttachReplyFrame(AttachReply reply)

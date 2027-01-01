@@ -659,6 +659,7 @@ public static partial class ApproverProtocol
                 Waited = TimeSpan.FromSeconds(waited),
                 HandsOver = TrueOnly(root, "hands_over"),
                 HandsOverAll = TrueOnly(root, "hands_over_all"),
+                HidesNames = TrueOnly(root, "hides_names"),
             };
 
             return true;

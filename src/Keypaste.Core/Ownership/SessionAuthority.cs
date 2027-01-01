@@ -252,6 +252,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             Browser = browser,
             HandsOver = request.HandsOver,
             HandsOverAll = request.HandsOverAll,
+            HidesNames = request.HidesNames,
         };
 
         // The relay attaches again before each of the extension's requests, so the same build on the same connection and unlock
@@ -1286,7 +1287,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Before anybody is asked, as for one value.
-        if (!AsksAgain(connectionId, alone: false))
+        if (!AsksAgain(connectionId, alone: false) || NamesKeysTo(asker, request, connectionId))
         {
             return Answer(RunRefused(request, EnvOutcome.Invalid, AuditMethod.InvalidRequest, OlderSides.BridgeToRestart));
         }
@@ -1364,6 +1365,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             ? RunRefused(request, EnvOutcome.Declined, NothingGiven.Method, told) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
+
+    // A variable's name goes with its value, so a bridge that prints each is given none that the tool didn't name itself.
+    private bool NamesKeysTo(AskingAgent asker, RunRequest request, string connectionId) =>
+        request is { Project: not null, Keys: null } && !(_attached.TryGetValue(connectionId, out var bridge) && bridge.HidesNames) && !IsToldNames(asker, request.Exposure);
 
     private async ValueTask<RunReply> DecideRunAsync(
         RunRequest request,
@@ -2646,6 +2651,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>Whether its bridge asks that about a set and a run too.</summary>
         internal bool HandsOverAll { get; init; }
+
+        /// <summary>Whether its bridge names no variable of a run to a tool that is told no names.</summary>
+        internal bool HidesNames { get; init; }
 
         /// <summary>The pairing the last check or pairing on a browser's connection proved, or null.</summary>
         internal string? Pairing

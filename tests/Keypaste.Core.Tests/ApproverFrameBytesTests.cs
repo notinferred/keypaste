@@ -85,7 +85,7 @@ public sealed class ApproverFrameBytesTests
             new HandOverReply(false, AuditMethod.VaultLocked, "the vault was locked before the agent was given this", true))),
 
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
-            new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
+            new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"], HidesNames = false })),
         new("AttachRequestFrame.bridge", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault)
             {
@@ -93,6 +93,7 @@ public sealed class ApproverFrameBytesTests
                 Bridge = "0123456789abcdef",
                 Asker = new InputPeer(40, 1798659025281821, null),
                 Waited = TimeSpan.FromMilliseconds(1500),
+                HidesNames = false,
             })),
         new("AttachRequestFrame.bridgeWithoutAsker", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault)
@@ -100,9 +101,12 @@ public sealed class ApproverFrameBytesTests
                 Client = new AttachClient("client", "1.0", "terminal-1"),
                 Bridge = "0123456789abcdef",
                 Waited = TimeSpan.FromMilliseconds(1500),
+                HidesNames = false,
             })),
         new("AttachRequestFrame.browser", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
-            new AttachRequest(_vault) { Browser = "browser@keypaste.com" })),
+            new AttachRequest(_vault) { Browser = "browser@keypaste.com", HidesNames = false })),
+        new("AttachRequestFrame.hidesNames", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
+            new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") })),
         new("AttachReplyFrame", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
             AttachReply.To(_session) with
             {
