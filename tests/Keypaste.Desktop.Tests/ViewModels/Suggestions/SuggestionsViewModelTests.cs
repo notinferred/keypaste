@@ -308,6 +308,9 @@ public sealed class SuggestionsViewModelTests
             }
         });
         await fixture.Shell.Recommendations.Checking;
+
+        // The shell reads the log by itself as it opens, and what that posts is none of the look's.
+        await PromptedApp.UntilAsync(() => fixture.Shell.EntryActivity!.Current is not null);
         fixture.Shell.LookForSuggestions();
         await fixture.Shell.LookingForSuggestions;
         WindowInput.Drain();
