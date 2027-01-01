@@ -288,7 +288,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            failure = Failure(vault.ReadSavedReference(name, field, out var followed));
+            failure = Failure(vault.ReadSavedReference(name, field, out var followed, gives: false));
             source = followed?.Reached;
             refusal = followed?.Refusal;
         }

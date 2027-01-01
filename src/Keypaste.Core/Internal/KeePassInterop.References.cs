@@ -15,13 +15,14 @@ internal sealed partial class KeePassInterop
     /// <param name="name">The item holding the field.</param>
     /// <param name="field">The field as a request names it: <c>title</c>, <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
     /// <returns>Where it led, or why nowhere: a missing item or field, a loop, a chain too long or a reference keypaste does not follow.</returns>
+    /// <param name="gives">Whether its value is then given; where it leads and the type that decides it need none of its source's other fields.</param>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal FollowedReference? FollowReference(EntryName name, string field)
+    internal FollowedReference? FollowReference(EntryName name, string field, bool gives = true)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         return Locate(name) is { } start && ValueOf(start.Entry, field) is { } value && FieldReferences.IsReference(value)
-            ? Follow(start.Entry, field, value)
+            ? Follow(start.Entry, field, value, gives: gives)
             : null;
     }
 
@@ -54,7 +55,7 @@ internal sealed partial class KeePassInterop
         _ => key,
     };
 
-    private FollowedReference Follow(PwEntry start, string field, string value, string? draft = null)
+    private FollowedReference Follow(PwEntry start, string field, string value, string? draft = null, bool gives = true)
     {
         HashSet<string> visited = new(StringComparer.Ordinal) { Visit(start, field) };
         // References are followed before placeholders are filled, so both traversals must know about the draft.
@@ -92,20 +93,19 @@ internal sealed partial class KeePassInterop
             if (!FieldReferences.IsReference(held))
             {
                 var groupPath = PathOf(source.Group)!;
-                var read = Read(source.Entry, groupPath);
                 var type = target.Field switch
                 {
                     "title" => FieldType.Text,
-                    _ when CredentialFields.IsStandard(target.Field) => FieldTypes.OfRequest(target.Field, read.Kind, null, isProtected: false),
-                    _ => TypesOf(source.Entry, groupPath).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
+                    _ when CredentialFields.IsStandard(target.Field) => FieldTypes.OfRequest(target.Field, KindOf(source.Entry), null, isProtected: false),
+                    _ => TypesOf(source.Entry, groupPath, [.. ShownFieldsOf(source.Entry, source.Entry, ProjectValuesOf(source.Entry)).Where(shown => shown.Name == target.Field)]).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
                 };
 
                 return FollowedReference.To(
-                    new EntryName(groupPath, read.Title) { Uuid = read.Uuid },
+                    NameOf(source),
                     target.Field,
                     held,
                     type,
-                    PlaceholderFieldsOf(source.Entry, groupPath, follow: false).ReadNow(),
+                    gives ? PlaceholderFieldsOf(source.Entry, groupPath, follow: false).ReadNow() : null,
                     steps);
             }
 
@@ -115,11 +115,8 @@ internal sealed partial class KeePassInterop
         return FollowedReference.Refused(ReferenceProblem.TooLong, $"is a reference that passes through more than {FieldReferences.MaximumDepth} references", steps);
     }
 
-    private EntryName NameOf((PwGroup Group, PwEntry Entry) found)
-    {
-        var groupPath = PathOf(found.Group)!;
-        return new EntryName(groupPath, Read(found.Entry, groupPath).Title) { Uuid = found.Entry.Uuid.ToHexString() };
-    }
+    private EntryName NameOf((PwGroup Group, PwEntry Entry) found) =>
+        new(PathOf(found.Group)!, ReadField(found.Entry, PwDefs.TitleField)) { Uuid = found.Entry.Uuid.ToHexString() };
 
     /// <summary>A field's value as a request names it; empty for a standard field the entry does not hold, null for a custom field it does not hold.</summary>
     private static string? ValueOf(PwEntry entry, string field)

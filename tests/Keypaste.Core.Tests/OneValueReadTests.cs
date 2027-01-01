@@ -142,6 +142,49 @@ public sealed class OneValueReadTests : IDisposable
         Assert.Equal(_nothing, Since(before));
     }
 
+    [Fact]
+    public async Task A_reference_keeps_nothing_of_its_source_when_the_person_refuses()
+    {
+        _channel.Answer = ApprovalAnswer.Denied;
+        var before = ReadSoFar();
+
+        var reply = await RequestAsync("LOGIN");
+
+        Assert.Equal((1, AuditDecision.Denied), (_channel.Asked, reply.Decision));
+        Assert.Equal(_nothing, Since(before));
+    }
+
+    [Fact]
+    public async Task A_reference_gives_its_sources_field_once_the_person_agrees()
+    {
+        var before = ReadSoFar();
+
+        var reply = await RequestAsync("LOGIN");
+
+        Assert.Equal((AuditDecision.Granted, "alex"), (reply.Decision, reply.Value));
+        Assert.Equal(_nothing, Since(before));
+    }
+
+    /// <summary>What an item the agent can't see holds changes nothing it is told, and nothing of it is kept.</summary>
+    [Fact]
+    public async Task A_hidden_item_with_a_placeholder_answers_as_one_without()
+    {
+        _rules.Rules = TestRules.Open.Viewing(_exposure);
+        var before = ReadSoFar();
+
+        var throughHidden = await RequestAsync("HIDDEN_LOGIN");
+        var throughPlain = await RequestAsync("PLAIN_LOGIN");
+        var hidden = await RequestAsync("url", "personal/Hidden");
+        var plain = await RequestAsync("url", "personal/Plain");
+
+        Assert.Equal(Told(throughPlain), Told(throughHidden));
+        Assert.Equal(Told(plain), Told(hidden));
+        Assert.Equal(0, _channel.Asked);
+        Assert.Equal(_nothing, Since(before));
+
+        static (AuditDecision, AuditMethod, string, string?) Told(CredentialReply reply) => (reply.Decision, reply.Method, reply.Reason, reply.Value);
+    }
+
     [Theory]
     [InlineData("password", false)]
     [InlineData("password", true)]
@@ -187,10 +230,10 @@ public sealed class OneValueReadTests : IDisposable
         _vault.Save();
     }
 
-    private async Task<CredentialReply> RequestAsync(string field) => await _handler.RequestAsync(
+    private async Task<CredentialReply> RequestAsync(string field, string entry = "api/Stripe") => await _handler.RequestAsync(
         new CredentialRequest
         {
-            Entry = "api/Stripe",
+            Entry = entry,
             Field = field,
             Reason = "call the service",
             Exposure = _exposure,

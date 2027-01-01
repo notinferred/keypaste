@@ -3582,9 +3582,10 @@ public sealed class Vault : IDisposable
     /// <param name="name">The item holding the field.</param>
     /// <param name="field">The field as a request names it: <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
     /// <param name="followed">When the answer is <see cref="SavedRead.Current"/>, where its reference led, or null when it holds none; otherwise null.</param>
+    /// <param name="gives">Whether its value is then given, rather than only asked about.</param>
     /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal SavedRead ReadSavedReference(EntryName name, string field, out FollowedReference? followed)
+    internal SavedRead ReadSavedReference(EntryName name, string field, out FollowedReference? followed, bool gives = true)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
@@ -3601,7 +3602,7 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            followed = _interop.FollowReference(name, field);
+            followed = _interop.FollowReference(name, field, gives);
             return SavedRead.Current;
         }
     }

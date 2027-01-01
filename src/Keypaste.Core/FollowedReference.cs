@@ -79,7 +79,7 @@ public sealed class FollowedReference
     /// <summary>The type that decides the source's field: its name, its item's kind, its protection and the type it keeps (<see cref="FieldTypes.OfRequest"/>), never looser than this computer recorded.</summary>
     public FieldType Type { get; }
 
-    /// <summary>The source item's fields its own placeholders fill in from.</summary>
+    /// <summary>The source item's fields its own placeholders fill in from; null where it was followed only to see where it leads.</summary>
     internal PlaceholderFields? Fields { get; }
 
     /// <summary>The source as a request for it names it, or null with a refusal.</summary>
@@ -91,7 +91,7 @@ public sealed class FollowedReference
     /// <summary>How a prompt and a log line name the source, such as <c>work/Stripe › password</c>.</summary>
     public string Shown => Source is { } source ? $"{EntryName.Shown(source)} › {EntryNameSanitizer.Sanitize(Field).Text}" : string.Empty;
 
-    internal static FollowedReference To(EntryName source, string field, string value, FieldType type, PlaceholderFields fields, IReadOnlyList<ReferenceStep> steps) =>
+    internal static FollowedReference To(EntryName source, string field, string value, FieldType type, PlaceholderFields? fields, IReadOnlyList<ReferenceStep> steps) =>
         new(source, field, null, value, type, fields, steps);
 
     internal static FollowedReference Refused(ReferenceProblem problem, string refusal, IReadOnlyList<ReferenceStep> steps, ReferenceTarget? missing = null, EntryName? lacking = null) =>
