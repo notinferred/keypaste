@@ -2268,6 +2268,8 @@ A command already started can still finish.</value></data>
   <data name="RefusesThisAndEveryToolThatGivesNoName" xml:space="preserve"><value>Refuses this and every tool that gives no name</value></data>
   <data name="RefusesEverythingUsingThisName" xml:space="preserve"><value>Refuses everything using this name</value></data>
   <data name="RefusesEveryToolThatGivesNoName" xml:space="preserve"><value>Refuses every tool that gives no name</value></data>
+  <data name="NotConnectedAnyProgramCanUseThisName" xml:space="preserve"><value>Not connected. Any program can use this name</value></data>
+  <data name="NotConnectedAnyProgramCanAskWithoutAName" xml:space="preserve"><value>Not connected. Any program can ask without a name</value></data>
   <data name="SetToNever" xml:space="preserve"><value>Set to Never</value></data>
   <data name="ToolsWithNoName" xml:space="preserve"><value>Tools with no name</value></data>
   <data name="YouCanChangeItInAgents" xml:space="preserve"><value>You can change it in Agents</value></data>

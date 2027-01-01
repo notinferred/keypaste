@@ -26,7 +26,7 @@
           <ctl:LevelRoom Classes="may-level" Level="{Binding Level}" />
           <ctl:KpIcon Grid.Column="1" Classes="may-icon" Icon="{Binding Icon}" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel Grid.Column="2" Classes="may-about">
-            <ctl:WordsText Classes="may-name" SetsNamesApart="True" Words="{Binding Name}" />
+            <ctl:WordsText Classes="may-name" SetsNamesApart="True" Words="{Binding Name}" Beside="{Binding Beside}" />
             <TextBlock Classes="may-small may-except" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
           </StackPanel>
         </Grid>

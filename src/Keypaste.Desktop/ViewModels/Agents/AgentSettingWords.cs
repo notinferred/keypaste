@@ -20,6 +20,9 @@ internal sealed record AgentSettingWords(string Key, IReadOnlyList<Word> Name, s
     /// <summary>The signs before the answer.</summary>
     internal AnswerSigns Signs { get; init; } = AnswerSigns.None;
 
+    /// <summary>What its answer does, in quiet words beside its name.</summary>
+    internal string Beside { get; init; } = string.Empty;
+
     /// <summary>Until when, after the answer.</summary>
     internal string Until { get; init; } = string.Empty;
 

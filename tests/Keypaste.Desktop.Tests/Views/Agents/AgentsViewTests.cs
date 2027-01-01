@@ -67,7 +67,11 @@ public sealed class AgentsViewTests
             }),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
             ("add", screen => screen.Page!.Access.AddItemCommand.Execute(null)),
-            ("refused", screen => _ = screen.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Unnamed, AgentAccessTree.Every, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block)))),
+            ("refused", screen =>
+            {
+                _ = screen.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Unnamed, AgentAccessTree.Every, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block)));
+                screen.Open(Assert.Single(screen.Rows.OfType<RefusedTool>()));
+            }),
         })
         {
             using var on = new AgentsSample("shopfront") { IsQuestionStopped = true }.WithClaude().WithDeeds();
@@ -446,6 +450,107 @@ public sealed class AgentsViewTests
         Assert.True(app.Named<Button>("BackToList").IsEffectivelyVisible);
         app.Tap(app.Named<Button>("BackToList"));
         Assert.False(screen.ShowsDetail);
+    });
+
+    /// <summary>The arrows go from the agents over the heading to what is set to Never, and Asks gives the keyboard to the row that takes its place.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(560)]
+    public Task What_is_set_to_Never_is_reached_and_taken_back_with_the_keys(int width) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"), Who.Unnamed);
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        RenderedShell.Drain();
+        var list = app.Named<ListBox>("AgentRows");
+        list.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.ArrowDown);
+        Assert.Equal("Gemini CLI", screen.Refused?.Name);
+        Assert.Same(list.ContainerFromIndex(2), Focused(app));
+        Press(app, PhysicalKey.Enter);
+
+        TakeBack("Gemini CLI");
+        Assert.Equal("Tools with no name", screen.Refused?.Name);
+        Assert.Same(list.ContainerFromItem(screen.Chosen!), Focused(app));
+        Press(app, PhysicalKey.Enter);
+
+        TakeBack("Tools with no name");
+        Assert.Same(screen.Agents[0], screen.Chosen);
+        Assert.Same(list.ContainerFromIndex(0), Focused(app));
+
+        void TakeBack(string name)
+        {
+            Assert.True(screen.ShowsDetail);
+            app.Named<Button>("Setting").Focus(NavigationMethod.Tab);
+            Press(app, PhysicalKey.Space);
+            Press(app, PhysicalKey.ArrowUp);
+            Press(app, PhysicalKey.Enter);
+            Menus.WaitOutTheEntrance();
+            RenderedShell.Drain();
+            Assert.Equal($"{name}: Asks", app.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
+        }
+    });
+
+    [Fact]
+    public Task The_last_Never_without_an_agent_gives_the_keyboard_to_Connect() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").Refusing(Who.Agent("gemini-cli"));
+        using var app = Shown(on, out var screen);
+        var connect = app.Named<Button>("ConnectFromEmpty");
+        var list = app.Named<ListBox>("AgentRows");
+        Assert.True(connect.IsEffectivelyVisible);
+        Assert.True(connect.TranslatePoint(new Point(0, connect.Bounds.Height), app.Window)!.Value.Y <= list.TranslatePoint(default, app.Window)!.Value.Y);
+        screen.Open(Assert.Single(screen.Rows.OfType<RefusedTool>()));
+        RenderedShell.Drain();
+        app.Named<Button>("Setting").Focus(NavigationMethod.Tab);
+        screen.Refused!.WhenItAsks[0].Choices[0].Command!.Execute(null);
+        RenderedShell.Drain();
+        Assert.False(list.IsVisible);
+        Assert.Same(connect, Focused(app));
+    });
+
+    /// <summary>A long name is cut before Never in the list and whole on its page, and what its row says wraps rather than being cut.</summary>
+    [Theory]
+    [InlineData(1280, 800, 100)]
+    [InlineData(720, 520, 100)]
+    [InlineData(1280, 800, 200)]
+    [InlineData(720, 520, 200)]
+    public Task A_long_refused_name_is_cut_in_the_list_and_whole_on_its_page(int width, int height, int zoom) => HeadlessSession.On(() =>
+    {
+        try
+        {
+            InterfaceZoom.Set(zoom);
+            var name = string.Concat(Enumerable.Repeat("gateway-", AgentNames.MaximumLength / 8));
+            using var on = new AgentsSample().WithClaude().Refusing(Who.Agent(name));
+            using var app = Shown(on, out var screen);
+            (app.Window.Width, app.Window.Height) = (width, height);
+            RenderedShell.Drain();
+            var list = app.Named<ListBox>("AgentRows");
+            var row = list.ContainerFromIndex(2)!;
+            var texts = row.GetVisualDescendants().OfType<TextBlock>().ToList();
+            var never = texts.Single(text => text.Text == "Never");
+            Assert.DoesNotContain(never.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.True(never.TranslatePoint(new Point(never.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width);
+
+            if (list.Bounds.Width < 400)
+            {
+                Assert.Contains(texts.Single(text => text.Text == name).TextLayout.TextLines, line => line.HasCollapsed);
+            }
+
+            screen.Open((IAgentsRow)list.Items[2]!);
+            RenderedShell.Drain();
+            var page = app.Window.GetVisualDescendants().OfType<RefusedToolView>().Single();
+
+            foreach (var text in page.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible))
+            {
+                Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed);
+                Assert.True(text.TranslatePoint(new Point(text.TextLayout.Width, 0), page)!.Value.X <= page.Bounds.Width, text.Text);
+            }
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
     });
 
     [Theory]

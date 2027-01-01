@@ -1219,6 +1219,8 @@ public static class Strings
     public static string NotChangedToolStartedAgain => Manager.GetString("NotChangedToolStartedAgain", CultureInfo.CurrentUICulture)!;
     public static string NotCheckedYet => Manager.GetString("NotCheckedYet", CultureInfo.CurrentUICulture)!;
     public static string NotConfirmed => Manager.GetString("NotConfirmed", CultureInfo.CurrentUICulture)!;
+    public static string NotConnectedAnyProgramCanAskWithoutAName => Manager.GetString("NotConnectedAnyProgramCanAskWithoutAName", CultureInfo.CurrentUICulture)!;
+    public static string NotConnectedAnyProgramCanUseThisName => Manager.GetString("NotConnectedAnyProgramCanUseThisName", CultureInfo.CurrentUICulture)!;
     public static string NotInItValue => Manager.GetString("NotInItValue", CultureInfo.CurrentUICulture)!;
     public static string NotInstalled => Manager.GetString("NotInstalled", CultureInfo.CurrentUICulture)!;
     public static string NotKeptHere => Manager.GetString("NotKeptHere", CultureInfo.CurrentUICulture)!;
@@ -1433,10 +1435,10 @@ public static class Strings
     public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
     public static string Refresh => Manager.GetString("Refresh", CultureInfo.CurrentUICulture)!;
     public static string RefusedDeed => Manager.GetString("RefusedDeed", CultureInfo.CurrentUICulture)!;
-    public static string RefusesEverythingUsingThisName => Manager.GetString("RefusesEverythingUsingThisName", CultureInfo.CurrentUICulture)!;
     public static string RefusesEveryToolThatGivesNoName => Manager.GetString("RefusesEveryToolThatGivesNoName", CultureInfo.CurrentUICulture)!;
-    public static string RefusesThisAndEverythingUsingThisName => Manager.GetString("RefusesThisAndEverythingUsingThisName", CultureInfo.CurrentUICulture)!;
+    public static string RefusesEverythingUsingThisName => Manager.GetString("RefusesEverythingUsingThisName", CultureInfo.CurrentUICulture)!;
     public static string RefusesThisAndEveryToolThatGivesNoName => Manager.GetString("RefusesThisAndEveryToolThatGivesNoName", CultureInfo.CurrentUICulture)!;
+    public static string RefusesThisAndEverythingUsingThisName => Manager.GetString("RefusesThisAndEverythingUsingThisName", CultureInfo.CurrentUICulture)!;
     public static string ReleasedOnce => Manager.GetString("ReleasedOnce", CultureInfo.CurrentUICulture)!;
     public static string ReleasedValueTimes => Manager.GetString("ReleasedValueTimes", CultureInfo.CurrentUICulture)!;
     public static string Reload => Manager.GetString("Reload", CultureInfo.CurrentUICulture)!;
@@ -1814,7 +1816,6 @@ public static class Strings
     public static string Support => Manager.GetString("Support", CultureInfo.CurrentUICulture)!;
     public static string Symbols => Manager.GetString("Symbols", CultureInfo.CurrentUICulture)!;
     public static string SymbolsRange => Manager.GetString("SymbolsRange", CultureInfo.CurrentUICulture)!;
-    public static string ToolsWithNoName => Manager.GetString("ToolsWithNoName", CultureInfo.CurrentUICulture)!;
     public static string TOTP => Manager.GetString("TOTP", CultureInfo.CurrentUICulture)!;
     public static string Tag => Manager.GetString("Tag", CultureInfo.CurrentUICulture)!;
     public static string TagIs => Manager.GetString("TagIs", CultureInfo.CurrentUICulture)!;
@@ -1931,6 +1932,7 @@ public static class Strings
     public static string ToTrash => Manager.GetString("ToTrash", CultureInfo.CurrentUICulture)!;
     public static string Today => Manager.GetString("Today", CultureInfo.CurrentUICulture)!;
     public static string TokenResult => Manager.GetString("TokenResult", CultureInfo.CurrentUICulture)!;
+    public static string ToolsWithNoName => Manager.GetString("ToolsWithNoName", CultureInfo.CurrentUICulture)!;
     public static string TopResults => Manager.GetString("TopResults", CultureInfo.CurrentUICulture)!;
     public static string TouchYourKey => Manager.GetString("TouchYourKey", CultureInfo.CurrentUICulture)!;
     public static string TouchYourYubiKey => Manager.GetString("TouchYourYubiKey", CultureInfo.CurrentUICulture)!;

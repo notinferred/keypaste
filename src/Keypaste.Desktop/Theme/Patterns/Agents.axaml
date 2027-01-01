@@ -7,7 +7,7 @@
     settings are AccessRows.axaml's.
     Classes:
       Button.place-row.all-agents   All agents, 10 over the agents
-      StackPanel.refused-tools      what is set to Never with no page, at the foot of the list, scrolling past a few rows
+      Grid.list-row.refused         what is set to Never and nothing is connected by, under the agents, all in red
       StackPanel.agent-marks        the marks of all agents, 9 apart, under the title
       Button.link.rest              where everything else comes from, 12 under the table
       WrapPanel.page-line           one quiet line over a page's sections, with the link it leads to
@@ -136,15 +136,12 @@
   <Style Selector="Border.all-agents">
     <Setter Property="Margin" Value="{StaticResource KpAllAgentsMargin}" />
   </Style>
-  <Style Selector="StackPanel.refused-tools">
-    <Setter Property="Margin" Value="{StaticResource KpRefusedToolsMargin}" />
-    <Setter Property="Spacing" Value="{StaticResource KpWaitingHeadGap}" />
+  <Style Selector="Grid.list-row.refused TextBlock, :is(UserControl).refused TextBlock.may-value">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
-  <Style Selector="StackPanel.refused-tools > TextBlock">
-    <Setter Property="Margin" Value="{StaticResource KpRefusedToolsHeadMargin}" />
-  </Style>
-  <Style Selector="StackPanel.refused-tools > ScrollViewer">
-    <Setter Property="MaxHeight" Value="{StaticResource KpRefusedToolsMostHeight}" />
+  <!-- With rows under it the line that no tool is connected keeps to the top; alone it has the whole list. -->
+  <Style Selector="Grid.agent-rows > ctl|EmptyState.raised">
+    <Setter Property="Grid.RowSpan" Value="2" />
   </Style>
   <Style Selector="ItemsControl.agent-marks">
     <Setter Property="Margin" Value="{StaticResource KpAgentMarksMargin}" />

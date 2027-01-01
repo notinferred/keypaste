@@ -593,7 +593,7 @@ public sealed class AgentsViewModelTests
         screen.OpenAgent("codex");
         Assert.Equal((hasOverride ? 2 : 1, "own-question"), (screen.Page.Access.Own.Count, screen.Page.Access.Own[^1].Words.Key));
         Assert.Equal("The rest follows All agents", screen.Page.Access.RestWords);
-        Assert.Equal(hasOverride ? 1 : 0, screen.Chosen!.Overrides);
+        Assert.Equal(hasOverride ? 1 : 0, Assert.IsType<AgentListRow>(screen.Chosen).Overrides);
     }
 
     [Theory]
@@ -745,7 +745,7 @@ public sealed class AgentsViewModelTests
 
         using var screen = Screen(on);
         screen.OpenSettings(new DecidingSettings("codex") { Access = [Use(on, "dev")] });
-        Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
+        Assert.Equal(("codex", false), (screen.Page?.Agent?.Name, screen.ShowsAll));
         var row = Assert.Single(screen.Page!.Access.Own);
         Assert.Equal(("keypaste-services dev", true), (row.FullName, row.IsMarked));
         Assert.Equal(hasOwn ? "Never" : "Asks", row.Value);
@@ -780,7 +780,7 @@ public sealed class AgentsViewModelTests
         using var screen = Screen(on);
         AccessSetting gone = new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = "gone" });
         screen.OpenSettings(new DecidingSettings("codex") { Access = [gone] });
-        Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
+        Assert.Equal(("codex", false), (screen.Page?.Agent?.Name, screen.ShowsAll));
         Assert.Empty(screen.Page!.Access.Reached);
 
         var page = screen.Page;
@@ -833,7 +833,7 @@ public sealed class AgentsViewModelTests
         using var screen = Screen(on);
         var before = new AgentScopePage(on, Who.AllAgents, on.Contents).Switches;
         screen.OpenSettings(new DecidingSettings("codex") { Scope = [new ScopeSetting(kind)] });
-        Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
+        Assert.Equal(("codex", false), (screen.Page?.Agent?.Name, screen.ShowsAll));
         var scope = screen.Page!.Scope;
         Assert.Equal((kind != ScopeKind.ReadValues, kind == ScopeKind.ReadValues), (scope.ShowsRows, scope.ShowsReading));
         var row = Assert.IsType<ScopeRow>(Assert.Single(scope.TakeReached()));
@@ -886,29 +886,94 @@ public sealed class AgentsViewModelTests
 
     /// <summary>A Never set on a card for what has no page is under the agents, with the way back, and one for a connected tool is on its page alone.</summary>
     [Fact]
-    public async Task What_is_refused_and_has_no_page_is_listed_and_can_ask_again()
+    public void What_is_refused_and_has_no_page_is_listed_under_the_agents()
     {
         using var on = new AgentsSample().WithClaude();
         using var screen = Screen(on);
-        Assert.False(screen.HasRefused);
+        Assert.Equal(["Claude Code, In session"], Listed(screen));
 
-        foreach (var who in new[] { Who.Agent(AgentsSample.Claude), Who.Agent("gemini-cli"), Who.Agent("a-new-tool"), Who.Unnamed })
-        {
-            await screen.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), who, AgentAccessTree.Every, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block)));
-        }
-
-        Assert.Equal(["a-new-tool: Never", "Gemini CLI: Never", "Tools with no name: Never"], screen.Refused.Select(row => row.Spoken));
-        Assert.Equal("Refuses every tool that gives no name", screen.Refused[2].Choices.Single(choice => choice.IsChosen).Under);
-
-        Choose(screen.Refused[2], "Asks");
-        Choose(screen.Refused[0], "Asks");
-        Assert.Equal(["Gemini CLI"], screen.Refused.Select(row => Word.Join(row.Name)));
-        Assert.DoesNotContain(on.Current.Sentences.Access, said => said.Who == Who.Unnamed || said.Who.Name == "a-new-tool");
-        Assert.Contains(on.Current.Sentences.Access, said => said.Who.Name == AgentsSample.Claude && said.Answer == AccessRule.Block);
+        on.Refusing(Who.Agent(AgentsSample.Claude), Who.Agent("gemini-cli"), Who.Unnamed, Who.Agent("a-new-tool"));
+        Assert.Equal(["Claude Code, In session", "Set to Never", "a-new-tool, Never", "Gemini CLI, Never", "Tools with no name, Never"], Listed(screen));
+        Assert.Equal("1", screen.Count);
+        Assert.Equal("Claude Code", screen.Page!.Title);
 
         on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
-        Assert.False(screen.HasRefused);
+        Assert.Equal(["a-new-tool, Never", "Tools with no name, Never"], Listed(screen)[^2..]);
+        on.Drop("gemini-cli");
+        on.Drop(AgentsSample.Claude);
+        Assert.Equal(["Set to Never", "a-new-tool, Never", "Claude Code, Never", "Gemini CLI, Never", "Tools with no name, Never"], Listed(screen));
+        Assert.True(screen.IsEmpty);
     }
+
+    [Fact]
+    public void A_refused_tools_page_says_what_it_is_and_connects_it()
+    {
+        var name = "customer-notifications-gateway-" + new string('x', AgentNames.MaximumLength - 31);
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"), Who.Agent(name), Who.Unnamed);
+        using var screen = Screen(on);
+        Open(screen, "Gemini CLI");
+        Assert.Null(screen.Page);
+        Assert.Equal("gemini", screen.Refused!.Mark);
+        Assert.Equal("Not connected. Any program can use this name", screen.Refused.About);
+        Assert.Equal("When it asks: Never, Refuses everything using this name", Assert.Single(screen.Refused.WhenItAsks).Spoken);
+        Assert.Equal(["Asks", "Never"], screen.Refused.WhenItAsks[0].Choices.Select(choice => choice.Label));
+        screen.Refused.ConnectCommand.Execute(null);
+        Assert.Contains("Gemini CLI", screen.Connect!.Title, StringComparison.Ordinal);
+        screen.Show(null);
+
+        Open(screen, name);
+        screen.Refused.ConnectCommand.Execute(null);
+        Assert.Equal(name, screen.Connect!.Name);
+        screen.Show(null);
+
+        Open(screen, "Tools with no name");
+        Assert.Equal("Not connected. Any program can ask without a name", screen.Refused.About);
+        Assert.Equal("When it asks: Never, Refuses every tool that gives no name", screen.Refused.WhenItAsks[0].Spoken);
+        screen.Refused.ConnectCommand.Execute(null);
+        Assert.NotEmpty(screen.Connect!.Tiles);
+
+        screen.OpenAgent(AgentsSample.Claude);
+        Assert.Null(screen.Refused);
+        Assert.Equal("Claude Code", screen.Page!.Title);
+    }
+
+    /// <summary>The row below takes its place, or else the one above, and an agent's own Never stays.</summary>
+    [Fact]
+    public void Asks_takes_a_refused_tool_off_the_list_and_chooses_its_neighbor()
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent(AgentsSample.Claude), Who.Agent("gemini-cli"), Who.Agent("a-new-tool"), Who.Unnamed);
+        using var screen = Screen(on);
+        Open(screen, "Gemini CLI");
+        Asks(screen);
+        Assert.Equal("Tools with no name", screen.Refused!.Name);
+        Assert.Equal("Gemini CLI: Asks", screen.Said);
+        Assert.False(screen.ShowsDetail);
+        Asks(screen);
+        Assert.Equal("a-new-tool", screen.Refused.Name);
+        Asks(screen);
+        Assert.Equal(["Claude Code, In session"], Listed(screen));
+        Assert.Same(screen.Agents[0], screen.Chosen);
+        Assert.Equal("Claude Code", screen.Page!.Title);
+        Assert.Equal(AgentsSample.Claude, Assert.Single(on.Current.Sentences.Access, said => said is { IsDefault: false, Answer: AccessRule.Block }).Who.Name);
+
+        static void Asks(AgentsViewModel screen) => Choose(screen.Refused!.WhenItAsks[0], "Asks");
+    }
+
+    [Fact]
+    public void A_refused_tool_that_is_connected_keeps_its_page_in_view()
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"), Who.Unnamed);
+        using var screen = Screen(on);
+        Open(screen, "Gemini CLI");
+        on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
+        Assert.Equal("gemini-cli", screen.Page?.Agent?.Name);
+        Assert.True(screen.ShowsDetail);
+        Assert.Null(screen.Refused);
+    }
+
+    private static List<string> Listed(AgentsViewModel screen) => [.. screen.Rows.Select(row => (row as IAgentsRow)?.Spoken ?? (string)row)];
+
+    private static void Open(AgentsViewModel screen, string refused) => screen.Open(screen.Rows.OfType<RefusedTool>().Single(row => row.Name == refused));
 
     private static ConnectAgentViewModel Opened(AgentsViewModel screen, string tool)
     {

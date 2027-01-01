@@ -6,7 +6,7 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>One agent in the list, which stays the same row as what is known of it changes.</summary>
-internal sealed partial class AgentListRow : ObservableObject
+internal sealed partial class AgentListRow : ObservableObject, IAgentsRow
 {
     /// <param name="agent">The agent.</param>
     internal AgentListRow(ConnectedAgent agent) => Agent = agent;
@@ -39,6 +39,6 @@ internal sealed partial class AgentListRow : ObservableObject
         _ => Strings.RecentlySeen,
     };
 
-    /// <summary>What a screen reader says for it.</summary>
-    internal string Spoken => $"{Name}, {State}";
+    /// <inheritdoc/>
+    public string Spoken => $"{Name}, {State}";
 }

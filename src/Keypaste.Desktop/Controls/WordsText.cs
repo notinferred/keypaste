@@ -21,6 +21,9 @@ internal sealed class WordsText : TextBlock
     internal static readonly StyledProperty<string> StrongProperty =
         AvaloniaProperty.Register<WordsText, string>(nameof(Strong), defaultValue: string.Empty);
 
+    internal static readonly StyledProperty<string> BesideProperty =
+        AvaloniaProperty.Register<WordsText, string>(nameof(Beside), defaultValue: string.Empty);
+
     /// <summary>What is drawn behind the part of a command that gives a secret away.</summary>
     public static readonly AttachedProperty<IBrush?> RevealedGroundProperty =
         AvaloniaProperty.RegisterAttached<WordsText, TextBlock, IBrush?>("RevealedGround");
@@ -35,6 +38,7 @@ internal sealed class WordsText : TextBlock
     {
         AffectsRender<WordsText>(RevealedGroundProperty, RevealedLineProperty);
         StrongProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
+        BesideProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
         WordsProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
         SetsNamesApartProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
     }
@@ -58,6 +62,13 @@ internal sealed class WordsText : TextBlock
     {
         get => GetValue(StrongProperty);
         set => SetValue(StrongProperty, value);
+    }
+
+    /// <summary>Quiet words after the line, or nothing.</summary>
+    internal string Beside
+    {
+        get => GetValue(BesideProperty);
+        set => SetValue(BesideProperty, value);
     }
 
     public static IBrush? GetRevealedGround(TextBlock line) => line.GetValue(RevealedGroundProperty);
@@ -117,8 +128,14 @@ internal sealed class WordsText : TextBlock
             }
         }
 
+        if (Beside.Length > 0)
+        {
+            Add("   ", string.Empty);
+            Add(Beside, "muted");
+        }
+
         Inlines = runs;
-        AutomationProperties.SetName(this, Word.Join(words));
+        AutomationProperties.SetName(this, Beside.Length > 0 ? $"{Word.Join(words)}, {Beside}" : Word.Join(words));
         AutomationProperties.SetHelpText(this, UseText.Marked(words) is { Length: > 0 } marked ? marked : null);
 
         // A small space that no line breaks at, for the mark to reach into.

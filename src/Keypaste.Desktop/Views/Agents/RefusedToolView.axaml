@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.RefusedToolView"
+             x:DataType="vm:RefusedTool">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <Border Classes="place-header">
+        <Grid Classes="place-head" ColumnDefinitions="Auto,*,Auto">
+          <ctl:IconTile Classes="plain tool" Icon="bot" Mark="{Binding Mark}" />
+          <StackPanel Grid.Column="1" Classes="place-heading">
+            <TextBlock Name="RefusedName" Classes="place-title" Text="{Binding Name}" TextWrapping="Wrap" />
+            <TextBlock Name="RefusedAbout" Classes="caption size-12-5 place-sub" Text="{Binding About}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Classes="place-actions agent">
+            <Button Name="ConnectRefused" Content="{x:Static res:Strings.ConnectEllipsis}" Command="{Binding ConnectCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Classes="place-page">
+        <agents:SettingRowsView Name="RefusedSetting" Classes="refused" DataContext="{Binding WhenItAsks}" />
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -144,6 +144,9 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <Style Selector="TextBlock.may-name > Run.muted">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+  </Style>
   <Style Selector="TextBlock.may-value">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />

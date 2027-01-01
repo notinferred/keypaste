@@ -457,9 +457,31 @@ public sealed class AgentScreensExport
         Screen("same-vault", MovedAway(), _ => { });
         Screen("refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
         Screen("refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
-        Screen("set-to-never", Nevers(), _ => { });
+        Screen("set-to-never", Nevers(), on => on.OpenRefused("Gemini CLI"));
+        Screen("set-to-never-menu", Nevers(), on =>
+        {
+            on.OpenRefused("Gemini CLI");
+            on.OpenMenuOf(on.Screen.Refused!.WhenItAsks[0]);
+        });
+        Screen("set-to-never-long", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"));
+        Screen("set-to-never-no-name", Nevers(), on => on.OpenRefused("Tools with no name"));
         Screen("set-to-never-smallest", Nevers(), _ => { }, width: 720, height: 520);
+        Screen("set-to-never-smallest-page", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"), width: 720, height: 520);
         Screen("set-to-never-no-agent", Nevers(new AgentsSample(_others)), _ => { });
+        Screen("set-to-never-no-agent-page", Nevers(new AgentsSample(_others)), on => on.OpenRefused("Gemini CLI"));
+
+        try
+        {
+            InterfaceZoom.Set(200);
+            Screen("set-to-never-200", Nevers(), _ => { });
+            Screen("set-to-never-200-page", Nevers(), on => on.OpenRefused("Gemini CLI"));
+            Screen("set-to-never-200-smallest", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"), width: 720, height: 520);
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
         Screen("not-loaded", new AgentsSample(_others).WithClaude(AgentPresence.NotLoaded), _ => { });
     });
 
@@ -623,17 +645,8 @@ public sealed class AgentScreensExport
         return on;
     }
 
-    private static AgentsSample Nevers(AgentsSample? to = null)
-    {
-        var on = to ?? Claude();
-
-        foreach (var who in new[] { Who.Agent("gemini-cli"), Who.Agent("customer-notifications-gateway-helper"), Who.Unnamed })
-        {
-            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), who, AgentAccessTree.Every, new AccessPlace { Vault = on.Current.Vault }, null, AccessRule.Block)));
-        }
-
-        return on;
-    }
+    private static AgentsSample Nevers(AgentsSample? to = null) =>
+        (to ?? Claude()).Refusing(Who.Agent("gemini-cli"), Who.Agent("customer-notifications-gateway-helper"), Who.Unnamed);
 
     // Reading, with keys the person marked not secret.
     private static AgentsSample Marked()
@@ -779,6 +792,8 @@ public sealed class AgentScreensExport
 
         internal List<TopLevel> Popups { get; } = [];
 
+        internal void OpenRefused(string name) => Screen.Open(Screen.Rows.OfType<RefusedTool>().Single(row => row.Name == name));
+
         internal ConnectAgentViewModel Connect()
         {
             Screen.StartConnectCommand.Execute(null);
@@ -840,6 +855,12 @@ public sealed class AgentScreensExport
                 WindowInput.Drain();
             }
 
+            OpenMenuOf(row);
+        }
+
+        internal void OpenMenuOf(AgentSettingRow row)
+        {
+            WindowInput.Drain();
             app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).BringIntoView();
             WindowInput.Drain();
             var button = app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting");
