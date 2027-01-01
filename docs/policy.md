@@ -75,7 +75,7 @@ A tool connected before keypaste 1.2.0 asks once whether it is still yours. Yes 
 
 This is a tool with no name, one not connected in this vault, or a program that uses Claude Code's, Codex's or Cursor's name without matching its maker. It can't search or list, and is told no names. It can ask for what it names itself, within All agents' settings. Each use asks, one command included, and nothing you allow lasts.
 
-Its card has **Connect…** and, in Details, **Never**, for that name or for every tool with no name. Never refuses without a card.
+Its card has **Connect…** and, in Details, **Never**, for that name or for every tool with no name. Never refuses without a card. To end it, pick **Asks** for that tool in Agents, on its page or under **Set to Never**.
 
 After an update, a program that doesn't match can be the tool itself, so restart it. Cursor's command line on Windows never matches, so turn on **Any program using this name** for it.
 

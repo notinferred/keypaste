@@ -2976,7 +2976,7 @@ internal static partial class ScreenDrawing
     private static void DrawApproval(string output, string name = "91-approval")
     {
         using AgentCardSample on = new();
-        var model = on.Card(on.Migrate());
+        var model = on.Card(on.MigrateNews());
         model.Tick(TimeSpan.FromSeconds(28));
         model.Arm();
         var window = new AgentCardWindow(model);

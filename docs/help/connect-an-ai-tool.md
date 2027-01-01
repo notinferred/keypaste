@@ -31,7 +31,7 @@ To choose what the tool may use without asking, or never, choose it in **Agents*
 
 A key linked to another item asks every time, even after you set its project to **Without asking**. To end that, set the linked item to **Without asking** in **Agents** too.
 
-![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request-dark.png)
+![keypaste asking whether to give Claude Code a key, with Deny, Allow and Configure access](images/agent-request-dark.png)
 
 ## If it doesn't work
 

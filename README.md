@@ -32,7 +32,7 @@ Your passwords are in one app, your API keys are in `.env` files, and your AI ag
 
 ## Your agent asks. You decide.
 
-<p align="center"><img src="assets/screenshots/approval-dark.png" width="460" alt="Claude Code asks to use a project's dev keys to run one command, with Deny, Allow once and Always allow"></p>
+<p align="center"><img src="assets/screenshots/approval-dark.png" width="460" alt="Claude Code asks to use a project's dev keys to run one command, with Deny and Allow"></p>
 
 When Claude Code, Codex or Cursor needs a key, keypaste shows you who is asking, for what and why. You can let development keys through and keep production out of reach. [Review decisions](docs/audit-log.md#limits-of-the-log) on your computer.
 
