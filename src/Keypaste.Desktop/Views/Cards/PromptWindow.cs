@@ -329,6 +329,7 @@ internal abstract class PromptWindow : Window
                     BringForward();
                 }
             };
+            prompt.IsShown = () => IsVisible;
             prompt.IsFrontNow = () => HasBeenInFront;
             prompt.LeavesKeyboard = () => LeavesKeyboard;
         }

@@ -20,6 +20,7 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// another window lands on the prompt as it appears, and that keystroke is not an approval. A wait begun before the
 /// latest of those arms nothing. Denying needs no focus and no
 /// delay, but for a second on a card that takes the place of one that closed by itself, since that press was meant for the other.
+/// A card hidden behind another takes neither answer.
 /// </para>
 /// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
@@ -294,7 +295,7 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     private void Deny()
     {
-        if (_canDeny?.Invoke() != false)
+        if (IsShown?.Invoke() != false && _canDeny?.Invoke() != false)
         {
             Decide(WithoutAnAnswer);
         }
@@ -302,6 +303,9 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     /// <summary>The prompt could not be put in front of anybody. Safe from any thread.</summary>
     internal void Fail() => _answer.TrySetResult(ApprovalAnswer.Failed);
+
+    /// <summary>Whether the card's window shows, since one hidden behind another in the line still takes an automation's press; set by its window.</summary>
+    internal Func<bool>? IsShown { get; set; }
 
     /// <summary>Whether the card has been the window in front long enough for an allow to answer, asked by every allow at that moment; set by its window.</summary>
     internal Func<bool>? IsFrontNow { get; set; }
@@ -318,9 +322,15 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>
     /// Whether an allow pressed now may answer: only once the card has been in front a moment. Pressed sooner, as a screen reader's
     /// invoke is when its own focus move is what activated the card (THREATS.md T-11), it brings the card in front and answers nothing.
+    /// On a card that doesn't show it does nothing.
     /// </summary>
     protected bool InFrontToAllow()
     {
+        if (IsShown?.Invoke() == false)
+        {
+            return false;
+        }
+
         if (IsFrontNow?.Invoke() ?? IsInFront)
         {
             return true;

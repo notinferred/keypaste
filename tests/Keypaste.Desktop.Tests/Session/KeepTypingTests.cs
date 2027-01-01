@@ -394,6 +394,37 @@ public sealed class KeepTypingTests
         await first.WaitAsync(_wait, Token);
     });
 
+    [Theory]
+    [InlineData(true, "AllowOnce")]
+    [InlineData(true, "Deny")]
+    [InlineData(false, "AllowOnce")]
+    [InlineData(false, "Deny")]
+    public Task A_card_hidden_behind_another_takes_no_answer(bool leaves, string button) => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig(leaves);
+        var first = on.Ask("FIRST");
+        var hidden = await on.CardAsync();
+        on.Clock.Advance(PromptWindow.StillDelay);
+        var second = on.Ask("SECOND");
+        Step(hidden, 1);
+        var inFront = await on.CardAsync(2);
+        Assert.False(hidden.IsVisible);
+        on.Clock.Advance(PromptWindow.StillDelay);
+
+        Invoke(hidden, button);
+        Assert.False(IsAnswered(hidden), "a request nobody saw was answered");
+        Assert.False(hidden.IsVisible);
+        Assert.True(inFront.IsVisible);
+
+        on.Deny(inFront);
+        await second.WaitAsync(_wait, Token);
+        await PromptedApp.UntilAsync(() => hidden.IsVisible);
+        WindowInput.NextFrame(hidden);
+        on.Clock.Advance(PromptWindow.StillDelay);
+        Invoke(hidden, button);
+        Assert.Equal(button == "Deny" ? ApprovalAnswer.Denied : ApprovalAnswer.ApprovedOnce, await first.WaitAsync(_wait, Token));
+    });
+
     private static void Invoke(PromptWindow card, string button)
     {
         ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(card.FindControl<Button>(button)!)).Invoke();
