@@ -355,7 +355,7 @@ internal sealed partial class ProjectTableViewModel
     }
 
     /// <summary>The cell as the last write left it.</summary>
-    private TableCell Written(TableCell cell)
+    internal TableCell Written(TableCell cell)
     {
         ShowWritten();
         return Now(cell) ?? cell;
@@ -567,13 +567,16 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="notSecret">Whether its values are to show.</param>
     internal async Task SetNotSecretAsync(TableKeyRow row, bool notSecret)
     {
+        // A key just saved is new only in the row it was typed in.
+        ShowWritten();
+        row = Find(row.Name) ?? row;
+
         if (IsSaving || row.IsNew || !VaultTakesChanges)
         {
             return;
         }
 
         EndEdit();
-        ShowWritten();
         var saver = BeginSaving();
         var isShown = false;
 

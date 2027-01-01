@@ -404,6 +404,13 @@ internal sealed class TableCellView : Border
     /// <summary>What can be done with the value, under the whole cell, so the menu keeps its place whatever is pressed to open it.</summary>
     internal void OpenMenu()
     {
+        // What the last save left, whose rows are drawn anew, decides what is offered.
+        if (Table is { } shown && Cell is { } old && shown.Written(old) is var now && !ReferenceEquals(now, old))
+        {
+            _grid.OpenMenu(now);
+            return;
+        }
+
         if (Cell is { HasValue: true, Row.IsRemoved: false } cell)
         {
             _openedByKeyboard = _grid.ShowsKeyboard;

@@ -122,6 +122,80 @@ public sealed class ReadingsAfterASaveTests
     });
 
     [Fact]
+    public Task A_field_added_to_an_item_is_not_told_as_lost_while_the_list_is_read() => On(async window =>
+    {
+        window.ShowItems();
+        window.Items.Selected = window.Items.Rows.Single();
+        var pane = window.Items.Detail!;
+        pane.EditCommand.Execute(null);
+        pane.AddEditedFieldCommand.Execute(null);
+        var added = pane.EditedFields.Single(row => row.IsNew);
+        added.Name = "Access key";
+        added.Value.TypeOver("made-up");
+        Assert.True(pane.HoldsUnsaved);
+        using var held = window.HoldReadings();
+        pane.SaveCommand.Execute(null);
+        await held.ReachedAsync();
+        await Until(() => !pane.IsWriting);
+
+        Assert.False(pane.HoldsUnsaved);
+
+        held.Release();
+        await Until(() => !pane.IsEditing);
+        Assert.Equal("made-up", window.Session.Read(vault => vault.ReadField(new EntryName(string.Empty, "Login"), "Access key"), null));
+    });
+
+    [Fact]
+    public Task A_key_just_added_can_be_marked_while_the_readings_run() => On(async window =>
+    {
+        window.Table.AddKey("PORT");
+        window.Table.NewKey!.Value.TypeOver("8080");
+        Assert.True(window.Table.FinishNewKey());
+        using var held = window.HoldReadings();
+        var saving = window.Table.SaveAllAsync();
+        await held.ReachedAsync();
+        await Until(() => !window.Table.IsSaving);
+        var row = window.Table.Find("PORT")!;
+        Assert.True(row.IsNew);
+
+        var marking = window.Table.SetNotSecretAsync(row, true);
+        held.Release();
+        await marking;
+        await saving;
+
+        Assert.True(window.Table.Find("PORT")!.IsNotSecret);
+    });
+
+    [Fact]
+    public Task An_earlier_reading_that_came_to_nothing_leaves_a_later_one() => On(async window =>
+    {
+        var change = 0;
+        window.Table.Type("API_KEY", "dev", _second);
+        window.Table.EndEdit();
+
+        // The table's own reading finds the vault changed under it, with a later one already kept.
+        var vault = window.Session.Unlocked!;
+        var ahead = window.Table.ReadsAhead();
+        ahead(vault);
+        vault.BeforeTurns = () =>
+        {
+            if (change++ == 0)
+            {
+                vault.BeforeTurns = null;
+                vault.AddTag(new EntryName(string.Empty, "Login"), "changed");
+                ahead(vault);
+            }
+        };
+        ahead(vault);
+        var before = vault.WholeReads;
+
+        window.Table.Reload();
+
+        Assert.Equal(before, vault.WholeReads);
+        await window.DrainAsync();
+    });
+
+    [Fact]
     public Task A_new_items_save_is_over_for_a_quit_while_the_list_is_read() => On(async window =>
     {
         window.ShowItems();

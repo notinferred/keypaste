@@ -414,7 +414,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private ReadAhead<ProjectTable>? _ahead;
 
     /// <summary>What reads the table ahead at the end of a write under the name the project has now.</summary>
-    private Action<Vault> ReadsAhead()
+    internal Action<Vault> ReadsAhead()
     {
         var project = Project;
         return vault =>
@@ -425,7 +425,10 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
                 return;
             }
 
-            Interlocked.Exchange(ref _ahead, ReadAhead<ProjectTable>.Of(vault, now => ReadTable(now, project)));
+            if (ReadAhead<ProjectTable>.Of(vault, now => ReadTable(now, project)) is { } ahead)
+            {
+                Interlocked.Exchange(ref _ahead, ahead);
+            }
 
             // Closed meanwhile, as by a lock.
             if (Volatile.Read(ref _disposed))
