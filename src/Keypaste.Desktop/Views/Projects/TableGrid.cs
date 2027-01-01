@@ -190,6 +190,8 @@ internal sealed class TableGrid : Border
         _rows.CellOf(cell.Row.Name, cell.Environment)?.OpenSources();
     }
 
+    internal void OpenMenu(TableCell cell) => _rows.CellOf(cell.Row.Name, cell.Environment)?.OpenMenu();
+
     /// <summary>Whether what has the keyboard shows it, as it does when the keyboard and not the pointer took it there.</summary>
     internal bool ShowsKeyboard => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement { Classes: var classes } && classes.Contains(":focus-visible");
 

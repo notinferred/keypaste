@@ -42,7 +42,7 @@ internal sealed partial class KeePassInterop
 
         foreach (var entry in live)
         {
-            if (!shared.Contains(entry.Uuid) && (others.Contains(entry.Uuid.ToHexString()) || ProjectsOf(entry).Contains(project, StringComparer.Ordinal)))
+            if (!shared.Contains(entry.Uuid) && ((others.Count > 0 && others.Contains(entry.Uuid.ToHexString())) || ProjectsOf(entry).Contains(project, StringComparer.Ordinal)))
             {
                 held.Add(new ItemFound(
                     entry.CloneDeep(),
@@ -66,28 +66,34 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        // First, so what the save itself does to an item is no change since.
-        SettleForTheFile();
         var now = LiveFirst();
-        var live = LiveEntries().ToLookup(entry => entry.Uuid);
-        HashSet<PwUuid> known = [.. found.Held.Select(item => item.Copy.Uuid), .. found.Passed.Select(item => item.Id)];
+        List<PwEntry> entries = [.. LiveEntries()];
+        var live = entries.ToLookup(entry => entry.Uuid);
+        HashSet<PwUuid> passed = [.. found.Passed.Select(item => item.Id)];
+        HashSet<PwUuid> known = [.. found.Held.Select(item => item.Copy.Uuid), .. passed];
+        var changed = found.Held.Where(item => now.GetValueOrDefault(item.Copy.Uuid) is not { } entry || IsMoved(entry, item) || IsRewritten(entry, item)).ToList();
+        var made = entries.Where(entry => !known.Contains(entry.Uuid)).ToList();
+
+        // Before they are told as they are left, so what the save itself does to an item, which dates none, is no change since.
+        SettleForTheFile([.. changed.Select(item => now.GetValueOrDefault(item.Copy.Uuid)).OfType<PwEntry>(), .. made]);
         using ContentDigests digests = new(_fieldStateKey);
 
-        beyond = found.Passed.GroupBy(item => item.Id).Where(same => !InOrder(same).SequenceEqual(InOrder(live[same.Key].Select(AsPassed)))).Select(same => same.Key)
+        // Nearly always nothing else changed, which their order as walked tells at once.
+        var untouched = found.Passed.SequenceEqual(entries.Where(entry => passed.Contains(entry.Uuid)).Select(AsPassed));
+        beyond = (untouched ? [] : found.Passed.GroupBy(item => item.Id).Where(same => !InOrder(same).SequenceEqual(InOrder(live[same.Key].Select(AsPassed)))).Select(same => same.Key))
             .Concat(found.Held.Select(item => item.Copy.Uuid).Where(id => found.AlsoInTrash.Contains(id) && !live[id].Any()))
             .Select(id => live[id].FirstOrDefault() is { } entry ? NameOf((entry.ParentGroup, entry)) : new EntryName(string.Empty, string.Empty) { Uuid = id.ToHexString() })
             .FirstOrDefault();
 
         return
         [
-            .. found.Held
-                .Where(item => now.GetValueOrDefault(item.Copy.Uuid) is not { } entry || IsMoved(entry, item) || IsRewritten(entry, item))
+            .. changed
                 .Select(item => new EditedItem(
                     item.Copy.Uuid,
                     new EntryName(PathOf(_database.RootGroup.FindGroup(item.Group, true)) ?? string.Empty, ReadField(item.Copy, PwDefs.TitleField)) { Uuid = item.Copy.Uuid.ToHexString() },
                     item,
                     now.GetValueOrDefault(item.Copy.Uuid) is { } entry ? LeftAs(entry, digests) : null)),
-            .. live.SelectMany(same => same).Where(entry => !known.Contains(entry.Uuid)).Select(entry => new EditedItem(entry.Uuid, NameOf((entry.ParentGroup, entry)), null, LeftAs(entry, digests))),
+            .. made.Select(entry => new EditedItem(entry.Uuid, NameOf((entry.ParentGroup, entry)), null, LeftAs(entry, digests))),
         ];
     }
 

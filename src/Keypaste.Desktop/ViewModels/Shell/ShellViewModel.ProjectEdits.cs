@@ -79,7 +79,8 @@ internal sealed partial class ShellViewModel
         {
             var saving = table.SaveAllAsync();
 
-            if (leave != TableLeave.Elsewhere && !await EndsInTimeAsync(saving).ConfigureAwait(true))
+            // A lock or a quit goes on once the changes are in the file, before the table has read them again.
+            if (leave != TableLeave.Elsewhere && !await EndsInTimeAsync(table.IsSaving ? Task.WhenAny(saving, table.WriteEnded) : saving).ConfigureAwait(true))
             {
                 if (leave == TableLeave.Lock)
                 {
@@ -93,7 +94,7 @@ internal sealed partial class ShellViewModel
                 return true;
             }
 
-            if (!await saving.ConfigureAwait(true))
+            if (leave != TableLeave.Elsewhere && !saving.IsCompleted ? table.HoldsWork : !await saving.ConfigureAwait(true))
             {
                 return false;
             }

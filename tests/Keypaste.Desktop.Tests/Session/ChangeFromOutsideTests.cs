@@ -86,6 +86,40 @@ public sealed class ChangeFromOutsideTests : IDisposable
         EntryRow RowOf(EntryName name) => new(name.Title, name.GroupPath) { Uuid = name.Uuid!, Vault = _personal.Session };
     }
 
+    /// <summary>A large vault's list takes longer to read than another login may wait, which needs only the save before it to have ended.</summary>
+    [Fact]
+    public async Task Another_login_is_saved_while_the_list_is_read_for_one_whose_reply_waits_for_it()
+    {
+        // Pairs the browser, which is a write too.
+        _ = await SaveAsync(_personal, _fixture.Path_, "paired.example");
+        using ManualResetEventSlim reading = new();
+        using ManualResetEventSlim goOn = new();
+        _personal.Session.WriteEnded += (_, saved) =>
+        {
+            if (saved && !reading.IsSet)
+            {
+                reading.Set();
+                goOn.Wait(_wait);
+            }
+        };
+
+        // Off the test's thread, which goes on while the first one's list is read.
+        var first = Task.Run(() => SaveAsync(_personal, _fixture.Path_), Token);
+
+        try
+        {
+            Assert.True(reading.Wait(_wait, Token));
+            _ = await SaveAsync(_personal, _fixture.Path_, "second.example");
+            Assert.False(first.IsCompleted, "the first reply did not wait for its list");
+        }
+        finally
+        {
+            goOn.Set();
+        }
+
+        _ = await first;
+    }
+
     [Fact]
     public async Task An_edit_under_way_stays_as_typed_and_the_login_is_listed_once_it_closes()
     {

@@ -24,7 +24,8 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <param name="entry">The entry.</param>
     /// <param name="changes">How many changes the vault has seen, since any of them can change what is shown.</param>
-    private List<SearchName> ShownNamesOf(PwEntry entry, long changes)
+    /// <param name="marks">The marked keys looked up so far in the search, as <see cref="ProjectValuesOf"/> takes them.</param>
+    private List<SearchName> ShownNamesOf(PwEntry entry, long changes, Dictionary<string, IReadOnlySet<string>> marks)
     {
         if (_shownPartsAt != changes)
         {
@@ -34,7 +35,7 @@ internal sealed partial class KeePassInterop
 
         if (!_shownParts.TryGetValue(entry, out var parts))
         {
-            _shownParts[entry] = parts = ShownPartsOf(entry);
+            _shownParts[entry] = parts = ShownPartsOf(entry, marks);
         }
 
         List<SearchName> names = [.. parts.Names];
@@ -58,12 +59,12 @@ internal sealed partial class KeePassInterop
         return names;
     }
 
-    private ShownParts ShownPartsOf(PwEntry entry)
+    private ShownParts ShownPartsOf(PwEntry entry, Dictionary<string, IReadOnlySet<string>> marks)
     {
         var kind = KindOf(entry);
 
         // The page draws a one-time code's and a passkey's stored parts as one row under a name of its own.
-        List<EntryField> fields = [.. ShownFieldsOf(entry, entry).Where(field => !CredentialFields.IsSourceField(field.Name) && !field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))];
+        List<EntryField> fields = [.. ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks)).Where(field => !CredentialFields.IsSourceField(field.Name) && !field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))];
 
         return new(
             [

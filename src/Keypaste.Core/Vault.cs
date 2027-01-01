@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.HardwareKeys;
@@ -115,6 +116,89 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>How long a reading of every item holds the vault before it lets another reader in.</summary>
+    private static readonly TimeSpan _turn = TimeSpan.FromMilliseconds(5);
+
+    /// <summary>How long it then leaves the vault free, since a reader that waits has to wake before it can take it.</summary>
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(0.25);
+
+    /// <summary>The most items it reads in that time.</summary>
+    internal const int ItemsPerTurn = 256;
+
+    // How often a save had features write their own records, which is no change of the vault, but may be under a reading in turns.
+    private long _upkeeps;
+
+    /// <summary>Called between two turns of a reading, with the vault free, so a test can use or change it there.</summary>
+    internal Action? BetweenTurns { get; set; }
+
+    /// <summary>Called as a reading has taken the vault, so a test can have another reader wait for it.</summary>
+    internal Action? BeforeTurns { get; set; }
+
+    /// <summary>Reads every item without keeping the window, or anyone else, from the vault for as long as a large one takes: in turns, and from the start again when the vault changed between two.</summary>
+    /// <typeparam name="T">What is read.</typeparam>
+    /// <param name="read">The reading, which asks before each item whether to go on.</param>
+    /// <returns>What was read, all of one state of the vault.</returns>
+    /// <remarks>A vault that changes each time is read in one hold the third time, so the reading always ends.</remarks>
+    private T InTurns<T>(Func<Func<bool>, T> read)
+    {
+        lock (_state)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                var (at, began, items, shared, changed) = ((_changes, _upkeeps), Stopwatch.GetTimestamp(), 0, false, false);
+
+                BeforeTurns?.Invoke();
+
+                try
+                {
+                    var found = read(attempt < 3 ? GoesOn : () => true);
+
+                    if (!changed)
+                    {
+                        return found;
+                    }
+                }
+                catch (InvalidOperationException e) when (shared && e is not ObjectDisposedException)
+                {
+                    // An edit refused halfway changed a group under the reading, and counts only once it is taken back.
+                }
+
+                bool GoesOn()
+                {
+                    if (changed || (++items < ItemsPerTurn && Stopwatch.GetElapsedTime(began) < _turn))
+                    {
+                        return !changed;
+                    }
+
+                    shared = true;
+                    _state.Exit();
+
+                    try
+                    {
+                        BetweenTurns?.Invoke();
+                        var free = Stopwatch.GetTimestamp();
+
+                        do
+                        {
+                            Thread.Yield();
+                        }
+                        while (Stopwatch.GetElapsedTime(free) < _pause);
+                    }
+                    finally
+                    {
+                        _state.Enter();
+                    }
+
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+                    (began, items, changed) = (Stopwatch.GetTimestamp(), 0, (_changes, _upkeeps) != at);
+                    return !changed;
+                }
+            }
+        }
+    }
+
     /// <inheritdoc cref="KeePassInterop.WholeReads"/>
     internal (int Items, int Secrets, int Projects) WholeReads
     {
@@ -126,6 +210,18 @@ public sealed class Vault : IDisposable
             }
         }
     }
+
+    /// <inheritdoc cref="KeePassInterop.KeyReads"/>
+    internal int KeyReads => _interop.KeyReads;
+
+    /// <inheritdoc cref="KeePassInterop.MarkLookups"/>
+    internal int MarkLookups => _interop.MarkLookups;
+
+    /// <inheritdoc cref="KeePassInterop.SettledItems"/>
+    internal int SettledItems => _interop.SettledItems;
+
+    /// <inheritdoc cref="KeePassInterop.HashHandOvers"/>
+    internal int HashHandOvers => _interop.HashHandOvers;
 
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
@@ -2737,15 +2833,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Every entry outside the recycle bin that carries a tag of its own, with those tags.</summary>
     /// <returns>Each such entry depth-first; two entries sharing a name are both listed.</returns>
-    public IReadOnlyList<EntryTags> ReadTags()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadTags();
-        }
-    }
+    public IReadOnlyList<EntryTags> ReadTags() => InTurns(_interop.ReadTags);
 
     /// <summary>Adds one tag to an entry as an edit with one history revision. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The entry.</param>
@@ -2984,15 +3072,7 @@ public sealed class Vault : IDisposable
     /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password or note is read, and no custom field's value is given.</summary>
     /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule. That reads the value of a field with no type to guess one.</param>
     /// <returns>The items.</returns>
-    public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadItems(seesTypes);
-        }
-    }
+    public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false) => InTurns(goesOn => _interop.ReadItems(seesTypes, goesOn));
 
     /// <summary>How many entries each group outside the recycle bin holds itself, by its path; groups that share a path count as one. No entry is read.</summary>
     internal IReadOnlyDictionary<string, int> CountGroups()
@@ -3767,16 +3847,8 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Rises with every change of the vault and every save, never with a counted use: what a screen read of this vault still holds while it is the same.</summary>
-    public long ChangeNumber
-    {
-        get
-        {
-            lock (_state)
-            {
-                return _changes;
-            }
-        }
-    }
+    /// <remarks>Read without the vault's lock, so the window never waits for a long read elsewhere to learn that nothing changed. An edit still being made counts once it is done.</remarks>
+    public long ChangeNumber => Volatile.Read(ref _changes);
 
     /// <summary>Whether anything in the vault changed, or was saved, since <paramref name="checkpoint"/>; a counted use is neither.</summary>
     /// <param name="checkpoint">What <see cref="Checkpoint"/> took of this vault.</param>
@@ -3879,28 +3951,15 @@ public sealed class Vault : IDisposable
 
     /// <summary>What projects are resolved from, as this vault holds it now, saved or not.</summary>
     /// <param name="projects">The projects to resolve, whose items alone are read; none reads every item, for what depends on the others too.</param>
-    internal EnvSnapshot ReadEnvSnapshot(params IReadOnlyCollection<string> projects)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
-        }
-    }
+    /// <remarks>The folders and records are read in the last turn, so they are of the same state as the items, or all are read again.</remarks>
+    internal EnvSnapshot ReadEnvSnapshot(params IReadOnlyCollection<string> projects) =>
+        InTurns(goesOn => new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects, goesOn: goesOn), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() });
 
     /// <summary>What some of a project's variables are resolved from, whose items alone are read.</summary>
     /// <param name="project">The project.</param>
     /// <param name="keys">The variables.</param>
-    internal EnvSnapshot ReadEnvSnapshotOf(string project, IReadOnlyCollection<string> keys)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return new EnvSnapshot(_interop.ReadEnvEntries(projects: [project], keys: keys), []) { Records = _interop.ReadProjectRecords() };
-        }
-    }
+    internal EnvSnapshot ReadEnvSnapshotOf(string project, IReadOnlyCollection<string> keys) =>
+        InTurns(goesOn => new EnvSnapshot(_interop.ReadEnvEntries(projects: [project], keys: keys, goesOn: goesOn), []) { Records = _interop.ReadProjectRecords() });
 
     /// <summary>The names project records are matched against, with the records, as this vault holds them now; no value is read.</summary>
     internal EnvSnapshot ReadEnvNames()
@@ -5811,6 +5870,8 @@ public sealed class Vault : IDisposable
                     upkeep(new VaultUpkeep(_interop));
                 }
 
+                _upkeeps++;
+
                 _writing = true;
 
                 // A use counted while the bytes are produced may miss them, so only those counted before stay written.
@@ -6072,48 +6133,16 @@ public sealed class Vault : IDisposable
         new($"That file is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches.");
 
     /// <summary>Every live entry's lost project memberships, for <see cref="LostProjectTagCheck"/>.</summary>
-    internal IReadOnlyList<LostProjectTag> ReadLostProjectTags()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadLostProjectTags();
-        }
-    }
+    internal IReadOnlyList<LostProjectTag> ReadLostProjectTags() => InTurns(_interop.ReadLostProjectTags);
 
     /// <summary>Every live entry with notes, for <see cref="NoteKeyCheck"/>.</summary>
-    internal IReadOnlyList<EntryNotes> ReadNotes()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadNotes();
-        }
-    }
+    internal IReadOnlyList<EntryNotes> ReadNotes() => InTurns(_interop.ReadNotes);
 
     /// <summary>Every live entry's password rating and expiry outside keypaste's own groups, for <see cref="PasswordHealthCheck"/>.</summary>
-    internal IReadOnlyList<EntryPasswordHealth> ReadPasswordHealth()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadPasswordHealth();
-        }
-    }
+    internal IReadOnlyList<EntryPasswordHealth> ReadPasswordHealth() => InTurns(_interop.ReadPasswordHealth);
 
     /// <summary>Every live entry's expiry, URL, kind and needs-update tag outside keypaste's own groups, for <see cref="ItemReminderCheck"/>.</summary>
-    internal IReadOnlyList<EntryReminderFacts> ReadReminderFacts()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadReminderFacts();
-        }
-    }
+    internal IReadOnlyList<EntryReminderFacts> ReadReminderFacts() => InTurns(_interop.ReadReminderFacts);
 
     /// <summary>What one entry's move writes, or null with its refusals added.</summary>
     private (List<FieldWrite> Writes, string Notes)? PlanNoteMove(

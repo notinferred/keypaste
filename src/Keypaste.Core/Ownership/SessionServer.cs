@@ -81,6 +81,9 @@ public sealed record SessionServerOptions
     /// </summary>
     public Func<SessionLifetime, Func<Vault, bool>, AgentSave>? WriteEdit { get; init; }
 
+    /// <summary><see cref="WriteEdit"/>, telling on the same thread once the save has ended, where the owner does more before it answers; null where it does nothing more.</summary>
+    public Func<SessionLifetime, Func<Vault, bool>, Action, AgentSave>? WriteTelling { get; init; }
+
     /// <summary>
     /// This computer's browser pairings as this owner process serves them, or null for an owner that pairs no browsers;
     /// pairing also needs <see cref="WriteEdit"/>.
@@ -208,7 +211,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
-                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate, options.PairingNotKept) { IsOffline = options.IsOffline }
+                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate, options.PairingNotKept) { IsOffline = options.IsOffline, WriteTelling = options.WriteTelling }
                 : null;
 
             var authority = new SessionAuthority(

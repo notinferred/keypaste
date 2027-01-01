@@ -50,12 +50,22 @@ internal sealed partial class KeePassInterop
     /// <exception cref="VaultException">An item holds a value the file can't.</exception>
     private void SettleForTheFile()
     {
-        KeepInferredKinds();
-        SettleUnstorable();
-        GiveLineEndsTheFileKeeps();
+        SettleForTheFile([.. _database.RootGroup.GetEntries(true)]);
         MarkRecords();
-        ProtectProjectValues();
     }
+
+    /// <summary>Makes these items what the file will hold, but for the marks <see cref="MarkRecords"/> gives keypaste's own records.</summary>
+    private void SettleForTheFile(IReadOnlyList<PwEntry> entries)
+    {
+        SettledItems += entries.Count;
+        KeepInferredKinds(entries);
+        SettleUnstorable(entries);
+        GiveLineEndsTheFileKeeps(entries);
+        ProtectProjectValues(entries);
+    }
+
+    /// <summary>How many times an item was made what the file will hold. A test seam.</summary>
+    internal int SettledItems { get; private set; }
 
     /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
     /// <remarks>

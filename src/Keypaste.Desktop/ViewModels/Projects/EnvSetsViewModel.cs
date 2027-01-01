@@ -76,6 +76,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
         BeginImportCommand = session.Changes.Command(BeginAdd, () => !IsAdding);
 
+        session.WriteEnded += OnWriteEnded;
+
         if (opens is { } chosen)
         {
             RefreshProjects();
@@ -340,10 +342,27 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
     }
 
+    private static ProjectCatalog CatalogOf(Vault vault) => ProjectCatalog.Read(vault.ReadTags());
+
+    // The project list as a write left it, which holds no value.
+    private ReadAhead<ProjectCatalog>? _ahead;
+
+    // On the write's own thread, so the window never stands still for the tags of the whole vault.
+    private void OnWriteEnded(object? sender, bool saved)
+    {
+        if (saved && !Volatile.Read(ref _closed)
+            && _session.Read<ReadAhead<ProjectCatalog>?>(vault => ReadAhead<ProjectCatalog>.Of(vault, CatalogOf), null) is { } ahead)
+        {
+            Interlocked.Exchange(ref _ahead, ahead);
+        }
+    }
+
     /// <summary>Reads the project list and the malformed tags, and answers whether the vault is open.</summary>
     private bool ReadCatalog()
     {
-        if (_session.Read<ProjectCatalog?>(vault => ProjectCatalog.Read(vault.ReadTags()), null) is not { } catalog)
+        var ahead = Interlocked.Exchange(ref _ahead, null);
+
+        if (_session.Read<ProjectCatalog?>(vault => ahead?.For(vault) ?? CatalogOf(vault), null) is not { } catalog)
         {
             return false;
         }
@@ -397,6 +416,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
 
         _closed = true;
+        _session.WriteEnded -= OnWriteEnded;
+        Interlocked.Exchange(ref _ahead, null);
         OpenProject = null;
         Projects = [];
         MalformedTags = [];

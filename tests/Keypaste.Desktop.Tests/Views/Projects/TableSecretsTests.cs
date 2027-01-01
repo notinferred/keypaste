@@ -129,6 +129,43 @@ public sealed class TableSecretsTests
         TableChangeLine Changed() => Assert.Single(Assert.Single(table.Changes).Lines);
     });
 
+    [Fact]
+    public Task The_menu_of_a_key_just_saved_offers_to_mark_it_before_the_table_is_read_again() => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var project);
+        var table = project.Table;
+        table.AddKey("PORT");
+        table.NewKey!.Value.TypeOver("8080");
+        Assert.True(table.FinishNewKey());
+        using ManualResetEventSlim held = new();
+        table.Session.WriteEnded += (_, _) => held.Wait(TimeSpan.FromSeconds(30));
+        var saving = table.SaveAllAsync();
+
+        try
+        {
+            await table.WriteEnded;
+            Assert.False(saving.IsCompleted);
+            shell.Window.UpdateLayout();
+
+            Assert.True(Port().Cell!.Row.IsNew);
+
+            Port().OpenMenu();
+
+            var menu = Port().Menu!;
+            Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.Name == "KeyMarkNotSecret");
+            menu.Hide();
+        }
+        finally
+        {
+            held.Set();
+        }
+
+        Assert.True(await saving);
+
+        // Not by what settles the window first, which waits for the readings held here.
+        TableCellView Port() => shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { Row.Name: "PORT", Environment: "dev" });
+    });
+
     [Theory]
     [InlineData("time")]
     [InlineData("window")]

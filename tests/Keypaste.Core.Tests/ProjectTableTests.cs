@@ -467,6 +467,70 @@ public sealed class ProjectTableTests : IDisposable
         Assert.DoesNotContain(choices, choice => EnvConvention.ProjectOf(choice.Item.GroupPath) is not null);
     }
 
+    /// <summary>As it was, and as it is left.</summary>
+    [Fact]
+    public void Changing_one_value_reads_the_project_twice()
+    {
+        var before = _vault.WholeReads;
+
+        ProjectUndo.Apply(_vault, _project, [Set("API_URL", "dev", "https://other.acme.test")]);
+
+        Assert.Equal((before.Items, before.Projects + 2), (_vault.WholeReads.Items, _vault.WholeReads.Projects));
+    }
+
+    /// <summary>The save that follows makes every item ready, so telling what the edit did never does.</summary>
+    [Fact]
+    public void Only_the_changed_item_is_made_ready_for_the_file()
+    {
+        _vault.Save();
+        var before = _vault.SettledItems;
+
+        ProjectUndo.Apply(_vault, _project, [Set("API_URL", "dev", "https://other.acme.test")]);
+
+        Assert.Equal(before + 1, _vault.SettledItems);
+    }
+
+    [Fact]
+    public void Each_change_of_an_edit_is_made_over_what_the_one_before_it_left()
+    {
+        Apply(
+            Set("API_URL", "staging", "https://first.acme.test"),
+            Set("API_URL", "staging", "https://second.acme.test"),
+            new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "API_URL", "dev"),
+            Use("API_URL", "dev", new ProjectLogin(Stripe, "Secret key")),
+            new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "SESSION_SECRET"));
+
+        Assert.Equal("https://second.acme.test", Value("API_URL", "staging"));
+        Assert.Single(ProjectTable.ReadHoldings(_vault, _project, "API_URL", "staging"));
+        Assert.Equal("made-up-stripe", Value("API_URL", "dev"));
+        Assert.DoesNotContain(Read().Keys, key => key.Name == "SESSION_SECRET");
+    }
+
+    /// <summary>A lookup reads every project's record, so one for each item made a reading grow with the items times the projects.</summary>
+    [Fact]
+    public void A_reading_of_every_item_looks_up_each_projects_marks_once()
+    {
+        _ = _vault.ReadItems(seesTypes: true);
+        var before = _vault.MarkLookups;
+
+        _ = _vault.ReadItems(seesTypes: true);
+
+        Assert.Equal(1, _vault.MarkLookups - before);
+    }
+
+    /// <summary>An item's earlier versions are kept by what was ever marked in its project, which is looked up once too.</summary>
+    [Fact]
+    public void A_save_looks_up_each_projects_marks_once_however_many_items_have_earlier_versions()
+    {
+        Apply([.. Enumerable.Range(0, 10).Select(item => Set($"KEY_{item}", "dev", "first"))]);
+        Apply([.. Enumerable.Range(0, 10).Select(item => Set($"KEY_{item}", "dev", "second"))]);
+        var before = _vault.MarkLookups;
+
+        _vault.Save();
+
+        Assert.Equal(1, _vault.MarkLookups - before);
+    }
+
     private static string Tag(string environment) => ProjectTag.TryFor(_project, environment, out var tag, out _) ? tag : throw new InvalidOperationException();
 
     private static ProjectTableChange Set(string key, string environment, string value) => new(ProjectTableChangeKind.SetValue, key, environment, value);

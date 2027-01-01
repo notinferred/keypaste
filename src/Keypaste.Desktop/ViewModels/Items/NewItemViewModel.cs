@@ -771,7 +771,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private const string _draftName = "this new item";
 
     /// <inheritdoc/>
-    public bool IsWriting => IsSaving;
+    public bool IsWriting => IsSaving && !_writeEnded.Task.IsCompleted;
 
     /// <inheritdoc/>
     public Task WriteEnded => _writeEnded.Task;
@@ -949,7 +949,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
         var unlock = _unlock;
         var typesUnrecorded = default(string);
-        // Whoever waits goes on only after this method has shown how the save ended.
+        // Whoever waits for a save that failed goes on only after this method has shown it.
         var ended = _writeEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IsSaving = true;
         var saved = false;
@@ -980,14 +980,21 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                     }
 
                     return true;
-                })).ConfigureAwait(true);
+                }), ended: result =>
+                {
+                    // The item is in the file; the form stays still until the list has read it.
+                    if (result.Outcome == WriteOutcome.Saved)
+                    {
+                        ended.TrySetResult();
+                    }
+                }).ConfigureAwait(true);
             saved = write.Outcome == WriteOutcome.Saved;
         }
         finally
         {
             IsSaving = false;
             _saveFailed = !saved && !_closed;
-            ended.SetResult();
+            ended.TrySetResult();
         }
 
         _saveEnded?.Invoke(saved);

@@ -647,12 +647,12 @@ internal sealed partial class KeePassInterop
         entry.Strings.Set(field, new ProtectedString(entry.Strings.Get(field)?.IsProtected ?? string.Equals(field, PwDefs.PasswordField, StringComparison.Ordinal), value));
 
     /// <summary>Every live entry with notes, by the traversal <see cref="Collect"/> uses.</summary>
-    internal IReadOnlyList<EntryNotes> ReadNotes()
+    internal IReadOnlyList<EntryNotes> ReadNotes(Func<bool> goesOn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryNotes> found = [];
-        CollectNotes(_database.RootGroup, string.Empty, found, Bin());
+        CollectNotes(_database.RootGroup, string.Empty, found, Bin(), goesOn);
         return found;
     }
 
@@ -711,10 +711,15 @@ internal sealed partial class KeePassInterop
         entry.Strings.Set(field, new ProtectedString(protect, value));
     }
 
-    private static void CollectNotes(PwGroup group, string groupPath, List<EntryNotes> found, PwGroup? bin)
+    private static void CollectNotes(PwGroup group, string groupPath, List<EntryNotes> found, PwGroup? bin, Func<bool> goesOn)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            if (!goesOn())
+            {
+                return;
+            }
+
             if (ReadField(entry, PwDefs.NotesField) is { Length: > 0 } notes)
             {
                 found.Add(new EntryNotes(new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, entry.Uuid.ToHexString(), notes));
@@ -725,7 +730,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectNotes(child, ChildPath(groupPath, child.Name), found, bin);
+                CollectNotes(child, ChildPath(groupPath, child.Name), found, bin, goesOn);
             }
         }
     }

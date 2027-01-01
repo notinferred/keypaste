@@ -12,6 +12,9 @@ internal sealed partial class KeePassInterop
     /// <summary>How many times every item was read for one answer, how many of those read passwords and notes, and how many times a project's items alone were read. A test seam.</summary>
     internal (int Items, int Secrets, int Projects) WholeReads { get; private set; }
 
+    /// <summary>How many times every item was looked through for those holding some keys. A test seam.</summary>
+    internal int KeyReads { get; private set; }
+
     private void CountWholeRead(bool secrets = false) => WholeReads = WholeReads with { Items = WholeReads.Items + 1, Secrets = WholeReads.Secrets + (secrets ? 1 : 0) };
 
     /// <summary>Returns every entry in the vault, depth-first from the root group.</summary>
@@ -86,7 +89,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryMatch> matches = [];
-        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, shownAt, matches, Bin());
+        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, shownAt, matches, Bin(), new(StringComparer.Ordinal));
         return matches;
     }
 
@@ -97,7 +100,7 @@ internal sealed partial class KeePassInterop
         CountWholeRead();
 
         List<SmartItem> items = [];
-        CollectSmartItems(_database.RootGroup, string.Empty, shownAt, items, Bin());
+        CollectSmartItems(_database.RootGroup, string.Empty, shownAt, items, Bin(), new(StringComparer.Ordinal));
         return items;
     }
 
@@ -169,13 +172,15 @@ internal sealed partial class KeePassInterop
     /// <summary>Every live entry outside keypaste's own groups as a list shows it, by the traversal <see cref="Collect"/> uses; no password or note is read, and no custom field's value is given.</summary>
     /// <remarks>Of an item that may be a certificate's, the values of its typed fields are read to tell whether each type still holds. With <paramref name="seesTypes"/> those of every item are, and an untyped field's, hidden or not, to guess its type.</remarks>
     /// <param name="seesTypes">Whether each field's type is seen as it goes, so this computer records it (<see cref="TypeLedger"/>).</param>
-    internal IReadOnlyList<ListedItem> ReadItems(bool seesTypes)
+    /// <param name="goesOn">Asked before each item, and may let another reader in; once it says no, what was read is of no use and the rest is left out.</param>
+    internal IReadOnlyList<ListedItem> ReadItems(bool seesTypes, Func<bool> goesOn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         CountWholeRead();
 
         PwGroup? bin = Bin();
         List<ListedItem> items = [];
+        Dictionary<string, IReadOnlySet<string>> marks = new(StringComparer.Ordinal);
         Collect(_database.RootGroup, string.Empty);
 
         var variables = VariableItem.ToldApart([.. items.Select(item => item.Variable).OfType<VariableItem>()]);
@@ -191,6 +196,11 @@ internal sealed partial class KeePassInterop
 
             foreach (PwEntry entry in group.Entries)
             {
+                if (!goesOn())
+                {
+                    return;
+                }
+
                 items.Add(new ListedItem(
                     new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() },
                     KindOf(entry),
@@ -206,7 +216,7 @@ internal sealed partial class KeePassInterop
 
                 if (seesTypes)
                 {
-                    _ = TypesOf(entry, groupPath);
+                    _ = TypesOf(entry, groupPath, marks);
                 }
             }
 
@@ -274,10 +284,11 @@ internal sealed partial class KeePassInterop
 
         PwGroup? bin = Bin();
         Dictionary<string, IReadOnlyList<string>> names = new(StringComparer.Ordinal);
+        Dictionary<string, IReadOnlySet<string>> marks = new(StringComparer.Ordinal);
 
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true).Where(entry => !IsRecycled(entry, bin)))
         {
-            names[entry.Uuid.ToHexString()] = Listed(entry, new EntryName(PathOf(entry.ParentGroup) ?? string.Empty, string.Empty)).Fields;
+            names[entry.Uuid.ToHexString()] = Listed(entry, new EntryName(PathOf(entry.ParentGroup) ?? string.Empty, string.Empty), marks).Fields;
         }
 
         return names;
@@ -290,7 +301,7 @@ internal sealed partial class KeePassInterop
         CountWholeRead();
 
         List<ListedEntry> listed = [];
-        CollectListing(_database.RootGroup, string.Empty, listed, Bin());
+        CollectListing(_database.RootGroup, string.Empty, listed, Bin(), new(StringComparer.Ordinal));
         return listed;
     }
 
@@ -303,7 +314,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<IndexedEntry> indexed = [];
-        CollectIndex(_database.RootGroup, string.Empty, indexed, Bin(), shows);
+        CollectIndex(_database.RootGroup, string.Empty, indexed, Bin(), shows, new(StringComparer.Ordinal));
         return indexed;
     }
 
@@ -329,7 +340,8 @@ internal sealed partial class KeePassInterop
     /// <param name="fileContents">Whether a File variable's content is read too, which only a release does; otherwise its name and size.</param>
     /// <param name="projects">The projects whose items are read, or null to read every item.</param>
     /// <param name="keys">The variables whose items are read, or null to read every item of those projects.</param>
-    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null, IReadOnlyCollection<string>? keys = null)
+    /// <param name="goesOn">Asked before each item, as <see cref="ReadItems"/> asks it, or null to read them in one hold.</param>
+    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null, IReadOnlyCollection<string>? keys = null, Func<bool>? goesOn = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -341,9 +353,13 @@ internal sealed partial class KeePassInterop
         {
             WholeReads = WholeReads with { Projects = WholeReads.Projects + 1 };
         }
+        else
+        {
+            KeyReads++;
+        }
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, keys, new(StringComparer.Ordinal));
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, keys, new(StringComparer.Ordinal), goesOn ?? (() => true));
         return found;
     }
 
@@ -471,23 +487,23 @@ internal sealed partial class KeePassInterop
     private static PersonUse? UseOf(PwEntry entry) =>
         IsUsed(entry) ? new PersonUse(new DateTimeOffset(DateTime.SpecifyKind(entry.LastAccessTime, DateTimeKind.Utc)), entry.UsageCount) : null;
 
-    private void CollectListing(PwGroup group, string groupPath, List<ListedEntry> listed, PwGroup? bin)
+    private void CollectListing(PwGroup group, string groupPath, List<ListedEntry> listed, PwGroup? bin, Dictionary<string, IReadOnlySet<string>> marks)
     {
         foreach (PwEntry entry in group.Entries)
         {
-            listed.Add(Listed(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Handle = EntryHandle.OfUuid(entry.Uuid.ToHexString()) }));
+            listed.Add(Listed(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Handle = EntryHandle.OfUuid(entry.Uuid.ToHexString()) }, marks));
         }
 
         foreach (PwGroup child in group.Groups)
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectListing(child, ChildPath(groupPath, child.Name), listed, bin);
+                CollectListing(child, ChildPath(groupPath, child.Name), listed, bin, marks);
             }
         }
     }
 
-    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, Func<EntryName, string, bool> shows)
+    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, Func<EntryName, string, bool> shows, Dictionary<string, IReadOnlySet<string>> marks)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -501,7 +517,7 @@ internal sealed partial class KeePassInterop
             var origin = OriginOf(ReadField(entry, PwDefs.UrlField))
                 ?? (entry.Strings.Get(IndexedEntry.HostField) is { } host && shows(name, IndexedEntry.HostField) ? OriginOf(Uncached(host)) : null);
 
-            indexed.Add(new IndexedEntry(Listed(entry, name), KindOf(entry), origin, username.Length > 0 ? username : null)
+            indexed.Add(new IndexedEntry(Listed(entry, name, marks), KindOf(entry), origin, username.Length > 0 ? username : null)
             {
                 References = ReferencesOf(entry, field => shows(name, field)),
             });
@@ -511,7 +527,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectIndex(child, ChildPath(groupPath, child.Name), indexed, bin, shows);
+                CollectIndex(child, ChildPath(groupPath, child.Name), indexed, bin, shows, marks);
             }
         }
     }
@@ -663,12 +679,12 @@ internal sealed partial class KeePassInterop
         return [.. uuids.Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf(PwEntry, string)"/> decides by; null decides by the stored type alone.</summary>
+    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf(PwEntry, string, Dictionary{string, IReadOnlySet{string}})"/> decides by; null decides by the stored type alone.</summary>
     internal Func<string?, string, FieldType, FieldType>? Effective { get; set; }
 
     /// <summary>The type that decides each of an entry's custom fields, read without reading a typed field's value: never looser than what this computer recorded.</summary>
     /// <remarks>keypaste's own records, in its reserved groups, are never released, so they are decided as stored and never seen.</remarks>
-    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath) => TypesOf(entry, groupPath, ShownFieldsOf(entry, entry));
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath, Dictionary<string, IReadOnlySet<string>>? marks = null) => TypesOf(entry, groupPath, ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks)));
 
     private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath, List<EntryField> shown)
     {
@@ -705,11 +721,11 @@ internal sealed partial class KeePassInterop
     internal void SeeEveryType()
     {
         CountWholeRead();
-        SeeTypes(_database.RootGroup, string.Empty, Bin());
+        SeeTypes(_database.RootGroup, string.Empty, Bin(), new(StringComparer.Ordinal));
     }
 
     // keypaste's own records are never released, so their fields are not seen, and seeing a record keypaste just wrote never asks for a save.
-    private void SeeTypes(PwGroup group, string groupPath, PwGroup? bin)
+    private void SeeTypes(PwGroup group, string groupPath, PwGroup? bin, Dictionary<string, IReadOnlySet<string>> marks)
     {
         if (ReservedGroups.IsReserved(groupPath) || ReferenceEquals(group, bin))
         {
@@ -718,18 +734,18 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry entry in group.Entries)
         {
-            _ = TypesOf(entry, groupPath);
+            _ = TypesOf(entry, groupPath, marks);
         }
 
         foreach (PwGroup child in group.Groups)
         {
-            SeeTypes(child, ChildPath(groupPath, child.Name), bin);
+            SeeTypes(child, ChildPath(groupPath, child.Name), bin, marks);
         }
     }
 
-    private ListedEntry Listed(PwEntry entry, EntryName name)
+    private ListedEntry Listed(PwEntry entry, EntryName name, Dictionary<string, IReadOnlySet<string>> marks)
     {
-        var types = TypesOf(entry, name.GroupPath);
+        var types = TypesOf(entry, name.GroupPath, marks);
 
         IEnumerable<string> Custom(bool isEmpty) => entry.Strings.Where(field => field.Value.IsEmpty == isEmpty).Select(field => field.Key)
             .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || type is not (FieldType.File or FieldType.Reference)))
@@ -752,17 +768,26 @@ internal sealed partial class KeePassInterop
         };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, IReadOnlyCollection<string>? keys, Dictionary<string, IReadOnlySet<string>> marks)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, IReadOnlyCollection<string>? keys, Dictionary<string, IReadOnlySet<string>> marks, Func<bool> goesOn)
     {
-        foreach (PwEntry entry in keys is null ? group.Entries : group.Entries.Where(entry => keys.Any(key => entry.Strings.Exists(key) || entry.Binaries.Get(key) is not null)))
+        foreach (PwEntry entry in group.Entries)
         {
-            List<string> tags = TagsOf(entry);
+            if (!goesOn())
+            {
+                return;
+            }
 
-            if (projects is not null && !ProjectTag.ProjectsOf(tags).Any(projects.Contains))
+            if (keys?.Any(key => entry.Strings.Exists(key) || entry.Binaries.Get(key) is not null) == false)
             {
                 continue;
             }
 
+            if (projects is not null && !ProjectsOf(entry).Exists(projects.Contains))
+            {
+                continue;
+            }
+
+            List<string> tags = TagsOf(entry);
             List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
@@ -808,7 +833,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, keys, marks);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, keys, marks, goesOn);
             }
         }
     }
@@ -842,7 +867,8 @@ internal sealed partial class KeePassInterop
         TimeZoneInfo zone,
         long? shownAt,
         List<EntryMatch> matches,
-        PwGroup? bin)
+        PwGroup? bin,
+        Dictionary<string, IReadOnlySet<string>> marks)
     {
         // keypaste's own records are never compared by what they hold.
         if (shownAt is not null && ReservedGroups.IsReserved(groupPath))
@@ -855,7 +881,7 @@ internal sealed partial class KeePassInterop
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField));
             var uuid = entry.Uuid.ToHexString();
 
-            if (filters.Count > 0 && SmartItemOf(entry, name with { Uuid = uuid }) is var item && !filters.All(filter => SmartGroups.Meets(filter, item, now, zone)))
+            if (filters.Count > 0 && SmartItemOf(entry, name with { Uuid = uuid }, marks) is var item && !filters.All(filter => SmartGroups.Meets(filter, item, now, zone)))
             {
                 continue;
             }
@@ -869,7 +895,7 @@ internal sealed partial class KeePassInterop
             var url = ReadField(entry, PwDefs.UrlField);
             var names = SearchMatcher.PeopleNames(name, ReadField(entry, PwDefs.UserNameField), url, TagsOf(entry));
 
-            var hit = shownAt is { } changes ? SearchMatcher.Match(query, names, () => ShownNamesOf(entry, changes)) : SearchMatcher.Match(query, names);
+            var hit = shownAt is { } changes ? SearchMatcher.Match(query, names, () => ShownNamesOf(entry, changes, marks)) : SearchMatcher.Match(query, names);
 
             if (EntryMatch.Of(name, uuid, hit, url) is { } match)
             {
@@ -884,11 +910,11 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, shownAt, matches, bin);
+            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, shownAt, matches, bin, marks);
         }
     }
 
-    private void CollectSmartItems(PwGroup group, string groupPath, long? shownAt, List<SmartItem> items, PwGroup? bin)
+    private void CollectSmartItems(PwGroup group, string groupPath, long? shownAt, List<SmartItem> items, PwGroup? bin, Dictionary<string, IReadOnlySet<string>> marks)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -897,27 +923,27 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry entry in group.Entries)
         {
-            var item = SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() });
-            items.Add(shownAt is { } changes ? item with { Shown = ShownNamesOf(entry, changes) } : item);
+            var item = SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, marks);
+            items.Add(shownAt is { } changes ? item with { Shown = ShownNamesOf(entry, changes, marks) } : item);
         }
 
         foreach (PwGroup child in group.Groups)
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectSmartItems(child, ChildPath(groupPath, child.Name), shownAt, items, bin);
+                CollectSmartItems(child, ChildPath(groupPath, child.Name), shownAt, items, bin, marks);
             }
         }
     }
 
     /// <summary>An entry as a smart group's conditions read it: its names, kind, field names, dates and whether it holds an attachment; no value is read.</summary>
-    private SmartItem SmartItemOf(PwEntry entry, EntryName name) =>
+    private SmartItem SmartItemOf(PwEntry entry, EntryName name, Dictionary<string, IReadOnlySet<string>> marks) =>
         new(
             name,
             SmartGroups.KindName(KindOf(entry)),
             TagsOf(entry),
             ReadField(entry, PwDefs.UrlField),
-            Listed(entry, name).Fields,
+            Listed(entry, name, marks).Fields,
             entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null)
         {
             Username = ReadField(entry, PwDefs.UserNameField),

@@ -16,6 +16,7 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand(CanExecute = nameof(CanAddKey))]
     internal void AddKey(string? name)
     {
+        ShowWritten();
         EndEdit();
         ShowsChanges = false;
         Query = string.Empty;
@@ -83,6 +84,8 @@ internal sealed partial class ProjectTableViewModel
     /// <returns>Whether it is in the table.</returns>
     internal bool FinishNewKey()
     {
+        ShowWritten();
+
         if (NewKey is not { } adding)
         {
             return false;

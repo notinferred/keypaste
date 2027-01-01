@@ -740,9 +740,9 @@ internal sealed partial class KeePassInterop
     /// time, history version or icon changes, so other devices and a list sorted by change see nothing changed. keypaste's own records
     /// and items inferred to have no kind are left as they are.
     /// </summary>
-    private void KeepInferredKinds()
+    private void KeepInferredKinds(IReadOnlyList<PwEntry> entries)
     {
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        foreach (PwEntry entry in entries)
         {
             if (!entry.CustomData.Exists(ItemKinds.CustomDataKey)
                 && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty)

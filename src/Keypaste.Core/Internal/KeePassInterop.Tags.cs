@@ -18,13 +18,13 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Every live entry carrying a tag of its own, by the traversal <see cref="Collect"/> uses.</summary>
-    internal IReadOnlyList<EntryTags> ReadTags()
+    internal IReadOnlyList<EntryTags> ReadTags(Func<bool>? goesOn = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         CountWholeRead();
 
         List<EntryTags> tagged = [];
-        CollectTags(_database.RootGroup, string.Empty, tagged, Bin());
+        CollectTags(_database.RootGroup, string.Empty, tagged, Bin(), goesOn ?? (() => true));
         return tagged;
     }
 
@@ -178,10 +178,15 @@ internal sealed partial class KeePassInterop
             MemProtCmpMode.Full);
     }
 
-    private static void CollectTags(PwGroup group, string groupPath, List<EntryTags> tagged, PwGroup? bin)
+    private static void CollectTags(PwGroup group, string groupPath, List<EntryTags> tagged, PwGroup? bin, Func<bool> goesOn)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            if (!goesOn())
+            {
+                return;
+            }
+
             if (TagsOf(entry) is { Count: > 0 } tags)
             {
                 tagged.Add(new EntryTags(new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, tags));
@@ -192,7 +197,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectTags(child, ChildPath(groupPath, child.Name), tagged, bin);
+                CollectTags(child, ChildPath(groupPath, child.Name), tagged, bin, goesOn);
             }
         }
     }

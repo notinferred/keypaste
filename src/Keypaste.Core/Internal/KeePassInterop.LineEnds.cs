@@ -34,9 +34,9 @@ internal sealed partial class KeePassInterop
     /// both. An earlier version loses the character instead: nobody can edit one, so it would stop every later save.
     /// </summary>
     /// <exception cref="VaultException">An item holds one; the file and the open vault stay as they are.</exception>
-    private void SettleUnstorable()
+    private void SettleUnstorable(IReadOnlyList<PwEntry> entries)
     {
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        foreach (PwEntry entry in entries)
         {
             if (Unstorable(entry).FirstOrDefault() is { } held)
             {
@@ -73,9 +73,9 @@ internal sealed partial class KeePassInterop
     /// marks would stop holding, and a merge would see a change nobody made. A value the file protects is written as bytes and keeps its own.
     /// It changes no line's words and moves no modification time.
     /// </summary>
-    private void GiveLineEndsTheFileKeeps()
+    private void GiveLineEndsTheFileKeeps(IReadOnlyList<PwEntry> entries)
     {
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true).SelectMany(entry => entry.History.Prepend(entry)))
+        foreach (PwEntry entry in entries.SelectMany(entry => entry.History.Prepend(entry)))
         {
             List<string> names = [.. entry.Strings.Where(field => !IsWrittenProtected(field.Key, field.Value) && HoldsCarriageReturn(field.Value)).Select(field => field.Key)];
 

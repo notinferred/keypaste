@@ -60,7 +60,7 @@ internal sealed partial class KeePassInterop
             GiveProjectIds(seeds);
         }
 
-        ProtectProjectValues();
+        ProtectProjectValues([.. _database.RootGroup.GetEntries(true)]);
         WriteFormatVersion();
 
         foreach (var (group, changed, used) in times)
@@ -400,7 +400,26 @@ internal sealed partial class KeePassInterop
     private IEnumerable<PwEntry> LiveEntries()
     {
         PwGroup? bin = Bin();
-        return _database.RootGroup.GetEntries(true).Where(entry =>
-            entry.ParentGroup is { } group && !IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
+        PwGroup? last = null;
+        var isLive = false;
+
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            if (entry.ParentGroup is not { } group)
+            {
+                continue;
+            }
+
+            // A group's entries come together, so each group's place is worked out once.
+            if (!ReferenceEquals(group, last))
+            {
+                (last, isLive) = (group, !IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
+            }
+
+            if (isLive)
+            {
+                yield return entry;
+            }
+        }
     }
 }

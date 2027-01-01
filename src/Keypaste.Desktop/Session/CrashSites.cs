@@ -15,6 +15,9 @@ internal static class CrashSites
     /// <summary>Converting a vault failed in a way nobody expected, as it was unlocked, reloaded, merged or imported.</summary>
     internal const string UpgradeSite = "VaultUpgrade.Run";
 
+    /// <summary>What a screen reads once a save ended could not be read, so the window read it itself.</summary>
+    internal const string ReadingSite = "AppVaultSession.ReadAfterWrite";
+
     /// <summary>The owner refused a request as one that could not be completed.</summary>
     internal const string OwnerSite = "SessionAuthority.Decided";
 }
