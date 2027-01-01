@@ -119,6 +119,9 @@ public sealed class Vault : IDisposable
     /// <summary>How long a reading of every item holds the vault before it lets another reader in.</summary>
     private static readonly TimeSpan _turn = TimeSpan.FromMilliseconds(5);
 
+    /// <summary>How long it then leaves the vault free, since a reader that waits has to wake before it can take it.</summary>
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(0.25);
+
     /// <summary>The most items it reads in that time.</summary>
     internal const int ItemsPerTurn = 256;
 
@@ -175,7 +178,13 @@ public sealed class Vault : IDisposable
                     try
                     {
                         BetweenTurns?.Invoke();
-                        Thread.Yield();
+                        var free = Stopwatch.GetTimestamp();
+
+                        do
+                        {
+                            Thread.Yield();
+                        }
+                        while (Stopwatch.GetElapsedTime(free) < _pause);
                     }
                     finally
                     {
