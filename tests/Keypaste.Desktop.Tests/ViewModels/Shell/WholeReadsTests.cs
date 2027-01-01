@@ -137,7 +137,22 @@ public sealed class WholeReadsTests : IDisposable
         Assert.True(await table.SaveAllAsync());
 
         Assert.Equal("changed", table.SavedCell("API_KEY", "dev")!.Read());
-        Assert.Equal((3, 0, 6), Since(before));
+        Assert.Equal((3, 0, 3), Since(before));
+    }
+
+    [Fact]
+    public void Typing_in_a_projects_own_value_reads_nothing_once_the_cell_is_open()
+    {
+        Shell.OpenProjectCommand.Execute("shop");
+        var table = Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Table;
+        table.BeginEdit(table.SavedCell("API_KEY", "dev")!);
+        var (whole, keys) = (Vault.WholeReads, Vault.KeyReads);
+
+        table.EditText!.TypeOver("changed");
+
+        Assert.True(table.HasChanges);
+        Assert.Equal((0, 0, 0), Since(whole));
+        Assert.Equal(keys, Vault.KeyReads);
     }
 
     [Fact]

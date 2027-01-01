@@ -467,6 +467,33 @@ public sealed class ProjectTableTests : IDisposable
         Assert.DoesNotContain(choices, choice => EnvConvention.ProjectOf(choice.Item.GroupPath) is not null);
     }
 
+    /// <summary>As it was, and as it is left.</summary>
+    [Fact]
+    public void Changing_one_value_reads_the_project_twice()
+    {
+        var before = _vault.WholeReads;
+
+        ProjectUndo.Apply(_vault, _project, [Set("API_URL", "dev", "https://other.acme.test")]);
+
+        Assert.Equal((before.Items, before.Projects + 2), (_vault.WholeReads.Items, _vault.WholeReads.Projects));
+    }
+
+    [Fact]
+    public void Each_change_of_an_edit_is_made_over_what_the_one_before_it_left()
+    {
+        Apply(
+            Set("API_URL", "staging", "https://first.acme.test"),
+            Set("API_URL", "staging", "https://second.acme.test"),
+            new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "API_URL", "dev"),
+            Use("API_URL", "dev", new ProjectLogin(Stripe, "Secret key")),
+            new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "SESSION_SECRET"));
+
+        Assert.Equal("https://second.acme.test", Value("API_URL", "staging"));
+        Assert.Single(ProjectTable.ReadHoldings(_vault, _project, "API_URL", "staging"));
+        Assert.Equal("made-up-stripe", Value("API_URL", "dev"));
+        Assert.DoesNotContain(Read().Keys, key => key.Name == "SESSION_SECRET");
+    }
+
     /// <summary>A lookup reads every project's record, so one for each item made a reading grow with the items times the projects.</summary>
     [Fact]
     public void A_reading_of_every_item_looks_up_each_projects_marks_once()

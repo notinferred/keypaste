@@ -183,11 +183,12 @@ internal sealed partial class ProjectTableViewModel
 
     private void ReadLoosening()
     {
+        // A cell replaced in place is held by one item of the environment's own, which leaves nothing, so typing in it never has the vault read.
         List<ProjectTableChange> leaving =
         [
             .. _keys.Where(key => key is { IsNew: false, IsChanged: true }).SelectMany(key => key.IsRemoved
                 ? [new ProjectTableChange(ProjectTableChangeKind.RemoveKey, key.Name)]
-                : key.Cells.Where(cell => cell is { Saved.HasValue: true, Draft: not null }).Select(Leaving).OfType<ProjectTableChange>()),
+                : key.Cells.Where(cell => cell is { Saved: { HasValue: true, IsReplacedInPlace: false }, Draft: not null }).Select(Leaving).OfType<ProjectTableChange>()),
         ];
 
         if (!leaving.SequenceEqual(_leaving))
@@ -418,10 +419,9 @@ internal sealed partial class ProjectTableViewModel
             _unlock,
             vault =>
             {
-                var changed = ProjectTableEdit.ChangedSince(vault, project, changes.SelectMany(change => change.Shape.Held)).ToHashSet();
-                var (held, writes) = (changes.Where(change => change.Shape.Held.Any(changed.Contains)).ToList(), changes.Where(change => !change.Shape.Held.Any(changed.Contains)).ToList());
-                waiting?.UnionWith(held.SelectMany(change => change.Shape.Held).Select(cell => (cell.Key, cell.Environment)));
-                return writes.Count == 0 ? null : ProjectUndo.Apply(vault, project, [.. writes.Select(change => change.Compose())]);
+                var undo = ProjectUndo.ApplyUnchanged(vault, project, changes, change => change.Shape, change => change.Compose(), out var left);
+                waiting?.UnionWith(left.Select(cell => (cell.Key, cell.Environment)));
+                return undo;
             },
             undo => undo is not null,
             DroppedEdit).ConfigureAwait(true);

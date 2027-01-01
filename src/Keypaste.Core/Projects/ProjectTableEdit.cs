@@ -70,13 +70,14 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        Apply(vault, project, changes, EnvironmentsOf(vault.ReadEnvSnapshot(project), project));
+        Apply(new ProjectInEdit(vault, project), changes);
     }
 
-    /// <summary><see cref="Apply(Vault, string, IReadOnlyList{ProjectTableChange})"/>, with the environments the project has, as just read.</summary>
-    internal static void Apply(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes, IReadOnlyList<string> held)
+    /// <summary><see cref="Apply(Vault, string, IReadOnlyList{ProjectTableChange})"/>, with the project as the edit reads it.</summary>
+    internal static void Apply(ProjectInEdit reading, IReadOnlyList<ProjectTableChange> changes)
     {
-        HashSet<string> environments = [.. held];
+        var (vault, project) = (reading.Vault, reading.Project);
+        HashSet<string> environments = [.. EnvironmentsOf(reading.Now, project)];
         HashSet<string> removed = new(StringComparer.Ordinal);
         HashSet<string> named = new(StringComparer.Ordinal);
 
@@ -91,25 +92,25 @@ public static class ProjectTableEdit
             switch (change.Kind)
             {
                 case ProjectTableChangeKind.SetValue:
-                    Set(vault, project, change.Key, change.Environment!, change.Value!, change.Login, change.Type);
+                    Set(reading, change.Key, change.Environment!, change.Value!, change.Login, change.Type);
                     break;
 
                 case ProjectTableChangeKind.UseLogin:
-                    Use(vault, project, change.Key, change.Environment!, change.Login!);
+                    Use(reading, change.Key, change.Environment!, change.Login!);
                     break;
 
                 case ProjectTableChangeKind.RemoveValue:
                     named.Add(change.Key);
-                    Release(vault, project, change.Key, change.Environment!);
+                    Release(reading, change.Key, change.Environment!);
                     break;
 
                 case ProjectTableChangeKind.RemoveKey:
                     removed.Add(change.Key);
                     named.Remove(change.Key);
 
-                    foreach (var each in EnvironmentsOf(vault.ReadEnvSnapshot(project), project))
+                    foreach (var each in EnvironmentsOf(reading.Now, project))
                     {
-                        Release(vault, project, change.Key, each);
+                        Release(reading, change.Key, each);
                     }
 
                     // A key made again under the name is another one, which nobody marked.
@@ -130,22 +131,17 @@ public static class ProjectTableEdit
             }
         }
 
-        KeepNames(vault, project, named, environments);
-        KeepEnvironments(vault, project, removed, environments);
+        KeepNames(reading, named, environments);
+        KeepEnvironments(reading, removed, environments);
     }
 
     /// <summary>The cells that no longer hold what they did when a change to them was made, by a reading within the write itself.</summary>
-    /// <param name="vault">The open vault.</param>
-    /// <param name="project">The project.</param>
+    /// <param name="reading">The project as the write reads it.</param>
     /// <param name="held">What the cells held.</param>
     /// <returns>Each one that changed.</returns>
-    public static IReadOnlyList<ProjectHeld> ChangedSince(Vault vault, string project, IEnumerable<ProjectHeld> held)
+    internal static IReadOnlyList<ProjectHeld> ChangedSince(ProjectInEdit reading, IEnumerable<ProjectHeld> held)
     {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(held);
-
-        var snapshot = vault.ReadEnvSnapshot(project);
+        var (snapshot, project) = (reading.Now, reading.Project);
         ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         return
         [
@@ -196,18 +192,19 @@ public static class ProjectTableEdit
     private static bool IsOwn(EnvEntry entry, string project, string environment) =>
         EnvConvention.IsHomeGroup(entry.GroupNames, project) && entry.AlsoIn(project, environment).Count == 0;
 
-    private static void Set(Vault vault, string project, string key, string environment, string value, ProjectLogin? login, FieldType? type)
+    private static void Set(ProjectInEdit reading, string key, string environment, string value, ProjectLogin? login, FieldType? type)
     {
+        var (vault, project) = (reading.Vault, reading.Project);
+
         if (login is not null)
         {
             WriteLogin(vault, login, value);
             return;
         }
 
-        var snapshot = vault.ReadEnvSnapshot(project);
-        if (OwnHolder(snapshot, project, key, environment) is not { } own)
+        if (OwnHolder(reading.Now, project, key, environment) is not { } own)
         {
-            Release(vault, project, key, environment);
+            Release(reading, key, environment);
             Create(vault, project, key, environment, value, type);
             return;
         }
@@ -226,17 +223,18 @@ public static class ProjectTableEdit
             picksType: type is not null);
     }
 
-    private static void Use(Vault vault, string project, string key, string environment, ProjectLogin login)
+    private static void Use(ProjectInEdit reading, string key, string environment, ProjectLogin login)
     {
+        var (vault, project) = (reading.Vault, reading.Project);
         var reference = FieldReferences.To(login.Item, login.Field);
 
-        if (OwnHolder(vault.ReadEnvSnapshot(project), project, key, environment) is { } own)
+        if (OwnHolder(reading.Now, project, key, environment) is { } own)
         {
             Rewrite(vault, own, reference, FieldType.Reference, notSecret: false);
             return;
         }
 
-        Release(vault, project, key, environment);
+        Release(reading, key, environment);
         Create(vault, project, key, environment, reference, FieldType.Reference);
     }
 
@@ -285,9 +283,11 @@ public static class ProjectTableEdit
         }
     }
 
-    private static void Release(Vault vault, string project, string key, string environment)
+    private static void Release(ProjectInEdit reading, string key, string environment)
     {
-        foreach (var member in HoldersOf(vault.ReadEnvSnapshot(project), project, key, environment))
+        var (vault, project) = (reading.Vault, reading.Project);
+
+        foreach (var member in HoldersOf(reading.Now, project, key, environment))
         {
             // Read again, as each one that went may have been another's company in its environment.
             var snapshot = vault.ReadEnvSnapshot();
@@ -334,11 +334,13 @@ public static class ProjectTableEdit
             && string.Equals(read.Project, project, StringComparison.Ordinal) && string.Equals(read.Environment, environment, StringComparison.Ordinal))
         ?? TagOf(project, environment);
 
-    private static void KeepNames(Vault vault, string project, HashSet<string> named, HashSet<string> environments)
+    private static void KeepNames(ProjectInEdit reading, HashSet<string> named, HashSet<string> environments)
     {
+        var (vault, project) = (reading.Vault, reading.Project);
+
         foreach (var name in named)
         {
-            var snapshot = vault.ReadEnvSnapshot(project);
+            var snapshot = reading.Now;
 
             if (!EnvConvention.IsValidKey(name, out var refusal))
             {
@@ -354,15 +356,17 @@ public static class ProjectTableEdit
     }
 
     /// <summary>Leaves each environment with an item, the empty one that holds it open when it has no other, and takes away what a removed key left.</summary>
-    internal static void KeepEnvironments(Vault vault, string project, HashSet<string> removed, HashSet<string> environments)
+    internal static void KeepEnvironments(ProjectInEdit reading, HashSet<string> removed, HashSet<string> environments)
     {
-        foreach (var entry in removed.Count == 0 ? [] : vault.ReadEnvSnapshot(project).Entries.Where(entry => entry.IsTaggedInto(project)
+        var (vault, project) = (reading.Vault, reading.Project);
+
+        foreach (var entry in removed.Count == 0 ? [] : reading.Now.Entries.Where(entry => entry.IsTaggedInto(project)
             && ProjectTable.KeptName(entry, project) is { } name && removed.Contains(name)).ToList())
         {
             vault.DeleteForGood(entry.Name with { Uuid = entry.Uuid });
         }
 
-        var snapshot = vault.ReadEnvSnapshot(project);
+        var snapshot = reading.Now;
 
         foreach (var environment in environments)
         {

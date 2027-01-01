@@ -42,15 +42,48 @@ public sealed class ProjectUndo
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
+        return Apply(new ProjectInEdit(vault, project), changes);
+    }
+
+    /// <summary>
+    /// Applies those of the changes whose cells still hold what they did when the change was made (<see cref="ProjectTableEdit.ChangedSince"/>), from one reading of the project for both.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="changes">The changes, each with a value still to compose.</param>
+    /// <param name="shape">What a change is, its value left out.</param>
+    /// <param name="compose">The whole change, asked only of one that is written.</param>
+    /// <param name="left">The cells of every change that was not written, as one of them holds something else now.</param>
+    /// <typeparam name="T">What holds a change.</typeparam>
+    /// <returns>What takes them back, or null when none was written.</returns>
+    /// <exception cref="VaultException">A name or value is refused, or an item is gone.</exception>
+    public static ProjectUndo? ApplyUnchanged<T>(Vault vault, string project, IReadOnlyList<T> changes, Func<T, ProjectTableChange> shape, Func<T, ProjectTableChange> compose, out IReadOnlyList<ProjectHeld> left)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(shape);
+        ArgumentNullException.ThrowIfNull(compose);
+
+        ProjectInEdit reading = new(vault, project);
+        var changed = ProjectTableEdit.ChangedSince(reading, changes.SelectMany(change => shape(change).Held)).ToHashSet();
+        var waits = changes.ToLookup(change => shape(change).Held.Any(changed.Contains));
+        left = [.. waits[true].SelectMany(change => shape(change).Held)];
+        return waits[false].Any() ? Apply(reading, [.. waits[false].Select(compose)]) : null;
+    }
+
+    private static ProjectUndo Apply(ProjectInEdit reading, IReadOnlyList<ProjectTableChange> changes)
+    {
+        var (vault, project) = (reading.Vault, reading.Project);
         var found = vault.FindItems(project, changes.Select(change => change.Login?.Item.Uuid).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase));
-        var snapshot = vault.ReadEnvSnapshot(project);
+        var snapshot = reading.Now;
         var environments = ProjectTableEdit.EnvironmentsOf(snapshot, project);
         ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         var marked = Marked(vault, project);
         List<string> keys = [.. changes.Select(change => change.Key).Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
         var givers = Givers(snapshot, project);
-        ProjectTableEdit.Apply(vault, project, changes, environments);
-        var after = vault.ReadEnvSnapshot(project);
+        ProjectTableEdit.Apply(reading, changes);
+        var after = reading.Now;
         List<string> made =
         [
             .. ProjectTableEdit.EnvironmentsOf(after, project)
@@ -99,7 +132,7 @@ public sealed class ProjectUndo
         ending.FindAll(environment => !_placed.Contains(environment)).ForEach(environment => ProjectRecords.Delete(vault, _project, environment));
         vault.TakeBack(_items);
         remarked.ForEach(key => ProjectRecords.Mark(vault, _project, key, _marked.Contains(key)));
-        ProjectTableEdit.KeepEnvironments(vault, _project, [], [.. environments.Except(ending, StringComparer.Ordinal)]);
+        ProjectTableEdit.KeepEnvironments(new ProjectInEdit(vault, _project), [], [.. environments.Except(ending, StringComparer.Ordinal)]);
         return true;
     }
 

@@ -127,6 +127,9 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <inheritdoc cref="KeePassInterop.KeyReads"/>
+    internal int KeyReads => _interop.KeyReads;
+
     /// <inheritdoc cref="KeePassInterop.MarkLookups"/>
     internal int MarkLookups => _interop.MarkLookups;
 
