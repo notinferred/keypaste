@@ -733,6 +733,7 @@ public sealed class VaultAccessTests : IDisposable
     [Theory]
     [InlineData("2", "Nothing was changed. A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste.")]
     [InlineData(null, "Another program saved this vault meanwhile, and keypaste has merged its save. Nothing else was changed. Try again.")]
+    [InlineData("changing", "Another program saved this vault, and keypaste hasn't taken that in yet, so nothing was changed. It tries again by itself. Then try again.")]
     public async Task A_change_another_save_refuses_says_what_helps(string? format, string said)
     {
         var theirs = Path.Combine(_directory, "theirs.kdbx");
@@ -744,7 +745,7 @@ public sealed class VaultAccessTests : IDisposable
             other.Save();
         }
 
-        if (format is not null)
+        if (format == "2")
         {
             ForeignEdit.InFile(theirs, _master, database => database.RootGroup.CustomData.Set("keypaste.format", format));
         }
@@ -752,6 +753,12 @@ public sealed class VaultAccessTests : IDisposable
         using var session = Unlocked(_master);
         session.MergeThrough(session.CurrentUnlock!.Value.Lifetime, (open, swap) =>
         {
+            if (format == "changing")
+            {
+                File.Copy(_keyA, _vaultPath, overwrite: true);
+                return new VaultMergeSave(VaultMergeSaveOutcome.ChangedAgain, "changing") { FileDigest = new byte[32] };
+            }
+
             var merged = open.MergeAnotherSave();
             Assert.True(merged.Copy is null || swap(merged.Copy));
             return merged;

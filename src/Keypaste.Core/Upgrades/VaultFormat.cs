@@ -14,6 +14,7 @@ public static class VaultFormat
     /// anything that must hold more tightly than it would hold it, such as a field type stricter than a Secret, which is what an unknown
     /// type counts as. What it can leave unread needs none: a new key under <c>keypaste.</c>, a new part of a record it knows, a new type no
     /// stricter than a Secret or a new state of a link that may ask are kept as written and written back.
+    /// Every later mark starts with a digit: one that doesn't is taken for damage, and the person is then offered to replace the file.
     /// </remarks>
     public const int Current = 1;
 
@@ -33,7 +34,7 @@ public static class VaultFormat
     /// <param name="isAnotherVault">Whether the file is another vault than the open one it was read to reload or merge.</param>
     internal static VaultFormatException? Refusal(string? stored, bool isAnotherVault) =>
         Read(stored) is >= 0 and <= Current ? null
-        // A later keypaste could write more than a number, so only what doesn't start as one is damage.
+        // Every later mark starts with a digit (Current).
         : stored is [>= '0' and <= '9', ..] ? new VaultFormatTooNewException { IsAnotherVault = isAnotherVault }
         : new VaultFormatDamagedException { IsAnotherVault = isAnotherVault };
 

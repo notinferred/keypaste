@@ -432,6 +432,7 @@ public static class Strings
     public static string CouldNotOfferToSaveOnValue => Manager.GetString("CouldNotOfferToSaveOnValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntMergeSaveValueAsKdbx4 => Manager.GetString("CouldntMergeSaveValueAsKdbx4", CultureInfo.CurrentUICulture)!;
     public static string CouldntMergeValue => Manager.GetString("CouldntMergeValue", CultureInfo.CurrentUICulture)!;
+    public static string CouldntReadAnotherSaveYet => Manager.GetString("CouldntReadAnotherSaveYet", CultureInfo.CurrentUICulture)!;
     public static string CouldntReadFileValue => Manager.GetString("CouldntReadFileValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntSaveTheUpgradeCheckTheFileCanBeWritten => Manager.GetString("CouldntSaveTheUpgradeCheckTheFileCanBeWritten", CultureInfo.CurrentUICulture)!;
     public static string CouldntTakeInAnotherSave => Manager.GetString("CouldntTakeInAnotherSave", CultureInfo.CurrentUICulture)!;

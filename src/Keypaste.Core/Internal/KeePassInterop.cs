@@ -173,6 +173,9 @@ internal sealed partial class KeePassInterop : IDisposable
         return file;
     }
 
+    /// <summary>Whether a vault did not open for the memory its key takes: more than there is, or than KeePassLib derives with at all.</summary>
+    internal static bool NeedsMoreMemory(VaultException refused) => refused.InnerException is OutOfMemoryException or ArgumentOutOfRangeException { ParamName: "p.Memory" };
+
     private static PwDatabase OpenDatabase(string path, Func<CompositeKey> key, bool hasKeyfile, bool hasHardwareKey, byte[]? bytes = null)
     {
         var file = LocalFile(path);

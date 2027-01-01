@@ -633,6 +633,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
                 { CantBeRead: { } why } => $"{Strings.NothingWasChanged} {why}",
                 { Outcome: VaultMergeSaveOutcome.KeyRefused or VaultMergeSaveOutcome.Locked } => "The vault locked before the change was made. Nothing was changed. Unlock it, then try again.",
                 { Merged: true } => "Another program saved this vault meanwhile, and keypaste has merged its save. Nothing else was changed. Try again.",
+                _ when !_session.OffersReload => "Another program saved this vault, and keypaste hasn't taken that in yet, so nothing was changed. It tries again by itself. Then try again.",
                 _ => "The vault file changed since it was unlocked, so nothing was changed. Reload to see what changed it, then try again.",
             };
         }

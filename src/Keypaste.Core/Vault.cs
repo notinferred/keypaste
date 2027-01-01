@@ -868,6 +868,8 @@ public sealed class Vault : IDisposable
             key = _interop.CopyKey();
         }
 
+        byte[]? lastRead = null;
+
         for (var attempt = 1; attempt <= MergeAttempts; attempt++)
         {
             byte[] bytes;
@@ -882,6 +884,7 @@ public sealed class Vault : IDisposable
             }
 
             var digest = SHA256.HashData(bytes);
+            lastRead = digest;
 
             if (CryptographicOperations.FixedTimeEquals(digest, stamp))
             {
@@ -891,7 +894,7 @@ public sealed class Vault : IDisposable
             // From the bytes, since a parsed copy keeps no format version.
             if (KdbxHeader.Of(bytes) is not { } header)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, $"'{Path}' is not a KeePass database.") { FileDigest = digest };
+                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, $"'{Path}' is not a KeePass database.") { FileDigest = digest, CanBeSavedOver = true };
             }
 
             if (header.FormatMajorVersion < 4)
@@ -923,12 +926,15 @@ public sealed class Vault : IDisposable
             }
             catch (Upgrades.VaultFormatException ex)
             {
-                return NotRead(ex) with { FileDigest = digest };
+                return NotRead(ex) with { FileDigest = digest, CanBeSavedOver = ex is { IsAnotherVault: false } and Upgrades.VaultFormatDamagedException };
+            }
+            catch (VaultException ex) when (KeePassInterop.NeedsMoreMemory(ex))
+            {
+                return new VaultMergeSave(VaultMergeSaveOutcome.NotEnoughMemory, ex.Message) { FileDigest = digest };
             }
             catch (VaultException ex)
             {
-                // Running out of memory says nothing of the file, so it is not told as one that was read and did not open.
-                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message) { FileDigest = ex.InnerException is OutOfMemoryException ? null : digest };
+                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message) { FileDigest = digest, CanBeSavedOver = true };
             }
 
             var handedOver = false;
@@ -993,7 +999,10 @@ public sealed class Vault : IDisposable
 
         return new VaultMergeSave(
             VaultMergeSaveOutcome.ChangedAgain,
-            $"Another program saved '{Path}' again each time keypaste merged it, so keypaste waits for its next save.");
+            $"Another program saved '{Path}' again each time keypaste merged it, so keypaste waits for its next save.")
+        {
+            FileDigest = lastRead,
+        };
     }
 
     /// <summary>Notes a copy being merged or saved in this vault's place, which holds the key too, so closing this vault closes it.</summary>

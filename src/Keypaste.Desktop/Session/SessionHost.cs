@@ -591,6 +591,7 @@ internal sealed class SessionHost : IDisposable
         WriteOutcome.Saved => AgentSave.Saved,
         WriteOutcome.NothingToSave => AgentSave.Unchanged,
         WriteOutcome.Locked => AgentSave.LockedFirst,
+        WriteOutcome.ChangedOnDisk when !written.OffersReload => new AgentSave(AgentSaveOutcome.ChangedOnDisk, "another program changed the vault, and the app hasn't taken that in yet; try again in a moment"),
         WriteOutcome.ChangedOnDisk => new AgentSave(AgentSaveOutcome.ChangedOnDisk, "another program changed the vault since the app opened it; reload it in the app first"),
         _ => new AgentSave(AgentSaveOutcome.Failed, written.Why ?? "the vault could not be saved"),
     };

@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Cryptography.Cipher;
@@ -125,7 +125,8 @@ public sealed class VaultMergeSaveTests : IDisposable
                 }
             });
 
-        Assert.Equal(VaultMergeSaveOutcome.ChangedAgain, merged.Outcome);
+        Assert.Equal((VaultMergeSaveOutcome.ChangedAgain, false), (merged.Outcome, merged.CanBeSavedOver));
+        Assert.NotNull(merged.FileDigest);
         Assert.Null(merged.Copy);
         Assert.Equal(Vault.MergeAttempts, saves);
         Assert.Equal(("stripe-0", $"theirs-{saves}"), Passwords(VaultPath));
@@ -245,7 +246,7 @@ public sealed class VaultMergeSaveTests : IDisposable
 
         var truncated = open.MergeAnotherSave();
 
-        Assert.Equal((VaultMergeSaveOutcome.Unreadable, Convert.ToHexString(SHA256.HashData(before))), (truncated.Outcome, Convert.ToHexString(truncated.FileDigest!)));
+        Assert.Equal((VaultMergeSaveOutcome.Unreadable, Convert.ToHexString(SHA256.HashData(before)), true), (truncated.Outcome, Convert.ToHexString(truncated.FileDigest!), truncated.CanBeSavedOver));
         AssertNothingChanged(open, truncated, before);
 
         File.WriteAllBytes(VaultPath, whole);
@@ -275,7 +276,24 @@ public sealed class VaultMergeSaveTests : IDisposable
         var held = open.MergeAnotherSave();
 
         File.SetUnixFileMode(VaultPath, mode);
-        Assert.Equal((VaultMergeSaveOutcome.Unreadable, (byte[]?)null), (held.Outcome, held.FileDigest));
+        Assert.Equal((VaultMergeSaveOutcome.Unreadable, (byte[]?)null, false), (held.Outcome, held.FileDigest, held.CanBeSavedOver));
+    }
+
+    /// <summary>A file that only takes too much memory to open is a good one, so it is named and never one to save over.</summary>
+    [Fact]
+    public void AFileWhoseKeyTakesTooMuchMemory_IsNamedAndNotOneToSaveOver()
+    {
+        Seed();
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Update(open, _stripe, "mine");
+        ForeignEdit.NeedMoreMemory(VaultPath);
+        var before = File.ReadAllBytes(VaultPath);
+
+        var merged = open.MergeAnotherSave();
+
+        Assert.Equal((VaultMergeSaveOutcome.NotEnoughMemory, false), (merged.Outcome, merged.CanBeSavedOver));
+        Assert.Equal(SHA256.HashData(before), merged.FileDigest);
+        AssertNothingChanged(open, merged, before);
     }
 
     /// <summary>With nothing of its own to carry, the merged copy is the file's, and nothing is written.</summary>

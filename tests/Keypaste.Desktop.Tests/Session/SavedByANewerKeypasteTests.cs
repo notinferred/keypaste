@@ -3,10 +3,12 @@ using KeePassLib.Security;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
@@ -201,7 +203,7 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
     {
         using var shell = Shell();
         var fails = true;
-        MergeThrough(open => fails ? new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held") { FileDigest = SourceSnapshot.Digest(File_) } : open.MergeAnotherSave());
+        MergeThrough(open => fails ? new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held") { FileDigest = SourceSnapshot.Digest(File_), CanBeSavedOver = true } : open.MergeAnotherSave());
         SaveElsewhere();
         await Until(shell, () => shell.OffersSaveOverFile);
         fails = false;
@@ -214,24 +216,115 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.NotNull(file.Find("env/app/THEIRS"));
     }
 
-    /// <summary>A sync program holding the file as it is read says nothing of what it holds, which here is a newer keypaste's save.</summary>
+    /// <summary>A sync program holding the file as it is read says nothing of what it holds, which here is a newer keypaste's save. It is read again by itself, and not at every poll.</summary>
     [Fact]
     public async Task A_file_that_could_not_be_read_is_waited_for_and_never_offered()
     {
         using var shell = Shell();
         var tries = 0;
-        MergeThrough(_ =>
-        {
-            tries++;
-            return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held");
-        });
+        MergeThrough(open => ++tries == 1 ? new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held") : open.MergeAnotherSave());
         var theirs = SaveNewer();
+        await Until(shell, () => tries > 0);
 
-        await Until(shell, () => tries >= 2 || shell.OffersSaveOverFile);
-
+        await TickAsync(shell, 20);
+        Assert.Equal(1, tries);
+        Assert.Equal("keypaste couldn’t read what another program saved. It tries again by itself.", shell.VaultChanged);
         Assert.False(shell.OffersSaveOverFile);
+        Assert.True(shell.OffersReload);
         shell.SaveOverFileCommand.Press();
         Assert.Equal(theirs, File.ReadAllBytes(File_));
+
+        await TickAsync(shell, 20);
+        Assert.Equal(2, tries);
+        Assert.Equal(_said, shell.VaultChanged);
+    }
+
+    /// <summary>A file held when a merge is asked for has nothing to merge, so nothing agents wait for is withdrawn.</summary>
+    [Fact]
+    public async Task A_file_held_when_it_would_be_merged_is_not_merged_until_it_is_let_go()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Skip("This account reads a file whatever its permissions.");
+            return;
+        }
+
+        using var shell = Shell();
+        var tries = 0;
+        MergeThrough(open =>
+        {
+            tries++;
+            return open.MergeAnotherSave();
+        });
+        SaveElsewhere();
+        var mode = File.GetUnixFileMode(File_);
+        File.SetUnixFileMode(File_, UnixFileMode.None);
+
+        Session.Merge();
+        Assert.Equal(0, tries);
+
+        File.SetUnixFileMode(File_, mode);
+        await TickAsync(shell, 10);
+        Assert.Equal(1, tries);
+        Assert.NotNull(Session.Unlocked!.Find("env/app/THEIRS"));
+    }
+
+    /// <summary>The refusals that say nothing against the file stand until it changes: one merge, a notice with Reload, and no offer to save over it.</summary>
+    [Theory]
+    [InlineData(true, "Couldn’t merge: opening the file takes more memory than keypaste can use on this computer; keypaste tries again when it changes.")]
+    [InlineData(false, "Couldn’t merge: the file kept changing while keypaste merged it; keypaste tries again when it changes.")]
+    public async Task A_refusal_that_says_nothing_against_the_file_stands_and_offers_no_overwrite(bool isMemory, string said)
+    {
+        using var shell = Shell();
+        var tries = 0;
+        MergeThrough(open =>
+        {
+            tries++;
+            return isMemory ? open.MergeAnotherSave() : new VaultMergeSave(VaultMergeSaveOutcome.ChangedAgain, "changing");
+        });
+        SaveElsewhere();
+
+        if (isMemory)
+        {
+            ForeignEdit.NeedMoreMemory(File_);
+        }
+
+        var theirs = File.ReadAllBytes(File_);
+        await TickAsync(shell, 90);
+
+        Assert.Equal(1, tries);
+        Assert.Equal(said, shell.VaultChanged);
+        Assert.False(shell.OffersSaveOverFile);
+        Assert.True(shell.OffersReload);
+        Assert.Equal("Something else changed this vault since you opened it. Reload to see it, then add this again.", Session.Write(Add, added => added).Problem("add this again"));
+        Assert.Equal(theirs, File.ReadAllBytes(File_));
+    }
+
+    /// <summary>A file that changed once more since its merge was refused has no notice, so no words name its Reload.</summary>
+    [Fact]
+    public async Task Reload_is_not_named_while_the_window_does_not_offer_it()
+    {
+        using var shell = Shell();
+        SaveElsewhere();
+        MergeThrough(_ =>
+        {
+            var merged = new VaultMergeSave(VaultMergeSaveOutcome.ChangedAgain, "changing") { FileDigest = SourceSnapshot.Digest(File_) };
+            UpgradeFixture.WriteFormat(File_, "1", TempVault.Password);
+            return merged;
+        });
+
+        var write = Session.Write(Add, added => added);
+
+        Assert.Equal("Another program saved this vault, and keypaste hasn't taken that in yet. It tries again by itself. Then add this again.", write.Problem("add this again"));
+        Assert.Equal("another program changed the vault, and the app hasn't taken that in yet; try again in a moment", SessionHost.Saved(Session.Write(Add, added => added)).Reason);
+
+        List<string> said = [];
+        var picker = new FakeVaultFilePicker { ExportPath = Path.Combine(_fixture.Home, "copy.kdbx") };
+        using var settings = new SettingsViewModel(Session, _fixture.Home, new DesktopPreferences(_fixture.Home), picker) { Toast = (words, _) => said.Add(words) };
+        await settings.ExportAsync();
+
+        Assert.Equal(["Another program saved this vault, and keypaste hasn't taken that in yet. It tries again by itself. Then export again."], said);
+        Assert.False(File.Exists(picker.ExportPath));
     }
 
     [Theory]
@@ -502,6 +595,15 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         for (var tick = 0; tick < seconds; tick++)
         {
             _time.Advance(TimeSpan.FromSeconds(1));
+        }
+    }
+
+    private async Task TickAsync(ShellViewModel shell, int seconds)
+    {
+        for (var tick = 0; tick < seconds; tick++)
+        {
+            Tick(1);
+            await shell.Merging.WaitAsync(_wait, Token);
         }
     }
 

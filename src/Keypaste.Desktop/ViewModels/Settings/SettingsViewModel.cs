@@ -909,7 +909,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             {
                 WriteOutcome.NothingToSave when write.Value is { } factors => UseText.ExportedTo(destination, factors),
                 WriteOutcome.NothingToSave or WriteOutcome.Locked => "The vault locked before the copy was made. Nothing was written. Unlock it, then try again.",
-                WriteOutcome.ChangedOnDisk when write.Merged => write.Problem("export again")!,
+                WriteOutcome.ChangedOnDisk when write.Merged || !write.OffersReload => write.Problem("export again")!,
                 WriteOutcome.ChangedOnDisk => "The vault file changed since it was unlocked. Reload to see it, then export.",
                 _ => write.Reason!,
             }, write is { Outcome: WriteOutcome.NothingToSave, Value: not null } ? ToastTone.Success : ToastTone.Warning);

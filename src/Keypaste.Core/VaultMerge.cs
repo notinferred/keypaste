@@ -63,6 +63,9 @@ public enum VaultMergeSaveOutcome
 
     /// <summary>The file's format mark is a value no keypaste writes, so what it holds can't be read, nothing was merged and no file was written.</summary>
     FormatDamaged = 15,
+
+    /// <summary>Deriving the file's key takes more memory than this computer could give or keypaste uses, which says nothing against the file; the merge is tried again at the next save or change.</summary>
+    NotEnoughMemory = 16,
 }
 
 /// <summary>What a merge of another program's save with the open vault gave, or why it gave no merged copy.</summary>
@@ -88,8 +91,11 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
     /// <summary>Whether the merged copy's save replaced the file without the system flushing its folder (<see cref="Vault.UnflushedText"/>).</summary>
     public bool Unflushed { get; init; }
 
-    /// <summary>The SHA-256 of the very bytes a refused merge read, or null when the file could not be read, which says nothing of what it holds.</summary>
+    /// <summary>The SHA-256 of the bytes a refused merge read last, or null when the file could not be read, which says nothing of what it holds.</summary>
     public byte[]? FileDigest { get; init; }
+
+    /// <summary>Whether a person may be offered to save the open copy over the file <see cref="FileDigest"/> names: its bytes were read and did not open, and nothing says they are a good vault.</summary>
+    public bool CanBeSavedOver { get; init; }
 
     /// <summary>Whether the owner's audit line of a merge it saved was written.</summary>
     public bool Recorded { get; init; }
@@ -111,6 +117,7 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
         VaultMergeSaveOutcome.NotConverted => "an unexpected error stopped keypaste, and no file was changed",
         VaultMergeSaveOutcome.FormatTooNew => "a newer keypaste saved it or your vault, and this version can't take that in. No file was changed. Update keypaste, then merge it",
         VaultMergeSaveOutcome.FormatDamaged => "the mark that says which format it or your vault is in is damaged, so keypaste can't read it. No file was changed. KeePassXC still opens both",
+        VaultMergeSaveOutcome.NotEnoughMemory => "opening the file takes more memory than keypaste can use on this computer; keypaste tries again when it changes",
         _ => $"the merged vault could not be saved: {reason?.TrimEnd('.')}",
     };
 }

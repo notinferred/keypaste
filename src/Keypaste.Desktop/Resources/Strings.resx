@@ -82,6 +82,7 @@
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
   <data name="UpgradeNow" xml:space="preserve"><value>Upgrade now</value></data>
   <data name="CouldntMergeSaveValueAsKdbx4" xml:space="preserve"><value>Couldn’t merge: save {0} as KDBX 4 in KeePassXC.</value></data>
+  <data name="CouldntReadAnotherSaveYet" xml:space="preserve"><value>keypaste couldn’t read what another program saved. It tries again by itself.</value></data>
   <data name="CouldntTakeInAnotherSave" xml:space="preserve"><value>keypaste couldn’t take in what another program saved. The file wasn’t changed, and what’s open here stays open.</value></data>
   <data name="SavedByANewerKeypaste" xml:space="preserve"><value>A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste.</value></data>
   <data name="SavedWithADamagedMark" xml:space="preserve"><value>Another program saved this vault with a damaged format mark, so keypaste can’t read it. What’s open here stays open.</value></data>
