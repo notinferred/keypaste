@@ -173,7 +173,7 @@ public sealed class SessionItemChanger
             says = $"{ItemChangeRules.Says(change, EntryName.Shown(item))} for {client}";
             var keys = decider.KeysOf(access, item, SaveRequestRules.Password, new RuledType(FieldType.Secret), isNotSecret: false);
             var question = decider.Question(access, what, [keys[0]], new Requester(request.ClientName, request.ClientLabel, request.Reason));
-            question = question with { Ask = question.Ask with { Expires = change.Expires }, Standing = standing };
+            question = question with { Ask = question.Ask with { Expires = change.Expires }, Standing = standing, DecidedBy = AgentQuestion.SettingsOf([decided]) };
 
             if (allowed is not null && allowed.Question.IsSame(question))
             {

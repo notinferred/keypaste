@@ -259,6 +259,16 @@ public sealed class AgentAccess : IAgentSight
         }
     }
 
+    /// <summary>The setting that keeps an item's field out of its sight, or null where none does.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    internal AccessStatement? LeftOutBy(EntryName name, IReadOnlyList<string> tags, RequestSubject field)
+    {
+        var by = Linked.Named(name, tags).Select(item => LeftOut(item, field, item.KindOf(field))).FirstOrDefault(left => left is not null)?.By;
+        return Linked.Sentence(by) ?? _withYeses.Sentence(by);
+    }
+
     /// <summary>Whether a field it could find is hidden since the person set using it to Never.</summary>
     /// <param name="name">The item.</param>
     /// <param name="tags">Its own tags.</param>

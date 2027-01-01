@@ -1548,7 +1548,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             ];
 
             var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
-            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory), TimeLimit = request.TimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))) };
+            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory), TimeLimit = request.TimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))), DecidedBy = AgentQuestion.SettingsOf(decisions.Select(each => each.Decided)) };
             standing = question.Standing;
 
             if (yes is not null && yes.Question.IsSame(question))

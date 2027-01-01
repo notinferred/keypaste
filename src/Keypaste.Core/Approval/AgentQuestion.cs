@@ -16,6 +16,12 @@ public sealed record AgentQuestion(AgentAsk Ask)
     /// <summary>Whether the person can connect it in this vault: it gives a name nobody connected there, and no maker's check says that the program is another's.</summary>
     public bool CanBeConnected { get; init; }
 
+    /// <summary>
+    /// Each setting that decides it, as it is kept: whom it is for, what it is about and its place, so a screen can open that one. A default is
+    /// among them, marked as one (<see cref="AccessStatement.IsDefault"/>); empty where nothing set decides, as for what always asks.
+    /// </summary>
+    public IReadOnlyList<AccessStatement> DecidedBy { get; init; } = [];
+
     /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
     internal AskingAgent? Asker { get; init; }
 
@@ -24,6 +30,8 @@ public sealed record AgentQuestion(AgentAsk Ask)
 
     /// <summary>What tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
     internal string Versions { get; init; } = string.Empty;
+
+    internal static IReadOnlyList<AccessStatement> SettingsOf(IEnumerable<DecidedRule> decisions) => [.. decisions.Select(each => each.Said).OfType<AccessStatement>().DistinctBy(each => each.Id, StringComparer.Ordinal)];
 
     /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, and the name it gives itself, which it can change with each request, don't count.</summary>
     internal bool IsSame(AgentQuestion other) => string.Equals(Same, other.Same, StringComparison.Ordinal);

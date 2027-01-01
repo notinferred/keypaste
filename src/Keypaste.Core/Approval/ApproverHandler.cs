@@ -819,7 +819,7 @@ public sealed partial class ApproverHandler
                 .. Links(referred.Source).SelectMany(link => KeysOf(sight, link.Item, link.Field, decided)),
                 .. KeysOf(sight, name, subject, decided),
             ];
-        var question = Question(sight, AskedFor.Read, asked, new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { Standing = StandingOf(sight, now => StandingOf(now, name, request, referred)) };
+        var question = Question(sight, AskedFor.Read, asked, new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { Standing = StandingOf(sight, now => StandingOf(now, name, request, referred)), DecidedBy = AgentQuestion.SettingsOf([decided]) };
 
         if (allowed is not null && allowed.Question.IsSame(question))
         {
@@ -922,7 +922,7 @@ public sealed partial class ApproverHandler
         var display = EntryName.Shown(offered[0]);
         List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item, subject)).Distinct(StringComparer.Ordinal)];
         var requester = new Requester(request.ClientName, request.ClientLabel, request.Reason);
-        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester) with { Standing = StandingOf(sight, Among) };
+        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester) with { Standing = StandingOf(sight, Among), DecidedBy = AgentQuestion.SettingsOf(offered.Select(item => Decide(sight, AskedFor.Read, item, subject))) };
 
         if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
         {

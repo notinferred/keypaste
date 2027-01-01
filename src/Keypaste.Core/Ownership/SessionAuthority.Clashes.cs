@@ -113,6 +113,7 @@ public sealed partial class SessionAuthority
                         !now.Permits(holder.Source.HeldBy, _inner.Tags(holder.Source.HeldBy), RequestSubject.Parse(holder.Source.Field).Name, place) || DecideHolder(now, holder.Source, place).Rule == AccessRule.Block)
                     ? new(StandsAs.AskedOtherwise)
                     : Standing.Asked),
+                DecidedBy = AgentQuestion.SettingsOf(clash.Holders.Select(holder => DecideHolder(access, holder.Source, place))),
             };
             var waiting = lifetime.Waiting;
             var said = await environments.Gate.AskAsync([cooldownKey], question, cancellationToken, asker).ConfigureAwait(false);
