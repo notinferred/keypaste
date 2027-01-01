@@ -6,6 +6,10 @@ public sealed partial class CommandExposure
 {
     private static readonly SearchValues<char> _host = SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._:[]");
 
+    private static readonly HashSet<string> _takesAfterI = [.. Names("ssh scp sftp nc ncat netcat wget")];
+    private static readonly HashSet<string> _takesBareHost = [.. Names("ftp ssh curl wget")];
+
+    // A file of values, or the one Linux shows a program's own environment as.
     private static bool EnvFile(Word word)
     {
         var text = word.Text.AsSpan();
@@ -14,7 +18,13 @@ public sealed partial class CommandExposure
             return false;
         }
 
-        var file = text[(text.LastIndexOfAny("/\\@=") + 1)..];
+        var path = text[(text.LastIndexOfAny("@=") + 1)..];
+        if (path.StartsWith("/proc/", StringComparison.Ordinal) && path.EndsWith("/environ", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var file = path[(path.LastIndexOfAny("/\\") + 1)..];
         if (file.EndsWith(".env", StringComparison.OrdinalIgnoreCase))
         {
             return true;
@@ -76,7 +86,7 @@ public sealed partial class CommandExposure
             if (value is "-H" or "--header" or "-d" or "--data" or "--data-binary" or "--data-raw" or "--data-urlencode"
                 or "-F" or "--form" or "-T" or "--upload-file" or "--post-file" or "-u" or "--user" or "-X" or "--request"
                 or "-o" or "--output" or "-w" or "-p" or "-P" or "-InFile" or "-Body" or "-Headers" or "--connect-timeout"
-                || (value == "-i" && program != "curl"))
+                || (value == "-i" && _takesAfterI.Contains(program)))
             {
                 i++;
                 continue;
@@ -107,7 +117,7 @@ public sealed partial class CommandExposure
 
                 address = address[..colon];
             }
-            else if ((!socket && program is not ("ftp" or "ssh" or "curl" or "wget")) || EnvFile(words[i]))
+            else if ((!socket && !_takesBareHost.Contains(program)) || EnvFile(words[i]))
             {
                 continue;
             }

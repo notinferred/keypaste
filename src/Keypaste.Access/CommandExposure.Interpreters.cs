@@ -29,7 +29,7 @@ public sealed partial class CommandExposure
         LongCode = ["--source"],
         LongValue = ["--field-separator", "--assign", "--include", "--load"],
         LongProgram = ["--file"],
-        ReadsEnvironment = program => program.Contains("ENVIRON", StringComparison.Ordinal),
+        IsUnreadable = program => program.Contains("ENVIRON", StringComparison.Ordinal) || StartsCommand(program),
     };
 
     private static readonly Interpreter _jq = new(Value: "L", Program: "f")
@@ -37,14 +37,14 @@ public sealed partial class CommandExposure
         LongValue = ["--indent", "--library-path"],
         LongTwoValues = ["--arg", "--argjson", "--slurpfile", "--rawfile"],
         LongProgram = ["--from-file"],
-        ReadsEnvironment = FilterReadsEnvironment,
+        IsUnreadable = FilterReadsEnvironment,
     };
 
     private static readonly Interpreter _yq = new(Value: "Iop")
     {
         LongValue = ["--indent", "--output-format", "--input-format"],
         LongProgram = ["--from-file"],
-        ReadsEnvironment = FilterReadsEnvironment,
+        IsUnreadable = FilterReadsEnvironment,
     };
 
     /// <summary>How a program that runs code reads its options, by their letters, which can stand together behind one dash.</summary>
@@ -62,8 +62,8 @@ public sealed partial class CommandExposure
 
         internal string[] LongProgram { get; init; } = [];
 
-        /// <summary>Whether the program text, which is its first argument, reads the environment; null where that argument names a script.</summary>
-        internal Func<string, bool>? ReadsEnvironment { get; init; }
+        /// <summary>Whether the program text, which is its first argument, reads the environment or starts a command; null where that argument names a script.</summary>
+        internal Func<string, bool>? IsUnreadable { get; init; }
     }
 
     private static Interpreter? InterpreterOf(string name) => name switch
@@ -79,8 +79,8 @@ public sealed partial class CommandExposure
         _ => null,
     };
 
-    // Whether the command carries code of its own, or for a program whose every use does, code that takes a value from the environment.
-    private static bool Inline(string name, List<Word> words, int start, Reader reader)
+    // Whether the command carries or is piped code of its own, or for a program whose every use does, code that reaches past its input.
+    private static bool Inline(string name, List<Word> words, int start, Reader reader, bool piped)
     {
         if (name is "eval" or "source" or "." or "invoke-expression" or "iex")
         {
@@ -89,7 +89,7 @@ public sealed partial class CommandExposure
 
         if (name == "deno")
         {
-            return words.Skip(start).FirstOrDefault(word => word.Text is not ['-', ..])?.Text == "eval";
+            return words.Skip(start).FirstOrDefault(word => word.Text is not ['-', ..])?.Text == "eval" || (piped && (start == words.Count || words.Skip(start).Any(IsInput)));
         }
 
         if (InterpreterOf(name) is not { } interpreter)
@@ -115,7 +115,7 @@ public sealed partial class CommandExposure
 
                 if (interpreter.LongProgram.Contains(flag))
                 {
-                    return false;
+                    return piped && at < words.Count && IsInput(words[at]);
                 }
 
                 at += equals >= 0 ? 0 : interpreter.LongValue.Contains(flag) ? 1 : interpreter.LongTwoValues.Contains(flag) ? 2 : 0;
@@ -131,7 +131,7 @@ public sealed partial class CommandExposure
 
                 if (interpreter.Program.Contains(option[i], StringComparison.Ordinal))
                 {
-                    return false;
+                    return piped && i == option.Length - 1 && at < words.Count && IsInput(words[at]);
                 }
 
                 var takesNext = interpreter.Value.Contains(option[i], StringComparison.Ordinal);
@@ -144,16 +144,34 @@ public sealed partial class CommandExposure
             }
         }
 
-        if (interpreter.ReadsEnvironment is not { } reads)
+        at += at < words.Count && words[at].Text == "--" ? 1 : 0;
+
+        if (interpreter.IsUnreadable is not { } isUnreadable)
         {
-            return false;
+            return piped && (at >= words.Count || IsInput(words[at]) || (name == "bun" && words.Skip(at).Any(IsInput)));
         }
 
-        at += at < words.Count && words[at].Text == "--" ? 1 : 0;
         at += name == "yq" && at < words.Count && words[at].Text is "e" or "eval" or "ea" or "eval-all" ? 1 : 0;
 
         // A value the shell puts in the text itself is judged as one the program is handed.
-        return at < words.Count && words[at] is { Variable: not Reference.Given } program && (reads(program.Text) || reader.Names(program.Text));
+        return at < words.Count && words[at] is { Variable: not Reference.Given } program && (isUnreadable(program.Text) || reader.Names(program.Text));
+    }
+
+    // What a program reads its input from in place of a file.
+    private static bool IsInput(Word word) => word.Text is "-" or "/dev/stdin" or "/dev/fd/0";
+
+    // A call of "system", with or without a space before what it is given.
+    private static bool StartsCommand(string program)
+    {
+        for (var at = program.IndexOf("system", StringComparison.Ordinal); at >= 0; at = program.IndexOf("system", at + 6, StringComparison.Ordinal))
+        {
+            if ((at == 0 || !IsPartOfName(program[at - 1])) && program.AsSpan(at + 6).TrimStart() is ['(', ..])
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // "env" and "strenv" as names of their own, not a field of that name.
@@ -177,7 +195,7 @@ public sealed partial class CommandExposure
         }
 
         return false;
-
-        static bool IsPartOfName(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
     }
+
+    private static bool IsPartOfName(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
 }

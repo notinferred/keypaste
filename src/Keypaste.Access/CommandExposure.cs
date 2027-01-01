@@ -40,6 +40,16 @@ public sealed partial class CommandExposure
     private const int _maximumDepth = 12;
     private static readonly SearchValues<char> _version = SearchValues.Create("0123456789.");
 
+    // What each program does with a value it is handed.
+    private static readonly Dictionary<string, CommandEffect> _withValue = new (CommandEffect Effect, string Programs)[]
+    {
+        (CommandEffect.Shows, "cat tac less more head tail bat nl grep egrep rg ag sed awk gawk mawk nawk cut tr sort uniq strings xxd od hexdump base64 "
+            + "openssl diff cmp jq yq view type get-content gc select-string findstr"),
+        (CommandEffect.Copies, "cp mv dd tee rsync install ln tar zip gzip 7z copy xcopy robocopy copy-item move-item set-content out-file tee-object "
+            + "pbcopy xclip xsel wl-copy clip set-clipboard git code vim vi nano emacs notepad open"),
+        (CommandEffect.Sends, "curl wget nc netcat ncat scp sftp ftp ssh telnet invoke-webrequest iwr invoke-restmethod irm gh aws"),
+    }.SelectMany(each => Names(each.Programs), (each, program) => (program, each.Effect)).ToDictionary(StringComparer.Ordinal);
+
     private CommandExposure(IReadOnlyList<CommandPart> parts)
     {
         Parts = parts;
@@ -109,7 +119,7 @@ public sealed partial class CommandExposure
 
     private sealed record Word(string Text, List<Letter> Spelling, Reference Variable = Reference.None, bool Pattern = false, bool Quoted = false);
 
-    private sealed class Reader(IReadOnlyCollection<string> names, int length)
+    private sealed partial class Reader(IReadOnlyCollection<string> names, int length)
     {
         // What was given a value this run is given, in any case, as some shells take it.
         private readonly HashSet<string> _assigned = new(StringComparer.OrdinalIgnoreCase);
@@ -194,13 +204,26 @@ public sealed partial class CommandExposure
             return equals < 0 || !words[0].Quoted;
         }
 
-        internal bool Command(List<Word> words, Range range, Shell shell, int depth, bool piped = false, bool writes = false, bool readsFile = false)
+        internal bool Command(List<Word> words, Range range, Shell shell, int depth, Reference piped = Reference.None, bool writes = false, bool readsFile = false)
         {
-            var at = ProgramAt(words, shell);
+            var (at, carried) = ProgramAt(words, shell);
+
+            if (Failed)
+            {
+                return false;
+            }
+
             Assign(words, at, shell);
+            readsFile |= piped == Reference.Given;
+
+            if (carried is not null)
+            {
+                return ReadLine(carried.Spelling, Shell.Sh);
+            }
+
             if (at == words.Count)
             {
-                var onlyRedirects = (readsFile || piped) && writes ? CommandEffect.Copies
+                var onlyRedirects = readsFile && writes ? CommandEffect.Copies
                     : readsFile ? CommandEffect.CantTell : CommandEffect.Uses;
                 Marks[range.Start.Value] = new(range, onlyRedirects);
                 return false;
@@ -218,10 +241,10 @@ public sealed partial class CommandExposure
 
             if (interpreter != Shell.None)
             {
-                var (command, unreadable) = ShellCommand(words, at + 1, interpreter);
+                var (command, unreadable) = ShellCommand(words, at + 1, interpreter, piped != Reference.None);
                 if (command is not { } body)
                 {
-                    return Mark(unreadable || piped || readsFile ? CommandEffect.CantTell : CommandEffect.Uses);
+                    return Mark(unreadable || readsFile ? CommandEffect.CantTell : CommandEffect.Uses);
                 }
 
                 if (body >= words.Count || (interpreter == Shell.PowerShell && words[body].Text == "-"))
@@ -230,7 +253,7 @@ public sealed partial class CommandExposure
                 }
 
                 var line = interpreter is Shell.Cmd or Shell.PowerShell && body + 1 < words.Count ? Joined(words, body) : words[body].Spelling;
-                return new ShellLine(this, line, interpreter).Read(depth + 1, piped: piped || readsFile, writes: writes);
+                return ReadLine(line, interpreter);
             }
 
             if (shell == Shell.PowerShell && words[at].Text.StartsWith('$', StringComparison.Ordinal))
@@ -245,12 +268,12 @@ public sealed partial class CommandExposure
                 return Mark(shows ? writes ? CommandEffect.Copies : CommandEffect.Shows : CommandEffect.Uses, shows && !writes);
             }
 
-            if (name.Length == 0 || words[at].Variable != Reference.None || Inline(name, words, at + 1, this))
+            if (name is "" or "-" || words[at].Variable != Reference.None || Inline(name, words, at + 1, this, piped != Reference.None))
             {
                 return Mark(CommandEffect.CantTell);
             }
 
-            var carries = piped || readsFile;
+            var carries = readsFile;
             var variable = Reference.None;
             var lists = name == "env" || at + 1 == words.Count;
             for (var i = at + 1; i < words.Count; i++)
@@ -269,16 +292,7 @@ public sealed partial class CommandExposure
             {
                 "printenv" or "env" or "export" or "set" or "declare" when lists => CommandEffect.Shows,
                 "echo" or "printf" or "write-output" or "write-host" when variable == Reference.Given => CommandEffect.Shows,
-                "cat" or "tac" or "less" or "more" or "head" or "tail" or "bat" or "nl" or "grep" or "egrep" or "rg" or "ag"
-                    or "sed" or "awk" or "gawk" or "mawk" or "nawk" or "cut" or "sort" or "uniq" or "strings" or "xxd" or "od" or "hexdump" or "base64"
-                    or "openssl" or "diff" or "cmp" or "jq" or "yq" or "view" or "type" or "get-content" or "gc" or "select-string"
-                    or "findstr" => WhenCarried(CommandEffect.Shows),
-                "cp" or "mv" or "dd" or "tee" or "rsync" or "install" or "ln" or "tar" or "zip" or "gzip" or "7z" or "copy"
-                    or "xcopy" or "robocopy" or "copy-item" or "move-item" or "set-content" or "out-file" or "tee-object" or "pbcopy"
-                    or "xclip" or "xsel" or "wl-copy" or "clip" or "set-clipboard" or "git" or "code" or "vim" or "vi" or "nano"
-                    or "emacs" or "notepad" or "open" => WhenCarried(CommandEffect.Copies),
-                "curl" or "wget" or "nc" or "netcat" or "ncat" or "scp" or "sftp" or "ftp" or "ssh" or "telnet"
-                    or "invoke-webrequest" or "iwr" or "invoke-restmethod" or "irm" or "gh" or "aws" => WhenCarried(CommandEffect.Sends),
+                _ when _withValue.TryGetValue(name, out var known) => carries ? known : variable == Reference.Other ? CommandEffect.CantTell : CommandEffect.Uses,
                 _ => CommandEffect.Uses,
             };
 
@@ -290,7 +304,8 @@ public sealed partial class CommandExposure
 
             return Mark(effect, !writes && output);
 
-            CommandEffect WhenCarried(CommandEffect known) => carries ? known : variable == Reference.Other ? CommandEffect.CantTell : CommandEffect.Uses;
+            bool ReadLine(List<Letter> line, Shell by) =>
+                new ShellLine(this, line, by).Read(depth + 1, piped: readsFile ? Reference.Given : piped, writes: writes);
 
             bool Mark(CommandEffect result, bool passesValue = false)
             {
@@ -303,77 +318,19 @@ public sealed partial class CommandExposure
     private static string Program(string word)
     {
         var name = word[(word.AsSpan().LastIndexOfAny('/', '\\') + 1)..].ToLowerInvariant();
-        if (name.EndsWith(".exe", StringComparison.Ordinal))
+        if (name.EndsWith(".exe", StringComparison.Ordinal) || name.EndsWith(".cmd", StringComparison.Ordinal))
         {
             name = name[..^4];
         }
 
+        // npx can be told a version, as in "node@22".
+        name = name.AsSpan().LastIndexOf('@') is > 0 and var version ? name[..version] : name;
+
         return name.StartsWith("python", StringComparison.Ordinal) && !name.AsSpan(6).ContainsAnyExcept(_version) ? "python" : name;
     }
 
-    private static int ProgramAt(List<Word> words, Shell shell)
-    {
-        var at = 0;
-        if (shell is Shell.Sh or Shell.Fish)
-        {
-            while (at < words.Count && Assignment(words[at].Text))
-            {
-                at++;
-            }
-        }
-
-        while (at + 1 < words.Count)
-        {
-            var wrapper = Program(words[at].Text);
-            if (wrapper is not ("env" or "sudo" or "nohup" or "time" or "timeout" or "nice" or "xargs" or "command" or "exec" or "npx" or "stdbuf"))
-            {
-                break;
-            }
-
-            var next = at + 1;
-            while (next < words.Count && words[next].Text.StartsWith('-', StringComparison.Ordinal))
-            {
-                var option = words[next++].Text;
-                if (option == "--")
-                {
-                    break;
-                }
-
-                if ((wrapper, option) is ("sudo", "-u" or "-g" or "-h" or "--user" or "--group" or "-C" or "-D")
-                    or ("env", "-u" or "--unset" or "-C" or "--chdir") or ("time", "-o" or "-f")
-                    or ("xargs", "-I" or "-n" or "-P" or "-s" or "-d" or "-E" or "-L") or ("nice", "-n")
-                    or ("timeout", "-s" or "-k") or ("stdbuf", "-i" or "-o" or "-e") or ("npx", "-p" or "--package"))
-                {
-                    next++;
-                }
-            }
-
-            if (wrapper == "timeout")
-            {
-                next++;
-            }
-
-            while (wrapper is "env" or "sudo" && next < words.Count && Assignment(words[next].Text))
-            {
-                next++;
-            }
-
-            if (next >= words.Count)
-            {
-                break;
-            }
-
-            at = next;
-        }
-
-        return at;
-
-        static bool Assignment(string value) => value.IndexOf('=', StringComparison.Ordinal) is > 0 and var equals
-            && EnvConvention.IsValidKey(value[..equals], out _);
-    }
-
     // A script owns everything after its name, even a later command option or another file.
-    private static (int? Body, bool Unreadable) ShellCommand(List<Word> words, int start, Shell shell)
+    private static (int? Body, bool Unreadable) ShellCommand(List<Word> words, int start, Shell shell, bool piped)
     {
         for (var i = start; i < words.Count; i++)
         {
@@ -404,14 +361,14 @@ public sealed partial class CommandExposure
 
             if (shell is Shell.Sh or Shell.Fish)
             {
-                if (option == "--")
+                if (option is "--" or "-")
                 {
-                    return (null, i + 1 < words.Count && EnvFile(words[i + 1]));
+                    return (null, i + 1 < words.Count ? IsUnreadable(words[i + 1]) : piped);
                 }
 
                 if (option.Length < 2 || option[0] is not ('-' or '+'))
                 {
-                    return (null, EnvFile(words[i]));
+                    return (null, IsUnreadable(words[i]));
                 }
 
                 if (option is "-o" or "-O" or "+o" or "+O" or "--init-file" or "--rcfile")
@@ -429,10 +386,18 @@ public sealed partial class CommandExposure
                 {
                     return (i + 1, false);
                 }
+
+                if (piped && option[0] == '-' && option[1] != '-' && option.Contains('s', StringComparison.Ordinal))
+                {
+                    return (null, true);
+                }
             }
         }
 
-        return (null, false);
+        // With no script to run, it runs what it is piped.
+        return (null, piped && !(shell == Shell.PowerShell && words.Skip(start).Any(word => word.Text.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))));
+
+        bool IsUnreadable(Word script) => EnvFile(script) || (piped && IsInput(script));
     }
 
     private static List<Letter> Joined(List<Word> words, int start)

@@ -11,11 +11,12 @@ public sealed partial class CommandExposure
         private char At(int index) => index < line.Count ? line[index].Value : '\0';
         private bool Unix => shell is Shell.Sh or Shell.Fish;
 
-        internal bool Read(int depth, char close = '\0', bool piped = false, bool writes = false)
+        internal bool Read(int depth, char close = '\0', Reference piped = Reference.None, bool writes = false)
         {
             Stack<string> blocks = [];
             var emitted = false;
             var needsCommand = false;
+            var input = piped == Reference.None ? Reference.None : Reference.Other;
             reader.Failed |= depth > _maximumDepth;
             while (!reader.Failed)
             {
@@ -47,7 +48,7 @@ public sealed partial class CommandExposure
                 var pipe = IsPipe;
                 var doubled = Current is '&' or '|' && Current == Next;
                 emitted |= output && !pipe;
-                piped = pipe && output;
+                piped = !pipe ? input : output ? Reference.Given : Reference.Other;
                 needsCommand = pipe || doubled;
                 if (Separator(Current))
                 {
@@ -76,7 +77,7 @@ public sealed partial class CommandExposure
             }
         }
 
-        private bool Part(int depth, char close, Stack<string> blocks, bool piped, bool writes)
+        private bool Part(int depth, char close, Stack<string> blocks, Reference piped, bool writes)
         {
             List<Word> words = [];
             var start = -1;
@@ -166,7 +167,7 @@ public sealed partial class CommandExposure
                 return group == true;
             }
 
-            return reader.Command(words, start..end, shell, depth + blocks.Count, piped || group == true, redirected || (writes && !IsPipe), readsFile);
+            return reader.Command(words, start..end, shell, depth + blocks.Count, group == true ? Reference.Given : piped, redirected || (writes && !IsPipe), readsFile);
         }
 
         private bool Keyword(string word, Stack<string> blocks, ref bool header, int depth, char close)
