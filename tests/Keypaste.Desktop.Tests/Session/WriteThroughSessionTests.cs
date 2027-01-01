@@ -63,7 +63,7 @@ public sealed class WriteThroughSessionTests
         Assert.Contains("MINE", TitlesOnDisk(fixture));
     }
 
-    /// <summary>A save derives the vault's key for a second or more at a strong setting, so the window's writes leave its thread free and say they are saving (D.6).</summary>
+    /// <summary>A save can derive the vault's key for a second or more at a strong setting, so the window's writes leave its thread free and say they are saving (D.6).</summary>
     [Fact]
     public async Task A_write_from_the_window_runs_off_its_thread_and_is_saving_until_it_returns()
     {

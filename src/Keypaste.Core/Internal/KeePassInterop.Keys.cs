@@ -156,7 +156,9 @@ internal sealed partial class KeePassInterop
             verify.AddUserKey(challenged);
         }
 
-        var change = new KeyChange(current, _database.MasterKeyChanged, verify);
+        // A save under the new key draws a new salt into the settings, and the key they are put back for was proven with the old one.
+        var change = new KeyChange(current, _database.MasterKeyChanged, _database.KdfParameters, verify);
+        _database.KdfParameters = KdfParameters.DeserializeExt(KdfParameters.SerializeExt(_database.KdfParameters));
         _database.MasterKey = next;
         _database.MasterKeyChanged = Now;
         return change;
@@ -167,6 +169,7 @@ internal sealed partial class KeePassInterop
     {
         _database.MasterKey = change.Previous;
         _database.MasterKeyChanged = change.PreviousChangedAt;
+        _database.KdfParameters = change.PreviousSettings;
     }
 
     /// <summary>Opens the file on disk with the changed key's factors, and keeps nothing.</summary>
@@ -386,16 +389,19 @@ internal sealed partial class KeePassInterop
     /// <summary>A key replaced in memory and not yet, or just, written.</summary>
     internal sealed class KeyChange
     {
-        internal KeyChange(CompositeKey previous, DateTime previousChangedAt, CompositeKey verify)
+        internal KeyChange(CompositeKey previous, DateTime previousChangedAt, KdfParameters previousSettings, CompositeKey verify)
         {
             Previous = previous;
             PreviousChangedAt = previousChangedAt;
+            PreviousSettings = previousSettings;
             Verify = verify;
         }
 
         internal CompositeKey Previous { get; }
 
         internal DateTime PreviousChangedAt { get; }
+
+        internal KdfParameters PreviousSettings { get; }
 
         /// <summary>The new key's factors, each keyfile named by the path it is read again from.</summary>
         internal CompositeKey Verify { get; }

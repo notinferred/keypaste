@@ -79,7 +79,7 @@ public sealed class VaultCreationTests : IDisposable
             existing.Save();
         }
 
-        // The digest, not the timestamp: every save re-randomises the salt and the nonces, so an
+        // The digest, not the timestamp: every save re-randomises the master seed and the nonces, so an
         // unchanged digest proves no save happened rather than that two saves agreed.
         var before = Digest(path);
 

@@ -38,6 +38,9 @@ internal sealed partial class KeePassInterop : IDisposable
     /// <summary>See <see cref="SaveCount"/>.</summary>
     private long? _saveCount;
 
+    /// <summary>The derived key this vault saves with while its key and settings stay the same, or null when the next save derives. Changed only by <see cref="Keep"/>.</summary>
+    private ProvenKey? _proven;
+
     /// <summary>The keyfile a vault opened from <see cref="VaultKeyParts"/> was first opened with, which its key no longer names.</summary>
     private string? _partsKeyfilePath;
 
@@ -49,9 +52,10 @@ internal sealed partial class KeePassInterop : IDisposable
         _ = KdfPool.Engines.Count();
     }
 
-    private KeePassInterop(PwDatabase database)
+    private KeePassInterop(PwDatabase database, ProvenKey? proven = null)
     {
         _database = database;
+        _proven = proven;
         _closed = _closing.Token;
         _entriesOnDisk = EntryIds(database);
         _saveCount = SaveCountOf(database);
@@ -97,9 +101,9 @@ internal sealed partial class KeePassInterop : IDisposable
     internal static KeePassInterop Open(
         string path, byte[] utf8Password, string? keyfilePath = null, HardwareKey? hardwareKey = null)
     {
-        var database = OpenDatabase(path, utf8Password, keyfilePath, hardwareKey);
+        var (database, proven) = OpenDatabase(path, utf8Password, keyfilePath, hardwareKey);
         ApplyWriteSafety(database);
-        return new KeePassInterop(database);
+        return new KeePassInterop(database, proven);
     }
 
     /// <summary>Opens an existing vault with the parts of a key another instance exported.</summary>
@@ -112,9 +116,9 @@ internal sealed partial class KeePassInterop : IDisposable
     internal static KeePassInterop Open(string path, VaultKeyParts parts, HardwareKey? hardwareKey)
     {
         var key = BuildKey(parts, hardwareKey);
-        var database = OpenDatabase(path, () => key, parts.Keyfile is not null, hardwareKey is not null);
+        var (database, proven) = OpenDatabase(path, () => key, parts.Keyfile is not null, hardwareKey is not null);
         ApplyWriteSafety(database);
-        return new KeePassInterop(database) { _partsKeyfilePath = parts.KeyfilePath };
+        return new KeePassInterop(database, proven) { _partsKeyfilePath = parts.KeyfilePath };
     }
 
     /// <summary>Opens another vault to copy from. Nothing on the returned instance saves.</summary>
@@ -122,8 +126,12 @@ internal sealed partial class KeePassInterop : IDisposable
     /// <exception cref="InvalidMasterPasswordException">The factors do not open the vault.</exception>
     /// <exception cref="HardwareKeyException">The hardware key did not answer.</exception>
     /// <exception cref="VaultException">The vault could not be read.</exception>
-    internal static KeePassInterop OpenReadOnly(string path, byte[] utf8Password, string? keyfilePath, HardwareKey? hardwareKey = null) =>
-        new(OpenDatabase(path, utf8Password, keyfilePath, hardwareKey)) { _readOnly = true };
+    internal static KeePassInterop OpenReadOnly(string path, byte[] utf8Password, string? keyfilePath, HardwareKey? hardwareKey = null)
+    {
+        var (database, proven) = OpenDatabase(path, utf8Password, keyfilePath, hardwareKey);
+        proven?.Erase();
+        return new KeePassInterop(database) { _readOnly = true };
+    }
 
     /// <summary>Opens the vault at <paramref name="path"/> again with a key another instance copied.</summary>
     /// <exception cref="InvalidMasterPasswordException">The key no longer opens the vault.</exception>
@@ -131,9 +139,9 @@ internal sealed partial class KeePassInterop : IDisposable
     /// <exception cref="VaultException">The vault could not be read.</exception>
     internal static KeePassInterop Reopen(string path, KeyCopy key)
     {
-        var database = OpenDatabase(path, () => key.Key, key.HasKeyfile, key.HasHardwareKey);
+        var (database, proven) = OpenDatabase(path, () => key.Key, key.HasKeyfile, key.HasHardwareKey);
         ApplyWriteSafety(database);
-        return new KeePassInterop(database) { _partsKeyfilePath = key.PartsKeyfilePath };
+        return new KeePassInterop(database, proven) { _partsKeyfilePath = key.PartsKeyfilePath };
     }
 
     /// <summary>Opens bytes read from the vault at <paramref name="path"/> with a key another instance copied, as <see cref="Reopen(string, KeyCopy)"/> opens the file.</summary>
@@ -145,12 +153,12 @@ internal sealed partial class KeePassInterop : IDisposable
     /// <exception cref="VaultException">The bytes are not a whole KeePass database.</exception>
     internal static KeePassInterop Reopen(string path, byte[] bytes, KeyCopy key)
     {
-        var database = OpenDatabase(path, () => key.Key, key.HasKeyfile, key.HasHardwareKey, bytes);
+        var (database, proven) = OpenDatabase(path, () => key.Key, key.HasKeyfile, key.HasHardwareKey, bytes);
         ApplyWriteSafety(database);
-        return new KeePassInterop(database) { _partsKeyfilePath = key.PartsKeyfilePath };
+        return new KeePassInterop(database, proven) { _partsKeyfilePath = key.PartsKeyfilePath };
     }
 
-    private static PwDatabase OpenDatabase(
+    private static (PwDatabase Database, ProvenKey? Proven) OpenDatabase(
         string path, byte[] utf8Password, string? keyfilePath, HardwareKey? hardwareKey = null) =>
         OpenDatabase(
             path,
@@ -184,10 +192,11 @@ internal sealed partial class KeePassInterop : IDisposable
         : failure is OutOfMemoryException or ArgumentOutOfRangeException { ParamName: "p.Memory" } ? UnopenedFile.NeedsMoreMemory
         : UnopenedFile.NotUnderstood;
 
-    private static PwDatabase OpenDatabase(string path, Func<CompositeKey> key, bool hasKeyfile, bool hasHardwareKey, byte[]? bytes = null)
+    private static (PwDatabase Database, ProvenKey? Proven) OpenDatabase(string path, Func<CompositeKey> key, bool hasKeyfile, bool hasHardwareKey, byte[]? bytes = null)
     {
         var file = LocalFile(path);
         PwDatabase database = new();
+        KdbxFile reader = new(database);
         try
         {
             // PwDatabase.Open's load, the key first as it builds it, over bytes read here as every vault read is, since KeePassLib's own read
@@ -195,12 +204,13 @@ internal sealed partial class KeePassInterop : IDisposable
             var composite = key();
             bytes ??= VaultFiles.ReadAllBytes(path);
             database.New(file, composite);
-            new KdbxFile(database).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
+            reader.Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
             database.Modified = false;
+            return (database, ProvenKey.Of(composite, database.KdfParameters, reader));
         }
         catch (InvalidCompositeKeyException ex)
         {
-            database.Close();
+            Close();
 
             // Which factor was wrong is not knowable — the library compares one derived key — but
             // which factors were OFFERED is, and a message naming only the password sends somebody
@@ -217,12 +227,12 @@ internal sealed partial class KeePassInterop : IDisposable
         }
         catch (Exception ex) when (ex is HardwareKeyException or VaultException)
         {
-            database.Close();
+            Close();
             throw;
         }
         catch (Exception ex)
         {
-            database.Close();
+            Close();
 
             // KeePassLib reports an unreadable container, a failed HMAC, and a bad key through
             // several exception types. Anything that is not plainly an I/O problem is treated
@@ -232,7 +242,23 @@ internal sealed partial class KeePassInterop : IDisposable
                 : new VaultException($"'{path}' could not be opened as a KeePass database.", ex) { Unopened = WhyUnopened(bytes, ex) };
         }
 
-        return database;
+        void Close()
+        {
+            reader.TransformedKey?.Erase();
+            database.Close();
+        }
+    }
+
+    /// <summary>Saves with <paramref name="proven"/> from now on, or derives at the next save when it is null, and zeroes the key kept until now.</summary>
+    private void Keep(ProvenKey? proven)
+    {
+        Interlocked.Exchange(ref _proven, proven)?.Erase();
+
+        // A save another thread closed the vault under must not leave a key behind: either this sees the close or Dispose sees the key.
+        if (proven is not null && Volatile.Read(ref _disposed))
+        {
+            Interlocked.Exchange(ref _proven, null)?.Erase();
+        }
     }
 
     /// <summary>The root group's UUID as KeePassXC writes it for its own database hash: its 16 bytes as the file stores them, in lowercase hex.</summary>
@@ -263,6 +289,7 @@ internal sealed partial class KeePassInterop : IDisposable
         _disposed = true;
 
         // Close() releases the composite key and the decrypted entry data it holds.
+        Keep(null);
         _database.Close();
 
         // Last, so a save it wakes at the gate finds nothing left of the vault.
@@ -271,7 +298,7 @@ internal sealed partial class KeePassInterop : IDisposable
     }
 
     /// <summary>
-    /// Derives one small Argon2d key from constant bytes through KeePassLib's own native call, as every unlock and save does,
+    /// Derives one small Argon2d key from constant bytes through KeePassLib's own native call, as every unlock does,
     /// and returns the library that call was bound to, or <see langword="null"/> when the key came from KeePassLib's managed
     /// Argon2.
     /// </summary>

@@ -116,7 +116,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
     /// A vault rewritten with the same contents is still a change.
     /// </summary>
     /// <remarks>
-    /// Every save regenerates the salt and the nonces, so two saves of identical contents produce
+    /// Every save regenerates the master seed and the nonces, so two saves of identical contents produce
     /// different bytes. A detector built on file length would miss this one entirely, and a
     /// second writer saving without changing a field is exactly what "I opened it in KeePassXC and
     /// pressed save" looks like.
@@ -248,11 +248,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
 
         using var first = ClaimedVault.Open(path, MasterPassword);
         first.AddEntry(new VaultEntry { Title = "from-the-window", Password = "first" });
-        first.AfterSerializing = bytes =>
-        {
-            File.Copy(theirs, path, overwrite: true);
-            return bytes;
-        };
+        LandWhileDeriving(first, path, theirs);
 
         Assert.Throws<VaultChangedOnDiskException>(first.Save);
 
@@ -735,11 +731,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
 
         using var first = ClaimedVault.Open(path, MasterPassword);
         first.AddEntry(new VaultEntry { Title = "from-the-window", Password = "first" });
-        first.AfterSerializing = bytes =>
-        {
-            File.Copy(theirs, path, overwrite: true);
-            return bytes;
-        };
+        LandWhileDeriving(first, path, theirs);
 
         Assert.Throws<VaultChangedOnDiskException>(() => first.SaveOverwriting(asked));
 
@@ -758,6 +750,19 @@ public sealed class VaultConcurrentWriteTests : IDisposable
         other.Save();
 
         return theirs;
+    }
+
+    /// <summary>Has another program's save land once the vault's next save derived a key, which its own read-back then derives again.</summary>
+    private static void LandWhileDeriving(Vault vault, string path, string theirs)
+    {
+        Assert.True(vault.StrengthenKeyDerivation(new(new(KeyDerivationFunction.Argon2d, 2, CheapKeyDerivation.Memory, KdbxFormat.Argon2Parallelism))));
+        var salt = KeptKeyTests.Header(File.ReadAllBytes(path), out _)[11];
+        vault.AfterSerializing = bytes =>
+        {
+            Assert.NotEqual(salt, KeptKeyTests.Header(bytes, out _)[11]);
+            File.Copy(theirs, path, overwrite: true);
+            return bytes;
+        };
     }
 
     private static void AssertTheirSaveKept(Vault refused, string path)
