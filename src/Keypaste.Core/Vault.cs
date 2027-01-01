@@ -151,24 +151,33 @@ public sealed class Vault : IDisposable
         {
             // A copy this vault opens to reload or merge its file holds what another program saved there, which may be what an earlier
             // keypaste wrote: the one that may save is converted as the unlock converted this one, before its upkeep reads it.
-            _asksBeforeUpgrade = Upgrades.VaultUpgrade.AsksFirst(this);
-
-            if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
+            try
             {
-                _pending = true;
-                _changes++;
-                _upgradesFormat = converted.FormatUpgraded;
+                _asksBeforeUpgrade = Upgrades.VaultUpgrade.AsksFirst(this);
+
+                if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
+                {
+                    _pending = true;
+                    _changes++;
+                    _upgradesFormat = converted.FormatUpgraded;
+                }
+
+                lock (copyOf._state)
+                {
+                    _onOpen = copyOf._onOpen;
+                    _beforeEachWrite = copyOf._beforeEachWrite;
+                }
+
+                foreach (var upkeep in _onOpen)
+                {
+                    upkeep(new VaultUpkeep(interop));
+                }
             }
-
-            lock (copyOf._state)
+            catch
             {
-                _onOpen = copyOf._onOpen;
-                _beforeEachWrite = copyOf._beforeEachWrite;
-            }
-
-            foreach (var upkeep in _onOpen)
-            {
-                upkeep(new VaultUpkeep(interop));
+                // No caller holds this copy yet, so nothing else would close it and its key.
+                interop.Dispose();
+                throw;
             }
         }
     }

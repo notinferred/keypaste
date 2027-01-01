@@ -562,8 +562,10 @@ internal sealed partial class KeePassInterop
             .SelectMany(root => root.Groups)
             .FirstOrDefault(group => string.Equals(group.Name, project, StringComparison.Ordinal) && !IsInBin(group));
 
-    private static IEnumerable<string> VariablesEverIn(PwEntry home) =>
-        home.History.Append(home).SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(HomeItems.IsVariable);
+    private static IEnumerable<string> VariablesEverIn(PwEntry home) => NamedLikeVariablesIn(home).Where(HomeItems.IsVariable);
+
+    private static IEnumerable<string> NamedLikeVariablesIn(PwEntry home) =>
+        home.History.Append(home).SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(EnvConvention.IsAnyVariableName);
 
     /// <summary>A home item's tags, or, when it is in no project now, those of the latest version that was.</summary>
     private static List<string> TagsWhenStaged(PwEntry home) =>

@@ -9,11 +9,17 @@ internal sealed class FailingClock(TimeProvider clock) : TimeProvider
     /// <summary>Whether asking for the time throws.</summary>
     internal bool Fails { get; set; }
 
+    /// <summary>The methods that must all be running for it to throw; none for always.</summary>
+    internal string[] Within { get; set; } = [];
+
+    /// <summary>What it throws.</summary>
+    internal Func<Exception> Throws { get; set; } = () => new InvalidOperationException(Message);
+
     public override long TimestampFrequency => clock.TimestampFrequency;
 
     public override TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
 
-    public override DateTimeOffset GetUtcNow() => Fails ? throw new InvalidOperationException(Message) : clock.GetUtcNow();
+    public override DateTimeOffset GetUtcNow() => Fails && FailingCulture.IsWithin(Within) ? throw Throws() : clock.GetUtcNow();
 
     public override long GetTimestamp() => clock.GetTimestamp();
 

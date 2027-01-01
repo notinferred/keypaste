@@ -906,7 +906,7 @@ internal sealed partial class KeePassInterop
             _known.Of(name).Where(fact => print(fact.Print))
                 .Select(fact => long.TryParse(fact.Seen, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long time) ? time : (long?)null).OfType<long>();
 
-        /// <summary>Adds one record's lines; one no keypaste of this version writes is passed over, such as one naming an item's web address, which 1.1.0 to 1.1.2 took for a variable.</summary>
+        /// <summary>Adds one record's lines; one no keypaste of this version writes is passed over, such as one naming an item's web address (<see cref="EnvRecordLines.Read"/>).</summary>
         internal void Add(string record, string lines)
         {
             List<string[]> words = [.. lines.Split('\n').Select(line => line.Split(' ')).Where(line => line is not [_, var name, ..] || !HomeItems.IsItemsOwn(name))];
@@ -1002,9 +1002,10 @@ internal sealed partial class KeePassInterop
             _lines.Add(string.Create(CultureInfo.InvariantCulture, $"read {name} {PrintOf(IdOf(home), name, value)} {_seenMoved}{Seconds(home.LocationChanged)}"));
 
         /// <summary>Each value every version of a home item has for each variable it ever held but <paramref name="except"/>, with the versions that have it.</summary>
+        /// <remarks>The item's web address is read too: keypaste 1.1.0 to 1.1.2 takes it for a variable, and lists one no record says was read as a change.</remarks>
         internal void Read(HomeItemWork work, PwEntry home, HashSet<string> except)
         {
-            foreach (string name in VariablesEverIn(home).Where(name => !except.Contains(name)))
+            foreach (string name in NamedLikeVariablesIn(home).Where(name => !except.Contains(name)))
             {
                 foreach (IGrouping<string, EnvFact> same in FactsOf(work, home, name).GroupBy(fact => fact.Print, StringComparer.Ordinal))
                 {

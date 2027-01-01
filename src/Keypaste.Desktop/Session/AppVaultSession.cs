@@ -148,6 +148,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Whether a crash report was kept of the last upgrade that answered <see cref="UnlockOutcome.UpgradeStopped"/>.</summary>
     internal bool IsUpgradeReported { get; private set; }
 
+    /// <summary>Whether that upgrade is known to have stopped before it wrote the file.</summary>
+    internal bool IsUpgradeFileUnchanged { get; private set; }
+
     /// <summary>What vaults are created with and called weak against.</summary>
     internal KeyDerivationPolicy KeyDerivation { get; }
 
@@ -1765,17 +1768,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         catch (Core.Upgrades.VaultUpgradeException ex)
         {
             refused = UnlockOutcome.UpgradeStopped;
+            IsUpgradeFileUnchanged = ex.IsFileUnchanged;
             IsUpgradeReported = Unexpected?.Invoke(ex.InnerException ?? ex, CrashSites.UpgradeSite) == true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {
             refused = UnlockOutcome.UpgradeFailed;
-
-            // A file that can't be written is no fault of keypaste's.
-            if (ex is not (VaultException or IOException or UnauthorizedAccessException))
-            {
-                Unexpected?.Invoke(ex, CrashSites.UpgradeSite);
-            }
         }
 
         if (refused is not null)

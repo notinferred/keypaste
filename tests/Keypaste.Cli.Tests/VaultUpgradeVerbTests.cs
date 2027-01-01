@@ -111,14 +111,6 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(_path));
     }
 
-    /// <summary>A culture that throws where an item's fields are looked up by name, which is by the culture.</summary>
-    private sealed class FailingCulture() : CultureInfo(string.Empty)
-    {
-        internal const string Message = "SENTINEL-NO-ORDER";
-
-        public override CompareInfo CompareInfo => throw new InvalidOperationException(Message);
-    }
-
     /// <summary>An older keypaste on another device changed the old .env item since: each command names the key in one line, never a value, uses keypaste's own, and says nothing once that was dismissed here.</summary>
     [Fact]
     public void A_change_of_the_old_env_item_after_the_upgrade_is_said_and_not_used()

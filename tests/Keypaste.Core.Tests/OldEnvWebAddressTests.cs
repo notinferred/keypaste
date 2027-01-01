@@ -153,6 +153,21 @@ public sealed class OldEnvWebAddressTests : IDisposable
             .Select(entry => entry.Strings.ReadSafe(PwDefs.UrlField)).ToList()));
     }
 
+    /// <summary>keypaste 1.1.0 to 1.1.2 lists a web address as a change of the project unless a record says it was read, so the upgrade says it was, as they do.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_records_of_the_upgrade_say_the_address_was_read(bool inTrash)
+    {
+        Make(_address, inTrash);
+        Convert(A, 2);
+
+        var lines = ForeignEdit.Read(A, _password, database => database.RootGroup.GetEntries(true).SelectMany(entry => entry.Strings.ReadSafe("keypaste.env-read").Split('\n')).ToList());
+
+        Assert.Contains(lines, line => line.StartsWith("read URL ", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.StartsWith("took URL", StringComparison.Ordinal));
+    }
+
     /// <summary>What an upgrade throws unexpectedly reaches the caller as a failed upgrade, naming no value, with the file as it was.</summary>
     [Fact]
     public void An_unexpected_error_in_an_upgrade_is_a_failed_upgrade_and_leaves_the_file()

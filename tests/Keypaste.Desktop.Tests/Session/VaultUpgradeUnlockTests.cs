@@ -316,6 +316,32 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         Assert.True(session.IsUnlocked);
     }
 
+    /// <summary>An error nobody expected once the upgrade was being saved: nothing says the file can't be written, and nothing says it was not changed.</summary>
+    [Fact]
+    public async Task An_unexpected_error_as_the_upgrade_is_saved_says_nothing_of_the_file()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var home = Path.Combine(_directory, "home");
+        var clock = new FailingClock(new ManualClock(AppClock.Start)) { Within = ["Vault.Save("] };
+        using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home) { Unexpected = crashes.Unexpected };
+        using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
+
+        clock.Fails = true;
+        await unlock.UpgradeNowAsync();
+        clock.Fails = false;
+
+        Assert.False(session.IsUnlocked);
+        Assert.Equal("keypaste couldn’t upgrade this vault. A crash report was kept.", unlock.UpgradeProblem);
+        Assert.Single(crashes.Waiting());
+
+        await unlock.UpgradeNowAsync();
+        Assert.True(session.IsUnlocked);
+    }
+
     private static void Type(UnlockViewModel unlock)
     {
         foreach (var c in UpgradeFixture.Password)

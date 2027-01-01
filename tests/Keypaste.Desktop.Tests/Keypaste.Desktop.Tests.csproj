@@ -43,6 +43,7 @@
     <!-- The core's hand-moved clock and /v1/share fake, so the app is tested against the same ones. -->
     <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
     <Compile Include="../Keypaste.Core.Tests/FailingClock.cs" Link="FailingClock.cs" />
+    <Compile Include="../Keypaste.Core.Tests/FailingCulture.cs" Link="FailingCulture.cs" />
     <Compile Include="../Keypaste.Core.Tests/DemoKeys.cs" Link="DemoKeys.cs" />
     <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
     <Compile Include="../Keypaste.Core.Tests/FakeShareServer.cs" Link="FakeShareServer.cs" />

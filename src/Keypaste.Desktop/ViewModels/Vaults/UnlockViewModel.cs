@@ -1428,7 +1428,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         _ => Explain(outcome),
     };
 
-    private string ExplainStoppedUpgrade() => _session.IsUpgradeReported ? Strings.CouldntUpgradeThisVaultAReportWasKept : Strings.CouldntUpgradeThisVault;
+    private string ExplainStoppedUpgrade() => string.Join(
+        ' ',
+        [
+            Strings.CouldntUpgradeThisVault,
+            .. _session.IsUpgradeFileUnchanged ? [Strings.TheFileWasntChanged] : Array.Empty<string>(),
+            .. _session.IsUpgradeReported ? [Strings.ACrashReportWasKept] : Array.Empty<string>(),
+        ]);
 
     private static string Describe(VaultRestoreReport report)
     {
