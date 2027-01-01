@@ -123,7 +123,7 @@ public sealed class CopyUseTests : IDisposable
         _clipboard.SetFails = false;
         Assert.True(await search.CopyChosenAsync(what));
         Assert.Equal(1, _handedBack);
-        Assert.Equal(1UL, Assert.Single(_session.Unlocked.ReadUses()).Value.Count);
+        Assert.Equal(1UL, Assert.Single(_session.Unlocked!.ReadUses()).Value.Count);
     }
 
     [Fact]

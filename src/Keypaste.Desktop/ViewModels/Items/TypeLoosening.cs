@@ -1,6 +1,5 @@
 using System.Windows.Input;
 using Keypaste.Access;
-using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -14,30 +13,6 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <param name="Most">Who gets the most by it, and what.</param>
 internal sealed record TypeLoosening(string Field, FieldType From, FieldType To, AgentGain Most)
 {
-    /// <summary>The type this computer's app recorded for a field, which agents get it as while a looser one set elsewhere waits; null when none is.</summary>
-    /// <param name="session">The vault.</param>
-    /// <param name="item">The item's UUID as hex, or null when it has none.</param>
-    /// <param name="field">The field's name.</param>
-    internal static FieldType? HeldFor(AppVaultSession session, string? item, string field)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-
-        if (item is not { Length: > 0 })
-        {
-            return null;
-        }
-
-        try
-        {
-            using var read = session.Read();
-            return read.Vault is { } vault ? session.ReadAgentRules(vault).ConfirmedFor(item, field) : null;
-        }
-        catch (VaultException)
-        {
-            return null;
-        }
-    }
-
     /// <summary>What recording another type for a field gives agents; null when nobody gets more.</summary>
     /// <param name="session">The vault.</param>
     /// <param name="item">The item's UUID as hex, or null when it has none.</param>
@@ -46,7 +21,7 @@ internal sealed record TypeLoosening(string Field, FieldType From, FieldType To,
     /// <param name="to">The type to record.</param>
     internal static TypeLoosening? Of(AppVaultSession session, string? item, string field, FieldType has, FieldType to)
     {
-        var from = HeldFor(session, item, field) is { } held ? FieldTypes.Stricter(has, held) : has;
+        ArgumentNullException.ThrowIfNull(session);
 
         if (item is not { Length: > 0 })
         {
@@ -54,7 +29,16 @@ internal sealed record TypeLoosening(string Field, FieldType From, FieldType To,
         }
 
         using var read = session.Read();
-        return read.Vault is { } vault && session.ReadAccess(vault) is { } access
+
+        if (read.Vault is not { } vault)
+        {
+            return null;
+        }
+
+        var agents = session.ReadItemAccess(vault, item);
+        var from = agents.ConfirmedFor(field) is { } held ? FieldTypes.Stricter(has, held) : has;
+
+        return agents.Access is { } access
             && AgentGain.ByType(access, item, field, from, to, session.Clock.GetUtcNow()).MinBy(gain => gain.After == AccessRule.Allow ? 0 : 1) is { } most
             ? new TypeLoosening(field, from, to, most)
             : null;

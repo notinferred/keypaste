@@ -1209,7 +1209,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     Say = (said, details, undo) => ShowToast(said, ToastTone.Success, undo, details),
                     Withdraw = WithdrawOffer,
                     Warn = (said, details, settles) => ShowToast(said, ToastTone.Warning, settles, details),
-                }),
+                },
+                opens: TakeOpening()),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
             DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast, ShowAgain = ShowSettingsAgain },
@@ -2061,8 +2062,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
+    // The project a new Projects screen opens on, so it reads no other first.
+    private (string Project, ProjectTableViewModel? Table)? _opening;
+
+    private (string Project, ProjectTableViewModel? Table)? TakeOpening()
+    {
+        var opening = _opening;
+        _opening = null;
+        return opening;
+    }
+
     private void ShowProject(string project, VaultSection? vault = null, ProjectTableViewModel? table = null)
     {
+        _opening = (project, table);
+
         if (vault is not null && vault != _itemsVault)
         {
             ShowVaultScreenNow(vault, DestinationKind.EnvSets);
@@ -2071,7 +2084,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _openProject = project;
         MoveTo(Destinations.Of(DestinationKind.EnvSets));
 
-        if (Content is EnvSetsViewModel env)
+        // The screen was there already.
+        if (TakeOpening() is not null && Content is EnvSetsViewModel env)
         {
             if (table is null)
             {

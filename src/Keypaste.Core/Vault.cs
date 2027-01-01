@@ -115,6 +115,18 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <inheritdoc cref="KeePassInterop.WholeReads"/>
+    internal (int Items, int Secrets, int Projects) WholeReads
+    {
+        get
+        {
+            lock (_state)
+            {
+                return _interop.WholeReads;
+            }
+        }
+    }
+
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
@@ -2665,19 +2677,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Each item outside the recycle bin that is a project variable of its own, with its stages; no value is read.</summary>
-    /// <returns>The items, depth-first.</returns>
-    public IReadOnlyList<VariableItem> ReadVariableItems()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadVariableItems();
-        }
-    }
-
-    /// <summary>One item as the project variable of its own it is, as <see cref="ReadVariableItems"/> judges it.</summary>
+    /// <summary>One item as the project variable of its own it is, as <see cref="ReadItems"/> judges it.</summary>
     /// <param name="name">The item.</param>
     /// <returns>The variable, or null for any other item or when no item answers to the name.</returns>
     /// <exception cref="VaultException">More than one item answers to that name.</exception>
@@ -2882,22 +2882,22 @@ public sealed class Vault : IDisposable
     }
 
     /// <inheritdoc cref="KeePassInterop.FindItems"/>
-    internal IReadOnlyList<KeePassInterop.ItemFound> FindItems()
+    internal KeePassInterop.ItemsFound FindItems(string project, IReadOnlySet<string> others)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _interop.FindItems();
+            return _interop.FindItems(project, others);
         }
     }
 
     /// <inheritdoc cref="KeePassInterop.EditedSince"/>
-    internal IReadOnlyList<KeePassInterop.EditedItem> EditedSince(IReadOnlyList<KeePassInterop.ItemFound> found)
+    internal IReadOnlyList<KeePassInterop.EditedItem> EditedSince(KeePassInterop.ItemsFound found, out EntryName? beyond)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _interop.EditedSince(found);
+            return _interop.EditedSince(found, out beyond);
         }
     }
 
@@ -2939,30 +2939,32 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>When each item outside the recycle bin and keypaste's own groups last changed, by its UUID as hex; no field is read.</summary>
-    public IReadOnlyDictionary<string, DateTimeOffset> ReadModifiedTimes()
+    /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password or note is read, and no custom field's value is given.</summary>
+    /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule. That reads the value of a field with no type to guess one.</param>
+    /// <returns>The items.</returns>
+    public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.ReadModifiedTimes();
+            return _interop.ReadItems(seesTypes);
         }
     }
 
-    /// <summary>What each certificate's item outside the recycle bin and keypaste's own groups holds, by its UUID as hex: its certificate's own public facts, never the field's value.</summary>
+    /// <summary>How many entries each group outside the recycle bin holds itself, by its path; groups that share a path count as one. No entry is read.</summary>
+    internal IReadOnlyDictionary<string, int> CountGroups()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.CountGroups();
+        }
+    }
+
+    /// <summary>The certificate an item is the item of, or null for any other item.</summary>
     /// <remarks>An item is a certificate's when it holds one in a Certificate field, no password, and is of no kind or a note with nothing written in it. Nothing marks it as one in the file.</remarks>
-    public IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadCertificateItems();
-        }
-    }
-
-    /// <summary>The certificate an item is the item of, as <see cref="ReadCertificateItems"/> tells it, or null for any other item.</summary>
     /// <param name="name">The item.</param>
     /// <returns>The certificate that expires first among its fields, and its field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -2975,17 +2977,6 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return _interop.ReadCertificateItem(name);
-        }
-    }
-
-    /// <summary>When the person last used each item outside the recycle bin and keypaste's own groups and how often, by its UUID as hex, for each used at all; no field is read.</summary>
-    public IReadOnlyDictionary<string, PersonUse> ReadUses()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadUses();
         }
     }
 
@@ -3733,6 +3724,18 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Rises with every change of the vault and every save, never with a counted use: what a screen read of this vault still holds while it is the same.</summary>
+    public long ChangeNumber
+    {
+        get
+        {
+            lock (_state)
+            {
+                return _changes;
+            }
+        }
+    }
+
     /// <summary>Whether anything in the vault changed, or was saved, since <paramref name="checkpoint"/>; a counted use is neither.</summary>
     /// <param name="checkpoint">What <see cref="Checkpoint"/> took of this vault.</param>
     /// <returns>Whether <see cref="Restore"/> would put anything back.</returns>
@@ -3833,13 +3836,27 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>What projects are resolved from, as this vault holds it now, saved or not.</summary>
-    internal EnvSnapshot ReadEnvSnapshot()
+    /// <param name="projects">The projects to resolve, whose items alone are read; none reads every item, for what depends on the others too.</param>
+    internal EnvSnapshot ReadEnvSnapshot(params IReadOnlyCollection<string> projects)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
+            return new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
+        }
+    }
+
+    /// <summary>What some of a project's variables are resolved from, whose items alone are read.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="keys">The variables.</param>
+    internal EnvSnapshot ReadEnvSnapshotOf(string project, IReadOnlyCollection<string> keys)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return new EnvSnapshot(_interop.ReadEnvEntries(projects: [project], keys: keys), []) { Records = _interop.ReadProjectRecords() };
         }
     }
 
@@ -3855,13 +3872,14 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder, and what each item is to each project, read together, for finding what an access sentence names.</summary>
-    internal (string Root, IReadOnlyList<Access.MappedItem> Items, IReadOnlyDictionary<string, Access.MappedFolder> Folders, ProjectMemberships Memberships) ReadAccessPlaces()
+    /// <param name="only">The one item to read, by its UUID as hex, for what a screen says of that item alone; null for every item.</param>
+    internal (string Root, IReadOnlyList<Access.MappedItem> Items, IReadOnlyDictionary<string, Access.MappedFolder> Folders, ProjectMemberships Memberships) ReadAccessPlaces(string? only = null)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var (items, folders) = _interop.ReadAccessPlaces();
+            var (items, folders) = _interop.ReadAccessPlaces(only);
             return (_interop.RootGroupHex, [.. items.Select(item => item with { Types = item.Types.ToDictionary(field => field.Key, field => Types.Effective(item.Name?.Uuid, field.Key.Name, field.Value)) })], folders, ReadMemberships());
         }
     }
@@ -5762,11 +5780,12 @@ public sealed class Vault : IDisposable
             var changesWritten = 0L;
             var stamp = _interop.Save(
                 _state,
+                _baseKey,
                 hasChangedOnDisk, waitBetweenAttempts, clock, attempts, duringAttempt,
                 backUp || mustKeepCopy ? Keep : null,
                 keyChange,
                 () => _changes,
-                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
+                taken => (written, changesWritten) = (taken, _changes),
                 hadFile: _stamp is not null);
             _claim!.RememberSaveCount(_interop.SaveCount);
             afterReplacing?.Invoke();

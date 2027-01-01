@@ -9,12 +9,14 @@
 - **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
 - **The password generator** is smaller. A long password or passphrase takes two lines, and the length slider is easier to set. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
+- **Large vaults.** The list after you unlock, opening an item or a project, and saving are faster in a vault with thousands of items.
 - What's new closes the “Updated to…” notice.
 - Clear history puts the keyboard on Cancel, and Escape cancels only the question.
 - Scope and Access show more of a long project or folder name, so you can tell two apart.
 - When a vault locks, the search filter drops that vault's folder and field names.
 - The app icon has more room around its symbol again.
 - A failed copy no longer counts as a use, or returns you to another app, when a different copy succeeds.
+- Two items with the same name in one folder each show their own star, shared mark and project in the list, no longer the other's.
 - **A vault that would not open.** Two copies upgraded on different computers and then merged could make keypaste quit each time you unlocked the vault. It opens again, with every value.
 - **Opening an older vault.** Its one-time upgrade no longer takes close to a minute when projects hold thousands of variables.
 - **Names that look alike.** An item from another app with two fields or attachments whose names differ only by an invisible character, or by how an accent or a Japanese character is written, keeps both. The app used to keep one and lose the other at its next save.

@@ -52,6 +52,27 @@ public sealed class SameNameItemsTests : IDisposable
         Assert.Equal(username, context.Entries.Selected!.Username);
     }
 
+    [Fact]
+    public void Each_row_shows_its_own_star_shared_mark_and_project()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var bob = context.Entries.Rows.Single(row => row.Username == "bob");
+        var name = new EntryName(bob.GroupPath, bob.Title) { Uuid = bob.Uuid };
+
+        foreach (var tag in new[] { "Favorite", Core.Online.ShareReceipt.SharedTag, "env:shop" })
+        {
+            Assert.True(context.Vault.AddTag(name, tag));
+        }
+
+        context.Entries.Reload();
+
+        Assert.Equal((true, true, "shop"), Marks("bob"));
+        Assert.Equal((false, false, string.Empty), Marks("alice"));
+
+        (bool, bool, string) Marks(string username) =>
+            context.Entries.Rows.Where(row => row.Username == username).Select(row => (row.IsFavorite, row.IsShared, row.Project)).Single();
+    }
+
     [Theory]
     [InlineData("alice")]
     [InlineData("bob")]
