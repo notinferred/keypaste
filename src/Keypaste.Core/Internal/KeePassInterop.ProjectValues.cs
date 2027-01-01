@@ -18,9 +18,13 @@ internal sealed partial class KeePassInterop
     private IReadOnlyList<ProjectRecord> _markedIn = [];
     private readonly Dictionary<string, IReadOnlySet<string>> _notSecret = new(StringComparer.Ordinal);
 
-    /// <summary>The keys of a project the person marked "not secret".</summary>
+    /// <summary>How many times a project's marked keys were looked up, each time over every project's record. A test seam.</summary>
+    internal int MarkLookups { get; private set; }
+
+    /// <summary>The keys of a project the person marked "not secret". It reads every project's record to tell whether what it read before still holds, so a read of many items looks each project up once (<see cref="ProjectValuesOf"/>).</summary>
     private IReadOnlySet<string> NotSecretIn(string project)
     {
+        MarkLookups++;
         List<ProtectedString?> read = [.. InNamedGroups(ReservedGroups.Projects).SelectMany(found => _whatMarksReadFrom.Select(found.Entry.Strings.Get))];
 
         if (read.Count != _marksReadFrom.Count || read.Zip(_marksReadFrom).Any(pair => !ReferenceEquals(pair.First, pair.Second)))

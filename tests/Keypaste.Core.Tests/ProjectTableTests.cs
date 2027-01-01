@@ -467,6 +467,18 @@ public sealed class ProjectTableTests : IDisposable
         Assert.DoesNotContain(choices, choice => EnvConvention.ProjectOf(choice.Item.GroupPath) is not null);
     }
 
+    /// <summary>A lookup reads every project's record, so one for each item made a reading grow with the items times the projects.</summary>
+    [Fact]
+    public void A_reading_of_every_item_looks_up_each_projects_marks_once()
+    {
+        _ = _vault.ReadItems(seesTypes: true);
+        var before = _vault.MarkLookups;
+
+        _ = _vault.ReadItems(seesTypes: true);
+
+        Assert.Equal(1, _vault.MarkLookups - before);
+    }
+
     private static string Tag(string environment) => ProjectTag.TryFor(_project, environment, out var tag, out _) ? tag : throw new InvalidOperationException();
 
     private static ProjectTableChange Set(string key, string environment, string value) => new(ProjectTableChangeKind.SetValue, key, environment, value);

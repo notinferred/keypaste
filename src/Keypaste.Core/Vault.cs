@@ -127,6 +127,9 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <inheritdoc cref="KeePassInterop.MarkLookups"/>
+    internal int MarkLookups => _interop.MarkLookups;
+
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
