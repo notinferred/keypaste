@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// A request that waits for the person is decided again when what agents may do changes: it goes through with no second card, is refused, or
 /// waits on as it was. Only one of a Deny, an Allow and a changed setting decides it, and what it asks for happens once at most.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SettingsDecideAgainTests : IDisposable
 {
     private readonly DecidingOwner _owner = new();

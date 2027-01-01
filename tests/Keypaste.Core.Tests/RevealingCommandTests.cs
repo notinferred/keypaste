@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// A command that can show, copy or send a secret, or that can't be judged, is decided as reading that value is as well: what a tool may not
 /// read into the conversation unasked, it can't get there through a command either.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RevealingCommandTests : IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

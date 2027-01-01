@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>How long a command may run is part of what the person is asked and of what the log keeps.</summary>
+[Trait("Level", "Integration")]
 public sealed class RunTimeLimitTests : IDisposable
 {
     private readonly DecidingOwner _owner = new();

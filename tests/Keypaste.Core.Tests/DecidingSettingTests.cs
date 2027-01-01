@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A question carries the settings that decide it, so a screen can open the very one.</summary>
+[Trait("Level", "Integration")]
 public sealed class DecidingSettingTests : IDisposable
 {
     private readonly DecidingOwner _owner = new() { Person = { Says = ApprovalAnswer.Denied } };

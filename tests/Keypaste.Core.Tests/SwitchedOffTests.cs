@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// What a connected tool asks for that needs a switch of its Scope that is off is asked about once: the person keeps it off, which is kept, or turns it on.
 /// The tool is told nothing that says whether something matched.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SwitchedOffTests : IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
