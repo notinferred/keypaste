@@ -111,7 +111,7 @@ public sealed class UnnamedProgramTests : IDisposable
         Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
     }
 
-    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out, what is set to Never and what the person denies are one reply, and only the last asks. The person's own log says which it was, in words the bridge never has.</summary>
+    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out, what is set to Never and what the person denies are one reply, and only what they can answer asks. The person's own log says which it was, in words the bridge never has.</summary>
     [Theory]
     [MemberData(nameof(EachWayAChosenToolAsks))]
     public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_missing_and_denied(string way)
@@ -133,27 +133,28 @@ public sealed class UnnamedProgramTests : IDisposable
             owner.Clock.Advance(TimeSpan.FromMinutes(10));
         }
 
-        Assert.Equal(("out-of-scope", "rule"), (lines[1].Method, lines[1].By));
-        Assert.Contains("this agent's own Scope leaves this out", lines[1].Reason, StringComparison.Ordinal);
+        // A key or field nothing has is one the person may add, so that is put to them, and a hidden one with it.
+        var asksAnyway = way is "ask a key" or "save";
+        Assert.Equal(asksAnyway ? ("prompt", "person") : ("out-of-scope", "rule"), (lines[1].Method, lines[1].By));
+        Assert.Contains(asksAnyway ? "exists and is hidden from this agent" : "this agent's own Scope leaves this out", lines[1].Reason, StringComparison.Ordinal);
         Assert.Equal(("blocked", "rule"), (lines[2].Method, lines[2].By));
         Assert.Contains("the person set ", lines[2].Reason, StringComparison.Ordinal);
         Assert.Contains(" to Never for this agent, for this item", lines[2].Reason, StringComparison.Ordinal);
 
-        if (way is not ("ask a key" or "save"))
+        if (!asksAnyway)
         {
             Assert.Equal((way == "ask through a link" ? "unfillable" : "out-of-scope", null), (lines[0].Method, lines[0].By));
             Assert.DoesNotContain("Scope", lines[0].Reason, StringComparison.Ordinal);
         }
 
-        Assert.All(lines.Skip(way is "ask a key" or "save" ? 1 : 0), line => Assert.DoesNotContain(line.Reason, harness.Transcript + harness.AuditText, StringComparison.Ordinal));
+        Assert.All(lines.Skip(asksAnyway ? 1 : 0), line => Assert.DoesNotContain(line.Reason, harness.Transcript + harness.AuditText, StringComparison.Ordinal));
         Assert.DoesNotContain("own Scope leaves", harness.Transcript + harness.AuditText, StringComparison.Ordinal);
         Assert.DoesNotContain("the person set ", harness.Transcript + harness.AuditText, StringComparison.Ordinal);
 
-        // A key or field nothing has is one the person may add, so only that is put to them.
-        Assert.Equal(way is "ask a key" or "save" ? replies[2] : replies[0], replies[1]);
+        Assert.Equal(replies[0], replies[1]);
         Assert.Equal((NothingGiven.Reason, false), (replies[1].Text, replies[1].IsError));
-        Assert.Equal(replies[1], replies[2]);
-        Assert.Equal(0, replies[1].Cards);
+        Assert.Equal((replies[1].Text, replies[1].IsError, 0), replies[2]);
+        Assert.Equal(asksAnyway ? 1 : 0, replies[1].Cards);
         Assert.DoesNotContain(_secret, harness.Transcript, StringComparison.Ordinal);
 
         // A tag goes unasked for the person's own tool, so there is nothing to deny.

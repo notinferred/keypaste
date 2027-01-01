@@ -130,6 +130,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// </summary>
     public bool? KeyHasValue { get; init; }
 
+    /// <summary>Whether the key it asks to make exists and is hidden from this agent, which is never told. No answer allows it, so the person can only say no or change what the agent sees.</summary>
+    public bool HiddenKeyExists { get; init; }
+
     /// <summary>For a save, what a yes does to a database's address, which is written from the field.</summary>
     public AddressChange Address { get; init; }
 

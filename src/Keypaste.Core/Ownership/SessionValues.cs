@@ -107,9 +107,11 @@ public sealed partial class SessionValues
 
         if (held is { } holder)
         {
+            // A hidden one goes on as one that isn't there, so the two ask alike (T-4).
             return Sees(holder.Entry, holder.Field, stage)
                 ? survey with { Holder = holder.Entry, HolderField = holder.Field }
-                : ValueSurvey.Unfound(sight.WhyUnseen(holder.Entry, vault.Tags(holder.Entry) ?? [], holder.Field, sight.Linked.PlaceNamed(project, stage)));
+                : sight.WhyRefused(AskedFor.Add, holder.Entry, shared.Contains(holder.Entry) ? [] : vault.Tags(holder.Entry) ?? [], holder.Field, sight.Linked.PlaceNamed(project, stage)) is { } why ? ValueSurvey.Unfound(why)
+                : survey;
         }
 
         ProjectTag.TryFor(project, stage, out var tag, out _);
@@ -159,7 +161,9 @@ public sealed partial class SessionValues
 
         if (!sight.Permits(name, entry is null ? [] : vault.Tags(name) ?? [], field))
         {
-            return ValueSurvey.Unfound(sight.WhyUnseen(name, entry is null ? [] : vault.Tags(name) ?? [], field));
+            return entry is null ? ValueSurvey.Unfound(sight.WhyUnseen(name, [], field))
+                : sight.WhyRefused(AskedFor.Add, name, vault.Tags(name) ?? [], field, place: null) is { } why ? ValueSurvey.Unfound(why)
+                : new ValueSurvey { Item = TerminalEdit.PathOf(name), Variable = field };
         }
 
         if (entry is null && SaveRequestRules.NameRefusal(name) is { } named)

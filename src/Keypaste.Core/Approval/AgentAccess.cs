@@ -150,6 +150,27 @@ public sealed class AgentAccess : IAgentSight
     internal bool Permits(EntryName name, IEnumerable<string> tags, string field, AskedPlace? place) =>
         Permits(name, tags, field) && (place is null || Linked.Named(name, tags).All(item => FindsThrough(item, RequestSubject.OfField(field), place.Stage)));
 
+    /// <summary>Why asking for an item it can't see is refused, for the person's log alone: one that isn't there would be refused too, or the person said Never to this one. Null where it is asked about as one that isn't there is.</summary>
+    /// <param name="asked">What it asks to do.</param>
+    /// <param name="name">The item, which is there.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="place">The environment it was asked for in, or null when none was named.</param>
+    internal LoggedAs? WhyRefused(AskedFor asked, EntryName name, IReadOnlyList<string> tags, RequestSubject field, AskedPlace? place)
+    {
+        var items = Linked.Named(name, tags);
+        MappedItem added = new(string.Empty, null, place?.Tags ?? [], Linked.FoldersNamed(name.GroupPath));
+
+        if (items.Any(item => IsNever(item, field, item.KindOf(field))) || !Permits([added], name, added.Tags, field.Name) || (place is not null && !FindsThrough(added, field, place.Stage)))
+        {
+            return WhyUnseen(name, tags, field, place);
+        }
+
+        return items.Select(item => DecideUnseen(asked, new AskedKey(field.Name, name.Title, item.Id, field, item.KindOf(field)), place)).FirstOrDefault(decided => decided.Rule == AccessRule.Block) is { Rule: AccessRule.Block } never
+            ? new LoggedAs(AuditMethod.Blocked, ApproverHandler.Blocked(never)) { Decided = AuditDeciders.Of(never), Entries = [EntryName.Shown(name)], Items = [.. items.Select(item => item.Id)] }
+            : null;
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<string> Shown(EntryName name, IReadOnlyList<string> tags)
     {
@@ -272,6 +293,12 @@ public sealed class AgentAccess : IAgentSight
             return new DecidedRule(AccessRule.Block, RuleLevel.Default, key.Kind, key.Kind.Release) { Asked = key.Field, IsOutOfSight = true };
         }
 
+        return DecideUnseen(asked, key, place, hasValue);
+    }
+
+    /// <summary>How the sentences decide one key whether the agent sees it or not.</summary>
+    private DecidedRule DecideUnseen(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
+    {
         var decision = Decide((access, who) => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(access, Now));
         var said = Linked.Sentence(decision.By);
 
