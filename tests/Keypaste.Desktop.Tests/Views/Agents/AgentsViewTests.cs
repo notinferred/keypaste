@@ -10,6 +10,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views.Agents;
 using Xunit;
 
@@ -545,6 +546,64 @@ public sealed class AgentsViewTests
         }
     });
 
+    /// <summary>One row's menu opens with the keyboard in it; of several rows, the first takes the keyboard and nothing opens.</summary>
+    [Theory]
+    [InlineData(1, 1100)]
+    [InlineData(2, 1100)]
+    [InlineData(1, 560)]
+    public Task Settings_opened_for_a_request_are_in_view_with_the_keyboard_there(int count, int width) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample([.. Enumerable.Range(1, 30).Select(number => $"made-up-{number:00}"), "shopfront", "zebra"]).WithClaude();
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        app.Window.Height = 600;
+        app.Show<EntriesViewModel>(DestinationKind.Entries);
+        RenderedShell.Drain();
+        app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude) { Access = [.. new[] { "shopfront", "zebra" }.Take(count).Select(project => Use(on, project))] });
+        RenderedShell.Drain();
+        screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
+        var button = ButtonOf(app, Row(screen, "shopfront dev"));
+        Assert.Equal(count == 1, button.Flyout!.IsOpen);
+        Assert.Equal(count == 1, Focused(app) is MenuItem);
+        var top = button.TranslatePoint(default, app.Window)!.Value.Y;
+        Assert.InRange(top, 0, app.Window.Height - button.Bounds.Height);
+
+        if (count == 1)
+        {
+            Press(app, PhysicalKey.Escape);
+        }
+
+        Assert.Same(button, Focused(app));
+        Assert.Equal(count, app.Window.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("may-mark") && border.IsEffectivelyVisible));
+        Assert.Equal("Decides the request", AutomationProperties.GetHelpText(button));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Scope_opened_for_a_request_puts_the_keyboard_on_what_hides_it(bool isProject) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample([.. Enumerable.Range(1, 30).Select(number => $"made-up-{number:00}"), "zebra"]).WithClaude();
+        using var app = Shown(on, out var screen);
+        var project = isProject ? on.Access.Place("zebra", "dev").ProjectId : null;
+        app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, project)] });
+        RenderedShell.Drain();
+        screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
+        var focused = Focused(app);
+
+        if (isProject)
+        {
+            Assert.Equal(project, Assert.IsType<SeenRow>(Assert.IsType<ListBoxItem>(focused).DataContext).Id);
+        }
+        else
+        {
+            Assert.Same(screen.Page!.Scope.Kinds[0], Assert.IsType<HeldSwitch>(focused).DataContext);
+        }
+
+        Assert.InRange(focused.TranslatePoint(default, app.Window)!.Value.Y, 0, app.Window.Height - focused.Bounds.Height);
+        Assert.Single(app.Window.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("may-mark") && border.IsEffectivelyVisible);
+    });
+
     private static List<RadioButton> ChoiceInView(RenderedShell app)
     {
         var choices = app.Named<ItemsControl>("MoreTiles");
@@ -567,6 +626,12 @@ public sealed class AgentsViewTests
     {
         var access = screen.Page!.Access;
         return access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).First(row => row.FullName == name);
+    }
+
+    private static AccessSetting Use(AgentsSample on, string project)
+    {
+        var place = on.Access.Place(project, "dev");
+        return new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId });
     }
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)

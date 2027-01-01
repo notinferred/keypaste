@@ -11,7 +11,12 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:AgentSettingRow">
           <Border Classes="may-line" Classes.part="{Binding IsPart}">
-            <agents:SettingRowView />
+            <Panel>
+              <ctl:MadeWhenShown IsVisible="{Binding IsMarked}">
+                <Border Classes="may-mark" />
+              </ctl:MadeWhenShown>
+              <agents:SettingRowView />
+            </Panel>
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

@@ -44,6 +44,9 @@ internal sealed record AgentSettingWords(string Key, IReadOnlyList<Word> Name, s
     /// <summary>Opens or closes the rows inside it, on a button of its own beside the answer's; null for a row that holds none.</summary>
     internal Action? Turn { get; init; }
 
+    /// <summary>Whether it is marked as what decides a request the person came from.</summary>
+    internal bool IsMarked { get; init; }
+
     /// <summary>Whether its parts or the rows inside it show; null for a row with none.</summary>
     internal bool? ShowsParts { get; init; }
 }

@@ -20,6 +20,21 @@ internal sealed partial class SettingRowsView : UserControl
         _rows.Items.CollectionChanged += OnRowsChanged;
     }
 
+    /// <summary>Scrolls a row into view, which makes it where it was out of sight.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>Its view, or null where this table doesn't have it.</returns>
+    internal SettingRowView? BringIn(AgentSettingRow row)
+    {
+        if (!_rows.Items.Contains(row))
+        {
+            return null;
+        }
+
+        _rows.ScrollIntoView(row);
+        UpdateLayout();
+        return _rows.ContainerFromItem(row)?.GetVisualDescendants().OfType<SettingRowView>().FirstOrDefault();
+    }
+
     // The panel can recycle the button of a moved row even though the row itself stays.
     private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

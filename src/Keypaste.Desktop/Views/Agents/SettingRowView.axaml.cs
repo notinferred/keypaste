@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -29,6 +30,18 @@ internal sealed partial class SettingRowView : UserControl
             _row?.PropertyChanged += OnRowChanged;
             Offer();
         };
+    }
+
+    /// <summary>Takes the keyboard on the row's answer, or in its menu.</summary>
+    /// <param name="opensMenu">Whether to open the menu, where it has one.</param>
+    internal void TakeKeyboard(bool opensMenu)
+    {
+        _button.Focus(NavigationMethod.Tab);
+
+        if (opensMenu)
+        {
+            _button.Flyout?.ShowAt(_button);
+        }
     }
 
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e) => Offer();

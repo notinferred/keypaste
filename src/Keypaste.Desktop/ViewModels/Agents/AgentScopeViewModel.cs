@@ -16,6 +16,7 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     private readonly ObservableCollection<SeenRow> _projects = [];
     private readonly Dictionary<ScopeKind, ScopeRow> _rows;
     private AgentScopePage _page = null!;
+    private IReadOnlyList<ScopeSetting> _marked = [];
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="owner">The screen it is on.</param>
@@ -115,6 +116,62 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     [ObservableProperty]
     internal partial string OwnHeading { get; private set; } = string.Empty;
 
+    /// <summary>The marked rows the view has yet to bring to the person, each a <see cref="ScopeRow"/> or a project's <see cref="SeenRow"/>.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<ObservableObject> Reached { get; private set; } = [];
+
+    /// <summary>Opens the page at settings and marks the row of each, or the switch over a project that isn't in its list.</summary>
+    /// <param name="settings">The settings.</param>
+    /// <returns>Whether any of them has a row here, which none has where the page follows all agents.</returns>
+    internal bool Reach(IReadOnlyList<ScopeSetting> settings)
+    {
+        _marked = [.. settings.Where(setting => setting.Kind == ScopeKind.ReadValues ? ShowsReading : ShowsRows)];
+        List<ObservableObject> reached = [];
+
+        foreach (var setting in _marked)
+        {
+            var row = _rows[setting.Kind];
+            var project = ProjectOf(setting);
+            row.IsOpen |= project is not null;
+            reached.Add((ObservableObject?)project ?? row);
+        }
+
+        Mark();
+        Reached = [.. reached.Distinct()];
+        return reached.Count > 0;
+    }
+
+    /// <summary>Gives the view the rows to bring to the person, once.</summary>
+    internal IReadOnlyList<ObservableObject> TakeReached()
+    {
+        var reached = Reached;
+        Reached = [];
+        return reached;
+    }
+
+    /// <summary>Marks nothing any more.</summary>
+    internal void Unmark()
+    {
+        _marked = [];
+        Mark();
+    }
+
+    private SeenRow? ProjectOf(ScopeSetting setting) =>
+        setting is { Kind: ScopeKind.Projects, Project: { } id } ? _projects.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase)) : null;
+
+    private void Mark()
+    {
+        foreach (var (kind, row) in _rows)
+        {
+            row.IsMarked = _marked.Any(setting => setting.Kind == kind && ProjectOf(setting) is null);
+        }
+
+        foreach (var project in _projects)
+        {
+            project.IsMarked = _marked.Any(setting => ProjectOf(setting) == project);
+        }
+    }
+
     /// <summary>Reads it again, keeping the rows that stay.</summary>
     /// <param name="who">Whose it is.</param>
     /// <param name="title">What the agent is called.</param>
@@ -144,6 +201,7 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
         }
 
         ShowPicked(contents);
+        Mark();
     }
 
     /// <summary>Opens the sheet that picks folders and items it can find.</summary>

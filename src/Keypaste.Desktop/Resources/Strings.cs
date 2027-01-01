@@ -471,6 +471,7 @@ public static class Strings
     public static string DayOneAgo => Manager.GetString("DayOneAgo", CultureInfo.CurrentUICulture)!;
     public static string DayToday => Manager.GetString("DayToday", CultureInfo.CurrentUICulture)!;
     public static string DaysAgo => Manager.GetString("DaysAgo", CultureInfo.CurrentUICulture)!;
+    public static string DecidesTheRequest => Manager.GetString("DecidesTheRequest", CultureInfo.CurrentUICulture)!;
     public static string DefaultVault => Manager.GetString("DefaultVault", CultureInfo.CurrentUICulture)!;
     public static string Delete => Manager.GetString("Delete", CultureInfo.CurrentUICulture)!;
     public static string DeleteAllGeneratedQuestion => Manager.GetString("DeleteAllGeneratedQuestion", CultureInfo.CurrentUICulture)!;

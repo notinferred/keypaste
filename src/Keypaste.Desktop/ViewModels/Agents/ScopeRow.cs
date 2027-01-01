@@ -1,3 +1,5 @@
+using Keypaste.Desktop.Resources;
+
 namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>One row of what an agent can find: a kind the person switches on or off, or a folder or item they picked and can remove.</summary>
@@ -16,6 +18,7 @@ internal sealed partial class ScopeRow(string icon, string name) : ObservableObj
 
     /// <summary>The line under its name.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Help))]
     internal partial string About { get; set; } = string.Empty;
 
     /// <summary>Whether its switch is on; null where only a part is.</summary>
@@ -31,6 +34,14 @@ internal sealed partial class ScopeRow(string icon, string name) : ObservableObj
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsList))]
     internal partial bool IsOpen { get; set; }
+
+    /// <summary>Whether it is marked as what decides a request.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Help))]
+    internal partial bool IsMarked { get; set; }
+
+    /// <summary>What a screen reader adds to its switch: the line under its name, and its mark, which is only drawn.</summary>
+    internal string Help => IsMarked ? string.Join(". ", new[] { About, Strings.DecidesTheRequest }.Where(words => words.Length > 0)) : About;
 
     /// <summary>Asks for its switch to change; null for a row without one.</summary>
     internal Action? Turn { get; init; }

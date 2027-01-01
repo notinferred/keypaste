@@ -13,6 +13,15 @@
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
 
+  <!-- What decides a request the person came from: a tint and a line, inside the row's own edges. -->
+  <Style Selector="Border.may-mark">
+    <Setter Property="Margin" Value="{StaticResource KpAccessMarkInset}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="Background" Value="{DynamicResource KpMarkTint}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  </Style>
+
   <!-- A table that can hold every project or item of a vault. The rows just out of view are made too, so Tab always finds the next. -->
   <Style Selector="ItemsControl.long-table">
     <Setter Property="ItemsPanel">

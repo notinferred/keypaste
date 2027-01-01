@@ -98,6 +98,11 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         Access.LookForQuestion(agent);
     }
 
+    /// <summary>Marks the rows of settings and has the view bring the person to them. Its page for them is in view.</summary>
+    /// <param name="settings">The settings.</param>
+    /// <returns>Whether any of them has a row here.</returns>
+    internal bool Reach(DecidingSettings settings) => settings.Scope.Count > 0 ? Scope.Reach(settings.Scope) : Access.Reach(settings.Access);
+
     /// <summary>Ends it, so a look still under way shows nothing.</summary>
     internal void Leave()
     {

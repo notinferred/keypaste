@@ -5,6 +5,9 @@
              x:Class="Keypaste.Desktop.Views.Agents.SeenRowView"
              x:DataType="vm:SeenRow">
   <Panel>
+    <ctl:MadeWhenShown IsVisible="{Binding IsMarked}">
+      <Border Classes="may-mark" />
+    </ctl:MadeWhenShown>
     <TextBlock Classes="section-heading" Text="{Binding Name}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsHeading}" />
     <Grid Classes="tick-row" Classes.inside="{Binding IsInside}" ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent" IsVisible="{Binding !IsHeading}">
       <Border Classes="tick" Classes.on="{Binding IsOn}" Classes.included="{Binding IsIncluded}">

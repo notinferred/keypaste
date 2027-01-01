@@ -664,6 +664,158 @@ public sealed class AgentsViewModelTests
         Assert.True(screen.Connect!.ChoosesTool);
     }
 
+    [Theory]
+    [InlineData("dev", "keypaste-services dev")]
+    [InlineData("gone", null)]
+    public void The_row_that_decides_a_request_is_opened_and_marked(string environment, string? marked)
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var screen = Screen(on);
+        screen.Tabs.Chosen = AgentTab.Scope;
+        var place = Use(on, "dev");
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [environment == "dev" ? place : place with { Place = place.Place with { Project = "gone", Stage = "gone" } }] });
+        Assert.Equal(AgentTab.Access, screen.Tabs.Chosen);
+        Assert.Equal(marked is null ? [] : [marked], Marked(screen));
+        Assert.Equal(Marked(screen), screen.Page!.Access.TakeReached().Select(row => row.FullName));
+        Assert.Empty(screen.Page.Access.Reached);
+    }
+
+    /// <summary>An item nothing is said of goes by its environment, and a vault-wide row never stands in for one place.</summary>
+    [Fact]
+    public void What_has_no_row_of_its_own_marks_the_nearest_row_over_it()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        var northwind = on.Northwind();
+        on.Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.Everything, isOn: true));
+        using var screen = Screen(on);
+        var dev = Use(on, "dev");
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude)
+        {
+            Access = [dev with { Place = dev.Place with { Item = on.Database.Item } }, new AccessSetting(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Item = northwind.Item })],
+        });
+        Assert.Equal(2, Marked(screen).Count);
+        Assert.Equal("keypaste-services dev", Marked(screen)[0]);
+        Assert.DoesNotContain(screen.Page!.Access.Everything, row => row.IsMarked);
+    }
+
+    [Fact]
+    public void Two_projects_rows_are_both_marked_until_the_page_marks_nothing()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, "dev", "shopfront"), Use(on, "dev")] });
+        Assert.Equal(["keypaste-services dev", "shopfront dev"], Marked(screen));
+        Assert.All(screen.Page!.Access.Projects.Where(row => row.IsMarked), row => Assert.Equal(Strings.DecidesTheRequest, row.Help));
+        Choose(screen.Page.Access.Projects.First(row => row.IsMarked), "Never");
+        Assert.Equal(2, Marked(screen).Count);
+        screen.Page.Access.Unmark();
+        Assert.Empty(Marked(screen));
+    }
+
+    /// <summary>A private key is given only by naming it, so its own row decides and never that of the items it is among.</summary>
+    [Theory]
+    [InlineData(AccessActions.Use, "Private keys and passkeys")]
+    [InlineData(AccessActions.Save, "Save keys it was given")]
+    public void Each_kind_of_request_marks_its_own_row(AccessActions actions, string name)
+    {
+        using var on = new AgentsSample().WithClaude();
+        on.Holding(ItemKind.SshKey, string.Empty, "Deploy key").Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.Everything, isOn: true));
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude)
+        {
+            Access = [new AccessSetting(actions, new AccessPlace { Vault = on.Current.Vault, Item = on.Contents.Items[^1].Id }) { Kind = new RuledType(FieldType.PrivateKey) }],
+        });
+        var marked = Assert.Single(screen.Page!.Access.Also, row => row.IsMarked);
+        Assert.Equal(name, marked.FullName);
+        Assert.Single(screen.Page.Access.Reached);
+    }
+
+    /// <summary>With several agents, one's own page holds only what is set for it alone.</summary>
+    [Theory]
+    [InlineData("codex", true, false)]
+    [InlineData("codex", false, true)]
+    [InlineData("nobody", false, true)]
+    [InlineData(null, true, true)]
+    public void With_several_agents_the_page_that_has_the_row_opens(string? agent, bool hasOwn, bool opensAll)
+    {
+        using var on = new AgentsSample().WithThree();
+
+        if (hasOwn)
+        {
+            on.Keep(Who.Agent("codex"), "dev", AccessRule.Block);
+        }
+
+        using var screen = Screen(on);
+        screen.OpenAgent("cursor");
+        screen.OpenSettings(new DecidingSettings(agent) { Access = [Use(on, "dev")] });
+        Assert.Equal(opensAll, screen.ShowsAll);
+        Assert.Equal(opensAll ? screen.Page!.Access.Projects.Single(row => row.IsMarked) : screen.Page!.Access.Own.Single(row => row.IsMarked), Assert.Single(screen.Page.Access.Reached));
+    }
+
+    /// <summary>Where no page has the row, the agent's own shows with nothing marked; an agent that isn't there changes nothing.</summary>
+    [Fact]
+    public void A_row_that_is_nowhere_opens_the_agents_page_unmarked()
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        AccessSetting gone = new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = "gone" });
+        screen.OpenSettings(new DecidingSettings("codex") { Access = [gone] });
+        Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
+        Assert.Empty(screen.Page!.Access.Reached);
+
+        using var one = new AgentsSample().WithClaude();
+        using var alone = Screen(one);
+        var page = alone.Page;
+        alone.OpenSettings(new DecidingSettings("nobody") { Access = [Use(one, "dev")] });
+        Assert.Same(page, alone.Page);
+        Assert.Empty(Marked(alone));
+    }
+
+    [Fact]
+    public void A_sheet_closes_for_the_settings_and_leaving_the_page_forgets_the_mark()
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        screen.StartConnectCommand.Execute(null);
+        screen.OpenSettings(new DecidingSettings(null) { Access = [Use(on, "dev")] });
+        Assert.Null(screen.Sheet);
+        Assert.Single(Marked(screen));
+        screen.OpenAgent("cursor");
+        screen.ShowAllCommand.Execute(null);
+        Assert.Empty(Marked(screen));
+    }
+
+    [Fact]
+    public void What_hides_a_project_is_marked_in_its_list()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var screen = Screen(on);
+        var project = on.Access.Place(AgentsSample.Services, "dev").ProjectId;
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, project)] });
+        Assert.Equal(AgentTab.Scope, screen.Tabs.Chosen);
+        var row = Assert.IsType<SeenRow>(Assert.Single(screen.Page!.Scope.TakeReached()));
+        Assert.Equal((true, project), (row.IsMarked, row.Id));
+        Assert.EndsWith(Strings.DecidesTheRequest, row.Status, StringComparison.Ordinal);
+        Assert.True(screen.Page.Scope.Kinds[0].IsOpen);
+        Assert.False(screen.Page.Scope.Kinds[0].IsMarked);
+
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, "gone")] });
+        Assert.Same(screen.Page.Scope.Kinds[0], Assert.Single(screen.Page.Scope.TakeReached()));
+        Assert.True(screen.Page.Scope.Kinds[0].IsMarked);
+        Assert.False(row.IsMarked);
+    }
+
+    /// <summary>An agent's page that follows all agents has no switches, so those of all agents show.</summary>
+    [Fact]
+    public void Scope_an_agent_shares_with_all_opens_on_the_page_of_all_agents()
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings("codex") { Scope = [new ScopeSetting(ScopeKind.Projects)] });
+        Assert.True(screen.ShowsAll);
+        Assert.Single(screen.Page!.Scope.Reached);
+    }
+
     [Fact]
     public void Names_from_agents_and_the_vault_are_shown_as_names_only()
     {
@@ -712,6 +864,18 @@ public sealed class AgentsViewModelTests
         AgentsViewModel screen = new(on, on, null, on.Clock, () => on.Asked.Add("log"));
         screen.Tabs.Chosen = AgentTab.Access;
         return screen;
+    }
+
+    private static AccessSetting Use(AgentsSample on, string environment, string project = AgentsSample.Services)
+    {
+        var place = on.Access.Place(project, environment);
+        return new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId });
+    }
+
+    private static List<string> Marked(AgentsViewModel screen)
+    {
+        var access = screen.Page!.Access;
+        return [.. access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).Concat(access.Rest).Concat(access.Own).Where(row => row.IsMarked).Select(row => row.FullName)];
     }
 
     private static void Choose(AgentSettingRow row, string label) => row.Choices.Single(choice => choice.Label == label).Command!.Execute(null);

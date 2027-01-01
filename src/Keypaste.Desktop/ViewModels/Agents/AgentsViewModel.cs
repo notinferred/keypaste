@@ -205,6 +205,42 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         }
     }
 
+    /// <summary>
+    /// Opens the page that holds the settings that decide a request, at their rows. An agent's own page beside that of all agents holds only what is set
+    /// for it alone, so what isn't there is opened on the page of all agents, and so is an agent that isn't listed. Where no row is for them, the
+    /// agent's page opens with nothing marked; where there is no such page either, nothing opens.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    internal void OpenSettings(DecidingSettings settings)
+    {
+        Show(null);
+        Tabs.Chosen = settings.Tab;
+        var row = settings.Agent is { } name ? Agents.FirstOrDefault(each => string.Equals(each.Agent.Name, name, StringComparison.Ordinal))
+            : OffersAll ? null : Agents.FirstOrDefault();
+
+        if (row is not null)
+        {
+            Open(row);
+
+            if (Page!.Reach(settings))
+            {
+                return;
+            }
+        }
+
+        if (!OffersAll)
+        {
+            return;
+        }
+
+        ShowAll();
+
+        if (!Page!.Reach(settings) && row is not null)
+        {
+            Open(row);
+        }
+    }
+
     /// <summary>Goes back to the list in a narrow window.</summary>
     [RelayCommand]
     private void CloseDetail() => ShowsDetail = false;

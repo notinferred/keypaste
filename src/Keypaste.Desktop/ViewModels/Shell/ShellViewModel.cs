@@ -1499,6 +1499,32 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         (Content as AgentsViewModel)?.OpenAgent(agent);
     });
 
+    /// <summary>
+    /// Shows the Agents of a vault at the settings that decide a request, once the person has settled what they were typing; the vault's unlock form where it
+    /// is locked, since a lock ends its requests, and nothing where it isn't open any more.
+    /// </summary>
+    /// <param name="session">The vault the request is for, which comes into view.</param>
+    /// <param name="settings">The settings.</param>
+    internal void OpenAgentSettings(AppVaultSession session, DecidingSettings settings)
+    {
+        if (_disposed || Account.Vaults.FirstOrDefault(each => each.Session == session) is not { } vault)
+        {
+            return;
+        }
+
+        Leave(() =>
+        {
+            if (vault.IsLocked)
+            {
+                ShowLocked(session);
+                return;
+            }
+
+            ShowVaultScreenNow(vault, DestinationKind.AgentActivity);
+            (Content as AgentsViewModel)?.OpenSettings(settings);
+        });
+    }
+
     /// <summary>One vault's Agents, since each vault keeps its own agents' rules; nothing where it locked meanwhile, which builds the screen again.</summary>
     private AgentsViewModel? AgentsScreen(AppVaultSession session)
     {

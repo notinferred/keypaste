@@ -36,6 +36,7 @@
       <SolidColorBrush x:Key="KpSurface" Color="{StaticResource KpNight76}" />
       <SolidColorBrush x:Key="KpLine" Color="{StaticResource KpWhiteA7}" />
       <SolidColorBrush x:Key="KpSel" Color="{StaticResource KpBlue65A14}" />
+      <SolidColorBrush x:Key="KpMarkTint" Color="{StaticResource KpBlue65A20}" />
       <SolidColorBrush x:Key="KpFillControl" Color="{StaticResource KpWhiteA5}" />
       <SolidColorBrush x:Key="KpFillHover" Color="{StaticResource KpWhiteA4}" />
       <SolidColorBrush x:Key="KpFillTable" Color="{StaticResource KpWhiteA2}" />
@@ -364,6 +365,7 @@
   <!-- A table of what an agent may do: rows of 48, a heading and its answer, the chevron in a column of 14 (AA2, AA4). -->
   <x:Double x:Key="KpAccessTablesGap">10</x:Double>
   <x:Double x:Key="KpAccessRowHeight">48</x:Double>
+  <Thickness x:Key="KpAccessMarkInset">4</Thickness>
   <Thickness x:Key="KpAccessRowPad">14,0,14,0</Thickness>
   <Thickness x:Key="KpAccessFactPad">14,0,40,0</Thickness>
   <x:Double x:Key="KpAccessRowGap">14</x:Double>

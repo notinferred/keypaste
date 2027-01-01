@@ -2234,4 +2234,5 @@ A command already started can still finish.</value></data>
   <data name="EverythingIsNeverSoNothingIsFound" xml:space="preserve"><value>Everything is set to Never, so nothing below is found.</value></data>
   <data name="ChangeInAccess" xml:space="preserve"><value>Change it in Access</value></data>
   <data name="ReadValuesFollowsAllAgents" xml:space="preserve"><value>Read values follows All agents</value></data>
+  <data name="DecidesTheRequest" xml:space="preserve"><value>Decides the request</value></data>
 </root>
