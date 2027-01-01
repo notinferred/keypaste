@@ -9,8 +9,8 @@ using Keypaste.Core.Settings;
 using Keypaste.Core.Upgrades;
 using Keypaste.Infrastructure;
 using Xunit;
-using static Keypaste.Core.Tests.TestCulture;
 using static System.FormattableString;
+using static Keypaste.Core.Tests.TestCulture;
 
 namespace Keypaste.Core.Tests;
 
