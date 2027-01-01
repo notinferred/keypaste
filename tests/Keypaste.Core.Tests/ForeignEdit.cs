@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Security.Cryptography;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Keys;
@@ -38,24 +36,6 @@ internal static class ForeignEdit
             twin.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, twinPassword));
             original.ParentGroup.AddEntry(twin, true);
         });
-
-    /// <summary>Raises the memory the file's key takes past what KeePassLib derives with, which fails before any is taken; KeePassXC allows more.</summary>
-    internal static void NeedMoreMemory(string path)
-    {
-        var bytes = File.ReadAllBytes(path);
-        ReadOnlySpan<byte> memory = [5, 1, 0, 0, 0, (byte)'M', 8, 0, 0, 0];
-        BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(bytes.AsSpan().IndexOf(memory) + memory.Length), 4UL << 30);
-        var end = 12;
-
-        for (var id = -1; id != 0;)
-        {
-            id = bytes[end];
-            end += 5 + BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(end + 1));
-        }
-
-        SHA256.HashData(bytes.AsSpan(0, end), bytes.AsSpan(end));
-        File.WriteAllBytes(path, bytes);
-    }
 
     /// <summary>Moves the recycle bin into a top-level group, where another KeePass program can put it.</summary>
     internal static void MoveRecycleBinInto(string path, string masterPassword, string group) =>

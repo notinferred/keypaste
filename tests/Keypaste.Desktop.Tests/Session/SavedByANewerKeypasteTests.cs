@@ -144,6 +144,23 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.Equal(copyBytes, File.ReadAllBytes(copy));
     }
 
+    [Theory]
+    [InlineData("too much memory", "opening the file takes more memory than keypaste can use on this computer, so it was left alone")]
+    [InlineData("an unknown cipher", "another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it")]
+    public async Task A_conflicted_copy_this_keypaste_cant_open_says_why(string kind, string said)
+    {
+        var copy = Path.Combine(Path.GetDirectoryName(File_)!, $"{Path.GetFileNameWithoutExtension(File_)} (conflicted copy).kdbx");
+        File.Copy(File_, copy);
+        UnopenedFiles.Make(copy, TempVault.Password, kind);
+        using var recommendations = new RecommendationsViewModel(Session, _fixture.Home);
+        var row = new ConflictedCopyRow(recommendations, copy);
+
+        await recommendations.MergeAsync(row);
+
+        Assert.Equal($"This copy can't be merged: {said}.", row.Message);
+        Assert.True(File.Exists(copy));
+    }
+
     [Fact]
     public void A_reload_keeps_what_is_open_and_says_to_update()
     {
@@ -271,22 +288,24 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
 
     /// <summary>The refusals that say nothing against the file stand until it changes: one merge, a notice with Reload, and no offer to save over it.</summary>
     [Theory]
-    [InlineData(true, "Couldn’t merge: opening the file takes more memory than keypaste can use on this computer; keypaste tries again when it changes.")]
-    [InlineData(false, "Couldn’t merge: the file kept changing while keypaste merged it; keypaste tries again when it changes.")]
-    public async Task A_refusal_that_says_nothing_against_the_file_stands_and_offers_no_overwrite(bool isMemory, string said)
+    [InlineData("too much memory", "Couldn’t merge: opening the file takes more memory than keypaste can use on this computer, so it was left alone.")]
+    [InlineData("an unknown cipher", "Couldn’t merge: another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it.")]
+    [InlineData("a wrong hash inside", "Couldn’t merge: another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it.")]
+    [InlineData(null, "Couldn’t merge: the file kept changing while keypaste merged it; keypaste tries again when it changes.")]
+    public async Task A_refusal_that_says_nothing_against_the_file_stands_and_offers_no_overwrite(string? kind, string said)
     {
         using var shell = Shell();
         var tries = 0;
         MergeThrough(open =>
         {
             tries++;
-            return isMemory ? open.MergeAnotherSave() : new VaultMergeSave(VaultMergeSaveOutcome.ChangedAgain, "changing");
+            return kind is not null ? open.MergeAnotherSave() : new VaultMergeSave(VaultMergeSaveOutcome.ChangedAgain, "changing");
         });
         SaveElsewhere();
 
-        if (isMemory)
+        if (kind is not null)
         {
-            ForeignEdit.NeedMoreMemory(File_);
+            UnopenedFiles.Make(File_, TempVault.Password, kind);
         }
 
         var theirs = File.ReadAllBytes(File_);

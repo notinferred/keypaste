@@ -27,6 +27,25 @@ public class VaultException : Exception
         : base(message, innerException)
     {
     }
+
+    /// <summary>What kept a file's bytes, once read, from opening as a vault; for any other failure, <see cref="UnopenedFile.NotSaid"/>.</summary>
+    internal UnopenedFile Unopened { get; init; }
+}
+
+/// <summary>Why bytes that were read did not open as a vault.</summary>
+internal enum UnopenedFile
+{
+    /// <summary>Nothing is known of the file.</summary>
+    NotSaid = 0,
+
+    /// <summary>The bytes are shown to be damaged or no KeePass file's, which alone lets a person be offered to save over them.</summary>
+    Damaged = 1,
+
+    /// <summary>Its key takes more memory than this computer could give or KeePassLib derives with.</summary>
+    NeedsMoreMemory = 2,
+
+    /// <summary>Anything else, as a cipher, a key derivation or a version this keypaste doesn't know, a block that fails its check or an error nobody foresaw: it may be a good vault.</summary>
+    NotUnderstood = 3,
 }
 
 /// <summary>Raised when something else wrote to the vault file after it was opened.</summary>

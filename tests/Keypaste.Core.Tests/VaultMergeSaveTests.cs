@@ -279,19 +279,45 @@ public sealed class VaultMergeSaveTests : IDisposable
         Assert.Equal((VaultMergeSaveOutcome.Unreadable, (byte[]?)null, false), (held.Outcome, held.FileDigest, held.CanBeSavedOver));
     }
 
-    /// <summary>A file that only takes too much memory to open is a good one, so it is named and never one to save over.</summary>
+    public static TheoryData<string> Damaged => UnopenedFiles.Damaged;
+
+    public static TheoryData<string> Good => UnopenedFiles.Good;
+
+    /// <summary>Only bytes shown to be damaged, or no KeePass file's, may be saved over.</summary>
+    [Theory]
+    [MemberData(nameof(Damaged))]
+    public void ADamagedFile_IsOneToSaveOver(string kind) => Unopened(kind, savedOver: true, "the file could not be read, as while a program is still writing it; keypaste tries again when it changes");
+
+    /// <summary>A file that may be a good vault is told as one left alone and never one to save over, whatever error KeePassLib raised.</summary>
+    [Theory]
+    [MemberData(nameof(Good))]
+    public void AFileThatMayBeGood_IsNeverOneToSaveOver(string kind) => Unopened(kind, savedOver: false, "another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it");
+
     [Fact]
-    public void AFileWhoseKeyTakesTooMuchMemory_IsNamedAndNotOneToSaveOver()
+    public void AFileWhoseKeyTakesTooMuchMemory_IsNeverOneToSaveOver() =>
+        Unopened("too much memory", savedOver: false, "opening the file takes more memory than keypaste can use on this computer, so it was left alone");
+
+    /// <summary>An error nobody listed says nothing of the file.</summary>
+    [Fact]
+    public void AnUnforeseenError_IsNeverOneToSaveOver()
+    {
+        var merged = Vault.NotOpened(new VaultException("something new", new InvalidDataException("something new")));
+
+        Assert.Equal((VaultMergeSaveOutcome.CannotBeOpened, false), (merged.Outcome, merged.CanBeSavedOver));
+    }
+
+    private void Unopened(string kind, bool savedOver, string said)
     {
         Seed();
         using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
-        ForeignEdit.NeedMoreMemory(VaultPath);
+        UnopenedFiles.Make(VaultPath, _password, kind);
         var before = File.ReadAllBytes(VaultPath);
 
         var merged = open.MergeAnotherSave();
 
-        Assert.Equal((VaultMergeSaveOutcome.NotEnoughMemory, false), (merged.Outcome, merged.CanBeSavedOver));
+        Assert.Equal(savedOver, merged.CanBeSavedOver);
+        Assert.Equal(said, VaultMergeSave.Refusal(merged.Outcome, merged.Reason));
         Assert.Equal(SHA256.HashData(before), merged.FileDigest);
         AssertNothingChanged(open, merged, before);
     }

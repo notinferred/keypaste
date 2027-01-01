@@ -804,6 +804,10 @@ public sealed class Vault : IDisposable
         {
             return NotRead(ex);
         }
+        catch (VaultException ex) when (ex.Unopened != UnopenedFile.NotSaid)
+        {
+            return NotOpened(ex);
+        }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message);
@@ -816,6 +820,14 @@ public sealed class Vault : IDisposable
                 : refused is Upgrades.VaultFormatTooNewException ? VaultMergeSaveOutcome.FormatTooNew
                 : VaultMergeSaveOutcome.FormatDamaged,
             refused.Message);
+
+    /// <summary>What is told of a file whose bytes were read and did not open, and whether it may be saved over, which only shown damage allows.</summary>
+    internal static VaultMergeSave NotOpened(VaultException refused) => refused.Unopened switch
+    {
+        UnopenedFile.Damaged => new(VaultMergeSaveOutcome.Unreadable, refused.Message) { CanBeSavedOver = true },
+        UnopenedFile.NeedsMoreMemory => new(VaultMergeSaveOutcome.NotEnoughMemory, refused.Message),
+        _ => new(VaultMergeSaveOutcome.CannotBeOpened, refused.Message),
+    };
 
     private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, Vault copyOf)
     {
@@ -894,7 +906,8 @@ public sealed class Vault : IDisposable
             // From the bytes, since a parsed copy keeps no format version.
             if (KdbxHeader.Of(bytes) is not { } header)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, $"'{Path}' is not a KeePass database.") { FileDigest = digest, CanBeSavedOver = true };
+                var none = new VaultException($"'{Path}' is not a KeePass database.") { Unopened = KdbxHeader.IsShownDamaged(bytes) ? UnopenedFile.Damaged : UnopenedFile.NotUnderstood };
+                return NotOpened(none) with { FileDigest = digest };
             }
 
             if (header.FormatMajorVersion < 4)
@@ -928,13 +941,9 @@ public sealed class Vault : IDisposable
             {
                 return NotRead(ex) with { FileDigest = digest, CanBeSavedOver = ex is { IsAnotherVault: false } and Upgrades.VaultFormatDamagedException };
             }
-            catch (VaultException ex) when (KeePassInterop.NeedsMoreMemory(ex))
-            {
-                return new VaultMergeSave(VaultMergeSaveOutcome.NotEnoughMemory, ex.Message) { FileDigest = digest };
-            }
             catch (VaultException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message) { FileDigest = digest, CanBeSavedOver = true };
+                return NotOpened(ex) with { FileDigest = digest };
             }
 
             var handedOver = false;

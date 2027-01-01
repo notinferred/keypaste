@@ -127,82 +127,132 @@ public readonly record struct KdbxHeader
     /// </remarks>
     internal static bool IsWhole(string path)
     {
+        try
+        {
+            using var file = VaultFiles.OpenRegular(path);
+            return ShapeOf(RandomAccess.GetLength(file), (at, count) => VaultFiles.ReadAt(file, at, count)) is Shape.Whole;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether a file's bytes show without its key that they are no whole vault: too few, no KeePass file's, cut short, or a header its own hash denies.</summary>
+    /// <param name="bytes">The whole file.</param>
+    /// <returns><see langword="false"/> for all that isn't shown, as of a KeePass 1 file or a KDBX version after 4.1, whose shape this can't judge.</returns>
+    internal static bool IsShownDamaged(byte[] bytes) =>
+        bytes.Length < 12
+        // Every KeePass file there has been starts with these four, whatever follows them.
+        || BinaryPrimitives.ReadUInt32LittleEndian(bytes) != KdbxFormat.FileSignature1
+        || (Of(bytes) is { FormatMajorVersion: 4, FormatMinorVersion: <= 1 } && ShapeOf(bytes.Length, (at, count) => bytes.AsSpan((int)at, count).ToArray()) is Shape.Damaged);
+
+    /// <summary>What a KDBX 4 file's header and blocks say of it without its key.</summary>
+    private enum Shape
+    {
+        /// <summary>Nothing: it is another version, larger than is looked through, or goes on after its end.</summary>
+        Unknown,
+
+        /// <summary>Its header is the one its stored hash was made of and its blocks reach exactly to its end.</summary>
+        Whole,
+
+        /// <summary>It ends before its header or blocks do, or its header is not the one its stored hash was made of.</summary>
+        Damaged,
+    }
+
+    /// <param name="length">The file's length.</param>
+    /// <param name="read">Reads as many bytes from a place, all of them in the file.</param>
+    private static Shape ShapeOf(long length, Func<long, int, byte[]> read)
+    {
         const int Hash = 32;
         const int MostHeader = 16 * 1024 * 1024;
         const int MostFields = 1000;
         const int MostBlocks = 64 * 1024;
 
-        try
+        long at = 0;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        if (Next(12) is not { } start || Of(start) is not { FormatMajorVersion: 4 })
         {
-            using var file = VaultFiles.OpenRegular(path);
-            var length = RandomAccess.GetLength(file);
-            long at = 0;
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var start = Next(12);
-            hash.AppendData(start);
+            return Shape.Unknown;
+        }
 
-            if (Of(start) is not { FormatMajorVersion: 4 })
+        hash.AppendData(start);
+
+        // Each field is one byte of what it is and four of its length, then its data; the field of type 0 ends the header.
+        byte[]? field;
+        var fields = 0;
+
+        do
+        {
+            field = Next(5);
+
+            if (field is null)
             {
-                return false;
+                return Shape.Damaged;
             }
 
-            // Each field is one byte of what it is and four of its length, then its data; the field of type 0 ends the header.
-            byte[] field;
-            var fields = 0;
+            hash.AppendData(field);
+            var size = BinaryPrimitives.ReadInt32LittleEndian(field.AsSpan(1));
 
-            do
+            if (size >= 0 && at + size <= length && (at + size > MostHeader || ++fields > MostFields))
             {
-                field = Next(5);
-                hash.AppendData(field);
-                var size = BinaryPrimitives.ReadInt32LittleEndian(field.AsSpan(1));
-
-                if (size < 0 || at + size > Math.Min(length, MostHeader) || ++fields > MostFields)
-                {
-                    return false;
-                }
-
-                hash.AppendData(Next(size));
-            }
-            while (field[0] != 0);
-
-            if (!Next(Hash).AsSpan().SequenceEqual(hash.GetHashAndReset()))
-            {
-                return false;
+                return Shape.Unknown;
             }
 
-            // The header's HMAC, then blocks of an HMAC, a length and as many bytes, the last of length zero.
+            if (Next(size) is not { } data)
+            {
+                return Shape.Damaged;
+            }
+
+            hash.AppendData(data);
+        }
+        while (field[0] != 0);
+
+        if (Next(Hash) is not { } stored || !stored.AsSpan().SequenceEqual(hash.GetHashAndReset()))
+        {
+            return Shape.Damaged;
+        }
+
+        // The header's HMAC, then blocks of an HMAC, a length and as many bytes, the last of length zero.
+        at += Hash;
+
+        for (var block = 0; block < MostBlocks; block++)
+        {
             at += Hash;
 
-            for (var block = 0; block < MostBlocks; block++)
+            if (Next(4) is not { } sized)
             {
-                at += Hash;
-                var size = BinaryPrimitives.ReadInt32LittleEndian(Next(4));
-
-                if (size == 0)
-                {
-                    return at == length;
-                }
-
-                if (size < 0 || at + size > length)
-                {
-                    return false;
-                }
-
-                at += size;
+                return Shape.Damaged;
             }
 
-            byte[] Next(int count)
+            var size = BinaryPrimitives.ReadInt32LittleEndian(sized);
+
+            if (size == 0)
             {
-                var bytes = VaultFiles.ReadAt(file, at, count);
-                at += count;
-                return bytes;
+                return at == length ? Shape.Whole : Shape.Unknown;
             }
 
-            return false;
+            if (size < 0 || at + size > length)
+            {
+                return Shape.Damaged;
+            }
+
+            at += size;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+
+        return Shape.Unknown;
+
+        byte[]? Next(int count)
         {
-            return false;
+            if (count < 0 || at + count > length)
+            {
+                return null;
+            }
+
+            var bytes = read(at, count);
+            at += count;
+            return bytes;
         }
     }
 
