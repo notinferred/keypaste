@@ -1,0 +1,174 @@
+using Keypaste.Access;
+using Keypaste.Core.Agents;
+using Keypaste.Desktop.Resources;
+
+namespace Keypaste.Desktop.ViewModels.Agents;
+
+/// <summary>How a request ended while the settings that decide it were open.</summary>
+internal enum RequestEnd
+{
+    /// <summary>It was given.</summary>
+    WentThrough = 0,
+
+    /// <summary>It was allowed after the agent's call had stopped waiting, so it is given when the agent asks again.</summary>
+    GoesThroughWhenAskedAgain = 1,
+
+    /// <summary>It was refused.</summary>
+    Refused = 2,
+
+    /// <summary>Nobody decided it in time.</summary>
+    RanOut = 3,
+}
+
+/// <summary>
+/// The request the person came to the settings from, over the page: who waits, for what and how much longer, then how it ended. It decides nothing:
+/// whoever holds the request says when it ends, also when its time is up.
+/// </summary>
+internal sealed partial class RequestNoticeViewModel : ObservableObject, IDisposable
+{
+    private readonly DateTimeOffset _ends;
+    private readonly TimeProvider _clock;
+    private readonly Action<Action> _post;
+    private readonly string _agent;
+    private readonly IReadOnlyList<Word> _for;
+    private ITimer? _nextMinute;
+    private RequestEnd? _end;
+
+    /// <param name="ask">The request.</param>
+    /// <param name="ends">When it stops waiting.</param>
+    /// <param name="clock">Tells how long it still waits.</param>
+    /// <param name="backToRequest">Shows its card again.</param>
+    /// <param name="post">Runs a change on the UI thread.</param>
+    internal RequestNoticeViewModel(AgentAsk ask, DateTimeOffset ends, TimeProvider clock, Action backToRequest, Action<Action> post)
+    {
+        (_ends, _clock, _post) = (ends, clock, post);
+        var words = AskWords.Of(ask);
+        _agent = AskWords.AgentInSentence(ask);
+        _for = words.Lines is [var first, ..] ? Capitalized(first) : [];
+        Title = UseText.Capitalized(WantsOf(ask, words.Question));
+        Said = Sentences(Title, Waits);
+        BackToRequestCommand = new RelayCommand(backToRequest);
+    }
+
+    /// <summary>Who waits for what, or how it ended.</summary>
+    [ObservableProperty]
+    internal partial string Title { get; private set; }
+
+    /// <summary>What for and how much longer, or what that means from now on.</summary>
+    internal IReadOnlyList<Word> About => _end switch
+    {
+        RequestEnd.WentThrough => [new Word(Strings.LaterOnesGoThroughToo)],
+        RequestEnd.GoesThroughWhenAskedAgain => [new Word(Strings.ItStoppedWaitingLaterOnesGoThrough)],
+        RequestEnd.Refused => [new Word(Strings.NothingWasGivenLaterOnesRefused)],
+        RequestEnd.RanOut => [new Word(Strings.NothingWasGivenForLaterOnes)],
+        _ when MarkedRows > 1 => [new Word($"{(MarkedRows == 2 ? Strings.BothMarkedRowsDecide : Strings.AllMarkedRowsDecide)} · {Waits}")],
+        _ => _for.Count == 0 ? [new Word(Waits)] : [.. _for, new Word($" · {Waits}")],
+    };
+
+    /// <summary>What a screen reader is told once as it shows and once as it ends, and never as the minutes pass.</summary>
+    [ObservableProperty]
+    internal partial string Said { get; private set; }
+
+    /// <summary>How many rows under it are marked as what decides it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(About))]
+    internal partial int MarkedRows { get; set; }
+
+    /// <summary>Whether it still waits, so there is a card to go back to.</summary>
+    internal bool IsWaiting => _end is null;
+
+    /// <summary>Whether it ended, so the notice can go.</summary>
+    internal bool HasEnded => _end is not null;
+
+    /// <summary>The icon of how it ended.</summary>
+    internal string Icon => _end switch
+    {
+        RequestEnd.WentThrough => "check",
+        RequestEnd.Refused => "x",
+        _ => "clock",
+    };
+
+    /// <summary>Whether it was given.</summary>
+    internal bool WentThrough => _end == RequestEnd.WentThrough;
+
+    /// <summary>Whether it was refused.</summary>
+    internal bool IsRefused => _end == RequestEnd.Refused;
+
+    /// <summary>Whether it ended with neither.</summary>
+    internal bool IsLeftOpen => _end is RequestEnd.GoesThroughWhenAskedAgain or RequestEnd.RanOut;
+
+    /// <summary>Shows its card again.</summary>
+    internal IRelayCommand BackToRequestCommand { get; }
+
+    private string Waits => UseText.WaitsMore(MinutesLeft);
+
+    // The last minute counts as one until whoever holds the request says it ran out.
+    private long MinutesLeft => Math.Max(1, (long)Math.Ceiling((_ends - _clock.GetUtcNow()).TotalMinutes));
+
+    /// <summary>Keeps its time up to date from now on.</summary>
+    internal void Follow()
+    {
+        if (!IsWaiting)
+        {
+            return;
+        }
+
+        var untilNextMinute = _ends - _clock.GetUtcNow() - TimeSpan.FromMinutes(MinutesLeft - 1);
+        _nextMinute?.Dispose();
+        _nextMinute = MinutesLeft == 1 ? null : _clock.CreateTimer(_ => _post(OnMinute), null, untilNextMinute, Timeout.InfiniteTimeSpan);
+        OnPropertyChanged(nameof(About));
+    }
+
+    /// <summary>Says how it ended. The first end stays.</summary>
+    /// <param name="end">How.</param>
+    internal void End(RequestEnd end)
+    {
+        if (_end is not null)
+        {
+            return;
+        }
+
+        _end = end;
+        Dispose();
+        Title = end switch
+        {
+            RequestEnd.WentThrough => Strings.ThisRequestWentThrough,
+            RequestEnd.GoesThroughWhenAskedAgain => UseText.GoesThroughWhenItAsksAgain(_agent),
+            RequestEnd.Refused => Strings.ThisRequestWasRefused,
+            _ => Strings.ThisRequestRanOut,
+        };
+        Said = Sentences(Title, About[0].Text);
+        OnPropertyChanged(string.Empty);
+    }
+
+    public void Dispose()
+    {
+        _nextMinute?.Dispose();
+        _nextMinute = null;
+    }
+
+    // A minute already on its way when the notice went or ended changes nothing.
+    private void OnMinute()
+    {
+        if (_nextMinute is not null)
+        {
+            Follow();
+        }
+    }
+
+    private string WantsOf(AgentAsk ask, string question) => ask switch
+    {
+        { For: AskedFor.Read, Keys.Count: 1 } => UseText.WantsToReadAValue(_agent),
+        { For: AskedFor.Read } => UseText.WantsToReadValues(_agent, ask.Keys.Count),
+        { For: AskedFor.PickToRead } => UseText.WantsToReadAValue(_agent),
+        { For: AskedFor.Pick } => UseText.WantsToUseAKey(_agent),
+        { For: AskedFor.Command } when ask.Keys.Select(key => key.In ?? ask.In).DistinctBy(at => at?.ProjectId, StringComparer.Ordinal).ToList() is [{ } one, { } other] =>
+            UseText.WantsKeysFromBoth(_agent, ShownName.Of(one.Project, AgentPageViewModel.LongestName), ShownName.Of(other.Project, AgentPageViewModel.LongestName)),
+        _ => UseText.WantsTo(_agent, UseText.InsideSentence(question.TrimEnd('?'))),
+    };
+
+    private static IReadOnlyList<Word> Capitalized(IReadOnlyList<Word> line) =>
+        line is [{ IsName: false } first, ..] ? [first with { Text = UseText.Capitalized(first.Text) }, .. line.Skip(1)] : line;
+
+    private static string Sentences(string title, string about) => $"{title}. {about}";
+}

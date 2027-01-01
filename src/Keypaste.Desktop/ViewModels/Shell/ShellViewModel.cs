@@ -1505,7 +1505,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     /// <param name="session">The vault the request is for, which comes into view.</param>
     /// <param name="settings">The settings.</param>
-    internal void OpenAgentSettings(AppVaultSession session, DecidingSettings settings)
+    /// <param name="request">The request they decide, for the page to show, or null for none.</param>
+    internal void OpenAgentSettings(AppVaultSession session, DecidingSettings settings, RequestNoticeViewModel? request = null)
     {
         if (_disposed || Account.Vaults.FirstOrDefault(each => each.Session == session) is not { } vault)
         {
@@ -1521,7 +1522,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             }
 
             ShowVaultScreenNow(vault, DestinationKind.AgentActivity);
-            (Content as AgentsViewModel)?.OpenSettings(settings);
+            (Content as AgentsViewModel)?.OpenSettings(settings, request);
         });
     }
 

@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Agents;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -604,6 +606,76 @@ public sealed class AgentsViewTests
         Assert.Single(app.Window.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("may-mark") && border.IsEffectivelyVisible);
     });
 
+    /// <summary>The notice is said as it shows and as it ends, never as minutes pass, and a button that goes with the keyboard hands it on.</summary>
+    [Fact]
+    public Task A_request_over_the_page_is_said_twice_and_keeps_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var app = Shown(on, out var screen);
+        using var notice = Notice(on);
+        app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, AgentsSample.Services), Use(on, AgentsSample.Services) with { Actions = AccessActions.Save }] }, notice);
+        RenderedShell.Drain();
+        Assert.StartsWith("Claude Code wants to use your keypaste-services dev keys", Live(), StringComparison.Ordinal);
+        var said = Live();
+        on.Clock.Advance(TimeSpan.FromMinutes(5));
+        RenderedShell.Drain();
+        Assert.Contains("53 minutes", app.Named<WordsText>("RequestAbout").Inlines!.Text, StringComparison.Ordinal);
+        Assert.Equal(said, Live());
+        Assert.Empty(ReachableControls.Problems(app.Window));
+
+        app.Named<Button>("BackToRequest").Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.Enter);
+        Assert.Equal("back", Assert.Single(on.Asked));
+        notice.End(RequestEnd.Refused);
+        RenderedShell.Drain();
+        Assert.Equal("This request was refused. Nothing was given. Later ones are refused too", Live());
+        Assert.Equal("DismissRequest", Focused(app).Name);
+        Assert.Empty(ReachableControls.Problems(app.Window));
+        Press(app, PhysicalKey.Enter);
+        Assert.False(Assert.IsType<AgentsViewModel>(app.Shell.Content).Page!.HasRequest);
+        Assert.IsType<TabStripItem>(Focused(app));
+
+        string? Live() => app.Window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live")).Text;
+    });
+
+    [Theory]
+    [InlineData(560, 100)]
+    [InlineData(1100, 200)]
+    public Task A_request_over_the_page_wraps_beside_its_button(int width, int zoom) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var app = Shown(on, out _);
+        app.Window.Width = width;
+        using var notice = Notice(on);
+        InterfaceZoom.Set(zoom);
+
+        try
+        {
+            app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude), notice);
+            RenderedShell.Drain();
+
+            foreach (var end in new RequestEnd?[] { null, RequestEnd.GoesThroughWhenAskedAgain })
+            {
+                if (end is { } how)
+                {
+                    notice.End(how);
+                    RenderedShell.Drain();
+                }
+
+                var button = app.Named<Button>(end is null ? "BackToRequest" : "DismissRequest");
+                var about = app.Named<WordsText>("RequestAbout");
+                var right = about.TranslatePoint(new Point(about.Bounds.Width, 0), app.Window)!.Value.X;
+                var left = button.TranslatePoint(default, app.Window)!.Value.X;
+                Assert.InRange(left, right, app.Window.Bounds.Width - button.Bounds.Width);
+                Assert.DoesNotContain(about.TextLayout.TextLines, line => line.HasCollapsed);
+            }
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
     private static List<RadioButton> ChoiceInView(RenderedShell app)
     {
         var choices = app.Named<ItemsControl>("MoreTiles");
@@ -632,6 +704,12 @@ public sealed class AgentsViewTests
     {
         var place = on.Access.Place(project, "dev");
         return new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId });
+    }
+
+    private static RequestNoticeViewModel Notice(AgentsSample on)
+    {
+        AgentAsk ask = new(Who.Agent(AgentsSample.Claude), "Claude Code", AskedFor.Command, [on.Database]) { Tool = AgentsSample.Claude, What = "npm run migrate", In = on.Access.Place(AgentsSample.Services, "dev"), At = AgentsSample.Now };
+        return new(ask, AgentsSample.Now.AddMinutes(58), on.Clock, () => on.Asked.Add("back"), run => run());
     }
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)

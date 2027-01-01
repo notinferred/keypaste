@@ -2235,4 +2235,21 @@ A command already started can still finish.</value></data>
   <data name="ChangeInAccess" xml:space="preserve"><value>Change it in Access</value></data>
   <data name="ReadValuesFollowsAllAgents" xml:space="preserve"><value>Read values follows All agents</value></data>
   <data name="DecidesTheRequest" xml:space="preserve"><value>Decides the request</value></data>
+  <data name="ValueWantsTo" xml:space="preserve"><value>{0} wants to {1}</value></data>
+  <data name="ValueWantsKeysFromBoth" xml:space="preserve"><value>{0} wants keys from {1} and {2}</value></data>
+  <data name="ValueWantsToReadAValue" xml:space="preserve"><value>{0} wants to read a value</value></data>
+  <data name="ValueWantsToReadValues" xml:space="preserve"><value>{0} wants to read {1} values</value></data>
+  <data name="ValueWantsToUseAKey" xml:space="preserve"><value>{0} wants to use a key</value></data>
+  <data name="WaitsValueMore" xml:space="preserve"><value>Waits {0} more</value></data>
+  <data name="BothMarkedRowsDecide" xml:space="preserve"><value>Both marked rows decide</value></data>
+  <data name="AllMarkedRowsDecide" xml:space="preserve"><value>All marked rows decide</value></data>
+  <data name="BackToRequest" xml:space="preserve"><value>Back to request</value></data>
+  <data name="ThisRequestWentThrough" xml:space="preserve"><value>This request went through</value></data>
+  <data name="LaterOnesGoThroughToo" xml:space="preserve"><value>Later ones go through too, until you change it</value></data>
+  <data name="GoesThroughWhenValueAsksAgain" xml:space="preserve"><value>Goes through when {0} asks again</value></data>
+  <data name="ItStoppedWaitingLaterOnesGoThrough" xml:space="preserve"><value>It stopped waiting. Later ones go through too, until you change it</value></data>
+  <data name="ThisRequestWasRefused" xml:space="preserve"><value>This request was refused</value></data>
+  <data name="NothingWasGivenLaterOnesRefused" xml:space="preserve"><value>Nothing was given. Later ones are refused too</value></data>
+  <data name="ThisRequestRanOut" xml:space="preserve"><value>This request ran out</value></data>
+  <data name="NothingWasGivenForLaterOnes" xml:space="preserve"><value>Nothing was given. What you pick here is for later ones</value></data>
 </root>

@@ -98,6 +98,37 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         Access.LookForQuestion(agent);
     }
 
+    /// <summary>The request the person came to its settings from, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRequest))]
+    internal partial RequestNoticeViewModel? Request { get; private set; }
+
+    /// <summary>Whether the person came from a request.</summary>
+    internal bool HasRequest => Request is not null;
+
+    /// <summary>Shows the request the person came from, in place of one before it.</summary>
+    /// <param name="request">The request, or null where they came from none.</param>
+    internal void Show(RequestNoticeViewModel? request)
+    {
+        Request?.Dispose();
+        Request = request;
+
+        if (request is not null)
+        {
+            request.MarkedRows = Tabs.ShowsAccess ? Access.Reached.Count : Scope.Reached.Count;
+            request.Follow();
+        }
+    }
+
+    /// <summary>Puts the notice away with the marks it explains.</summary>
+    [RelayCommand]
+    private void DismissRequest()
+    {
+        Show(null);
+        Access.Unmark();
+        Scope.Unmark();
+    }
+
     /// <summary>Marks the rows of settings and has the view bring the person to them. Its page for them is in view.</summary>
     /// <param name="settings">The settings.</param>
     /// <returns>Whether any of them has a row here.</returns>
@@ -108,6 +139,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     {
         Tabs.PropertyChanged -= OnTabChanged;
         Access.Leave();
+        Request?.Dispose();
     }
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)

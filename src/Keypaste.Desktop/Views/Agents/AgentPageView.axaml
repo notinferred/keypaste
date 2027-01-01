@@ -29,6 +29,10 @@
     </Border>
     <Border Classes="place-page">
       <StackPanel Classes="sections">
+        <ctl:MadeWhenShown IsVisible="{Binding HasRequest}">
+          <agents:RequestNoticeView />
+        </ctl:MadeWhenShown>
+
         <ItemsControl Name="PageNotes" Classes="page-notes" ItemsSource="{Binding Notes}" IsVisible="{Binding Notes.Count}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:AgentPageNote">

@@ -211,7 +211,14 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// agent's page opens with nothing marked; where there is no such page either, nothing opens.
     /// </summary>
     /// <param name="settings">The settings.</param>
-    internal void OpenSettings(DecidingSettings settings)
+    /// <param name="request">The request they decide, for the page to show, or null for none.</param>
+    internal void OpenSettings(DecidingSettings settings, RequestNoticeViewModel? request = null)
+    {
+        Reach(settings);
+        Page?.Show(request);
+    }
+
+    private void Reach(DecidingSettings settings)
     {
         Show(null);
         Tabs.Chosen = settings.Tab;

@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.RequestNoticeView"
+             x:DataType="vm:AgentPageViewModel">
+  <ctl:Note Name="RequestNote" Classes="request" Classes.agent="{Binding Request.IsWaiting}" ctl:Announcer.Says="{Binding Request.Said}">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <ctl:KpIcon Classes.ok="{Binding Request.WentThrough}" Classes.danger="{Binding Request.IsRefused}" Classes.muted="{Binding Request.IsLeftOpen}"
+                  Icon="{Binding Request.Icon}" IsVisible="{Binding Request.HasEnded}" />
+      <StackPanel Grid.Column="1">
+        <TextBlock Name="RequestTitle" Classes="request-title" Text="{Binding Request.Title}" />
+        <ctl:WordsText x:Name="RequestAbout" Classes="muted" Words="{Binding Request.About}" />
+      </StackPanel>
+      <Button Name="BackToRequest" Grid.Column="2" Content="{x:Static res:Strings.BackToRequest}" Command="{Binding Request.BackToRequestCommand}" IsVisible="{Binding Request.IsWaiting}" />
+      <Button Name="DismissRequest" Grid.Column="2" Classes="icon ghost" Command="{Binding DismissRequestCommand}" IsVisible="{Binding Request.HasEnded}"
+              ToolTip.Tip="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{x:Static res:Strings.Dismiss}">
+        <ctl:KpIcon Icon="x" />
+      </Button>
+    </Grid>
+  </ctl:Note>
+</UserControl>

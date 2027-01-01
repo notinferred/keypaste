@@ -1185,6 +1185,9 @@
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
   <Thickness x:Key="KpAnsweredNotePad">14</Thickness>
   <x:Double x:Key="KpAnsweredNoteGap">10</x:Double>
+  <Thickness x:Key="KpRequestNotePad">14,12</Thickness>
+  <Thickness x:Key="KpRequestNoteIconMargin">0,1,12,0</Thickness>
+  <Thickness x:Key="KpRequestNoteButtonMargin">12,0,0,0</Thickness>
   <x:Double x:Key="KpNoteAnswersGap">8</x:Double>
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
