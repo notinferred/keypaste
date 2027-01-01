@@ -2234,6 +2234,7 @@ A command already started can still finish.</value></data>
   <data name="EverythingIsNeverSoNothingIsFound" xml:space="preserve"><value>Everything is set to Never, so nothing below is found.</value></data>
   <data name="ChangeInAccess" xml:space="preserve"><value>Change it in Access</value></data>
   <data name="ReadValuesFollowsAllAgents" xml:space="preserve"><value>Read values follows All agents</value></data>
+  <data name="MarkedPartValue" xml:space="preserve"><value>Marked: {0}</value></data>
   <data name="DecidesTheRequest" xml:space="preserve"><value>Decides the request</value></data>
   <data name="ValueWantsTo" xml:space="preserve"><value>{0} wants to {1}</value></data>
   <data name="ValueWantsKeysFromBoth" xml:space="preserve"><value>{0} wants keys from {1} and {2}</value></data>
@@ -2245,9 +2246,9 @@ A command already started can still finish.</value></data>
   <data name="AllMarkedRowsDecide" xml:space="preserve"><value>All marked rows decide</value></data>
   <data name="BackToRequest" xml:space="preserve"><value>Back to request</value></data>
   <data name="ThisRequestWentThrough" xml:space="preserve"><value>This request went through</value></data>
-  <data name="LaterOnesGoThroughToo" xml:space="preserve"><value>Later ones go through too, until you change it</value></data>
+  <data name="LaterOnesGoThroughTooValue" xml:space="preserve"><value>Later ones go through too, {0}</value></data>
   <data name="GoesThroughWhenValueAsksAgain" xml:space="preserve"><value>Goes through when {0} asks again</value></data>
-  <data name="ItStoppedWaitingLaterOnesGoThrough" xml:space="preserve"><value>It stopped waiting. Later ones go through too, until you change it</value></data>
+  <data name="ItStoppedWaitingLaterOnesGoThroughTooValue" xml:space="preserve"><value>It stopped waiting. Later ones go through too, {0}</value></data>
   <data name="ThisRequestWasRefused" xml:space="preserve"><value>This request was refused</value></data>
   <data name="NothingWasGivenLaterOnesRefused" xml:space="preserve"><value>Nothing was given. Later ones are refused too</value></data>
   <data name="ThisRequestRanOut" xml:space="preserve"><value>This request ran out</value></data>
@@ -2272,7 +2273,7 @@ A command already started can still finish.</value></data>
   <data name="YouCanChangeItInAgents" xml:space="preserve"><value>You can change it in Agents</value></data>
   <data name="ThisRequestKeepsWaitingLaterOnesAsk" xml:space="preserve"><value>This request keeps waiting, and later ones ask</value></data>
   <data name="ThisRequestGoesThroughLaterOnesToo" xml:space="preserve"><value>This request goes through, and later ones too</value></data>
-  <data name="ThisRequestKeepsWaitingLaterOnesGoThrough" xml:space="preserve"><value>This request keeps waiting, and later ones go through</value></data>
+  <data name="ThisRequestKeepsWaitingOnesLikeItStillAsk" xml:space="preserve"><value>This request keeps waiting, and ones like it still ask</value></data>
   <data name="ThisRequestIsRefusedLaterOnesToo" xml:space="preserve"><value>This request is refused, and later ones too</value></data>
   <data name="StaysUntilYouChangeIt" xml:space="preserve"><value>Stays until you change it</value></data>
 </root>

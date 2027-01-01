@@ -4,9 +4,9 @@ using Keypaste.Core.Approval;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>The settings that decide a request, for the page of the agent that asks to open and mark: rows of Scope where it has some, or else of Access.</summary>
-/// <param name="Agent">The agent, by the name its requests carry.</param>
-internal sealed record DecidingSettings(string Agent)
+/// <summary>The settings that decide a request, for the page of the agent that asks, or of all agents, to open and mark: rows of Scope where it has some, or else of Access.</summary>
+/// <param name="Agent">The agent, by the name its requests carry, or null for all agents.</param>
+internal sealed record DecidingSettings(string? Agent)
 {
     /// <summary>What decides what happens when it uses something.</summary>
     internal IReadOnlyList<AccessSetting> Access { get; init; } = [];
@@ -18,12 +18,12 @@ internal sealed record DecidingSettings(string Agent)
     internal AgentTab Tab => Scope.Count > 0 ? AgentTab.Scope : AgentTab.Access;
 
     /// <summary>The settings that keep a question from going through now.</summary>
-    /// <param name="agent">The agent that asks.</param>
+    /// <param name="agent">The agent that asks, or null for one that has no page.</param>
     /// <param name="question">The question.</param>
     /// <param name="access">What decides.</param>
     /// <param name="contents">What the vault holds.</param>
     /// <param name="now">The time.</param>
-    internal static DecidingSettings Of(string agent, AgentQuestion question, LinkedAccess access, VaultContents contents, DateTimeOffset now)
+    internal static DecidingSettings Of(string? agent, AgentQuestion question, LinkedAccess access, VaultContents contents, DateTimeOffset now)
     {
         var ask = question.Ask;
         IReadOnlyList<ScopeSetting> scope = ask.SwitchesOff.Count > 0 ? [.. ask.SwitchesOff.Select(kind => new ScopeSetting(kind))]

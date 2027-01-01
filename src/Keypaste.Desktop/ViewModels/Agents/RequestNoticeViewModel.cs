@@ -65,8 +65,8 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     /// <summary>What for and how much longer, or what that means from now on.</summary>
     internal IReadOnlyList<Word> About => _end switch
     {
-        RequestEnd.WentThrough => [new Word(Strings.LaterOnesGoThroughToo)],
-        RequestEnd.GoesThroughWhenAskedAgain => [new Word(Strings.ItStoppedWaitingLaterOnesGoThrough)],
+        RequestEnd.WentThrough => [new Word(UseText.LaterOnesGoThroughToo(Ends))],
+        RequestEnd.GoesThroughWhenAskedAgain => [new Word(UseText.ItStoppedWaitingLaterOnesGoThroughToo(Ends))],
         RequestEnd.Refused => [new Word(Strings.NothingWasGivenLaterOnesRefused)],
         RequestEnd.RanOut => [new Word(Strings.NothingWasGivenForLaterOnes)],
         // Any one of its switches can be what it needs, so no row decides it together with another.
@@ -82,6 +82,9 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(About))]
     internal partial int MarkedRows { get; set; }
+
+    /// <summary>What Without asking comes to on the page under it.</summary>
+    internal AllowTerms Allow { private get; set; } = AllowTerms.OfAllAgents;
 
     /// <summary>Whether it still waits, so there is a card to go back to.</summary>
     internal bool IsWaiting => _end is null;
@@ -109,6 +112,8 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     /// <summary>Shows its card again.</summary>
     internal IRelayCommand BackToRequestCommand { get; }
 
+    private string Ends => UseText.InsideSentence(Allow.LastsAtFirst);
+
     private string Waits => UseText.WaitsMore(MinutesLeft);
 
     // The last minute counts as one until whoever holds the request says it ran out.
@@ -134,7 +139,7 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     internal string? ComesTo(AccessRule answer, AccessRule after) => !IsWaiting ? null : answer switch
     {
         AccessRule.Block => after == AccessRule.Block ? Strings.ThisRequestIsRefusedLaterOnesToo : null,
-        AccessRule.Allow => after == AccessRule.Allow && Question.CanGoThrough ? Strings.ThisRequestGoesThroughLaterOnesToo : Strings.ThisRequestKeepsWaitingLaterOnesGoThrough,
+        AccessRule.Allow => after == AccessRule.Allow && Question.CanGoThrough ? Strings.ThisRequestGoesThroughLaterOnesToo : Strings.ThisRequestKeepsWaitingOnesLikeItStillAsk,
         _ => Strings.ThisRequestKeepsWaitingLaterOnesAsk,
     };
 
@@ -186,6 +191,8 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
 
     private string WantsOf(AgentAsk ask, string question) => ask switch
     {
+        // Its card's title tells the person of the key, and not what the tool wants.
+        { HiddenKeyExists: true } when (ask with { HiddenKeyExists = false, KeyHasValue = false }) is var wanted => WantsOf(wanted, AskWords.Of(wanted).Question),
         { For: AskedFor.Read, Keys.Count: 1 } => UseText.WantsToReadAValue(_agent),
         { For: AskedFor.Read } => UseText.WantsToReadValues(_agent, ask.Keys.Count),
         { For: AskedFor.SwitchOn } => UseText.WantsTo(_agent, AskWords.WhatSwitchesLet(ask)),

@@ -866,7 +866,7 @@ public static class Strings
     public static string ItIsGoneForGood => Manager.GetString("ItIsGoneForGood", CultureInfo.CurrentUICulture)!;
     public static string ItMoved => Manager.GetString("ItMoved", CultureInfo.CurrentUICulture)!;
     public static string ItStaysInTheItemsHistory => Manager.GetString("ItStaysInTheItemsHistory", CultureInfo.CurrentUICulture)!;
-    public static string ItStoppedWaitingLaterOnesGoThrough => Manager.GetString("ItStoppedWaitingLaterOnesGoThrough", CultureInfo.CurrentUICulture)!;
+    public static string ItStoppedWaitingLaterOnesGoThroughTooValue => Manager.GetString("ItStoppedWaitingLaterOnesGoThroughTooValue", CultureInfo.CurrentUICulture)!;
     public static string ItemCount => Manager.GetString("ItemCount", CultureInfo.CurrentUICulture)!;
     public static string ItemCountOne => Manager.GetString("ItemCountOne", CultureInfo.CurrentUICulture)!;
     public static string ItemHoldsThreeConnections => Manager.GetString("ItemHoldsThreeConnections", CultureInfo.CurrentUICulture)!;
@@ -999,7 +999,7 @@ public static class Strings
     public static string LastUpdatedValue => Manager.GetString("LastUpdatedValue", CultureInfo.CurrentUICulture)!;
     public static string LastUsed => Manager.GetString("LastUsed", CultureInfo.CurrentUICulture)!;
     public static string LaterChangesStayValue => Manager.GetString("LaterChangesStayValue", CultureInfo.CurrentUICulture)!;
-    public static string LaterOnesGoThroughToo => Manager.GetString("LaterOnesGoThroughToo", CultureInfo.CurrentUICulture)!;
+    public static string LaterOnesGoThroughTooValue => Manager.GetString("LaterOnesGoThroughTooValue", CultureInfo.CurrentUICulture)!;
     public static string LearnMore => Manager.GetString("LearnMore", CultureInfo.CurrentUICulture)!;
     public static string LeaveOutOfChecks => Manager.GetString("LeaveOutOfChecks", CultureInfo.CurrentUICulture)!;
     public static string LeaveOutOfChecksTip => Manager.GetString("LeaveOutOfChecksTip", CultureInfo.CurrentUICulture)!;
@@ -1080,6 +1080,7 @@ public static class Strings
     public static string MakeXY => Manager.GetString("MakeXY", CultureInfo.CurrentUICulture)!;
     public static string MapGroupsIntoThisVault => Manager.GetString("MapGroupsIntoThisVault", CultureInfo.CurrentUICulture)!;
     public static string MarkAsNotSecret => Manager.GetString("MarkAsNotSecret", CultureInfo.CurrentUICulture)!;
+    public static string MarkedPartValue => Manager.GetString("MarkedPartValue", CultureInfo.CurrentUICulture)!;
     public static string MarkedValue => Manager.GetString("MarkedValue", CultureInfo.CurrentUICulture)!;
     public static string MasterPassword => Manager.GetString("MasterPassword", CultureInfo.CurrentUICulture)!;
     public static string MasterPasswordFactor => Manager.GetString("MasterPasswordFactor", CultureInfo.CurrentUICulture)!;
@@ -1904,7 +1905,7 @@ public static class Strings
     public static string ThisRequestGoesThroughLaterOnesToo => Manager.GetString("ThisRequestGoesThroughLaterOnesToo", CultureInfo.CurrentUICulture)!;
     public static string ThisRequestIsRefusedLaterOnesToo => Manager.GetString("ThisRequestIsRefusedLaterOnesToo", CultureInfo.CurrentUICulture)!;
     public static string ThisRequestKeepsWaitingLaterOnesAsk => Manager.GetString("ThisRequestKeepsWaitingLaterOnesAsk", CultureInfo.CurrentUICulture)!;
-    public static string ThisRequestKeepsWaitingLaterOnesGoThrough => Manager.GetString("ThisRequestKeepsWaitingLaterOnesGoThrough", CultureInfo.CurrentUICulture)!;
+    public static string ThisRequestKeepsWaitingOnesLikeItStillAsk => Manager.GetString("ThisRequestKeepsWaitingOnesLikeItStillAsk", CultureInfo.CurrentUICulture)!;
     public static string ThisRequestRanOut => Manager.GetString("ThisRequestRanOut", CultureInfo.CurrentUICulture)!;
     public static string ThisRequestWasRefused => Manager.GetString("ThisRequestWasRefused", CultureInfo.CurrentUICulture)!;
     public static string ThisRequestWentThrough => Manager.GetString("ThisRequestWentThrough", CultureInfo.CurrentUICulture)!;

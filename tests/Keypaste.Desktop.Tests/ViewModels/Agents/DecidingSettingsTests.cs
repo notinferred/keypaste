@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Agents;
 
 /// <summary>Which settings a request opens, and what each answer there comes to for it.</summary>
+[Trait("Level", "Integration")]
 public sealed class DecidingSettingsTests
 {
     private static readonly string[] _prints = ["sh", "-c", "cat .env"];
@@ -86,7 +87,7 @@ public sealed class DecidingSettingsTests
         Assert.Equal(
             [
                 (AccessRule.Ask, Strings.ThisRequestKeepsWaitingLaterOnesAsk),
-                (AccessRule.Allow, goesThrough ? Strings.ThisRequestGoesThroughLaterOnesToo : Strings.ThisRequestKeepsWaitingLaterOnesGoThrough),
+                (AccessRule.Allow, goesThrough ? Strings.ThisRequestGoesThroughLaterOnesToo : Strings.ThisRequestKeepsWaitingOnesLikeItStillAsk),
                 (AccessRule.Block, Strings.ThisRequestIsRefusedLaterOnesToo),
             ],
             Answers(row));
@@ -111,6 +112,34 @@ public sealed class DecidingSettingsTests
 
         Assert.Equal("shopfront dev", row.FullName);
         Assert.Contains((AccessRule.Allow, Strings.ThisRequestGoesThroughLaterOnesToo), Answers(row));
+    }
+
+    /// <summary>What hides a key from a tool that has no page is what all agents can find, also where All agents isn't listed.</summary>
+    [Theory]
+    [InlineData("", 3)]
+    [InlineData("gemini-cli", 3)]
+    [InlineData("gemini-cli", 1)]
+    [InlineData("gemini-cli", 0)]
+    public void A_hidden_key_opens_all_agents_for_a_tool_with_no_page(string name, int connected)
+    {
+        using var on = new AgentsSample();
+        _ = connected switch { 3 => on.WithThree(), 1 => on.WithClaude(), _ => on };
+        using var screen = Screen(on);
+        var ask = Command(on, on.Database) with { For = AskedFor.Save, HiddenKeyExists = true, Who = name.Length > 0 ? Who.Agent(name) : Who.Unnamed, Agent = name, Tool = null };
+
+        using var notice = Open(screen, on, new AgentQuestion(ask));
+
+        Assert.Null(screen.Connect);
+        Assert.True(screen.ShowsAll);
+        Assert.Equal(AgentTab.Scope, screen.Tabs.Chosen);
+        Assert.Same(notice, screen.Page!.Request);
+        Assert.Equal(1, notice.MarkedRows);
+
+        on.Scope(Who.AllAgents, page => page.Turn(ScopeKind.Logins, isOn: true));
+        Assert.Same(notice, screen.Page!.Request);
+        screen.Page.DismissRequestCommand.Execute(null);
+        on.Scope(Who.AllAgents, page => page.Turn(ScopeKind.Logins, isOn: false));
+        Assert.Equal((connected > 0, connected > 1), (screen.HasPage, screen.ShowsAll));
     }
 
     [Theory]

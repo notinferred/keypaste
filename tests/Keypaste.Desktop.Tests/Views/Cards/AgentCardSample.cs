@@ -246,6 +246,9 @@ internal sealed class AgentCardSample : IDisposable
     /// <summary>A save over a key the agent can't see.</summary>
     internal AgentAsk SaveOverHidden() => SaveNews() with { HiddenKeyExists = true };
 
+    /// <summary>A request for a key that is there and that the agent can't see.</summary>
+    internal AgentAsk AddOverHidden() => SaveOverHidden() with { For = AskedFor.Add };
+
     /// <summary>A request for what switches of Scope hide.</summary>
     internal AgentAsk SwitchedOff(params ScopeKind[] switches) =>
         Ask(AskedFor.SwitchOn, switches.Contains(ScopeKind.ReadValues) ? "I need the address to write the test." : "I need GitHub to open the pull request.", null, string.Empty) with { SwitchesOff = switches, Maker = _anthropic };

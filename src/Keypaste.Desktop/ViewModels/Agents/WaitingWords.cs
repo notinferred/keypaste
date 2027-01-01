@@ -72,6 +72,7 @@ internal static class WaitingWords
     /// <param name="agentAsksAgain">Whether the answer waits for the agent to ask again, rather than keypaste acting on it.</param>
     internal static string Afterwards(AgentAsk ask, string agent, bool agentAsksAgain) => ask.For switch
     {
+        _ when ask.HiddenKeyExists => string.Empty,
         AskedFor.Command => $"Runs when {agent} asks again",
         AskedFor.SwitchOn => string.Empty,
         _ when agentAsksAgain => $"Given when {agent} asks again",

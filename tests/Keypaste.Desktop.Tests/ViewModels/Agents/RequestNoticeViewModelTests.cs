@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Agents;
 
 /// <summary>The request a page of settings was opened from, as the page says it.</summary>
+[Trait("Level", "Integration")]
 public sealed class RequestNoticeViewModelTests
 {
     [Fact]
@@ -49,6 +50,34 @@ public sealed class RequestNoticeViewModelTests
         using var notice = Notice(on, Command(on, on.Database) with { For = what, What = string.Empty });
         Assert.Equal(title, notice.Title);
         Assert.EndsWith("Waits 58 minutes more", Word.Join(notice.About), StringComparison.Ordinal);
+    }
+
+    /// <summary>A key it can't see is named by what the tool wants with it, since the card's own title is for the person alone.</summary>
+    [Theory]
+    [InlineData(AskedFor.Save, "Claude Code wants to save DATABASE_URL")]
+    [InlineData(AskedFor.Add, "Claude Code wants to add DATABASE_URL")]
+    public void A_hidden_key_has_its_words(AskedFor what, string title)
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var notice = Notice(on, Command(on, on.Database) with { For = what, What = string.Empty, HiddenKeyExists = true });
+        Assert.Equal(title, notice.Title);
+        Assert.StartsWith(title, notice.Said, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a tool nobody can check is allowed ends as it quits, and the notice says so as the menu does.</summary>
+    [Theory]
+    [InlineData(RequestEnd.WentThrough, "Later ones go through too, until my-helper quits")]
+    [InlineData(RequestEnd.GoesThroughWhenAskedAgain, "It stopped waiting. Later ones go through too, until my-helper quits")]
+    internal void An_allow_that_ends_with_the_tools_run_says_so(RequestEnd end, string about)
+    {
+        using var on = new AgentsSample().WithHelper();
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+        AgentQuestion question = new(Command(on, on.Database) with { Who = Who.Agent("my-helper"), Agent = "my-helper", Tool = null }) { IsRecognized = true };
+        using RequestNoticeViewModel notice = new(question, AgentsSample.Now.AddMinutes(58), on.Clock, () => { }, run => run());
+        screen.OpenSettings(question, notice);
+        notice.End(end);
+        Assert.Equal(about, Word.Join(notice.About));
+        Assert.EndsWith(about, notice.Said, StringComparison.Ordinal);
     }
 
     /// <summary>A question about switches says what they would let the tool do, and any one of them can be what it needs, so none is said to decide with the others.</summary>

@@ -749,6 +749,7 @@ public sealed class AgentScreensExport
 
                 if (opens?.Contains(index) == true)
                 {
+                    AgentCardTests.LeaveRoomForMenus(window);
                     windows.Add(Menus.Open(window.GetVisualDescendants().OfType<SettingRowView>().Single().GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting")).Drawn);
                     Menus.WaitOutTheEntrance();
                 }

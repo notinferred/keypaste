@@ -56,6 +56,7 @@ public sealed class AgentCardTests
             (on.MigrateByNobody(), ["Deny", "Allow", "Connect…"]),
             (on.MigrateNews() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") }, ["Deny", "Allow", "Connect…"]),
             (on.SaveOverHidden(), ["Deny", "Open settings"]),
+            (on.AddOverHidden(), ["Deny", "Open settings"]),
             (on.SwitchedOff(ScopeKind.Logins), ["Keep it off", "Open settings"]),
         })
         {
@@ -98,6 +99,17 @@ public sealed class AgentCardTests
         WindowInput.Tap(window, Named<Button>(window, "OpenSettings"));
         Assert.Equal(["open"], opened);
         Assert.False(card.IsAnswered);
+        WindowInput.Tap(window, Named<Button>(window, "Deny"));
+        Assert.Equal(ApprovalAnswer.Denied, Answered(card));
+    });
+
+    /// <summary>A request for a key it can't see takes no value, since none could be kept, and runs out like any other refusal.</summary>
+    [Fact]
+    public Task A_request_for_a_hidden_key_has_no_field() => Settled(on => on.AddOverHidden(), (card, window, _, _) =>
+    {
+        Assert.False(card.HasValue);
+        Assert.False(Named<Button>(window, "Generate").IsEffectivelyVisible);
+        Assert.Equal((true, true, "Hidden from Claude Code"), (card.IsRefusal, card.HasTimer, card.Words.HintText));
         WindowInput.Tap(window, Named<Button>(window, "Deny"));
         Assert.Equal(ApprovalAnswer.Denied, Answered(card));
     });
@@ -145,8 +157,11 @@ public sealed class AgentCardTests
         card.DetailsOpen = true;
         WindowInput.Drain();
         Assert.True(Named<Control>(window, "WhenItAsks").IsEffectivelyVisible);
+        LeaveRoomForMenus(window);
 
         var (menu, drawn) = Menus.Open(Named<Control>(window, "WhenItAsks").GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Setting"));
+        var (row, box) = (Named<Control>(window, "WhenItAsks"), Menus.Presenter(menu));
+        Assert.InRange(box.PointToScreen(default).Y, row.PointToScreen(new Point(0, row.Bounds.Height)).Y, row.PointToScreen(new Point(0, row.Bounds.Height + 20)).Y);
         var shown = ShownText.Runs(drawn);
         Assert.Contains(refuses, shown);
         Assert.Contains("You can change it in Agents", shown);
@@ -185,6 +200,8 @@ public sealed class AgentCardTests
                 Assert.Equal(marked, card.FirstLine.Where(word => word.Reveals).Select(word => word.Text).SingleOrDefault());
                 Assert.True(Named<Control>(window, "Exposure").IsEffectivelyVisible);
                 Assert.Equal(says, AutomationProperties.GetName(Named<Control>(window, "ExposureText")));
+                Assert.Equal(marked is null ? null : $"Marked: {marked}", AutomationProperties.GetHelpText(Named<Control>(window, "FirstLine")));
+                Assert.Equal(marked is not null, card.Opening.Contains($"{says}. Marked: {marked}.", StringComparison.Ordinal));
                 Assert.Equal(marked is not null, Named<Control>(window, "Exposure").Classes.Contains("warn"));
                 Assert.Contains(says, card.Opening, StringComparison.Ordinal);
             });
@@ -791,6 +808,14 @@ public sealed class AgentCardTests
             Assert.True(problems.Count == 0, $"{name}: {string.Join("; ", problems)}");
         }
     });
+
+    /// <summary>Makes the card's window as tall as a screen: without one, a menu is drawn inside the window and has only its room, where in the app it has the screen's.</summary>
+    internal static void LeaveRoomForMenus(Window window)
+    {
+        window.SizeToContent = SizeToContent.Width;
+        window.Height = 900;
+        WindowInput.Drain();
+    }
 
     private static void Arm(ManualClock clock)
     {

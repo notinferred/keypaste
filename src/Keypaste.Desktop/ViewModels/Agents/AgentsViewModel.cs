@@ -213,21 +213,23 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     }
 
     /// <summary>
-    /// Opens the page of the agent that asks at the settings that decide its request, which are changed there for that agent alone, or the sheet that connects
-    /// a tool that has no page.
+    /// Opens the page of the agent that asks at the settings that decide its request, which are changed there for that agent alone. For a tool that has no page
+    /// it opens what hides a key from all agents, or else the sheet that connects the tool.
     /// </summary>
     /// <param name="question">The request, as the person is asked about it.</param>
     /// <param name="request">What the page shows of it, or null where it waits nowhere.</param>
     internal void OpenSettings(AgentQuestion question, RequestNoticeViewModel? request)
     {
-        if (RowOf(question.Ask) is not { } row)
+        var row = RowOf(question.Ask);
+
+        if (row is null && !question.Ask.HiddenKeyExists)
         {
             request?.Dispose();
             ConnectToolOf(question.Ask);
             return;
         }
 
-        OpenSettings(DecidingSettings.Of(row.Agent.Name, question, _access.Current, _access.Contents, _clock.GetLocalNow()), request);
+        OpenSettings(DecidingSettings.Of(row?.Agent.Name, question, _access.Current, _access.Contents, _clock.GetLocalNow()), request);
     }
 
     /// <summary>Opens an agent's page at settings and marks their rows. Where no row is for them it opens with nothing marked, and an agent that isn't listed opens nothing.</summary>
@@ -235,14 +237,25 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <param name="request">The request they decide, for the page to show, or null for none.</param>
     internal void OpenSettings(DecidingSettings settings, RequestNoticeViewModel? request = null)
     {
-        if (RowOf(settings.Agent) is not { } row)
+        var row = settings.Agent is { } name ? RowOf(name) : null;
+
+        if (row is null && settings.Agent is not null)
         {
             return;
         }
 
         Show(null);
         Tabs.Chosen = settings.Tab;
-        Open(row);
+
+        if (row is null)
+        {
+            ShowAll();
+        }
+        else
+        {
+            Open(row);
+        }
+
         Page!.Reach(settings);
         Page.Show(request);
     }
@@ -368,12 +381,16 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(OffersAll)));
     }
 
-    // The page shown stays while its agent does; the only agent's page is chosen by itself, and All agents beside several.
+    // The page shown stays while its agent does, and All agents while a request it was opened for does; else the only agent's page is chosen by itself, and All agents beside several.
     private void ShowRight()
     {
         var shown = Page?.Agent is { } agent ? Agents.FirstOrDefault(row => row.Agent.Name == agent.Name) : null;
 
-        if (IsEmpty)
+        if (Page is { IsAll: true, HasRequest: true } deciding)
+        {
+            deciding.Refresh(null);
+        }
+        else if (IsEmpty)
         {
             (Chosen, Page) = (null, null);
         }

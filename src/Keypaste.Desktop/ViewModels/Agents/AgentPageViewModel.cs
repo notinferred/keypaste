@@ -119,6 +119,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         if (request is not null)
         {
             request.Withdrawn += OnWithdrawn;
+            request.Allow = Agent is { } agent ? new AllowTerms(agent.Standing, agent.Title) : AllowTerms.OfAllAgents;
             request.MarkedRows = Tabs.ShowsAccess ? Access.Reached.Count : Scope.Reached.Count;
             request.Follow();
             request.PropertyChanged += OnRequestChanged;

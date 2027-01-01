@@ -54,6 +54,17 @@ public sealed class UnansweredRequestsTests
         Assert.Equal((line, string.Empty), (Word.Join(WaitingWords.Asks(ask)), WaitingWords.Afterwards(ask, "Claude Code", agentAsksAgain: true)));
     }
 
+    /// <summary>A card with no allow promises nothing for one.</summary>
+    [Theory]
+    [InlineData(AskedFor.Save, false)]
+    [InlineData(AskedFor.Save, true)]
+    [InlineData(AskedFor.Add, true)]
+    public void A_hidden_key_follows_no_allow(AskedFor asked, bool agentAsksAgain)
+    {
+        AgentAsk ask = new(Who.Agent("claude-code"), "claude-code", asked, []) { HiddenKeyExists = true };
+        Assert.Empty(WaitingWords.Afterwards(ask, "Claude Code", agentAsksAgain));
+    }
+
     [Fact]
     public Task An_unanswered_card_steps_aside_into_the_list_and_its_line_opens_it_again() => HeadlessSession.On(async () =>
     {

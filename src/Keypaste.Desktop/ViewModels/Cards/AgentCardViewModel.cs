@@ -42,7 +42,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         ConnectCommand = new RelayCommand(() => Reach(Settings?.Connect), () => !IsAnswered);
         WhenItAsks = CanNever ? [new AgentSettingRow(WhenItAsksWords())] : [];
 
-        if (ask.For == AskedFor.Add)
+        if (TakesValue)
         {
             _clipboard = new ClipboardCountdown(clipboard ?? NoClipboard.Instance, clock);
             Value = new SecretField(_clipboard);
@@ -167,6 +167,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What the person types for a key that isn't saved, or null. The agent isn't sent it.</summary>
     internal SecretField? Value { get; }
 
+    // One for a key that is hidden from the agent could never be saved.
+    private bool TakesValue => Ask is { For: AskedFor.Add, HiddenKeyExists: false };
+
     /// <summary>Whether the person types a value.</summary>
     internal bool HasValue => Value is not null;
 
@@ -191,14 +194,14 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>The first answer, which gives nothing.</summary>
     internal string DenyLabel => Ask.For switch
     {
-        AskedFor.Add => "Not now",
+        AskedFor.Add when TakesValue => "Not now",
         AskedFor.Pick or AskedFor.PickToRead => "None",
         AskedFor.SwitchOn => Strings.KeepItOff,
         _ => "Deny",
     };
 
     /// <summary>Whether the first answer refuses, and so is drawn in the danger colour, rather than leaving a question for later.</summary>
-    internal bool IsRefusal => Ask.For is not (AskedFor.Add or AskedFor.SwitchOn);
+    internal bool IsRefusal => !TakesValue && Ask.For != AskedFor.SwitchOn;
 
     /// <summary>Whether the second answer gives what was asked. Where only a setting could, it opens that setting.</summary>
     internal bool OffersAllow => !Ask.HiddenKeyExists && Ask.For != AskedFor.SwitchOn;
@@ -292,7 +295,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     protected override string Asks =>
-        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasExposure ? $"{Word.Join(Words.Exposure)}." : string.Empty, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
+        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasExposure ? $"{Word.Join(Words.Exposure)}." : string.Empty, UseText.Marked(FirstLine) is { Length: > 0 } marked ? $"{marked}." : string.Empty, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
 
     // Who signed it is on the card alone; that nobody or somebody else did is a warning, which is told with the request.
     private string MakerSaid => Ask.Maker.Check == MakerCheck.Matches || HasNoName ? string.Empty : Maker;

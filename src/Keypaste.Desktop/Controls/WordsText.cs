@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Keypaste.Access;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
@@ -118,6 +119,7 @@ internal sealed class WordsText : TextBlock
 
         Inlines = runs;
         AutomationProperties.SetName(this, Word.Join(words));
+        AutomationProperties.SetHelpText(this, UseText.Marked(words) is { Length: > 0 } marked ? marked : null);
 
         // A small space that no line breaks at, for the mark to reach into.
         void AddRoom()

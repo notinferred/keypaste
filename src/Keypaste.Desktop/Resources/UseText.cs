@@ -1490,6 +1490,18 @@ internal static class UseText
     /// <summary>A request allowed after its agent's call had ended.</summary>
     internal static string GoesThroughWhenItAsksAgain(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.GoesThroughWhenValueAsksAgain, agent);
 
+    /// <summary>What a request let through means for those after it.</summary>
+    /// <param name="ends">When that ends, inside a sentence.</param>
+    internal static string LaterOnesGoThroughToo(string ends) => string.Format(CultureInfo.CurrentCulture, Strings.LaterOnesGoThroughTooValue, ends);
+
+    /// <summary>The same once the agent's call had ended.</summary>
+    /// <param name="ends">When that ends, inside a sentence.</param>
+    internal static string ItStoppedWaitingLaterOnesGoThroughToo(string ends) => string.Format(CultureInfo.CurrentCulture, Strings.ItStoppedWaitingLaterOnesGoThroughTooValue, ends);
+
+    /// <summary>The parts of a command drawn as giving a secret away, for a screen reader; nothing where none is.</summary>
+    internal static string Marked(IReadOnlyList<Word> words) => string.Join(", ", words.Where(word => word.Reveals).Select(word => word.Text)) is { Length: > 0 } parts
+        ? string.Format(CultureInfo.CurrentCulture, Strings.MarkedPartValue, parts) : string.Empty;
+
     /// <summary>That an agent doesn't learn of a key it can't see.</summary>
     internal static string IsntToldYouHaveIt(string agent) => Capitalized(string.Format(CultureInfo.CurrentCulture, Strings.ValueIsntToldYouHaveIt, agent));
 
