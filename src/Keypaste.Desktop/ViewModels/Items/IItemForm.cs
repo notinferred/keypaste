@@ -12,6 +12,12 @@ internal interface IItemForm : IDisposable
     /// <summary>What closing the form would lose, as "Discard …?" names it; null when nothing typed would be, or while it is being saved.</summary>
     string? UnsavedChanges { get; }
 
+    /// <summary>Whether the form holds something for its vault that no save is writing, a value keypaste generated included, which <see cref="UnsavedChanges"/> leaves out.</summary>
+    bool HoldsUnsaved { get; }
+
+    /// <summary>Whether a lock of <paramref name="vault"/> would lose something the form holds.</summary>
+    bool HoldsUnsavedIn(AppVaultSession vault) => HoldsUnsaved && ReferenceEquals(SavesIn, vault);
+
     /// <summary>What a save under way holds, named as <see cref="UnsavedChanges"/> names it; null while nothing is being saved.</summary>
     string? ChangesBeingSaved { get; }
 

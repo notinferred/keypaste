@@ -34,6 +34,9 @@ internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, 
     /// </summary>
     internal bool Merged { get; init; }
 
+    /// <summary>Whether another program's save refused this edit's, and its format can't be read here, so neither a reload nor another try helps until <see cref="Reason"/>'s advice is taken.</summary>
+    internal bool FileCantBeRead { get; init; }
+
     /// <summary>What the edit or its save threw, whose type tells a screen what kind of refusal it was; null otherwise.</summary>
     internal VaultException? Refusal { get; init; }
 

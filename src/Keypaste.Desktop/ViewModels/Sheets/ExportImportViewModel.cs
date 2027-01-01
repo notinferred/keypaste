@@ -417,6 +417,9 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
                     Message = string.Empty;
                     State = ExportDialogState.Imported;
                     return;
+                case WriteOutcome.Failed when write.FileCantBeRead:
+                    Message = $"{write.Reason} {Strings.NothingImportedUntilThen}";
+                    return;
                 case WriteOutcome.ChangedOnDisk:
                     Message = $"{write.Problem("import again")} Nothing was imported.";
                     return;

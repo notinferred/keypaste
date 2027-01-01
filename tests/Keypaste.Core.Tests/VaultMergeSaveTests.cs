@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Reflection;
 using System.Text;
 using KeePassLib;
@@ -244,7 +245,7 @@ public sealed class VaultMergeSaveTests : IDisposable
 
         var truncated = open.MergeAnotherSave();
 
-        Assert.Equal(VaultMergeSaveOutcome.Unreadable, truncated.Outcome);
+        Assert.Equal((VaultMergeSaveOutcome.Unreadable, Convert.ToHexString(SHA256.HashData(before))), (truncated.Outcome, Convert.ToHexString(truncated.FileDigest!)));
         AssertNothingChanged(open, truncated, before);
 
         File.WriteAllBytes(VaultPath, whole);
@@ -253,6 +254,28 @@ public sealed class VaultMergeSaveTests : IDisposable
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.Equal(("mine", "theirs"), Passwords(VaultPath));
+    }
+
+    /// <summary>A file that could not be read says nothing of what it holds, so no bytes are named.</summary>
+    [Fact]
+    public void AFileThatCannotBeRead_NamesNoBytes()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Skip("This account reads a file whatever its permissions.");
+            return;
+        }
+
+        Seed();
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        InFile(database => Edit(database, _github, "theirs"));
+        var mode = File.GetUnixFileMode(VaultPath);
+        File.SetUnixFileMode(VaultPath, UnixFileMode.None);
+
+        var held = open.MergeAnotherSave();
+
+        File.SetUnixFileMode(VaultPath, mode);
+        Assert.Equal((VaultMergeSaveOutcome.Unreadable, (byte[]?)null), (held.Outcome, held.FileDigest));
     }
 
     /// <summary>With nothing of its own to carry, the merged copy is the file's, and nothing is written.</summary>

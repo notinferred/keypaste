@@ -60,6 +60,9 @@ public enum VaultMergeSaveOutcome
 
     /// <summary>A newer keypaste saved the file in a format this one can't read, so nothing was merged and no file was written; the merge is tried again at the next save or change.</summary>
     FormatTooNew = 14,
+
+    /// <summary>The file's format mark is a value no keypaste writes, so what it holds can't be read, nothing was merged and no file was written.</summary>
+    FormatDamaged = 15,
 }
 
 /// <summary>What a merge of another program's save with the open vault gave, or why it gave no merged copy.</summary>
@@ -85,6 +88,9 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
     /// <summary>Whether the merged copy's save replaced the file without the system flushing its folder (<see cref="Vault.UnflushedText"/>).</summary>
     public bool Unflushed { get; init; }
 
+    /// <summary>The SHA-256 of the very bytes a refused merge read, or null when the file could not be read, which says nothing of what it holds.</summary>
+    public byte[]? FileDigest { get; init; }
+
     /// <summary>Whether the owner's audit line of a merge it saved was written.</summary>
     public bool Recorded { get; init; }
 
@@ -104,6 +110,7 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
         VaultMergeSaveOutcome.SavedSearchesUnread => "it and your vault keep different saved searches, and a newer keypaste wrote some of them; update keypaste, then merge it",
         VaultMergeSaveOutcome.NotConverted => "an unexpected error stopped keypaste, and no file was changed",
         VaultMergeSaveOutcome.FormatTooNew => "a newer keypaste saved it or your vault, and this version can't take that in. No file was changed. Update keypaste, then merge it",
+        VaultMergeSaveOutcome.FormatDamaged => "the mark that says which format it or your vault is in is damaged, so keypaste can't read it. No file was changed. KeePassXC still opens both",
         _ => $"the merged vault could not be saved: {reason?.TrimEnd('.')}",
     };
 }

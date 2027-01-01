@@ -124,6 +124,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <inheritdoc/>
     public string? UnsavedDraft => Access.UnsavedDraft;
 
+    /// <inheritdoc/>
+    public bool HoldsUnsavedIn(AppVaultSession vault) => ReferenceEquals(_session, vault) && UnsavedDraft is not null;
+
     /// <summary>
     /// The timeouts every vault is offered. There is deliberately no "never".
     /// </summary>

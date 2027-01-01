@@ -136,14 +136,13 @@ public sealed class Vault : IDisposable
     /// <param name="claim">This process's claim on the file, or null for a vault that never saves.</param>
     /// <param name="clock">What the vault reads the time from (<see cref="Clock"/>).</param>
     /// <param name="copyOf">The open vault this is a fresh copy of, to reload or merge, whose upkeep it takes and runs as it opens; null for an open of its own.</param>
-    /// <exception cref="VaultFormatTooNewException">A newer keypaste wrote the file; <paramref name="interop"/> is disposed.</exception>
+    /// <exception cref="VaultFormatException">A newer keypaste wrote the file, or its format mark is damaged; <paramref name="interop"/> is disposed.</exception>
     private Vault(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, TimeProvider clock, Vault? copyOf = null)
     {
-        if (interop.FormatVersion is not (>= 0 and <= VaultFormat.Current))
+        if (interop.FormatRefusal(isAnotherVault: copyOf?.Holds(interop) == false) is { } refused)
         {
-            var isAnotherVault = copyOf?.Holds(interop) == false;
             interop.Dispose();
-            throw new VaultFormatTooNewException { IsAnotherVault = isAnotherVault };
+            throw refused;
         }
 
         _interop = interop;
@@ -801,9 +800,9 @@ public sealed class Vault : IDisposable
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
         }
-        catch (Upgrades.VaultFormatTooNewException ex)
+        catch (Upgrades.VaultFormatException ex)
         {
-            return TooNew(ex);
+            return NotRead(ex);
         }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {
@@ -811,8 +810,12 @@ public sealed class Vault : IDisposable
         }
     }
 
-    private static VaultMergeSave TooNew(Upgrades.VaultFormatTooNewException refused) =>
-        new(refused.IsAnotherVault ? VaultMergeSaveOutcome.AnotherVault : VaultMergeSaveOutcome.FormatTooNew, refused.Message);
+    private static VaultMergeSave NotRead(Upgrades.VaultFormatException refused) =>
+        new(
+            refused.IsAnotherVault ? VaultMergeSaveOutcome.AnotherVault
+                : refused is Upgrades.VaultFormatTooNewException ? VaultMergeSaveOutcome.FormatTooNew
+                : VaultMergeSaveOutcome.FormatDamaged,
+            refused.Message);
 
     private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, Vault copyOf)
     {
@@ -888,14 +891,13 @@ public sealed class Vault : IDisposable
             // From the bytes, since a parsed copy keeps no format version.
             if (KdbxHeader.Of(bytes) is not { } header)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, $"'{Path}' is not a KeePass database.");
+                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, $"'{Path}' is not a KeePass database.") { FileDigest = digest };
             }
 
             if (header.FormatMajorVersion < 4)
             {
-                return new VaultMergeSave(
-                    VaultMergeSaveOutcome.BelowKdbx4,
-                    $"'{Path}' was saved as KDBX {header.FormatMajorVersion}.{header.FormatMinorVersion}, which keypaste does not merge; save it as KDBX 4 in KeePassXC.");
+                var said = $"'{Path}' was saved as KDBX {header.FormatMajorVersion}.{header.FormatMinorVersion}, which keypaste does not merge; save it as KDBX 4 in KeePassXC.";
+                return new VaultMergeSave(VaultMergeSaveOutcome.BelowKdbx4, said) { FileDigest = digest };
             }
 
             Vault file;
@@ -909,23 +911,24 @@ public sealed class Vault : IDisposable
             }
             catch (InvalidMasterPasswordException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.KeyRefused, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.KeyRefused, ex.Message) { FileDigest = digest };
             }
             catch (HardwareKeyException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.HardwareKeyUnanswered, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.HardwareKeyUnanswered, ex.Message) { FileDigest = digest };
             }
             catch (Upgrades.VaultUpgradeException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message) { FileDigest = digest };
             }
-            catch (Upgrades.VaultFormatTooNewException ex)
+            catch (Upgrades.VaultFormatException ex)
             {
-                return TooNew(ex);
+                return NotRead(ex) with { FileDigest = digest };
             }
             catch (VaultException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message);
+                // Running out of memory says nothing of the file, so it is not told as one that was read and did not open.
+                return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message) { FileDigest = ex.InnerException is OutOfMemoryException ? null : digest };
             }
 
             var handedOver = false;
@@ -943,8 +946,8 @@ public sealed class Vault : IDisposable
                 if (merged != VaultMergeOutcome.Merged)
                 {
                     return merged == VaultMergeOutcome.AnotherVault
-                        ? new VaultMergeSave(VaultMergeSaveOutcome.AnotherVault, $"'{Path}' now holds another vault, so keypaste did not merge it.")
-                        : new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "A copy of the vault holds two objects under one UUID, so keypaste did not merge it.");
+                        ? new VaultMergeSave(VaultMergeSaveOutcome.AnotherVault, $"'{Path}' now holds another vault, so keypaste did not merge it.") { FileDigest = digest }
+                        : new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "A copy of the vault holds two objects under one UUID, so keypaste did not merge it.") { FileDigest = digest };
                 }
 
                 // What opening the file converted is saved too, since a copy that differs from its file releases nothing, but a first upgrade only with something from the open copy, whose person agreed to it.
@@ -967,15 +970,15 @@ public sealed class Vault : IDisposable
             }
             catch (HardwareKeyException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.HardwareKeyUnanswered, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.HardwareKeyUnanswered, ex.Message) { FileDigest = digest };
             }
             catch (Upgrades.VaultUpgradeException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message) { FileDigest = digest };
             }
             catch (VaultException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, (ex as VaultNotSavedException)?.Why ?? ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, (ex as VaultNotSavedException)?.Why ?? ex.Message) { FileDigest = digest };
             }
             finally
             {

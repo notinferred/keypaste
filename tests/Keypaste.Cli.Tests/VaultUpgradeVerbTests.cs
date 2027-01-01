@@ -238,6 +238,17 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         Assert.Equal(theirs, File.ReadAllBytes(_path));
     }
 
+    [Fact]
+    public void A_vault_with_a_damaged_format_mark_is_refused_as_damaged()
+    {
+        UpgradeFixture.WriteFormat(_path, "abc");
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("project", "show", "shop", "--vault", _path));
+
+        Assert.Contains($"keypaste: {VaultFormatDamagedException.Text}", _harness.Err, StringComparison.Ordinal);
+    }
+
     /// <summary>A newer keypaste saves the vault while this one asks about its own upgrade: nothing is written over that save, and the next command says to update.</summary>
     [Theory]
     [InlineData("project", "show", "shop")]

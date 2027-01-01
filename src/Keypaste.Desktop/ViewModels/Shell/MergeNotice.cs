@@ -64,8 +64,7 @@ internal static class MergeNotice
         {
             VaultMergeSaveOutcome.BelowKdbx4 => Said(Strings.CouldntMergeSaveValueAsKdbx4, vault),
             VaultMergeSaveOutcome.NotConverted => Strings.CouldntTakeInAnotherSave,
-            VaultMergeSaveOutcome.FormatTooNew => Strings.SavedByANewerKeypaste,
-            _ => Said(Strings.CouldntMergeValue, Refused(refused)),
+            _ => refused.CantBeRead ?? Said(Strings.CouldntMergeValue, Refused(refused)),
         };
     }
 

@@ -1986,6 +1986,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         UnlockOutcome.NotFound => "That file isn't there any more. Choose it from where it is now.",
         UnlockOutcome.NotAKdbx => "That isn't a KeePass vault. Choose a .kdbx file.",
         UnlockOutcome.NewerFormat => Core.Upgrades.VaultFormatTooNewException.Text,
+        UnlockOutcome.DamagedFormat => Core.Upgrades.VaultFormatDamagedException.Text,
         UnlockOutcome.UpgradeFileChanged =>
             "Another program saved this vault while keypaste was upgrading it, so nothing was changed. Unlock it again.",
         UnlockOutcome.UpgradeFailed =>

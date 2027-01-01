@@ -63,4 +63,7 @@ internal enum UnlockOutcome
 
     /// <summary>An unexpected error stopped the vault's upgrade, so it was not opened; <see cref="AppVaultSession.IsUpgradeFileUnchanged"/> and <see cref="AppVaultSession.IsUpgradeReported"/> say what is known of it.</summary>
     UpgradeStopped = 15,
+
+    /// <summary>The vault's format mark is a value no keypaste writes, so it was not opened.</summary>
+    DamagedFormat = 16,
 }

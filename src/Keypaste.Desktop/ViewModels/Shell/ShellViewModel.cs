@@ -2486,16 +2486,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // The vault's watch merges another program's save; Reload is offered for one keypaste did not merge.
         if (session.MergeRefusal() is { } refused)
         {
-            var isTooNew = refused.Outcome == VaultMergeSaveOutcome.FormatTooNew;
-            var isLeftOut = isTooNew || refused.Outcome == VaultMergeSaveOutcome.NotConverted;
-            OffersSaveOverFile = refused.Outcome == VaultMergeSaveOutcome.Unreadable;
-            OffersReload = !isTooNew;
+            var cantBeRead = refused.CantBeRead is not null;
+            OffersSaveOverFile = refused.CanBeSavedOver;
+            OffersReload = !cantBeRead;
             _offered = refused;
             VaultChangedDetail = UseText.ChangedElsewhere(VaultName);
             VaultChanged = string.Concat(
                 MergeNotice.NotMerged(refused, VaultName),
-                isLeftOut ? LostAtLock(session, state) : state.Unwritten ? Discarded() : string.Empty,
-                _reloadFailure is { } failed && !isTooNew ? $" Reloading failed: {failed}" : string.Empty);
+                state.Unwritten && !cantBeRead ? Discarded() : string.Empty,
+                cantBeRead || refused.Outcome == VaultMergeSaveOutcome.NotConverted ? LostAtLock(session, state) : string.Empty,
+                _reloadFailure is { } failed && !cantBeRead ? $" Reloading failed: {failed}" : string.Empty);
             return;
         }
 
@@ -2744,9 +2744,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _noticeStays |= stays;
     }
 
-    /// <summary>That a lock loses what isn't saved, where there is such an edit: one the vault holds, or one still in a form, since a refused save is taken back out of the vault.</summary>
+    /// <summary>That a lock loses what isn't saved, where there is such an edit: one the vault holds, or one still in a form of that vault, on the screen or left while it saved, since a refused save is taken back out of the vault.</summary>
     private string LostAtLock(AppVaultSession session, VaultSaveState state) =>
-        state.Unwritten || (Content is IHoldsDraft { UnsavedDraft: not null } && ReadsVault(session)) ? $" {Strings.UnsavedEditLostAtLock}" : string.Empty;
+        state.Unwritten || (Content as IHoldsDraft)?.HoldsUnsavedIn(session) == true || _offScreen.Exists(form => form.HoldsUnsavedIn(session)) ? $" {Strings.UnsavedEditLostAtLock}" : string.Empty;
 
     /// <summary>What reloading would discard, naming the items changed here since the last save and never a value.</summary>
     private string Discarded()
@@ -2781,7 +2781,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool OffersSaveOverFile { get; private set; }
 
-    /// <summary>Whether the banner offers Reload, which can't open a file a newer keypaste saved.</summary>
+    /// <summary>Whether the banner offers Reload, which can't open a file whose format this keypaste can't read.</summary>
     [ObservableProperty]
     internal partial bool OffersReload { get; private set; }
 
@@ -2791,7 +2791,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SaveOverFile()
     {
-        if (ShownSession.SaveOpenCopyOverFile(_offered) is { } why)
+        if (!OffersSaveOverFile)
+        {
+            return;
+        }
+
+        if (ShownSession.SaveOpenCopyOverFile(_offered) is { } why && Notice?.Contains(why, StringComparison.Ordinal) != true)
         {
             Say(why, stays: true);
         }

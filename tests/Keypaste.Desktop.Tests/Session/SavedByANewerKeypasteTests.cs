@@ -2,7 +2,9 @@ using KeePassLib;
 using KeePassLib.Security;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -18,6 +20,7 @@ namespace Keypaste.Desktop.Tests.Session;
 public sealed class SavedByANewerKeypasteTests : IDisposable
 {
     private const string _said = "A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste.";
+    private const string _damaged = "Another program saved this vault with a damaged format mark, so keypaste can’t read it. What’s open here stays open. “Save what’s open here” replaces that file and keeps a copy of it with the backups.";
     private const string _lost = " Your unsaved edit is lost when the vault locks.";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
@@ -192,21 +195,16 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.Equal("The file changed after keypaste offered to save over it, so keypaste left it alone.", shell.Notice);
     }
 
-    /// <summary>A sync program can hold a whole file for a moment, which reads as one nobody can read until it is read again.</summary>
+    /// <summary>What ran out of memory once, or was held as the merge read it, can open the second time.</summary>
     [Fact]
     public async Task Save_whats_open_here_takes_in_a_file_that_can_be_read_after_all()
     {
         using var shell = Shell();
-        var held = true;
-        Session.MergeThrough(Session.CurrentUnlock!.Value.Lifetime, (open, swap) =>
-        {
-            var merged = held ? new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held") : open.MergeAnotherSave();
-            Assert.True(merged.Copy is null || swap(merged.Copy));
-            return merged;
-        });
+        var fails = true;
+        MergeThrough(open => fails ? new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held") { FileDigest = SourceSnapshot.Digest(File_) } : open.MergeAnotherSave());
         SaveElsewhere();
         await Until(shell, () => shell.OffersSaveOverFile);
-        held = false;
+        fails = false;
 
         shell.SaveOverFileCommand.Press();
 
@@ -214,6 +212,132 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.Equal("keypaste can read the file now, so it didn’t save over it.", shell.Notice);
         using var file = ClaimedVault.Open(File_, TempVault.Password);
         Assert.NotNull(file.Find("env/app/THEIRS"));
+    }
+
+    /// <summary>A sync program holding the file as it is read says nothing of what it holds, which here is a newer keypaste's save.</summary>
+    [Fact]
+    public async Task A_file_that_could_not_be_read_is_waited_for_and_never_offered()
+    {
+        using var shell = Shell();
+        var tries = 0;
+        MergeThrough(_ =>
+        {
+            tries++;
+            return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held");
+        });
+        var theirs = SaveNewer();
+
+        await Until(shell, () => tries >= 2 || shell.OffersSaveOverFile);
+
+        Assert.False(shell.OffersSaveOverFile);
+        shell.SaveOverFileCommand.Press();
+        Assert.Equal(theirs, File.ReadAllBytes(File_));
+    }
+
+    [Theory]
+    [InlineData(VaultMergeSaveOutcome.FormatTooNew, "keypaste looked at the file again and left it alone.")]
+    [InlineData(VaultMergeSaveOutcome.Unreadable, "keypaste couldn’t read the file just now, so it left it alone. Try again in a moment.")]
+    [InlineData(VaultMergeSaveOutcome.ChangedAgain, "The file changed after keypaste offered to save over it, so keypaste left it alone.")]
+    [InlineData(VaultMergeSaveOutcome.Locked, "The vault is locked.")]
+    public async Task A_second_look_that_finds_more_leaves_the_file_and_says_what_it_found(VaultMergeSaveOutcome found, string said)
+    {
+        using var shell = Shell();
+        var whole = File.ReadAllBytes(File_);
+        var half = whole[..(whole.Length / 2)];
+        File.WriteAllBytes(File_, half);
+        await Until(shell, () => shell.OffersSaveOverFile);
+        MergeThrough(_ => new VaultMergeSave(found, "found"));
+
+        shell.SaveOverFileCommand.Press();
+
+        Assert.Equal(said, shell.Notice);
+        Assert.Equal(half, File.ReadAllBytes(File_));
+    }
+
+    [Fact]
+    public async Task A_file_held_at_the_press_is_not_said_to_have_changed_however_often_it_is_pressed()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Skip("This account reads a file whatever its permissions.");
+            return;
+        }
+
+        using var shell = Shell();
+        var half = File.ReadAllBytes(File_)[..^40];
+        File.WriteAllBytes(File_, half);
+        await Until(shell, () => shell.OffersSaveOverFile);
+        var mode = File.GetUnixFileMode(File_);
+
+        for (var press = 0; press < 2; press++)
+        {
+            await Until(shell, () => shell.OffersSaveOverFile);
+            File.SetUnixFileMode(File_, UnixFileMode.None);
+            shell.SaveOverFileCommand.Press();
+            File.SetUnixFileMode(File_, mode);
+        }
+
+        Assert.Equal("keypaste couldn’t read the file just now, so it left it alone. Try again in a moment.", shell.Notice);
+        Assert.Equal(half, File.ReadAllBytes(File_));
+    }
+
+    /// <summary>A mark no keypaste writes is damage and not a newer keypaste's, so what is open can go over that very file, which is kept.</summary>
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public async Task A_damaged_format_mark_says_so_and_leaves_a_way_to_save(string mark)
+    {
+        using var shell = Shell();
+        SaveElsewhere();
+        UpgradeFixture.WriteFormat(File_, mark, TempVault.Password);
+        var theirs = File.ReadAllBytes(File_);
+
+        await Until(shell, () => shell.HasVaultChanged);
+
+        Assert.Equal(_damaged, shell.VaultChanged);
+        Assert.True(shell.OffersSaveOverFile);
+        Assert.False(shell.OffersReload);
+        Assert.Equal($"Not saved. {_damaged}", Session.Write(Add, added => added).Problem("add this again"));
+        Assert.Equal(theirs, File.ReadAllBytes(File_));
+
+        shell.SaveOverFileCommand.Press();
+
+        Assert.False(shell.HasVaultChanged);
+        ClaimedVault.Open(File_, TempVault.Password).Dispose();
+        Assert.Contains(VaultBackups.List(File_), copy => File.ReadAllBytes(copy.Path).AsSpan().SequenceEqual(theirs));
+    }
+
+    /// <summary>A later keypaste could write more than a whole number, which is no damage.</summary>
+    [Theory]
+    [InlineData("2.1")]
+    [InlineData("99999999999")]
+    public async Task A_mark_that_starts_as_a_number_is_a_newer_keypastes(string mark)
+    {
+        using var shell = Shell();
+        UpgradeFixture.WriteFormat(File_, mark, TempVault.Password);
+
+        await Until(shell, () => shell.HasVaultChanged);
+
+        Assert.Equal(_said, shell.VaultChanged);
+        Assert.False(shell.OffersSaveOverFile);
+    }
+
+    [Theory]
+    [InlineData("2", "The file now holds another vault, saved by a newer keypaste. What’s open here stays open. Update keypaste to open that one.")]
+    [InlineData("abc", "The file now holds another vault, with a damaged format mark. What’s open here stays open.")]
+    public void A_reload_of_another_vault_says_it_is_another(string mark, string said)
+    {
+        var path = Path.Combine(_fixture.Home, "another.kdbx");
+
+        using (var another = ClaimedVault.Create(path, TempVault.Password))
+        {
+            another.Save();
+        }
+
+        UpgradeFixture.WriteFormat(path, mark, TempVault.Password);
+        File.Copy(path, File_, overwrite: true);
+
+        Assert.Equal((ReloadOutcome.Failed, said), (Session.Reload() is var result ? result.Outcome : default, result.Reason));
     }
 
     [Fact]
@@ -246,14 +370,7 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         }
         else
         {
-            // An item an earlier keypaste wrote, which opening the file converts.
-            ForeignEdit.InFile(File_, TempVault.Password, database =>
-            {
-                var old = new PwEntry(true, true) { Tags = ["env:shop"] };
-                old.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env"));
-                old.Strings.Set("FOO", new ProtectedString(true, "secret-theirs"));
-                database.RootGroup.FindCreateGroup("env", true).FindCreateGroup("shop", true).AddEntry(old, true);
-            });
+            SaveOld();
             _clock.Fails = true;
         }
 
@@ -272,6 +389,80 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.Equal(said, shell.VaultChanged);
     }
 
+    /// <summary>A reload is offered here, so an edit the vault itself holds is said to go with it too.</summary>
+    [Fact]
+    public async Task An_edit_in_the_vault_is_said_to_go_with_a_reload_and_a_lock_after_an_unexpected_error()
+    {
+        using var shell = Shell();
+        SaveOld();
+        _clock.Fails = true;
+        await Until(shell, () => shell.HasVaultChanged);
+
+        Add(Session.Unlocked!);
+        Tick(5);
+
+        Assert.True(shell.OffersReload);
+        Assert.EndsWith(" Your change to env/app/MINE was not saved, and reloading discards it." + _lost, shell.VaultChanged, StringComparison.Ordinal);
+    }
+
+    /// <summary>A generated value is no draft to ask about, and a lock loses it all the same.</summary>
+    [Theory]
+    [InlineData("new item")]
+    [InlineData("edit")]
+    public async Task A_form_holding_only_a_generated_value_counts_as_an_unsaved_edit(string form)
+    {
+        using var shell = Shell();
+        SaveNewer();
+        await Until(shell, () => shell.HasVaultChanged);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+
+        if (form == "edit")
+        {
+            entries.Selected = entries.Rows.Single(row => row.Title == "example");
+            entries.Detail!.BeginAddFieldCommand.Press();
+            entries.Detail.EditedFields[^1].Value.Generate(SecretRecipe.Default);
+        }
+        else
+        {
+            NewItemForm.Open(entries).Password.Generate(SecretRecipe.Default);
+        }
+
+        Assert.Null(entries.UnsavedDraft);
+        Tick(5);
+
+        Assert.Equal(_said + _lost, shell.VaultChanged);
+    }
+
+    /// <summary>A form left while it saved, whose save this file refused, waits off the screen while a question covers the window.</summary>
+    [Fact]
+    public async Task A_form_whose_save_failed_after_it_was_left_counts_as_an_unsaved_edit()
+    {
+        using var shell = Shell();
+        SaveNewer();
+        await Until(shell, () => shell.HasVaultChanged);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        NewItemForm.Open(entries, "gitlab");
+        using var held = new ManualResetEventSlim();
+        var before = Session.WritingAsync(() => held.Wait(_wait, Token));
+        var saving = entries.ConfirmAddCommand.ExecuteAsync(null);
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        Assert.True(shell.AsksBeforeDroppingForm(() => { }, saving: true));
+
+        held.Set();
+        await before.WaitAsync(_wait, Token);
+        await saving.WaitAsync(_wait, Token);
+        Tick(5);
+
+        Assert.Equal(_said + _lost, shell.VaultChanged);
+    }
+
+    private void MergeThrough(Func<Vault, VaultMergeSave> merge) => Session.MergeThrough(Session.CurrentUnlock!.Value.Lifetime, (open, swap) =>
+    {
+        var merged = merge(open);
+        Assert.True(merged.Copy is null || swap(merged.Copy));
+        return merged;
+    });
+
     private static bool Add(Vault vault)
     {
         vault.AddEntry(new VaultEntry { GroupPath = "env/app", Title = "MINE", Password = "secret-mine" });
@@ -285,6 +476,18 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         SaveElsewhere();
         UpgradeFixture.WriteFormat(File_, "2", TempVault.Password);
         return File.ReadAllBytes(File_);
+    }
+
+    /// <summary>Another program saves an item an earlier keypaste wrote, which opening the file converts.</summary>
+    private void SaveOld()
+    {
+        ForeignEdit.InFile(File_, TempVault.Password, database =>
+        {
+            var old = new PwEntry(true, true) { Tags = ["env:shop"] };
+            old.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env"));
+            old.Strings.Set("FOO", new ProtectedString(true, "secret-theirs"));
+            database.RootGroup.FindCreateGroup("env", true).FindCreateGroup("shop", true).AddEntry(old, true);
+        });
     }
 
     private void SaveElsewhere()

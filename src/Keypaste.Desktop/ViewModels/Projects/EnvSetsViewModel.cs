@@ -90,6 +90,10 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <inheritdoc/>
     public string? UnsavedDraft => NewProjectDraft() ?? OpenProject?.UnsavedDraft;
 
+    /// <inheritdoc/>
+    public bool HoldsUnsavedIn(AppVaultSession vault) =>
+        (ReferenceEquals(_session, vault) && NewProjectDraft() is not null) || (OpenProject is { UnsavedDraft: not null } project && ReferenceEquals(project.Table.Session, vault));
+
     internal Func<string?> NewProjectDraft => () => IsAdding && !string.IsNullOrWhiteSpace(NewProject) ? "this new project" : null;
 
     /// <summary>Every environment in the vault, by name.</summary>

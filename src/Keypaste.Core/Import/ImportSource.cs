@@ -21,15 +21,15 @@ public sealed class ImportSource : IDisposable
     private readonly List<ImportSkip> _skipped = [];
     private bool _disposed;
 
-    /// <exception cref="Upgrades.VaultFormatTooNewException">A newer keypaste wrote the file; <paramref name="interop"/> is disposed.</exception>
+    /// <exception cref="Upgrades.VaultFormatException">A newer keypaste wrote the file, or its format mark is damaged; <paramref name="interop"/> is disposed.</exception>
     /// <exception cref="Upgrades.VaultUpgradeException">What an earlier keypaste wrote could not be converted; <paramref name="interop"/> is disposed.</exception>
     internal ImportSource(KeePassInterop interop, KdbxProbe probe)
     {
         // What an earlier keypaste wrote is brought in as this one keeps it, converted in memory; the file is never saved.
-        if (interop.FormatVersion is not (>= 0 and <= Upgrades.VaultFormat.Current))
+        if (interop.FormatRefusal() is { } refused)
         {
             interop.Dispose();
-            throw new Upgrades.VaultFormatTooNewException();
+            throw refused;
         }
 
         try

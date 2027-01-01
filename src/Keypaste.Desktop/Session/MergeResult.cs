@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.Session;
 
@@ -23,8 +24,19 @@ internal sealed record MergeResult(
     /// <summary>Whether the merged copy's save replaced the file without the system flushing its folder, as <see cref="VaultMergeSave.Unflushed"/>.</summary>
     internal bool Unflushed { get; init; }
 
-    /// <summary>The SHA-256 of the file as the merge began, or null when it could not be read.</summary>
+    /// <summary>The SHA-256 of the very bytes the merge read, or null when the file could not be read.</summary>
     internal byte[]? FileDigest { get; init; }
+
+    /// <summary>Whether what is open may be saved over the file: its bytes were read and can't be opened here, and no newer keypaste wrote them.</summary>
+    internal bool CanBeSavedOver => FileDigest is not null && Outcome is (VaultMergeSaveOutcome.Unreadable or VaultMergeSaveOutcome.FormatDamaged);
+
+    /// <summary>What the person is told of a file whose format this keypaste can't read, which reloading can't help; null otherwise.</summary>
+    internal string? CantBeRead => Outcome switch
+    {
+        VaultMergeSaveOutcome.FormatTooNew => Strings.SavedByANewerKeypaste,
+        VaultMergeSaveOutcome.FormatDamaged => $"{Strings.SavedWithADamagedMark} {Strings.SaveOverKeepsACopy}",
+        _ => null,
+    };
 
     /// <summary>Whether the merged copy is in place, so agents are served from it.</summary>
     internal bool Merged => Outcome is VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated;

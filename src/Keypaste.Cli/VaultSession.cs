@@ -267,7 +267,7 @@ internal static class VaultSession
                 refused = ExitCode.Refused;
                 return false;
             }
-            catch (VaultException ex) when (ex is VaultUpgradeException or VaultFormatTooNewException)
+            catch (VaultException ex) when (ex is VaultUpgradeException or VaultFormatException)
             {
                 context.Refuse($"keypaste: {ex.Message}");
                 refused = ExitCode.InternalError;

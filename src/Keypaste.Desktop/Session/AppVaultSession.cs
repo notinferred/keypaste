@@ -291,7 +291,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>Puts what is open over the file that was offered to be replaced, keeping that file as a backup, and over no other.</summary>
-    /// <param name="offered">The refusal of the file keypaste could not read, or null when there was no file.</param>
+    /// <param name="offered">The refusal of the file keypaste read and could not open, or null when there was no file.</param>
     /// <returns>Why it did not, or null.</returns>
     internal string? SaveOpenCopyOverFile(MergeResult? offered)
     {
@@ -319,19 +319,44 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return "The vault is locked.";
         }
 
-        if (offered is null ? File.Exists(vault.Path) : !Same(offered.FileDigest, SourceSnapshot.Digest(vault.Path)))
+        if (offered is null)
         {
-            return Resources.Strings.SaveOverChangedFile;
+            if (File.Exists(vault.Path))
+            {
+                return Resources.Strings.SaveOverChangedFile;
+            }
         }
-
-        if (offered is not null)
+        else
         {
-            // A whole file held for a moment, as by a sync program, was refused as one nobody can read.
+            if (SourceSnapshot.Digest(vault.Path) is not { } now)
+            {
+                return File.Exists(vault.Path) ? Resources.Strings.SaveOverUnreadFile : Resources.Strings.SaveOverChangedFile;
+            }
+
+            if (!Same(offered.FileDigest, now))
+            {
+                return Resources.Strings.SaveOverChangedFile;
+            }
+
+            // What could not be opened once, as with no memory left, may open now.
             merging = MergeNow(again: true);
 
-            if (merging.Result is not { Outcome: VaultMergeSaveOutcome.Unreadable })
+            if (merging.Result is not { CanBeSavedOver: true } again)
             {
-                return merging.Result is { Refused: true } ? Resources.Strings.SaveOverLeftTheFile : Resources.Strings.SaveOverReadableFile;
+                return merging.Result switch
+                {
+                    _ when Unlocked is null => "The vault is locked.",
+                    { Outcome: VaultMergeSaveOutcome.Locked } => "The vault is locked.",
+                    { Outcome: VaultMergeSaveOutcome.Unreadable } => Resources.Strings.SaveOverUnreadFile,
+                    { Outcome: VaultMergeSaveOutcome.ChangedAgain } => Resources.Strings.SaveOverChangedFile,
+                    { Refused: true } => Resources.Strings.SaveOverLeftTheFile,
+                    _ => Resources.Strings.SaveOverReadableFile,
+                };
+            }
+
+            if (!Same(again.FileDigest, offered.FileDigest))
+            {
+                return Resources.Strings.SaveOverChangedFile;
             }
         }
 
@@ -1202,6 +1227,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 return UnlockOutcome.WrongPassword;
             case Core.Upgrades.VaultFormatTooNewException:
                 return UnlockOutcome.NewerFormat;
+            case Core.Upgrades.VaultFormatDamagedException:
+                return UnlockOutcome.DamagedFormat;
             case UnreadableKeyfileException:
                 return UnlockOutcome.KeyfileUnusable;
             case HardwareKeyException failed:
@@ -2803,10 +2830,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             : written with { Merged = true };
     }
 
-    /// <summary>What a write refused for another program's save came to: failed, saying why, where a newer keypaste made that save, since reloading it can't help.</summary>
+    /// <summary>What a write refused for another program's save came to: failed, saying why, where this keypaste can't read that save's format, since reloading it can't help.</summary>
     private static WriteResult<T> SayingWhy<T>(Merging merging, WriteResult<T> written) =>
-        merging.Result is { Outcome: VaultMergeSaveOutcome.FormatTooNew }
-            ? written with { Outcome = WriteOutcome.Failed, Reason = $"{Resources.Strings.NotSaved}. {Resources.Strings.SavedByANewerKeypaste}" }
+        merging.Result is { CantBeRead: { } why }
+            ? written with { Outcome = WriteOutcome.Failed, Reason = $"{Resources.Strings.NotSaved}. {why}", FileCantBeRead = true }
             : written;
 
     /// <summary>Puts the open vault, and what it holds unsaved, back as they were before an edit that did not end saved.</summary>
@@ -2945,9 +2972,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             keyRefused = lifetime;
             return new ReloadResult(ReloadOutcome.Locked);
         }
-        catch (Core.Upgrades.VaultFormatTooNewException)
+        catch (Core.Upgrades.VaultFormatException e)
         {
-            return new ReloadResult(ReloadOutcome.Failed, Resources.Strings.SavedByANewerKeypaste);
+            return new ReloadResult(ReloadOutcome.Failed, (e is Core.Upgrades.VaultFormatTooNewException, e.IsAnotherVault) switch
+            {
+                (true, false) => Resources.Strings.SavedByANewerKeypaste,
+                (true, true) => Resources.Strings.AnotherVaultByANewerKeypaste,
+                (false, false) => Resources.Strings.SavedWithADamagedMark,
+                (false, true) => Resources.Strings.AnotherVaultWithADamagedMark,
+            });
         }
         catch (VaultException e)
         {
@@ -3107,7 +3140,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
         catch (VaultException e)
         {
-            merged = new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, e.Message);
+            merged = new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, e.Message) { FileDigest = digest };
         }
         catch (ObjectDisposedException)
         {
@@ -3129,7 +3162,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             LeftBehind = merged.LeftBehind,
             Unflushed = merged.Unflushed,
-            FileDigest = digest,
+            FileDigest = merged.FileDigest,
         };
 
         lock (_gate)

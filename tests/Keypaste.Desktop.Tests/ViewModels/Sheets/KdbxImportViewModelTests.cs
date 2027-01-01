@@ -110,6 +110,19 @@ public sealed class KdbxImportViewModelTests : IDisposable
         Assert.NotNull(reopened.Find(new EntryName(string.Empty, "example")));
     }
 
+    [Fact]
+    public async Task An_import_a_newer_keypastes_save_refuses_says_to_update_and_import_again()
+    {
+        _session.MergeThrough(_session.CurrentUnlock!.Value.Lifetime, (open, _) => open.MergeAnotherSave());
+        using var import = NewImport();
+        await Unlock(import);
+        ForeignEdit.InFile(_vault.Path_, TempVault.Password, database => database.RootGroup.CustomData.Set("keypaste.format", "2"));
+
+        import.ConfirmCommand.Press();
+
+        Assert.EndsWith(" Update keypaste. Nothing was imported. Do that, then import again.", import.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// While the import's write waits its turn, Cancel is refused, and a close lets the file go only once the write has
     /// read it, so the import lands whole and is still announced (D.6).

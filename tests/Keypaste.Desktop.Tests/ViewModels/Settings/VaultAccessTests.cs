@@ -729,6 +729,44 @@ public sealed class VaultAccessTests : IDisposable
 
     // ------------------------------------------------------------------ helpers
 
+    /// <summary>A file that arrives while the change is saved refuses it, and Reload is named only where the window offers it.</summary>
+    [Theory]
+    [InlineData("2", "Nothing was changed. A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste.")]
+    [InlineData(null, "Another program saved this vault meanwhile, and keypaste has merged its save. Nothing else was changed. Try again.")]
+    public async Task A_change_another_save_refuses_says_what_helps(string? format, string said)
+    {
+        var theirs = Path.Combine(_directory, "theirs.kdbx");
+        File.Copy(_vaultPath, theirs);
+
+        using (var other = ClaimedVault.Open(theirs, _master))
+        {
+            other.AddEntry(new VaultEntry { Title = "theirs", Password = "x" });
+            other.Save();
+        }
+
+        if (format is not null)
+        {
+            ForeignEdit.InFile(theirs, _master, database => database.RootGroup.CustomData.Set("keypaste.format", format));
+        }
+
+        using var session = Unlocked(_master);
+        session.MergeThrough(session.CurrentUnlock!.Value.Lifetime, (open, swap) =>
+        {
+            var merged = open.MergeAnotherSave();
+            Assert.True(merged.Copy is null || swap(merged.Copy));
+            return merged;
+        });
+        session.Unlocked!.WhenWritten = () => File.Copy(theirs, _vaultPath, overwrite: true);
+        using var settings = Settings(session);
+        settings.Access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        Enter(settings.Access, _master, _later);
+        settings.Access.ReviewCommand.Press();
+
+        await settings.Access.ChangeAsync();
+
+        Assert.Equal(said, _said.Last);
+    }
+
     private AppVaultSession Unlocked(string password, string? keyfile = null)
     {
         var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
