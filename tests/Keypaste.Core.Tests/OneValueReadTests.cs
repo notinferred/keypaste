@@ -223,6 +223,38 @@ public sealed class OneValueReadTests : IDisposable
         Assert.Null(reply.Value);
     }
 
+    [Fact]
+    public async Task An_item_deleted_while_its_card_is_written_is_never_said_to_hold_a_secret()
+    {
+        var name = new EntryName("api", "Empty");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var source = new VaultCredentialSource(() => _vault);
+
+        var changing = Task.Run(
+            () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    _vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title });
+                    _vault.RemoveEntry(name);
+                }
+            },
+            Token);
+
+        try
+        {
+            for (var i = 0; i < 500; i++)
+            {
+                Assert.Empty(source.Facts(name).Secrets);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await changing;
+        }
+    }
+
     private void RenameOrMove(bool isMoved)
     {
         var outcome = isMoved ? _vault.MoveEntry(_stripe, "elsewhere", out _) : _vault.RenameEntry(_stripe, "Renamed", out _);

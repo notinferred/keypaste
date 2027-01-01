@@ -218,21 +218,26 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            if (_unlockedVault() is not { } vault || vault.KindAndExpiry(name) is not { } item)
-            {
-                return ItemFacts.None;
-            }
-
-            List<RequestSubject> secrets = !vault.IsFieldEmpty(name, "Password") ? [SaveRequestRules.Password] : [];
-            secrets.AddRange(!vault.IsFieldEmpty(name, "Notes") ? ["notes"] : (IEnumerable<RequestSubject>)[]);
-            secrets.AddRange((vault.Fields(name) ?? []).Where(field => FieldTypes.Of(vault.TypeOfCustom(name, field.Name)).Group != FieldMenuGroup.CanBeShown && !vault.IsFieldEmpty(name, field.Name)).Select(field => RequestSubject.OfField(field.Name)));
-            secrets.AddRange((vault.Attachments(name) ?? []).Select(attachment => RequestSubject.OfAttachment(attachment.Name)));
-            return new ItemFacts(item.Expires, secrets, vault.VersionOf(name) ?? string.Empty);
+            return _unlockedVault() is { } vault ? vault.AtOnce(() => FactsOf(vault, name)) : ItemFacts.None;
         }
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {
             return ItemFacts.None;
         }
+    }
+
+    private static ItemFacts FactsOf(Vault vault, EntryName name)
+    {
+        if (vault.KindAndExpiry(name) is not { } item)
+        {
+            return ItemFacts.None;
+        }
+
+        List<RequestSubject> secrets = vault.IsFieldEmpty(name, "Password") ? [] : [SaveRequestRules.Password];
+        secrets.AddRange(vault.IsFieldEmpty(name, "Notes") ? (IEnumerable<RequestSubject>)[] : ["notes"]);
+        secrets.AddRange((vault.Fields(name) ?? []).Where(field => FieldTypes.Of(vault.TypeOfCustom(name, field.Name)).Group != FieldMenuGroup.CanBeShown && !vault.IsFieldEmpty(name, field.Name)).Select(field => RequestSubject.OfField(field.Name)));
+        secrets.AddRange((vault.Attachments(name) ?? []).Select(attachment => RequestSubject.OfAttachment(attachment.Name)));
+        return new ItemFacts(item.Expires, secrets, vault.VersionOf(name) ?? string.Empty);
     }
 
     /// <inheritdoc/>

@@ -134,6 +134,18 @@ public sealed class Vault : IDisposable
     /// <summary>Called as a reading has taken the vault, so a test can have another reader wait for it.</summary>
     internal Action? BeforeTurns { get; set; }
 
+    /// <summary>Makes several readings of one state of the vault, with no change between them.</summary>
+    /// <typeparam name="T">What is read.</typeparam>
+    /// <param name="read">The readings.</param>
+    /// <returns>What was read.</returns>
+    internal T AtOnce<T>(Func<T> read)
+    {
+        lock (_state)
+        {
+            return read();
+        }
+    }
+
     /// <summary>Reads every item without keeping the window, or anyone else, from the vault for as long as a large one takes: in turns, and from the start again when the vault changed between two.</summary>
     /// <typeparam name="T">What is read.</typeparam>
     /// <param name="read">The reading, which asks before each item whether to go on.</param>
