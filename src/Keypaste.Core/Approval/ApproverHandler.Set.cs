@@ -137,6 +137,7 @@ public sealed partial class ApproverHandler
             Standing = StandingOf(sight, now => asked.FirstOrDefault(each => !CanFind(now, each.Entry, RequestSubject.OfField(each.Field))) is { Entry: { } gone } lost
                 ? Standing.Refused(now.WhyUnseen(gone, _source.Tags(gone), lost.Field))
                 : Standing.Of([.. asked.Select(each => Decide(now, AskedFor.Read, each.Entry, each.Field))], mayGoThrough: false)),
+            CanGoThrough = false,
             DecidedBy = AgentQuestion.SettingsOf(decisions),
         };
         var client = question.Ask.Agent;

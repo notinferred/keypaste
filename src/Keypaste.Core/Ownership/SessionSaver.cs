@@ -176,7 +176,7 @@ public sealed partial class SessionSaver
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
         var question = decider.Question(access, asked, [decider.KeysOf(access, item, request.Named, decided, place)[0] with { Title = holder.Title }], new Requester(request.ClientName, request.ClientLabel, request.Reason));
-        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces || isHidden ? null : offer?.Environment, HiddenKeyExists = isHidden }, OtherValue = check.Replaces || isHidden ? null : offer?.Read, Standing = decider.StandingOf(access, Stands), DecidedBy = isHidden && hiddenBy is not null ? [hiddenBy] : AgentQuestion.SettingsOf([decided]) };
+        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces || isHidden ? null : offer?.Environment, HiddenKeyExists = isHidden }, OtherValue = check.Replaces || isHidden ? null : offer?.Read, CanGoThrough = request.Supplied && !check.Replaces && !isHidden, Standing = decider.StandingOf(access, Stands), DecidedBy = isHidden && hiddenBy is not null ? [hiddenBy] : AgentQuestion.SettingsOf([decided]) };
 
         var isAllowed = !isHidden && allowed is not null && allowed.Question.IsSame(question);
         var isAsked = isAllowed || !request.Supplied || isHidden || check.Replaces || decided.Rule != AccessRule.Allow;

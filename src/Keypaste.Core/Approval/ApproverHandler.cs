@@ -959,7 +959,7 @@ public sealed partial class ApproverHandler
         var display = EntryName.Shown(offered[0]);
         List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item, subject)).Distinct(StringComparer.Ordinal)];
         var requester = new Requester(request.ClientName, request.ClientLabel, request.Reason);
-        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester) with { Standing = StandingOf(sight, Among), DecidedBy = AgentQuestion.SettingsOf(offered.Select(item => Decide(sight, AskedFor.Read, item, subject))) };
+        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester) with { Standing = StandingOf(sight, Among), CanGoThrough = false, DecidedBy = AgentQuestion.SettingsOf(offered.Select(item => Decide(sight, AskedFor.Read, item, subject))) };
 
         if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
         {

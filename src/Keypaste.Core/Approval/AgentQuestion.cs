@@ -22,6 +22,9 @@ public sealed record AgentQuestion(AgentAsk Ask)
     /// <summary>Whether it asks since Read values is off for the tool, a switch that can be off with nothing set.</summary>
     public bool IsReadingOff { get; init; }
 
+    /// <summary>Whether an Allow in the settings is enough to let it through; not for what is the person's each time: a value to type or replace, a key to pick, a key it can't see, or several values in one request.</summary>
+    public bool CanGoThrough { get; init; } = true;
+
     /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
     internal AskingAgent? Asker { get; init; }
 
