@@ -146,6 +146,15 @@ public static class SettingWords
         _ => "Other items",
     };
 
+    /// <summary>A switch of an agent's Scope.</summary>
+    internal static string Scope(ScopeKind kind) => kind switch
+    {
+        ScopeKind.Everything => "Everything",
+        ScopeKind.Projects => "Projects",
+        ScopeKind.ReadValues => "Read values",
+        _ => Outside(OutsideKinds.OfSwitch(kind)!.Value),
+    };
+
     /// <summary>When a sentence ends, after "Until".</summary>
     /// <param name="end">The end, or null for none.</param>
     /// <param name="now">The time, whose offset is the person's.</param>

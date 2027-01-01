@@ -269,6 +269,9 @@ internal sealed class FakeChannel : IApprovalChannel
     /// <summary>Every agent's request put to the person, in order.</summary>
     internal List<AgentQuestion> Questions { get; } = [];
 
+    /// <summary>Every question whether switches stay off, which a search raises beside it, so no count of requests holds them. Each is answered that they do.</summary>
+    internal System.Collections.Concurrent.ConcurrentQueue<AgentQuestion> SwitchQuestions { get; } = [];
+
     /// <summary>The last of them.</summary>
     internal AgentAsk? LastAsk => Questions.LastOrDefault()?.Ask;
 
@@ -283,6 +286,12 @@ internal sealed class FakeChannel : IApprovalChannel
 
     public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
     {
+        if (question.Ask.For == AskedFor.SwitchOn)
+        {
+            SwitchQuestions.Enqueue(question);
+            return CardAnswers.To(ApprovalAnswer.KeptOff);
+        }
+
         Questions.Add(question);
         var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
         return CardAnswers.To(answer, Pick(question.Ask), Type(question));

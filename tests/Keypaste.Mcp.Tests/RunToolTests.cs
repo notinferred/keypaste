@@ -401,8 +401,9 @@ public sealed class RunToolTests : IDisposable
         Assert.EndsWith("or let this agent find more there, under Agents › Scope.", TextOf(result), StringComparison.Ordinal);
     }
 
+    /// <summary>The person is asked once whether its Scope stays as it is, where a yes allows nothing, and never about the reference.</summary>
     [Fact]
-    public async Task AReferenceOutsideTheAgentsView_IsRefusedUnasked()
+    public async Task AReferenceOutsideTheAgentsView_IsRefused_AndOnlyItsScopeIsAskedAbout()
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
@@ -418,7 +419,7 @@ public sealed class RunToolTests : IDisposable
         Assert.False(result.IsError);
         Assert.Equal(NothingGiven.Reason, TextOf(result));
         Assert.Equal(NothingGiven.Reason, TextOf(missing));
-        Assert.Equal(0, owner.Asked);
+        Assert.Equal((1, AskedFor.SwitchOn), (owner.Asked, owner.LastAsk!.For));
     }
 
     [Fact]

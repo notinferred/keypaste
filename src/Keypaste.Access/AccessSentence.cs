@@ -336,6 +336,12 @@ public sealed record SightSentence(string Id, Who Who, AccessPlace Place, Sight 
     /// <summary>All the places this setting shows.</summary>
     internal IEnumerable<AccessPlace> Shown => Sight == Sight.Shown ? Choices.Prepend(Place) : Choices;
 
+    /// <summary>
+    /// Whether the person said that the switch of one kind outside projects stays off, which only tells an answer from a switch nobody has touched: it is no
+    /// scope of its own, and for an agent that follows all agents it holds when they turn the kind on.
+    /// </summary>
+    internal bool IsKeptOff => this is { IsDefault: false, Sight: Sight.Unlisted, Choices.Count: 0, Place: { Outside: not null, Folder: null } };
+
     /// <summary>The restriction alone, where a copy or disconnection leaves nothing shown.</summary>
     internal SightSentence WithoutChoices() => Choices.Count == 0 ? this : this with { Choices = [] };
 

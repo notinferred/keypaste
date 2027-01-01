@@ -221,7 +221,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         var reply = await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate));
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (reply.Decision, reply.Method));
-        Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+        Assert.Equal("denied", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == "request_item_change").GetProperty("decision").GetString());
         Assert.DoesNotContain(ItemChangeRules.NeedsUpdateTag, Reopened(vault => vault.Tags(new EntryName("env/acme", "dev")))!);
     }
 

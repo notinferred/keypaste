@@ -421,6 +421,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         _vault.AddAttachment(_northwind, "scan.txt", new MemoryStream([1, 2]), out _);
         Saved();
         Turn(Who.AllAgents, ScopeKind.Everything, true);
+        Turn(Who.AllAgents, ScopeKind.ReadValues, false);
         _person.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await ReadAsync(EntryHandle.For(_northwind with { Uuid = _vault.EntryUuid(_northwind) }), field, file);

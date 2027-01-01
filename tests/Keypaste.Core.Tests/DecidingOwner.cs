@@ -129,10 +129,10 @@ internal sealed class DecidingOwner : IDisposable
         return await _authority.SaveAsync(new SaveRequest { Project = project, Environment = "dev", Key = key, Value = value, Reason = "rotate", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
 
-    internal async Task<SaveReply> SaveItemAsync(string item, string? value = Supplied, string? label = Claude)
+    internal async Task<SaveReply> SaveItemAsync(string item, string? value = Supplied, string? label = Claude, bool waits = true)
     {
         var session = await AttachAsync(label);
-        return await _authority.SaveAsync(new SaveRequest { Item = item, Field = "password", Value = value, Reason = "rotate", Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
+        return await _authority.SaveAsync(new SaveRequest { Item = item, Field = "password", Value = value, Reason = "rotate", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
 
     internal async Task<ValueReply> ValueAsync(string project, string variable, string? label = Claude, bool waits = true)
@@ -146,6 +146,15 @@ internal sealed class DecidingOwner : IDisposable
         var session = await AttachAsync(label);
         return await _authority.ChangeItemAsync(new ItemChangeRequest { Entry = entry, Change = change, Reason = "unused", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
+
+    internal async Task<FindReply> FindAsync(string text, ItemKind? kind = null, string? project = null, string? label = Claude)
+    {
+        var session = await AttachAsync(label);
+        return await _authority.FindAsync(new FindRequest(["**"], text, null, kind, null) { Project = project, ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
+    }
+
+    /// <summary>What is set now, read against the vault.</summary>
+    internal LinkedAccess Linked() => LinkedAccess.Read(Vault, Identity, Rules.Rules.Sentences);
 
     internal async Task<RunReply> RunAsync(string project, string[]? keys = null, string? label = Claude, bool waits = true, Func<RunRequest, RunRequest>? with = null)
     {

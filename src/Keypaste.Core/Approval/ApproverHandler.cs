@@ -568,6 +568,12 @@ public sealed partial class ApproverHandler
 
         var query = request.Query;
 
+        // One of a project finds nothing outside projects, whatever is on.
+        if (!query.IsEmpty && query.Project is null)
+        {
+            RaiseSwitches(sight, query.Kind is { } sought ? [OutsideKinds.SwitchOf(OutsideKinds.Of(sought))] : OutsideSwitches, new Requester(null, request.ClientLabel, string.Empty));
+        }
+
         if (query.IsEmpty)
         {
             return ValueTask.FromResult(
@@ -728,9 +734,11 @@ public sealed partial class ApproverHandler
         var decided = Decide(sight, AskedFor.Read, name, _noField);
         var why = sight.WhyUnseen(name, _source.Tags(name), field);
         return decided.Rule == AccessRule.Block && !decided.IsOutOfSight ? Refused(AuditMethod.Blocked, Blocked(decided), display) with { Logged = why }
-            : Lacking(sight, [name], _noField) is { } lacking ? Refused(AuditMethod.InvalidRequest, lacking, display) with { Logged = why }
+            : Lacking(sight, [name], _noField) is { } lacking ? Refused(AuditMethod.InvalidRequest, lacking, display) with { Logged = why, LacksField = IsOutsideProjects(name) }
             : Unfound.Credential(why);
     }
+
+    private bool IsOutsideProjects(EntryName name) => !_source.Tags(name).Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
 
     /// <summary>Whether an item the agent sees has a file it may ask for; one it hasn't is refused as one it doesn't see.</summary>
     private bool IsHeld(AgentAccess sight, EntryName name, string file) =>
@@ -834,7 +842,7 @@ public sealed partial class ApproverHandler
         // After a Block, whose refusal says nothing about whether the field is there.
         if (referred is null && request.Attachment is null && Lacking(sight, [name], request.Field) is { } lacking)
         {
-            return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId };
+            return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId, LacksField = IsOutsideProjects(name) };
         }
 
         var cooldownKey = CooldownKey(name, subject);

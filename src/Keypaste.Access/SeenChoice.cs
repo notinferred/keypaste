@@ -34,6 +34,9 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     /// <summary>The kinds outside projects ticked, every one where <see cref="Kind"/> is <see cref="SeenKind.All"/>.</summary>
     public IReadOnlySet<OutsideKind> Outside { get; init; } = Kind == SeenKind.All ? OutsideKinds.All.ToHashSet() : new HashSet<OutsideKind>();
 
+    /// <summary>The kinds outside projects that are off because the person said so, for the asker or for all agents where it goes by theirs.</summary>
+    internal IReadOnlySet<OutsideKind> KeptOff { get; init; } = new HashSet<OutsideKind>();
+
     /// <summary>What needs a row of its own, such as a pattern or the parts of a folder in projects.</summary>
     internal IReadOnlyList<AccessPlace> Others { get; init; } = [];
 
@@ -45,11 +48,27 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     {
         ArgumentNullException.ThrowIfNull(access);
 
-        return access.HasOwnScope(who) ? OfOwn(Own(access, who)) : Of(Own(access, Who.AllAgents));
+        var own = Own(access, who);
+
+        if (access.HasOwnScope(who))
+        {
+            return OfOwn([.. own.Where(sentence => !sentence.IsKeptOff)]) with { KeptOff = KeptOffIn(own) };
+        }
+
+        var all = Own(access, Who.AllAgents);
+        var (shared, keptOff) = (Of(all), KeptOffIn(own));
+        var ofAll = shared with { KeptOff = keptOff.Union(KeptOffIn(all)).ToHashSet() };
+        return shared.Outside.Overlaps(keptOff) ? ofAll with { Kind = SeenKind.Picked, Outside = shared.Outside.Except(keptOff).ToHashSet() } : ofAll;
     }
 
+    private static HashSet<OutsideKind> KeptOffIn(IEnumerable<SightSentence> said) => said.Where(sentence => sentence.IsKeptOff).Select(sentence => sentence.Place.Outside!.Value).ToHashSet();
+
+    /// <summary>The sentences that keep these kinds off for an asker.</summary>
+    internal static IEnumerable<SightSentence> KeepingOff(string? vault, Who who, IEnumerable<OutsideKind> kinds) =>
+        kinds.Order().Select(kind => new SightSentence(AccessStatement.NewId(), who, new AccessPlace { Vault = vault, Outside = kind }, Sight.Unlisted));
+
     /// <summary>What sentences about what is seen show together, for one asker.</summary>
-    internal static SeenChoice Of(IReadOnlyList<SightSentence> said) => said.Count == 0 ? EveryProject : OfOwn(said);
+    internal static SeenChoice Of(IReadOnlyList<SightSentence> said) => said.Where(sentence => !sentence.IsKeptOff).ToList() is { Count: > 0 } scope ? OfOwn(scope) : EveryProject;
 
     private static SeenChoice OfOwn(IReadOnlyList<SightSentence> said)
     {
@@ -129,7 +148,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     internal static bool IsLessThanNew(AccessSentences sentences, Who who)
     {
         var said = sentences.Seen.Where(sentence => !sentence.IsDefault && sentence.Who.Includes(who)).ToList();
-        var scope = said.Where(sentence => sentence.Sight != Sight.Never && sentence.Who == who).ToList() is { Count: > 0 } own ? own : said.Where(sentence => sentence.Sight != Sight.Never && sentence.Who == Who.AllAgents).ToList();
+        var scope = said.Where(sentence => sentence is { Sight: not Sight.Never, IsKeptOff: false } && sentence.Who == who).ToList() is { Count: > 0 } own ? own : said.Where(sentence => sentence.Sight != Sight.Never && sentence.Who == Who.AllAgents).ToList();
         return said.Exists(sentence => sentence.Sight == Sight.Never) || !Of(scope).AllProjects;
     }
 
@@ -146,6 +165,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         ArgumentNullException.ThrowIfNull(read);
 
         var rest = Without(access, who);
+        rest = rest with { Seen = [.. rest.Seen, .. KeepingOff(access.Vault, who, KeptOff.Except(Outside))] };
 
         if (this is { Kind: SeenKind.Projects, AllProjects: true } && who.Kind == AskerKind.AllAgents)
         {

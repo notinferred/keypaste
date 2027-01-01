@@ -100,8 +100,7 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("again"))).Method);
     }
 
-    /// <summary>A yes is for the value the card was about, so one put there since is asked about.</summary>
-    /// <summary>A yes given once the item left what the agent finds, was set to Never, or values stopped being read gives nothing, and the reply is the one for what isn't there.</summary>
+    /// <summary>A yes given once the item left what the agent finds, was set to Never, or values stopped being read gives nothing, and the reply is the one for what isn't there. Only what the agent can find is asked about.</summary>
     [Theory]
     [InlineData("off", "out-of-scope")]
     [InlineData("never", "blocked")]
@@ -117,13 +116,21 @@ public sealed class LateAnswerTests : IDisposable
             "never" => _rules.Rules.Saying(AccessActions.Read | AccessActions.Use, AccessRule.Block),
             _ => _rules.Rules with { Sentences = _rules.Rules.Sentences with { Reading = [] } },
         };
-        var refused = await AskAsync("deploy");
+        var asked = AskAsync("deploy");
+
+        if (since != "never")
+        {
+            (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
+        }
+
+        var refused = await asked.WaitAsync(_patience, Token);
 
         Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (refused.Decision, refused.Method, refused.Value));
         Assert.Equal((NothingGiven.Reason, method), (refused.Reason, _log.LastMethod));
         Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");
     }
 
+    /// <summary>A yes is for the value the card was about, so one put there since is asked about.</summary>
     [Fact]
     public async Task A_late_yes_is_not_for_a_value_put_there_since()
     {

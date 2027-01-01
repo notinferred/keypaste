@@ -504,6 +504,9 @@ public static class RequestRecords
     /// <summary>How it starts when they said that it isn't.</summary>
     public const string IsNotTheirs = "the person said this isn't their tool, so what it was allowed ended";
 
+    /// <summary>How the reason of the line starts when they keep switches of an agent's Scope off; the switches follow.</summary>
+    public const string KeepsOff = "the person keeps these off in Scope: ";
+
     /// <summary>The reason of the line when they let any program that uses an agent's name have what is set for it.</summary>
     public const string IsAnyProgram = "the person let any program that uses this name have what is set for it";
 

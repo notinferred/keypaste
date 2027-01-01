@@ -128,6 +128,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         Line = new WaitingToUnlock(_clock);
         _inner.Connected = RunsOf;
         _inner.ToolAnswered += OnToolAnswered;
+        _inner.SwitchesKeptOff += OnSwitchesKeptOff;
     }
 
     /// <summary>What made the programs that asked in this process, and the runs agents are allowed things in.</summary>
@@ -367,6 +368,9 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Ended);
+
+        // What a search raises ends with the connection it came on.
+        LateAsk.Current = Late(connectionId, finishes: false, string.Empty, string.Empty, waits: false);
         static FindReply Refused(AuditMethod method, string reason) => new(false, [], reason, true) { Refusal = method };
 
         ValueTask<FindReply> Judge() => Decided(token => _inner.FindAsync(request, asker, token), lifetime, Refused, lifetime.Ended, withdrawn.Token);
@@ -397,7 +401,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return await RequestThroughAsync(request, connectionId, (asker, token) => _inner.RequestAsync(request, asker, token), waits: true, cancellationToken).ConfigureAwait(false);
+        return await RequestThroughAsync(request, connectionId, (asker, token) => ReadAsync(request, asker, token), waits: true, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -570,7 +574,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             var release = new Release(lifetime, waiting);
 
             var judged = await Decided(
-                token => _inner.RequestSetAsync(request, asker, token),
+                token => PastSwitchesAsync(
+                    new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)) { ReadsValues = SetRequest.Check(request.Items, request.Reason) is null },
+                    () => _inner.RequestSetAsync(request, asker, token),
+                    reply => Lacked(request.Items.Any(item => IsOutsideProjects(item.Entry)), reply.Method, reply.Logged),
+                    (method, reason) => SetRefused(method, reason, []),
+                    token),
                 lifetime,
                 (method, reason) => SetRefused(method, reason, []),
                 waiting,
@@ -1039,7 +1048,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => _saver.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    token => PastSwitchesAsync(
+                        new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                        () => _saver.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                        reply => Lacked(!request.ForProject, reply.Method, reply.Logged),
+                        Refused,
+                        token),
                     lifetime,
                     Refused,
                     waiting,
@@ -1118,7 +1132,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => _changer.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    token => PastSwitchesAsync(
+                        new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                        () => _changer.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                        decided => Lacked(IsOutsideProjects(request.Entry), decided.Reply.Method, decided.Reply.Logged),
+                        Refused,
+                        token),
                     lifetime,
                     Refused,
                     waiting,
@@ -1289,7 +1308,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 () => Decided(
                     async token =>
                     {
-                        var run = await DecideRunAsync(request, asked, asker, admitted, token).ConfigureAwait(false);
+                        var run = await PastSwitchesAsync(
+                            new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                            () => DecideRunAsync(request, asked, asker, admitted, token),
+                            reply => Lacked(request.References?.Any(reference => reference.Parsed is EntryReference) == true, reply.Method, reply.Logged),
+                            Unanswered,
+                            token).ConfigureAwait(false);
                         EndPicks(run.Method);
                         return run;
                     },

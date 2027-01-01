@@ -177,7 +177,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         var ask = AccessSentences.Defaults.Access[0];
         AccessSentences written = new(
             [.. AccessSentences.Defaults.Access.Skip(1), ask with { Actions = AccessActions.Read }, .. access],
-            [.. AccessSentences.Defaults.Seen, .. Enum.GetValues<Sight>().Select(sight => new SightSentence($"s{sight}", Who.Agent("codex"), places[4], sight))],
+            [.. AccessSentences.Defaults.Seen, .. Enum.GetValues<Sight>().Select(sight => new SightSentence($"s{sight}", Who.Agent("codex"), places[4], sight)), new SightSentence("off", Who.Agent("codex"), new AccessPlace { Vault = "v1", Outside = OutsideKind.Cards }, Sight.Unlisted)],
             [new ReadingSentence("r1", Who.AllAgents, IsOn: true), new ReadingSentence("r2", Who.Agent("codex"), IsOn: false) { SetsAside = ["a1", "a4"] }])
         {
             Together = [new TogetherSentence("t1", Who.AllAgents, 1), new TogetherSentence("t2", Who.Agent("codex"), SetRequestRules.MaximumFields)],

@@ -83,7 +83,12 @@ public sealed partial class SessionAuthority
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => DecideValueAsync(request, asker, lifetime, saver, environments, Record, waiting, token),
+                    token => PastSwitchesAsync(
+                        new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                        () => DecideValueAsync(request, asker, lifetime, saver, environments, Record, waiting, token),
+                        reply => Lacked(!request.ForProject, reply.Method, reply.Logged),
+                        Refused,
+                        token),
                     lifetime,
                     Refused,
                     waiting,
@@ -182,7 +187,7 @@ public sealed partial class SessionAuthority
             var released = await RequestThroughAsync(
                 held,
                 asker.ConnectionId,
-                (by, token) => _inner.RequestAsync(held, by, token),
+                (by, token) => ReadAsync(held, by, token),
                 waits: false,
                 cancellationToken).ConfigureAwait(false);
 
