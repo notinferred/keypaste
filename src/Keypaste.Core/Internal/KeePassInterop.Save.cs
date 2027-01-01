@@ -247,13 +247,12 @@ internal sealed partial class KeePassInterop
     /// with no file, or whose file went meanwhile, gets one by a rename that refuses a file that arrives.
     /// </remarks>
     /// <param name="placement">The bytes, and what the attempts before this one found.</param>
-    /// <param name="hasChangedOnDisk">Whether the vault's file is another program's, or null to replace whatever is there once a copy of it is kept.</param>
-    /// <param name="copies">What was kept of the version there.</param>
+    /// <param name="hasChangedOnDisk">Whether the vault's file is another program's.</param>
     /// <param name="gated">Whether the attempt found a file to replace, and so holds the gate and kept its copy.</param>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote to the vault, before it was replaced or after.</exception>
     /// <exception cref="VaultNotSavedException">The file was marked read-only meanwhile; nothing was replaced.</exception>
     /// <exception cref="TakenVaultFileException">Another program took the file from the vault's path. The next attempt writes it again.</exception>
-    private void Replace(VaultPlacement placement, ChangeCheck? hasChangedOnDisk, Copies copies, bool gated)
+    private void Replace(VaultPlacement placement, ChangeCheck hasChangedOnDisk, bool gated)
     {
         // Resolved on every save, since a link can be pointed elsewhere while the vault is open.
         var target = VaultFiles.WriteTarget(placement.Path);
@@ -344,7 +343,7 @@ internal sealed partial class KeePassInterop
             }
             catch (Exception ex) when (!exists && ex is IOException or UnauthorizedAccessException && File.Exists(target))
             {
-                throw hasChangedOnDisk is null ? new ArrivedVaultFileException() : new VaultChangedOnDiskException();
+                throw new VaultChangedOnDiskException();
             }
         }
 
@@ -382,16 +381,9 @@ internal sealed partial class KeePassInterop
 
         void LastLook()
         {
-            if (hasChangedOnDisk is not null)
+            if (hasChangedOnDisk(target, RefuseMovedOrMarked))
             {
-                if (hasChangedOnDisk(target, RefuseMovedOrMarked))
-                {
-                    throw new VaultChangedOnDiskException();
-                }
-            }
-            else if (!copies.Hold(target, RefuseMarked))
-            {
-                throw new ArrivedVaultFileException();
+                throw new VaultChangedOnDiskException();
             }
         }
 
@@ -447,8 +439,7 @@ internal sealed partial class KeePassInterop
     /// <summary>Writes the vault to its backing file.</summary>
     /// <param name="hasChangedOnDisk">
     /// Asked as each attempt after a wait begins and again immediately before each rename, and the save
-    /// is abandoned if it answers true; a throw is a failed attempt, retried like any other. Null for a caller that has already been
-    /// told to overwrite whatever is there.
+    /// is abandoned if it answers true; a throw is a failed attempt, retried like any other.
     /// </param>
     /// <param name="waitBetweenAttempts">
     /// Stands in for the wait, so a test can resolve a real conflict at the one moment that makes
@@ -519,9 +510,8 @@ internal sealed partial class KeePassInterop
     /// <param name="duringAttempt">Called inside each attempt before it writes; null outside a test.</param>
     /// <param name="beforeReplacing">
     /// Called on the attempt that is about to replace an existing vault, after the re-read has
-    /// passed and while the gate is held. Preserves the bytes being replaced and returns the copy's path, or null when it kept none; a
-    /// throw from it abandons the save. Called once, and with no <paramref name="hasChangedOnDisk"/> again for each other version that
-    /// arrives. Null when the caller has already taken its backup, or has none to take.
+    /// passed and while the gate is held. Preserves the bytes being replaced; a
+    /// throw from it abandons the save. Called once. Null when the caller has already taken its backup, or has none to take.
     /// </param>
     /// <param name="hadFile">Whether the vault was read from or saved to its path before, so nothing there now is a file that went.</param>
     /// <param name="keyChange">A key change this save commits, verifying the bytes before they replace the vault; null for an ordinary save.</param>
@@ -532,12 +522,12 @@ internal sealed partial class KeePassInterop
     internal byte[] Save(
         Lock state,
         byte[] baseKey,
-        ChangeCheck? hasChangedOnDisk,
+        ChangeCheck hasChangedOnDisk,
         Action<int>? waitBetweenAttempts,
         SaveClock clock,
         int attempts = SaveAttempts,
         Action<int>? duringAttempt = null,
-        Func<string, string?>? beforeReplacing = null,
+        Action<string>? beforeReplacing = null,
         KeyChange? keyChange = null,
         Func<long>? version = null,
         Action<MergeBase>? asWritten = null,
@@ -554,6 +544,7 @@ internal sealed partial class KeePassInterop
 
         clock.Redirect(ProcessTemporaryDirectory.EnsureRedirected);
 
+        var isKept = false;
         Produced produced;
         try
         {
@@ -572,9 +563,8 @@ internal sealed partial class KeePassInterop
             var attempt = 0;
             var placement = clock.Stamp(() => new VaultPlacement(path, bytes));
             keyChange?.Placement = placement;
-            var copies = new Copies(beforeReplacing);
             Retries.OnThisThread(attempts, outcome => outcome is { Exception: null, Result: false }, retry => clock.Wait(() => wait(retry)))
-                .Execute(() => TryAttempt(placement, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, copies, hadFile));
+                .Execute(() => TryAttempt(placement, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, KeepOnce, hadFile));
 
             UnconfirmedFirstSave = null;
             _entriesOnDisk = produced.Entries;
@@ -587,37 +577,17 @@ internal sealed partial class KeePassInterop
         {
             CryptographicOperations.ZeroMemory(bytes);
         }
-    }
 
-    /// <summary>What one save keeps of the versions it replaces, across its attempts.</summary>
-    private sealed class Copies(Func<string, string?>? keep)
-    {
-        private bool _asked;
-        private byte[]? _kept;
-
-        /// <summary>Keeps a copy of the version about to be replaced: the first, and each other one when <paramref name="everyVersion"/>.</summary>
-        internal void Keep(string path, bool everyVersion)
+        void KeepOnce()
         {
-            if (keep is null || (_asked && !(everyVersion && (_kept is null || !VaultFiles.StillHolds(path, _kept)))))
+            if (beforeReplacing is null || isKept)
             {
                 return;
             }
 
             // Set before the call rather than after, so a backup is attempted once however many attempts follow. A throw abandons the save with the vault untouched.
-            _asked = true;
-            _kept = keep(path) is { } copy && everyVersion ? VaultFiles.Digest(copy) : null;
-        }
-
-        /// <summary>Whether the version about to be overwritten is the one the copy holds, asked just before the rename; true when the caller keeps none.</summary>
-        internal bool Hold(string path, Action beforeLastLook)
-        {
-            if (keep is not null)
-            {
-                return _kept is not null && VaultFiles.StillHolds(path, _kept, beforeLastLook);
-            }
-
-            beforeLastLook();
-            return true;
+            isKept = true;
+            beforeReplacing(path);
         }
     }
 
@@ -685,12 +655,12 @@ internal sealed partial class KeePassInterop
     /// </remarks>
     private bool TryAttempt(
         VaultPlacement placement,
-        ChangeCheck? hasChangedOnDisk,
+        ChangeCheck hasChangedOnDisk,
         SaveClock clock,
         int attempt,
         int attempts,
         Action<int>? duringAttempt,
-        Copies copies,
+        Action keepCopy,
         bool hadFile)
     {
         clock.BeginAttempt();
@@ -704,7 +674,7 @@ internal sealed partial class KeePassInterop
                 return true;
             }
 
-            if (hasChangedOnDisk is not null && (gated || attempt > 1) && clock.Reread(() => hasChangedOnDisk(null, null)))
+            if ((gated || attempt > 1) && clock.Reread(() => hasChangedOnDisk(null, null)))
             {
                 throw new VaultChangedOnDiskException();
             }
@@ -716,9 +686,8 @@ internal sealed partial class KeePassInterop
                 // above has just established that the bytes on disk are the ones this vault was
                 // opened from, so the copy is of a file keypaste is known to have read; and `gated`
                 // is false exactly when the file does not exist, so a first creation has nothing to
-                // preserve and never reaches this. A caller that overwrites has no such check, so what is there
-                // is compared with the copy again before every rename.
-                copies.Keep(placement.Path, everyVersion: hasChangedOnDisk is null);
+                // preserve and never reaches this.
+                keepCopy();
 
                 // By name, since a crash can leave it a hard link to the vault.
                 VaultFiles.Unlink(VaultFiles.WriteTarget(placement.Path) + StrandedTemporarySuffix);
@@ -727,7 +696,7 @@ internal sealed partial class KeePassInterop
             clock.Attempt(() =>
             {
                 duringAttempt?.Invoke(attempt);
-                Replace(placement, hasChangedOnDisk, copies, gated);
+                Replace(placement, hasChangedOnDisk, gated);
             });
             return true;
         }

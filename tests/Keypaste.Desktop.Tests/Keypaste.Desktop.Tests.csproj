@@ -54,6 +54,7 @@
     <Compile Include="../Keypaste.Core.Tests/ScriptedBridgeChannels.cs" Link="ScriptedBridgeChannels.cs" />
     <!-- Another KeePass program's edit, as the core's lost-tag tests make one. -->
     <Compile Include="../Keypaste.Core.Tests/ForeignEdit.cs" Link="ForeignEdit.cs" />
+    <Compile Include="../Keypaste.Core.Tests/UnopenedFiles.cs" Link="UnopenedFiles.cs" />
     <!-- A vault's XML holding what another program wrote, as the core's tests make one. -->
     <Compile Include="../Keypaste.Core.Tests/ForeignXml.cs" Link="ForeignXml.cs" />
     <!-- A vault saved again as KDBX 3.1, as the core's tests make one. -->

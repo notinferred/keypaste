@@ -322,7 +322,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.supplied-by` | Entry | For each field whose value an agent handed over and the person saved, that agent and the day and a keyed hash of the value that tells only whether it changed, as `keypaste.typed-for` holds them, so Details says who sent it and when until the value changes. Never the value. |
 | `keypaste.kept-by-merge` | History version | A version a merge kept, so history trimming keeps it until the entry's next edit. |
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
-| `keypaste.format` | Root group | The vault's format version, the shape of keypaste's own data it holds: `1` since 1.1.0, none before. A keypaste that finds a higher one refuses the vault; one that finds a lower one or none upgrades the vault first (`Core/Upgrades/`). Kept on the root group for the same reason. |
+| `keypaste.format` | Root group | The vault's format version, the shape of keypaste's own data it holds: `1` since 1.1.0, none before. A keypaste that finds a lower one or none upgrades the vault first (`Core/Upgrades/`). It refuses any other value: as newer when it starts with a digit, and as damaged when it doesn't. So every later version must start with a digit. Kept on the root group for the same reason. |
 | `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |
 
 ### What a later version adds

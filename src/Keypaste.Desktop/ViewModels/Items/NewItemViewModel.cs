@@ -763,6 +763,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     public string? UnsavedChanges => UnsavedDraft;
 
     /// <inheritdoc/>
+    public bool HoldsUnsaved => UnsavedDraft is not null || (!IsSaving && (Password.HasValue || CustomFields.Any(custom => custom.Secret.HasValue)));
+
+    /// <inheritdoc/>
     public string? ChangesBeingSaved => IsWriting ? _draftName : null;
 
     private const string _draftName = "this new item";

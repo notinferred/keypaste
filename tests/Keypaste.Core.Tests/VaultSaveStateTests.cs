@@ -151,7 +151,7 @@ public sealed class VaultSaveStateTests : IDisposable
         Assert.Throws<VaultChangedOnDiskException>(vault.Save);
         Assert.Equal(pending, vault.SaveState());
 
-        vault.SaveOverwriting();
+        vault.SaveOverwriting(SourceSnapshot.Digest(VaultPath));
 
         Assert.Equal(VaultSaveStatus.Saved, vault.SaveState().Status);
         Assert.False(vault.SaveState().Unwritten);

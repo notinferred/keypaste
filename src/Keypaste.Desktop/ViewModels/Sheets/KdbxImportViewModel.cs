@@ -589,6 +589,9 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
                     _announce($"Imported {UseText.Items(write.Value!.Entries)} from {FileName}");
                     Dispose();
                     return;
+                case WriteOutcome.Failed when write.FileCantBeRead:
+                    Message = $"{write.Reason} {Strings.NothingImportedUntilThen}";
+                    return;
                 case WriteOutcome.ChangedOnDisk:
                     Message = $"{write.Problem("import again")} Nothing was imported.";
                     return;

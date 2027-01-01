@@ -180,13 +180,13 @@ public sealed class VaultPlacementTests : IDisposable
         Assert.Equal(theirs, File.ReadAllBytes(path));
     }
 
-    /// <summary>A save told to replace whatever is there keeps a copy of a version that arrives before it writes again, or between its copy and its rename.</summary>
+    /// <summary>A save told to replace one file, or none, leaves a version that arrives before it writes again, or between its copy and its rename.</summary>
     [Theory]
     [InlineData(Arrival.WhileItWaits)]
     [InlineData(Arrival.WhileItWaitsForAVaultThatWasGone)]
     [InlineData(Arrival.AtTheLastLook)]
     [InlineData(Arrival.WhileAFirstFileIsWritten)]
-    public void A_version_that_arrives_before_an_overwrite_is_kept(Arrival arrival)
+    public void A_version_that_arrives_before_an_overwrite_stays(Arrival arrival)
     {
         var path = Made();
         var theirs = Made("theirs.kdbx", "theirs");
@@ -199,6 +199,8 @@ public sealed class VaultPlacementTests : IDisposable
         {
             File.Delete(path);
         }
+
+        var asked = SourceSnapshot.Digest(path);
 
         if (arrival is Arrival.WhileItWaits or Arrival.WhileItWaitsForAVaultThatWasGone)
         {
@@ -223,11 +225,10 @@ public sealed class VaultPlacementTests : IDisposable
             vault.WhileWriting = _ => Arrive();
         }
 
-        vault.SaveOverwriting();
+        Assert.Throws<VaultChangedOnDiskException>(() => vault.SaveOverwriting(asked));
 
         Assert.False(File.Exists(theirs), "the other version never arrived");
-        Assert.Equal("before+mine", Titles(path));
-        Assert.Contains(VaultBackups.List(path), copy => File.ReadAllBytes(copy.Path).SequenceEqual(bytes));
+        Assert.Equal(bytes, File.ReadAllBytes(path));
 
         void Arrive()
         {

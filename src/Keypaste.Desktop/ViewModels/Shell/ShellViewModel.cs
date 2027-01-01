@@ -2466,11 +2466,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
 
         OffersSaveOverFile = false;
+        OffersReload = true;
+        _offered = null;
 
         if (!File.Exists(vault.Path))
         {
             OffersSaveOverFile = true;
-            VaultChanged = $"{VaultName} is no longer where it was. What's open here is safe until you lock it. Save it back, or put the file back and keypaste carries on.";
+            VaultChanged = $"{VaultName} is no longer where it was. What's open here is safe until you lock it. Save it back, or put the file back and keypaste carries on.{LostAtLock(session, state)}";
             return;
         }
 
@@ -2484,12 +2486,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // The vault's watch merges another program's save; Reload is offered for one keypaste did not merge.
         if (session.MergeRefusal() is { } refused)
         {
-            OffersSaveOverFile = refused.Outcome == VaultMergeSaveOutcome.Unreadable;
+            var cantBeRead = refused.CantBeRead is not null;
+            OffersSaveOverFile = refused.OffersSaveOver;
+            OffersReload = !cantBeRead;
+            _offered = refused;
             VaultChangedDetail = UseText.ChangedElsewhere(VaultName);
             VaultChanged = string.Concat(
                 MergeNotice.NotMerged(refused, VaultName),
-                state.Unwritten ? Discarded() : string.Empty,
-                _reloadFailure is { } failed ? $" Reloading failed: {failed}" : string.Empty);
+                LostAtLock(session, state),
+                state.Unwritten && !cantBeRead ? Discarded() : string.Empty,
+                _reloadFailure is { } failed && !cantBeRead ? $" Reloading failed: {failed}" : string.Empty);
             return;
         }
 
@@ -2502,6 +2508,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         VaultChangedDetail = null;
         VaultChanged = string.Concat(
             UseText.ChangedElsewhere(VaultName),
+            LostAtLock(session, state),
             state.Unwritten ? Discarded() : string.Empty,
             _reloadFailure is { } failure ? $" Reloading failed: {failure}" : string.Empty);
     }
@@ -2738,6 +2745,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _noticeStays |= stays;
     }
 
+    /// <summary>That a lock loses what isn't saved, where there is such an edit: one the vault holds, or one still in a form of that vault, on the screen or left while it saved, since a refused save is taken back out of the vault.</summary>
+    private string LostAtLock(AppVaultSession session, VaultSaveState state) =>
+        state.Unwritten || (Content as IHoldsDraft)?.HoldsUnsavedIn(session) == true || _offScreen.Exists(form => form.HoldsUnsavedIn(session)) ? $" {Strings.UnsavedEditLostAtLock}" : string.Empty;
+
     /// <summary>What reloading would discard, naming the items changed here since the last save and never a value.</summary>
     private string Discarded()
     {
@@ -2771,12 +2782,24 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool OffersSaveOverFile { get; private set; }
 
+    /// <summary>Whether the banner offers Reload, which can't open a file whose format this keypaste can't read.</summary>
+    [ObservableProperty]
+    internal partial bool OffersReload { get; private set; }
+
+    // The unreadable file the banner offers to replace, or null for one that is gone.
+    private MergeResult? _offered;
+
     [RelayCommand]
     private void SaveOverFile()
     {
-        if (ShownSession.SaveOpenCopyOverFile() is { } failed)
+        if (!OffersSaveOverFile)
         {
-            _reloadFailure = failed;
+            return;
+        }
+
+        if (ShownSession.SaveOpenCopyOverFile(_offered) is { } why && Notice?.Contains(why, StringComparison.Ordinal) != true)
+        {
+            Say(why, stays: true);
         }
 
         ReadVaultStatus();

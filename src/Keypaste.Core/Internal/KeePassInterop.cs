@@ -173,6 +173,17 @@ internal sealed partial class KeePassInterop : IDisposable
         return file;
     }
 
+    /// <summary>Why bytes did not open, which is damage only where the bytes alone show it.</summary>
+    /// <remarks>
+    /// A block that fails its check once the key was accepted is damage too, but KeePassLib's reader raises the same error for it as for content a
+    /// good file packs in a way it doesn't know, so it counts as not understood.
+    /// </remarks>
+    private static UnopenedFile WhyUnopened(byte[]? bytes, Exception failure) =>
+        bytes is null ? UnopenedFile.NotSaid
+        : KdbxHeader.IsShownDamaged(bytes) ? UnopenedFile.Damaged
+        : failure is OutOfMemoryException or ArgumentOutOfRangeException { ParamName: "p.Memory" } ? UnopenedFile.NeedsMoreMemory
+        : UnopenedFile.NotUnderstood;
+
     private static PwDatabase OpenDatabase(string path, Func<CompositeKey> key, bool hasKeyfile, bool hasHardwareKey, byte[]? bytes = null)
     {
         var file = LocalFile(path);
@@ -217,8 +228,8 @@ internal sealed partial class KeePassInterop : IDisposable
             // several exception types. Anything that is not plainly an I/O problem is treated
             // as "this did not open" and nothing partial is handed back (docs/security-model.md law 7).
             throw ex is IOException or UnauthorizedAccessException
-                ? new VaultException($"Could not read '{path}'.", ex)
-                : new VaultException($"'{path}' could not be opened as a KeePass database.", ex);
+                ? new VaultException($"Could not read '{path}'.", ex) { Unopened = WhyUnopened(bytes, ex) }
+                : new VaultException($"'{path}' could not be opened as a KeePass database.", ex) { Unopened = WhyUnopened(bytes, ex) };
         }
 
         return database;

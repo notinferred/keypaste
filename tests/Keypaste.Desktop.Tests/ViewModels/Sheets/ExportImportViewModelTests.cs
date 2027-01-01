@@ -354,6 +354,20 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.Empty(_announced);
     }
 
+    /// <summary>The file can't be corrected, so the sheet asks for what helps and not for another file.</summary>
+    [Fact]
+    public async Task An_import_a_newer_keypastes_save_refuses_says_to_update_and_import_again()
+    {
+        _session.MergeThrough(_session.CurrentUnlock!.Value.Lifetime, (open, _) => open.MergeAnotherSave());
+        using var import = NewImport();
+        await import.ReadAsync();
+        ForeignEdit.InFile(_vault.Path_, TempVault.Password, database => database.RootGroup.CustomData.Set("keypaste.format", "2"));
+
+        import.ConfirmCommand.Press();
+
+        Assert.Equal("Not saved. A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste. Nothing was imported. Do that, then import again.", import.Message);
+    }
+
     [Theory]
     [InlineData(
         """{ "encrypted": true, "passwordProtected": true, "salt": "x", "kdfType": 0, "kdfIterations": 600000, "encKeyValidation_DO_NOT_EDIT": "x", "data": "x" }""",

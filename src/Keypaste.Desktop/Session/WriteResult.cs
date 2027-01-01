@@ -34,6 +34,12 @@ internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, 
     /// </summary>
     internal bool Merged { get; init; }
 
+    /// <summary>Whether another program's save refused this edit's, and its format can't be read here, so neither a reload nor another try helps until <see cref="Reason"/>'s advice is taken.</summary>
+    internal bool FileCantBeRead { get; init; }
+
+    /// <summary>Whether the window offers Reload after a save another program's save refused; otherwise keypaste takes that save in by itself.</summary>
+    internal bool OffersReload { get; init; } = true;
+
     /// <summary>What the edit or its save threw, whose type tells a screen what kind of refusal it was; null otherwise.</summary>
     internal VaultException? Refusal { get; init; }
 
@@ -46,6 +52,7 @@ internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, 
     {
         WriteOutcome.Locked => "The vault is locked. Unlock it, then try again.",
         WriteOutcome.ChangedOnDisk when Merged => $"Another program saved this vault meanwhile, and keypaste has merged its save. Now {redo}.",
+        WriteOutcome.ChangedOnDisk when !OffersReload => $"Another program saved this vault, and keypaste hasn't taken that in yet. It tries again by itself. Then {redo}.",
         WriteOutcome.ChangedOnDisk => $"Something else changed this vault since you opened it. Reload to see it, then {redo}.",
         WriteOutcome.Failed => Reason,
         _ => null,

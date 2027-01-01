@@ -242,6 +242,23 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         Assert.Null(session.Unlocked);
     }
 
+    [Fact]
+    public void A_vault_with_a_damaged_format_mark_says_so_at_the_unlock()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        UpgradeFixture.WriteFormat(path, "abc");
+        var home = Path.Combine(_directory, "home");
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home);
+        using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+
+        unlock.UnlockCommand.Press();
+
+        Assert.Equal("The mark that says which format this vault is in is damaged, so keypaste can't read it. KeePassXC still opens it, and you can restore a backup in keypaste.", unlock.Message);
+        Assert.False(session.IsUnlocked);
+    }
+
     /// <summary>1.1.2 could not open this vault again once KeePassXC merged its two copies.</summary>
     [Fact]
     public async Task A_merged_vault_a_released_keypaste_could_no_longer_open_opens()

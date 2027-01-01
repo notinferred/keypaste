@@ -353,6 +353,9 @@ internal sealed partial class EntryDetailViewModel
     public string? UnsavedChanges => EditDraft();
 
     /// <inheritdoc/>
+    public bool HoldsUnsaved => UnsavedDraft is not null || (IsEditing && !IsWriting && AllEditedFields.Any(row => row.IsNew && row.Value.HasValue));
+
+    /// <inheritdoc/>
     public string? ChangesBeingSaved => IsWriting ? _editName : null;
 
     private const string _editName = "your changes to this item";

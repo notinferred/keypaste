@@ -215,14 +215,55 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_path));
     }
 
-    [Fact]
-    public void A_vault_a_newer_keypaste_wrote_is_refused_with_update_keypaste()
+    [Theory]
+    [InlineData("project", "show", "shop")]
+    [InlineData("project", "set", "shop", "NEW_KEY=new-value")]
+    public void A_vault_a_newer_keypaste_wrote_is_refused_with_update_keypaste(params string[] command)
     {
         UpgradeFixture.WriteFormat(_path, "2");
+        var theirs = File.ReadAllBytes(_path);
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run([.. command, "--vault", _path]));
+
+        Assert.Contains($"keypaste: {VaultFormatTooNewException.Text}", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(theirs, File.ReadAllBytes(_path));
+    }
+
+    [Fact]
+    public void A_vault_with_a_damaged_format_mark_is_refused_as_damaged()
+    {
+        UpgradeFixture.WriteFormat(_path, "abc");
         _harness.Prompt.Enqueue(UpgradeFixture.Password);
 
         _harness.AssertExit(ExitCode.InternalError, _harness.Run("project", "show", "shop", "--vault", _path));
 
+        Assert.Contains($"keypaste: {VaultFormatDamagedException.Text}", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A newer keypaste saves the vault while this one asks about its own upgrade: nothing is written over that save, and the next command says to update.</summary>
+    [Theory]
+    [InlineData("project", "show", "shop")]
+    [InlineData("project", "set", "shop", "NEW_KEY=new-value")]
+    public void A_vault_a_newer_keypaste_saves_during_a_command_is_left_as_it_is(params string[] command)
+    {
+        byte[] theirs = [];
+        _harness.Prompt.Interactive = true;
+        _harness.Prompt.Enqueue(UpgradeFixture.Password, "y", UpgradeFixture.Password);
+        _harness.Prompt.OnPrompt = prompt =>
+        {
+            if (prompt.Contains("Upgrade now?", StringComparison.Ordinal))
+            {
+                UpgradeFixture.WriteFormat(_path, "2");
+                theirs = File.ReadAllBytes(_path);
+            }
+        };
+
+        Assert.NotEqual((int)ExitCode.Success, (int)_harness.Run([.. command, "--vault", _path]));
+        Assert.Equal(theirs, File.ReadAllBytes(_path));
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run([.. command, "--vault", _path]));
         Assert.Contains($"keypaste: {VaultFormatTooNewException.Text}", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(theirs, File.ReadAllBytes(_path));
     }
 }

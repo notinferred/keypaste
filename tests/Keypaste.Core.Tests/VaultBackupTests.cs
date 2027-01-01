@@ -638,7 +638,7 @@ public sealed class VaultBackupTests : IDisposable
         vault.Save();
 
         Replace(vault, "restored");
-        vault.SaveOverwriting();
+        vault.SaveOverwriting(SourceSnapshot.Digest(path));
 
         var backups = VaultBackups.List(path);
         Assert.Equal(2, backups.Count);
@@ -655,7 +655,7 @@ public sealed class VaultBackupTests : IDisposable
         using var vault = ClaimedVault.Open(path, MasterPassword);
 
         Replace(vault, "restored");
-        vault.SaveOverwriting();
+        vault.SaveOverwriting(SourceSnapshot.Digest(path));
 
         Age(path, TimeSpan.FromHours(1));
 

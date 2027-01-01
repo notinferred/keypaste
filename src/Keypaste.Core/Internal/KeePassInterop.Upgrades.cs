@@ -12,6 +12,9 @@ internal sealed partial class KeePassInterop
     /// <summary>The vault's format version (<see cref="VaultFormat"/>): 0 for none, null for a value no keypaste writes.</summary>
     internal int? FormatVersion => VaultFormat.Read(_database.RootGroup.CustomData.Get(VaultFormat.Key));
 
+    /// <summary>Why this build can't read the vault's format, or null when it can (<see cref="VaultFormat.Refusal"/>).</summary>
+    internal VaultFormatException? FormatRefusal(bool isAnotherVault = false) => VaultFormat.Refusal(_database.RootGroup.CustomData.Get(VaultFormat.Key), isAnotherVault);
+
     /// <summary>Writes <see cref="VaultFormat.Current"/> as the vault's format version.</summary>
     internal void WriteFormatVersion()
     {

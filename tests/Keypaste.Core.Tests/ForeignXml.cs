@@ -51,23 +51,31 @@ internal static class ForeignXml
             || file.InnerHeaderIds.Contains(_fieldId);
     }
 
-    internal static void Edit(string path, string masterPassword, Func<string, string>? xml = null, bool header = false, bool innerHeader = false)
+    internal static void Edit(string path, string masterPassword, Func<string, string>? xml = null, bool header = false, bool innerHeader = false, Action<byte[]>? outer = null, Action<byte[]>? inner = null, Func<byte[], byte[]>? packed = null)
     {
         var file = Read(path, masterPassword);
-        var outer = WithField(file.Bytes[..(file.PayloadStart - 64)], file.HeaderEnd, header);
+        var start = WithField(file.Bytes[..(file.PayloadStart - 64)], file.HeaderEnd, header);
+        outer?.Invoke(start);
         var headerKey = SHA512.HashData([.. Enumerable.Repeat((byte)0xFF, 8), .. file.HmacKey]);
 
         using var output = new MemoryStream();
-        output.Write(outer);
-        output.Write(SHA256.HashData(outer));
-        output.Write(HMACSHA256.HashData(headerKey, outer));
+        output.Write(start);
+        output.Write(SHA256.HashData(start));
+        output.Write(HMACSHA256.HashData(headerKey, start));
 
         using (var blocks = new HmacBlockStream(output, true, true, file.HmacKey))
         using (var plain = file.Cipher.EncryptStream(blocks, file.CipherKey, file.Iv))
-        using (var content = file.Compressed ? new GZipStream(plain, CompressionMode.Compress) : plain)
         {
-            content.Write(WithField(file.InnerHeader, file.InnerHeaderEnd, innerHeader));
-            content.Write(Encoding.UTF8.GetBytes(xml is null ? file.Xml : xml(file.Xml)));
+            inner?.Invoke(file.InnerHeader);
+            byte[] content = [.. WithField(file.InnerHeader, file.InnerHeaderEnd, innerHeader), .. Encoding.UTF8.GetBytes(xml is null ? file.Xml : xml(file.Xml))];
+            using var squeezed = new MemoryStream();
+
+            using (var zip = new GZipStream(squeezed, CompressionMode.Compress))
+            {
+                zip.Write(content);
+            }
+
+            plain.Write(packed is null ? file.Compressed ? squeezed.ToArray() : content : packed(content));
         }
 
         File.WriteAllBytes(path, output.ToArray());

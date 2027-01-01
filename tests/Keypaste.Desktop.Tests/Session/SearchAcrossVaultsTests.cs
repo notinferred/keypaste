@@ -1076,6 +1076,26 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         return shell;
     }
 
+    /// <summary>A vault's notice counts what a lock of that vault loses, and no other's draft beside it.</summary>
+    [Theory]
+    [InlineData("example-acme", false)]
+    [InlineData("example", true)]
+    public void A_vaults_notice_counts_only_its_own_unsaved_edit(string item, bool isIts)
+    {
+        using var shell = Shell(favorites: false, third: false);
+        shell.SearchBar.Run("example");
+        Items(shell).Selected = Items(shell).Rows.Single(row => row.Title == item);
+        Items(shell).Detail!.BeginAddFieldCommand.Press();
+        Items(shell).Detail!.EditedFields[^1].Name = "HALF_TYPED";
+        ForeignEdit.InFile(_fixture.Path_, TempVault.Password, database => database.RootGroup.CustomData.Set("keypaste.format", "2"));
+        Assert.NotNull(_personal.Session.Merge());
+        Tick();
+
+        Assert.Equal(_personal.Session, _vaults.InView.Session);
+        Assert.StartsWith("A newer keypaste saved this vault", shell.VaultChanged, StringComparison.Ordinal);
+        Assert.Equal(isIts, shell.VaultChanged!.EndsWith("Your unsaved edit is lost when the vault locks.", StringComparison.Ordinal));
+    }
+
     private static IReadOnlyList<string> Found(ShellViewModel shell) => [.. Items(shell).Rows.Select(row => row.Title)];
 
     private static EntriesViewModel Items(ShellViewModel shell) => Assert.IsType<EntriesViewModel>(shell.Content);

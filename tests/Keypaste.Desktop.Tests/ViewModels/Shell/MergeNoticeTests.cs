@@ -21,6 +21,7 @@ public sealed class MergeNoticeTests
     [InlineData(VaultMergeSaveOutcome.KeyRefused, "Couldn’t merge: the password or key you unlocked with no longer opens the file.")]
     [InlineData(VaultMergeSaveOutcome.SaveFailed, "Couldn’t merge: the merged vault could not be saved: the disk is full.")]
     [InlineData(VaultMergeSaveOutcome.NotConverted, "keypaste couldn’t take in what another program saved. The file wasn’t changed, and what’s open here stays open.")]
+    [InlineData(VaultMergeSaveOutcome.FormatTooNew, "A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste.")]
     public void A_refused_merge_says_why(VaultMergeSaveOutcome outcome, string said) =>
         Assert.Equal(said, MergeNotice.NotMerged(new MergeResult(outcome, "the disk is full.", null, [], false, AppClock.Start), "Personal.kdbx"));
 

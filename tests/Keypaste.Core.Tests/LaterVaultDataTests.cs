@@ -609,7 +609,7 @@ public sealed class LaterVaultDataTests : IDisposable
                     open.Save();
                     break;
                 case "merge":
-                    Assert.NotEqual(VaultMergeSaveOutcome.Saved, open.MergeAnotherSave().Outcome);
+                    Assert.Equal(VaultMergeSaveOutcome.FormatTooNew, open.MergeAnotherSave().Outcome);
                     break;
                 default:
                     open.Reload().Dispose();
@@ -632,11 +632,54 @@ public sealed class LaterVaultDataTests : IDisposable
 
         using (var open = Open())
         {
-            var thrown = Xunit.Record.Exception(() => Assert.NotEqual(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(CopyPath, save: true).Outcome));
-            Assert.True(thrown is null or VaultException, thrown?.ToString());
+            Assert.Equal(VaultMergeSaveOutcome.FormatTooNew, open.MergeConflictedCopy(CopyPath, save: true).Outcome);
         }
 
         Assert.Equal(file, File.ReadAllBytes(CopyPath));
+    }
+
+    /// <summary>OneDrive's and iCloud's names for a copy can be another vault's own, so a later keypaste's file is a copy only when it holds this vault.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_file_a_later_keypaste_wrote_is_a_conflicted_copy_only_of_its_own_vault(bool sameVault)
+    {
+        var path = Path.Combine(_directory, "vault-laptop.kdbx");
+
+        if (sameVault)
+        {
+            File.Copy(VaultPath, path);
+        }
+        else
+        {
+            using var another = ClaimedVault.Create(path, _master, _clock);
+            another.Save();
+        }
+
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set("keypaste.format", "2"));
+        using var open = Open();
+        ConflictedCopies copies = new();
+        copies.Look(open);
+
+        Assert.Equal(sameVault ? [path] : [], copies.Found);
+        Assert.Equal(sameVault ? VaultMergeSaveOutcome.FormatTooNew : VaultMergeSaveOutcome.AnotherVault, open.MergeConflictedCopy(path, save: false).Outcome);
+    }
+
+    [Fact]
+    public void Another_vault_a_later_keypaste_wrote_at_this_ones_path_is_another_vault()
+    {
+        using var open = Open();
+        var path = Path.Combine(_directory, "another.kdbx");
+
+        using (var another = ClaimedVault.Create(path, _master, _clock))
+        {
+            another.Save();
+        }
+
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set("keypaste.format", "2"));
+        File.Copy(path, VaultPath, overwrite: true);
+
+        Assert.Equal(VaultMergeSaveOutcome.AnotherVault, open.MergeAnotherSave().Outcome);
     }
 
     private static ItemEdit Edit(string what) => what switch

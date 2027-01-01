@@ -523,6 +523,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <inheritdoc/>
     public string? UnsavedDraft => PaneDraft;
 
+    /// <inheritdoc/>
+    public bool HoldsUnsavedIn(AppVaultSession vault) => ((IItemForm?)_newItem)?.HoldsUnsavedIn(vault) == true || ((IItemForm?)Detail)?.HoldsUnsavedIn(vault) == true;
+
     // What choosing another row would lose.
     private string? PaneDraft => _newItem?.UnsavedDraft ?? Detail?.UnsavedDraft;
 

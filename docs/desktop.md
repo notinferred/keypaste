@@ -358,7 +358,7 @@ The app and the CLI write through the same core, so a fresh `keypaste` command r
 
 While the app has the vault open, commands that edit it send their change to the app for your approval. This includes [`share`, `share revoke` and `share open --add`](cli/share.md). For `keypaste unlock-methods` and `import`, make the change in the app or run `keypaste lock` first.
 
-When another program such as KeePassXC or a sync tool saves the vault, the app merges that save within a minute. Where both changed the same field, the newer version wins and the other goes to history. If the other program changed the password or key file, the app locks and you unlock with the new ones.
+When another program such as KeePassXC or a sync tool saves the vault, the app merges that save within a minute. Where both changed the same field, the newer version wins and the other goes to history. If the other program changed the password or key file, the app locks and you unlock with the new ones. If keypaste can't open what was saved, it leaves the file as it is and says what you can do.
 
 ### A vault an earlier keypaste used
 

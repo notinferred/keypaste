@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Cryptography.Cipher;
@@ -124,7 +125,8 @@ public sealed class VaultMergeSaveTests : IDisposable
                 }
             });
 
-        Assert.Equal(VaultMergeSaveOutcome.ChangedAgain, merged.Outcome);
+        Assert.Equal((VaultMergeSaveOutcome.ChangedAgain, false), (merged.Outcome, merged.CanBeSavedOver));
+        Assert.NotNull(merged.FileDigest);
         Assert.Null(merged.Copy);
         Assert.Equal(Vault.MergeAttempts, saves);
         Assert.Equal(("stripe-0", $"theirs-{saves}"), Passwords(VaultPath));
@@ -244,7 +246,7 @@ public sealed class VaultMergeSaveTests : IDisposable
 
         var truncated = open.MergeAnotherSave();
 
-        Assert.Equal(VaultMergeSaveOutcome.Unreadable, truncated.Outcome);
+        Assert.Equal((VaultMergeSaveOutcome.Unreadable, Convert.ToHexString(SHA256.HashData(before)), true), (truncated.Outcome, Convert.ToHexString(truncated.FileDigest!), truncated.CanBeSavedOver));
         AssertNothingChanged(open, truncated, before);
 
         File.WriteAllBytes(VaultPath, whole);
@@ -253,6 +255,71 @@ public sealed class VaultMergeSaveTests : IDisposable
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.Equal(("mine", "theirs"), Passwords(VaultPath));
+    }
+
+    /// <summary>A file that could not be read says nothing of what it holds, so no bytes are named.</summary>
+    [Fact]
+    public void AFileThatCannotBeRead_NamesNoBytes()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Skip("This account reads a file whatever its permissions.");
+            return;
+        }
+
+        Seed();
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        InFile(database => Edit(database, _github, "theirs"));
+        var mode = File.GetUnixFileMode(VaultPath);
+        File.SetUnixFileMode(VaultPath, UnixFileMode.None);
+
+        var held = open.MergeAnotherSave();
+
+        File.SetUnixFileMode(VaultPath, mode);
+        Assert.Equal((VaultMergeSaveOutcome.Unreadable, (byte[]?)null, false), (held.Outcome, held.FileDigest, held.CanBeSavedOver));
+    }
+
+    public static TheoryData<string> Damaged => UnopenedFiles.Damaged;
+
+    public static TheoryData<string> Good => UnopenedFiles.Good;
+
+    /// <summary>Only bytes shown to be damaged, or no KeePass file's, may be saved over.</summary>
+    [Theory]
+    [MemberData(nameof(Damaged))]
+    public void ADamagedFile_IsOneToSaveOver(string kind) => Unopened(kind, savedOver: true, "the file could not be read, as while a program is still writing it; keypaste tries again when it changes");
+
+    /// <summary>A file that may be a good vault is told as one left alone and never one to save over, whatever error KeePassLib raised.</summary>
+    [Theory]
+    [MemberData(nameof(Good))]
+    public void AFileThatMayBeGood_IsNeverOneToSaveOver(string kind) => Unopened(kind, savedOver: false, "another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it");
+
+    [Fact]
+    public void AFileWhoseKeyTakesTooMuchMemory_IsNeverOneToSaveOver() =>
+        Unopened("too much memory", savedOver: false, "opening the file takes more memory than keypaste can use on this computer, so it was left alone");
+
+    /// <summary>An error nobody listed says nothing of the file.</summary>
+    [Fact]
+    public void AnUnforeseenError_IsNeverOneToSaveOver()
+    {
+        var merged = Vault.NotOpened(new VaultException("something new", new InvalidDataException("something new")));
+
+        Assert.Equal((VaultMergeSaveOutcome.CannotBeOpened, false), (merged.Outcome, merged.CanBeSavedOver));
+    }
+
+    private void Unopened(string kind, bool savedOver, string said)
+    {
+        Seed();
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Update(open, _stripe, "mine");
+        UnopenedFiles.Make(VaultPath, _password, kind);
+        var before = File.ReadAllBytes(VaultPath);
+
+        var merged = open.MergeAnotherSave();
+
+        Assert.Equal(savedOver, merged.CanBeSavedOver);
+        Assert.Equal(said, VaultMergeSave.Refusal(merged.Outcome, merged.Reason));
+        Assert.Equal(SHA256.HashData(before), merged.FileDigest);
+        AssertNothingChanged(open, merged, before);
     }
 
     /// <summary>With nothing of its own to carry, the merged copy is the file's, and nothing is written.</summary>

@@ -149,8 +149,20 @@ public sealed class VaultUpgradeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2")]
     [InlineData("one")]
+    [InlineData("")]
+    public void A_vault_with_a_damaged_format_mark_is_refused_by_every_open(string version)
+    {
+        UpgradeFixture.WriteFormat(_path, version);
+
+        Assert.Throws<VaultFormatDamagedException>(() => ClaimedVault.Open(_path, UpgradeFixture.Password).Dispose());
+        Assert.Throws<VaultFormatDamagedException>(() => Vault.OpenReadOnly(_path, UpgradeFixture.Password).Dispose());
+        Assert.Throws<VaultFormatDamagedException>(() => Import.KdbxImport.Open(_path, UpgradeFixture.Password, null).Dispose());
+    }
+
+    [Theory]
+    [InlineData("2")]
+    [InlineData("2.1")]
     public void A_vault_a_newer_keypaste_wrote_is_refused_by_every_open(string version)
     {
         UpgradeFixture.WriteFormat(_path, version);

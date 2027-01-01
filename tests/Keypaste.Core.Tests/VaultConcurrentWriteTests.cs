@@ -151,7 +151,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
         }
 
         first.AddEntry(new VaultEntry { Title = "from-the-window", Password = "first" });
-        first.SaveOverwriting();
+        first.SaveOverwriting(SourceSnapshot.Digest(path));
 
         using var reopened = ClaimedVault.Open(path, MasterPassword);
         Assert.NotNull(reopened.Find("from-the-window"));
@@ -177,7 +177,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
             second.Save();
         }
 
-        first.SaveOverwriting();
+        first.SaveOverwriting(SourceSnapshot.Digest(path));
         first.AddEntry(new VaultEntry { Title = "afterwards", Password = "y" });
 
         Assert.Null(Record.Exception(first.Save));
@@ -224,7 +224,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
         first.SaveWaiting(null, afterReplacing: () =>
         {
             second.AddEntry(new VaultEntry { Title = "from-the-terminal", Password = "second" });
-            second.SaveOverwriting();
+            second.SaveOverwriting(SourceSnapshot.Digest(path));
         });
 
         Assert.True(first.HasFileChangedSinceOpen());
@@ -527,7 +527,7 @@ public sealed class VaultConcurrentWriteTests : IDisposable
         Assert.NotNull(vault.Find("from-the-window"));
         Assert.True(vault.SaveState().Unwritten);
 
-        vault.SaveOverwriting();
+        vault.SaveOverwriting(SourceSnapshot.Digest(path));
         Assert.Equal(VaultSaveStatus.Saved, vault.SaveState().Status);
     }
 
@@ -727,10 +727,11 @@ public sealed class VaultConcurrentWriteTests : IDisposable
     }
 
     [Fact]
-    public void Overwriting_still_replaces_a_save_that_landed_while_keys_were_derived()
+    public void Overwriting_leaves_a_save_that_landed_while_keys_were_derived()
     {
         var path = NewVault();
         var theirs = AnotherProgramsSave(path);
+        var asked = SourceSnapshot.Digest(path);
 
         using var first = ClaimedVault.Open(path, MasterPassword);
         first.AddEntry(new VaultEntry { Title = "from-the-window", Password = "first" });
@@ -740,12 +741,9 @@ public sealed class VaultConcurrentWriteTests : IDisposable
             return bytes;
         };
 
-        first.SaveOverwriting();
+        Assert.Throws<VaultChangedOnDiskException>(() => first.SaveOverwriting(asked));
 
-        using var reopened = ClaimedVault.Open(path, MasterPassword);
-        Assert.NotNull(reopened.Find("from-the-window"));
-        Assert.Null(reopened.Find("from-the-terminal"));
-        Assert.False(first.HasFileChangedSinceOpen());
+        AssertTheirSaveKept(first, path);
     }
 
     /// <summary>A copy of the vault at <paramref name="path"/> that another program saved with one more item, in a folder of its own.</summary>
