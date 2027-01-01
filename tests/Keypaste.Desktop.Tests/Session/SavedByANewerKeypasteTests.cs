@@ -33,14 +33,13 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
 
     private readonly TempVault _fixture = new();
     private readonly ManualClock _time = new(AppClock.Start);
-    private readonly FailingClock _clock;
+    private readonly FailingTouch _touch = new();
     private readonly AppAuthority _authority;
 
     public SavedByANewerKeypasteTests()
     {
-        _clock = new FailingClock(_time) { Within = ["ConvertShapes"] };
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-        _authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home), null, () => new NobodyToAsk());
+        _authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, _time, home: _fixture.Home), null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Assert.Equal(UnlockOutcome.Opened, Session.TryUnlock(_fixture.Path_, TempVault.Password));
     }
@@ -54,6 +53,7 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
     public void Dispose()
     {
         _authority.Dispose();
+        _touch.Dispose();
         _fixture.Dispose();
     }
 
@@ -626,7 +626,6 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         else
         {
             SaveOld();
-            _clock.Fails = true;
         }
 
         await Until(shell, () => shell.HasVaultChanged);
@@ -650,7 +649,6 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
     {
         using var shell = Shell();
         SaveOld();
-        _clock.Fails = true;
         await Until(shell, () => shell.HasVaultChanged);
 
         Add(Session.Unlocked!);
@@ -724,7 +722,7 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         return true;
     }
 
-    private ShellViewModel Shell() => new(Session, _fixture.Home, _authority, clock: _clock);
+    private ShellViewModel Shell() => new(Session, _fixture.Home, _authority, clock: _time);
 
     private byte[] SaveNewer()
     {
@@ -738,6 +736,8 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
     {
         ForeignEdit.InFile(File_, TempVault.Password, database =>
         {
+            _touch.Mark(database);
+            database.RootGroup.CustomData.Remove(Core.Upgrades.VaultFormat.Key);
             var old = new PwEntry(true, true) { Tags = ["env:shop"] };
             old.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env"));
             old.Strings.Set("FOO", new ProtectedString(true, "secret-theirs"));
