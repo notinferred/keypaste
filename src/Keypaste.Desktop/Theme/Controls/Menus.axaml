@@ -41,11 +41,11 @@
       <Style Selector="^.setting">
         <Setter Property="MinWidth" Value="{StaticResource KpAccessMenuWidth}" />
       </Style>
-      <Style Selector="^.covers">
-        <Setter Property="MinWidth" Value="{StaticResource KpAgentCardMenuWidth}" />
-      </Style>
       <Style Selector="^.setting.answers">
         <Setter Property="MinWidth" Value="{StaticResource KpAccessAnswersMenuWidth}" />
+      </Style>
+      <Style Selector="^.setting.answers.on-card">
+        <Setter Property="MinWidth" Value="{StaticResource KpAgentCardMenuWidth}" />
       </Style>
       <Style Selector="^.new-item">
         <Setter Property="MinWidth" Value="{StaticResource KpNewMenuMinWidth}" />
@@ -66,6 +66,11 @@
     <!-- Why the rows over it are off, whole on as many lines as it needs. -->
     <ControlTemplate x:Key="MenuWhy" TargetType="MenuItem">
       <TextBlock Classes="caption" Text="{TemplateBinding Header}" TextWrapping="Wrap" MaxWidth="{StaticResource KpMenuWhyWidth}" Margin="{StaticResource KpMenuWhyMargin}" />
+    </ControlTemplate>
+
+    <!-- The last line of a setting's menu, under the words of its choices. -->
+    <ControlTemplate x:Key="MenuEnds" TargetType="MenuItem">
+      <TextBlock Classes="caption" Text="{TemplateBinding Header}" TextWrapping="Wrap" MaxWidth="{StaticResource KpMenuWhyWidth}" HorizontalAlignment="Left" Margin="{StaticResource KpMenuEndsMargin}" />
     </ControlTemplate>
 
     <!-- A sentence of a setting's menu, with its names apart and the part that stands out. -->
@@ -226,12 +231,12 @@
             <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
               <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
             </Panel>
-            <StackPanel Grid.Column="1" Classes="may-answer">
+            <StackPanel Grid.Column="1" Classes="may-answer of-choice">
               <ContentControl Classes="answer-signs" Content="{ReflectionBinding $parent[MenuItem].DataContext.Signs}" ContentTemplate="{StaticResource AnswerSigns}" IsVisible="{ReflectionBinding $parent[MenuItem].DataContext.HasSigns}" />
               <TextBlock Text="{Binding}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Grid.Column="2" Classes="place-count" Text="{ReflectionBinding $parent[MenuItem].DataContext.Count}" />
-            <StackPanel Grid.Row="1" Grid.Column="1" Classes="may-answer" IsVisible="{ReflectionBinding $parent[MenuItem].DataContext.HasUnder}">
+            <StackPanel Grid.Row="1" Grid.Column="1" Classes="may-answer of-choice" IsVisible="{ReflectionBinding $parent[MenuItem].DataContext.HasUnder}">
               <Border Classes="sign" />
               <TextBlock Classes="may-small may-under" Text="{ReflectionBinding $parent[MenuItem].DataContext.Under}" />
             </StackPanel>
@@ -243,6 +248,9 @@
       </Style>
       <Style Selector="^[Tag=says]">
         <Setter Property="Template" Value="{StaticResource MenuSays}" />
+      </Style>
+      <Style Selector="^[Tag=ends]">
+        <Setter Property="Template" Value="{StaticResource MenuEnds}" />
       </Style>
       <!-- What a sentence over it offers to do starts where the sentence does. -->
       <Style Selector="^[Tag=link]">
@@ -304,9 +312,6 @@
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
 
-  <Style Selector="TextBlock.may-under">
-    <Setter Property="Margin" Value="{StaticResource KpMenuRowSecondMargin}" />
-  </Style>
   <Style Selector="TextBlock.menu-link">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />

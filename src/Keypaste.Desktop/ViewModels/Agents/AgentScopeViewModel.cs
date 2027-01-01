@@ -92,9 +92,9 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     internal partial bool CanFollowAll { get; private set; }
 
     /// <summary>Whether the switches show.</summary>
-    internal bool ShowsRows => !FollowsAll;
+    internal bool ShowsRows => !FollowsAll || _marked.Any(setting => setting.Kind != ScopeKind.ReadValues);
 
-    /// <summary>Whether a link to All agents takes the place of the scope switches.</summary>
+    /// <summary>Whether a link to All agents takes the place of the scope switches, or stands over them where one of them decides a request.</summary>
     internal bool FollowsAll => IsBesideAll && !CanFollowAll;
 
     /// <summary>Whether reading values is set for the agent alone.</summary>
@@ -103,9 +103,9 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     internal partial bool CanFollowReading { get; private set; }
 
     /// <summary>Whether the switch for reading values shows, which is its own beside what it can find.</summary>
-    internal bool ShowsReading => !FollowsReading;
+    internal bool ShowsReading => !FollowsReading || _marked.Any(setting => setting.Kind == ScopeKind.ReadValues);
 
-    /// <summary>Whether a link to All agents takes the place of the Read values switch.</summary>
+    /// <summary>Whether a link to All agents takes the place of the Read values switch, or stands under it where it decides a request.</summary>
     internal bool FollowsReading => IsBesideAll && !CanFollowReading;
 
     /// <summary>Whether everything is refused by one Never, which leaves nothing to find whatever is on here.</summary>
@@ -120,12 +120,12 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     [ObservableProperty]
     internal partial IReadOnlyList<ObservableObject> Reached { get; private set; } = [];
 
-    /// <summary>Opens the page at settings and marks the row of each, or the switch over a project that isn't in its list.</summary>
+    /// <summary>Opens the page at settings and marks the row of each, or the switch over a project that isn't in its list. Those the page follows all agents in show for it too, and turning one gives the agent its own.</summary>
     /// <param name="settings">The settings.</param>
-    /// <returns>Whether any of them has a row here, which none has where the page follows all agents.</returns>
+    /// <returns>Whether there are any.</returns>
     internal bool Reach(IReadOnlyList<ScopeSetting> settings)
     {
-        _marked = [.. settings.Where(setting => setting.Kind == ScopeKind.ReadValues ? ShowsReading : ShowsRows)];
+        _marked = settings;
         List<ObservableObject> reached = [];
 
         foreach (var setting in _marked)
@@ -161,6 +161,9 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
 
     private void Mark()
     {
+        OnPropertyChanged(nameof(ShowsRows));
+        OnPropertyChanged(nameof(ShowsReading));
+
         foreach (var (kind, row) in _rows)
         {
             row.IsMarked = _marked.Any(setting => setting.Kind == kind && ProjectOf(setting) is null);

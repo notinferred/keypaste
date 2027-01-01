@@ -4,6 +4,8 @@
                     xmlns:views="using:Keypaste.Desktop.Views.Cards"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:core="using:Keypaste.Core.Agents"
+                    xmlns:agents="using:Keypaste.Desktop.ViewModels.Agents"
+                    xmlns:pages="using:Keypaste.Desktop.Views.Agents"
                     xmlns:res="using:Keypaste.Desktop.Resources"
                     xmlns:presentation="using:Keypaste.Desktop.Presentation"
                     x:Class="Keypaste.Desktop.Views.Cards.AgentCardWindow"
@@ -91,24 +93,19 @@
           </StackPanel>
         </StackPanel>
 
-        <ScrollViewer Name="Details" Classes="agent-card-details" Classes.several="{Binding ReadsSeveral}" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
+        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
           <ctl:BoxedTable Classes="may-table">
             <ItemsControl ItemsSource="{Binding Facts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:AskFact">
-                  <Border Classes="may-line">
-                    <Panel>
-                      <ctl:TwoEnds Classes="agent-card-key" IsVisible="{Binding IsKey}">
-                        <TextBlock Classes="may-name mono" Text="{Binding Label}" />
-                        <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Text}" />
-                      </ctl:TwoEnds>
-                      <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*" IsVisible="{Binding !IsKey}">
-                        <TextBlock Classes="may-name" Text="{Binding Label}" />
-                        <WrapPanel Grid.Column="1" Classes="may-values">
-                          <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Text}" />
-                        </WrapPanel>
-                      </Grid>
-                    </Panel>
+                  <Border Classes="agent-card-fact">
+                    <ctl:FactLine>
+                      <TextBlock Classes="may-name" Classes.mono="{Binding IsKey}" Text="{Binding Label}" />
+                      <StackPanel>
+                        <ctl:WordsText Classes="may-value" Words="{Binding Text}" />
+                        <TextBlock Classes="may-small" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </ctl:FactLine>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -116,35 +113,64 @@
           </ctl:BoxedTable>
         </ScrollViewer>
         <Panel IsVisible="{Binding ShowsDetails}">
-          <StackPanel Name="MoreBelow" Classes="claim-note below" IsVisible="False">
-            <ctl:KpIcon Classes="claim-muted" Icon="chevron-down" />
-            <TextBlock Classes="claim-line" Text="{Binding MoreBelow}" />
-          </StackPanel>
+          <Grid Name="MoreBelow" Classes="agent-card-tell" ColumnDefinitions="Auto,*" IsVisible="False">
+            <ctl:KpIcon Icon="chevron-down" />
+            <TextBlock Text="{Binding MoreBelow}" />
+          </Grid>
         </Panel>
+        <ctl:BoxedTable Name="WhenItAsks" Classes="may-table agent-card-when" IsVisible="{Binding ShowsWhenItAsks}">
+          <ItemsControl ItemsSource="{Binding WhenItAsks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="agents:AgentSettingRow">
+                <Border Classes="may-line">
+                  <pages:SettingRowView OpensOnCard="True" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ctl:BoxedTable>
 
-        <StackPanel>
-          <StackPanel Name="Warning" Classes="claim-note warn" Classes.below="{Binding ShowsDetails}" IsVisible="{Binding HasWarning}">
+        <StackPanel Classes="agent-card-tells" Classes.under-table="{Binding ShowsDetails}" IsVisible="{Binding Tells}">
+          <Grid Name="NeverProblem" Classes="agent-card-tell warn" ColumnDefinitions="Auto,*" IsVisible="{Binding HasNeverProblem}">
             <ctl:KpIcon Icon="alert-triangle" />
-            <ctl:WordsText x:Name="WarningText" Classes="claim-line" Words="{Binding Words.Warning}" />
-          </StackPanel>
-          <StackPanel Name="Expiry" Classes="claim-note" Classes.warn="{Binding HasExpired}" Classes.below="{Binding HasNoteAbove}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
-            <ctl:KpIcon Classes="claim-muted" Icon="clock" />
-            <ctl:WordsText x:Name="ExpiryText" Classes="claim-line" Words="{Binding ExpiryWords}" />
-          </StackPanel>
-          <views:PromptAfterwards />
+            <TextBlock Text="{Binding NeverProblem}" ctl:Announcer.Says="{Binding NeverProblem}" />
+          </Grid>
+          <Grid Name="Exposure" Classes="agent-card-tell" Classes.warn="{Binding GivesAway}" ColumnDefinitions="Auto,*" IsVisible="{Binding HasExposure}">
+            <ctl:KpIcon Icon="{Binding ExposureIcon}" />
+            <ctl:WordsText x:Name="ExposureText" Words="{Binding Words.Exposure}" />
+          </Grid>
+          <Grid Name="Warning" Classes="agent-card-tell warn" ColumnDefinitions="Auto,*" IsVisible="{Binding HasWarning}">
+            <ctl:KpIcon Icon="alert-triangle" />
+            <ctl:WordsText x:Name="WarningText" Words="{Binding Words.Warning}" />
+          </Grid>
+          <Grid Name="Expiry" Classes="agent-card-tell" Classes.warn="{Binding HasExpired}" ColumnDefinitions="Auto,*" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
+            <ctl:KpIcon Icon="clock" />
+            <ctl:WordsText x:Name="ExpiryText" Words="{Binding ExpiryWords}" />
+          </Grid>
+          <!-- On a card no agent's call waits on, as one opened again from the waiting list: when it was asked and what follows an allow. -->
+          <Grid Name="NobodyWaits" Classes="agent-card-tell" ColumnDefinitions="Auto,*" IsVisible="{Binding HasNobodyWaiting}">
+            <ctl:KpIcon Icon="clock" />
+            <TextBlock Name="NobodyWaitsText" Text="{Binding WhileNobodyWaits}" />
+          </Grid>
         </StackPanel>
 
         <UniformGrid Classes="claim-answers agent-card-answers">
           <Button Name="Deny" Classes="answer" Classes.danger="{Binding IsRefusal}" Classes.secondary="{Binding IsRefusal}" Content="{Binding DenyLabel}" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
+          <Button Name="AllowOnce" Classes="answer" Classes.primary="{Binding IsPrimary}" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" IsVisible="{Binding OffersAllow}" />
+          <Button Name="OpenSettings" Classes="answer" Classes.primary="{Binding OpensToSwitchOn}" Content="{x:Static res:Strings.OpenSettings}" Command="{Binding OpenSettingsCommand}" IsVisible="{Binding !OffersAllow}" />
         </UniformGrid>
 
         <ProgressBar Name="TimeBar" Classes="claim-time agent agent-card-time" Value="{Binding TimeLeft}"
                      AutomationProperties.Name="{Binding DeniesIn}" IsVisible="{Binding HasTimer}" />
-        <DockPanel Classes="claim-footer agent-card-foot" IsVisible="{Binding HasDetails}">
-          <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}" />
-          <TextBlock Name="AskedAgo" Classes="claim-foot-line" Text="{Binding AskedAgo}" IsVisible="{Binding HasAskedAgo}" />
-        </DockPanel>
+        <ctl:FootLine Classes="agent-card-foot">
+          <Panel>
+            <Button Name="ConfigureAccess" Classes="agent-card-link lead" Content="{x:Static res:Strings.ConfigureAccess}" Command="{Binding OpenSettingsCommand}" IsVisible="{Binding OffersConfigure}" />
+            <Button Name="ConnectTool" Classes="agent-card-link lead" Content="{x:Static res:Strings.ConnectEllipsis}" Command="{Binding ConnectCommand}" IsVisible="{Binding OffersConnect}" />
+            <TextBlock Name="FootWords" Classes="claim-foot-line" Text="{Binding FootWords}" IsVisible="{Binding HasFootWords}" />
+          </Panel>
+          <TextBlock Name="ThisTimeOnly" Classes="claim-foot-line" Text="{x:Static res:Strings.AllowIsForThisTimeOnly}" IsVisible="{Binding IsForThisTimeOnly}" />
+          <ToggleButton Name="DetailsToggle" Classes="claim-foot-details agent-card-link" Content="Details" IsChecked="{Binding DetailsOpen}" IsVisible="{Binding HasDetails}" />
+        </ctl:FootLine>
       </StackPanel>
     </Panel>
   </Border>

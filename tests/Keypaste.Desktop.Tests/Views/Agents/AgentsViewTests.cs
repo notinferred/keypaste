@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -561,7 +562,7 @@ public sealed class AgentsViewTests
         app.Window.Height = 600;
         app.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
-        app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude) { Access = [.. new[] { "shopfront", "zebra" }.Take(count).Select(project => Use(on, project))] });
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [.. new[] { "shopfront", "zebra" }.Take(count).Select(project => Use(on, project))] }));
         RenderedShell.Drain();
         screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
         var button = ButtonOf(app, Row(screen, "shopfront dev"));
@@ -588,7 +589,7 @@ public sealed class AgentsViewTests
         using var on = new AgentsSample([.. Enumerable.Range(1, 30).Select(number => $"made-up-{number:00}"), "zebra"]).WithClaude();
         using var app = Shown(on, out var screen);
         var project = isProject ? on.Access.Place("zebra", "dev").ProjectId : null;
-        app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, project)] });
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, project)] }));
         RenderedShell.Drain();
         screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
         var focused = Focused(app);
@@ -613,7 +614,7 @@ public sealed class AgentsViewTests
         using var on = new AgentsSample().WithClaude();
         using var app = Shown(on, out var screen);
         using var notice = Notice(on);
-        app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, AgentsSample.Services), Use(on, AgentsSample.Services) with { Actions = AccessActions.Save }] }, notice);
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, AgentsSample.Services), Use(on, AgentsSample.Services) with { Actions = AccessActions.Save }] }, notice));
         RenderedShell.Drain();
         Assert.StartsWith("Claude Code wants to use your keypaste-services dev keys", Live(), StringComparison.Ordinal);
         var said = Live();
@@ -651,7 +652,7 @@ public sealed class AgentsViewTests
 
         try
         {
-            app.Shell.OpenAgentSettings(app.Session, new DecidingSettings(AgentsSample.Claude), notice);
+            app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude), notice));
             RenderedShell.Drain();
 
             foreach (var end in new RequestEnd?[] { null, RequestEnd.GoesThroughWhenAskedAgain })
@@ -709,7 +710,7 @@ public sealed class AgentsViewTests
     private static RequestNoticeViewModel Notice(AgentsSample on)
     {
         AgentAsk ask = new(Who.Agent(AgentsSample.Claude), "Claude Code", AskedFor.Command, [on.Database]) { Tool = AgentsSample.Claude, What = "npm run migrate", In = on.Access.Place(AgentsSample.Services, "dev"), At = AgentsSample.Now };
-        return new(ask, AgentsSample.Now.AddMinutes(58), on.Clock, () => on.Asked.Add("back"), run => run());
+        return new(new AgentQuestion(ask), AgentsSample.Now.AddMinutes(58), on.Clock, () => on.Asked.Add("back"), run => run());
     }
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)

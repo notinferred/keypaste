@@ -59,7 +59,7 @@ public sealed class TokenContrastTests
     [
         .. _grounds, "KpOnAccent", "KpAgentTint", "KpAgentTintStrong", "KpDangerTint", "KpDangerTintHover",
         "KpDangerTintPressed", "KpWarnTint", "KpSuccessTint", "KpScrim", "KpTimerAgent", "KpTimerPlain", "KpProgressTrack", "KpSpinnerRing",
-        "KpSkeleton", "KpBgActiveHover", "KpBgRaised", "KpMatch",
+        "KpSkeleton", "KpBgActiveHover", "KpBgRaised", "KpMatch", "KpRevealMarkTint",
     ];
 
     public static TheoryData<string, string> TextPairs()

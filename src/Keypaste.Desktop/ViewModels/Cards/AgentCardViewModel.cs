@@ -6,37 +6,41 @@ using Keypaste.Core.Clients;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Generator;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
 /// <summary>
 /// The card for an agent's request (DESIGN, approval card family): who asks, what for and the agent's own words; then Deny and an answer
-/// for this one time. Every word on it is made from the request (<see cref="AskWords"/>).
+/// for this one time, and the way to the settings that decide from now on. Every word on it is made from the request (<see cref="AskWords"/>).
 /// </summary>
 internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 {
     private readonly TimeProvider _clock;
     private readonly ClipboardCountdown? _clipboard;
-    private readonly Func<string?>? _otherValue;
+    private readonly AgentQuestion _question;
     private readonly GeneratorViewModel _choices = new();
     private GeneratorWindowViewModel? _generator;
 
     /// <summary>A card for a request.</summary>
-    /// <param name="ask">The request.</param>
+    /// <param name="question">The request.</param>
     /// <param name="clock">The clock.</param>
     /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
-    /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
-    internal AgentCardViewModel(AgentAsk ask, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null)
-        : base(new RequesterIdentity(AskWords.AgentName(ask), null))
+    internal AgentCardViewModel(AgentQuestion question, TimeProvider clock, IAppClipboard? clipboard = null)
+        : base(new RequesterIdentity(AskWords.AgentName(question.Ask), null))
     {
-        (Ask, _clock, _otherValue) = (ask, clock, otherValue);
+        var ask = question.Ask;
+        (_question, _clock) = (question, clock);
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
         Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
         Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
         GenerateCommand = new RelayCommand(Generate, () => !IsAnswered);
         UseOtherCommand = new RelayCommand(UseOther, () => !IsAnswered);
+        OpenSettingsCommand = new RelayCommand(() => Reach(Settings?.Open), () => !IsAnswered);
+        ConnectCommand = new RelayCommand(() => Reach(Settings?.Connect), () => !IsAnswered);
+        WhenItAsks = CanNever ? [new AgentSettingRow(WhenItAsksWords())] : [];
 
         if (ask.For == AskedFor.Add)
         {
@@ -51,7 +55,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     }
 
     /// <summary>The request.</summary>
-    internal AgentAsk Ask { get; }
+    internal AgentAsk Ask => _question.Ask;
 
     /// <summary>What the card says of it.</summary>
     internal AskWords Words { get; }
@@ -74,7 +78,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <summary>What is behind Details: the request's facts, and the agent's whole name where the head shortens it and none of them has it.</summary>
     internal IReadOnlyList<AskFact> Facts => (CutsName || RequesterAgent.Contains('…', StringComparison.Ordinal)) && !Words.Facts.Any(fact => Word.Join(fact.Text) == WholeName)
-        ? [new AskFact("Name", [new Word(WholeName)]), .. Words.Facts]
+        ? [new AskFact(Strings.Agent, [new Word(WholeName)]), .. Words.Facts]
         : Words.Facts;
 
     private string WholeName => RequesterAgent.Contains('…', StringComparison.Ordinal) ? ShownName.Of(Ask.Agent, AgentNames.MaximumLength) : RequesterAgent;
@@ -103,7 +107,19 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>The service's mark before that line.</summary>
     internal string? HintMark => Words.Hint == AskHint.IssuedBy ? Marks.OfService(Ask.IssuedBy) : null;
 
-    /// <summary>What a command's keys change besides being used, or nothing.</summary>
+    /// <summary>Whether any line stands over the answers.</summary>
+    internal bool Tells => HasNeverProblem || HasExposure || HasWarning || HasExpiry || HasNobodyWaiting;
+
+    /// <summary>Whether it says what a command does with its keys besides using them, or that nobody can tell.</summary>
+    internal bool HasExposure => Words.Exposure.Count > 0;
+
+    /// <summary>Whether the command gives a secret away, which that line is drawn as a warning for.</summary>
+    internal bool GivesAway => Words.Lines.Any(line => line.Any(word => word.Reveals));
+
+    /// <summary>The icon before it.</summary>
+    internal string ExposureIcon => GivesAway ? "alert-triangle" : "info";
+
+    /// <summary>Whether it says what a command's keys change besides being used.</summary>
     internal bool HasWarning => Words.Warning.Count > 0;
 
     /// <summary>Whether anything says who sees the value.</summary>
@@ -133,7 +149,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <summary>What it says of a key that has expired or soon does, or null. Among keys to pick from, only of the one picked.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ExpiryWords), nameof(HasExpiry), nameof(HasExpired), nameof(ExpirySaid))]
+    [NotifyPropertyChangedFor(nameof(ExpiryWords), nameof(HasExpiry), nameof(HasExpired), nameof(ExpirySaid), nameof(Tells))]
     internal partial KeyExpiry? Expiry { get; private set; }
 
     /// <summary>That line.</summary>
@@ -170,25 +186,78 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string UseOtherLabel => Ask.AlsoIn is { } other ? $"Use {ShownName.Of(other)}’s value" : string.Empty;
 
     /// <summary>Whether another environment has a value to use.</summary>
-    internal bool OffersOther => Value is not null && Ask.AlsoIn is not null && _otherValue is not null;
+    internal bool OffersOther => Value is not null && Ask.AlsoIn is not null && _question.OtherValue is not null;
 
     /// <summary>The first answer, which gives nothing.</summary>
     internal string DenyLabel => Ask.For switch
     {
         AskedFor.Add => "Not now",
         AskedFor.Pick or AskedFor.PickToRead => "None",
+        AskedFor.SwitchOn => Strings.KeepItOff,
         _ => "Deny",
     };
 
     /// <summary>Whether the first answer refuses, and so is drawn in the danger colour, rather than leaving a question for later.</summary>
-    internal bool IsRefusal => Ask.For != AskedFor.Add;
+    internal bool IsRefusal => Ask.For is not (AskedFor.Add or AskedFor.SwitchOn);
+
+    /// <summary>Whether the second answer gives what was asked. Where only a setting could, it opens that setting.</summary>
+    internal bool OffersAllow => !Ask.HiddenKeyExists && Ask.For != AskedFor.SwitchOn;
 
     /// <summary>The answer for this one time.</summary>
     internal string OnceLabel => Ask.For switch
     {
-        AskedFor.Add => Ask.IsOverAKey ? "Replace" : "Save",
-        _ => "Allow once",
+        AskedFor.Add or AskedFor.Save => Ask.IsOverAKey ? Strings.Replace : Strings.Save,
+        _ => Strings.Allow,
     };
+
+    /// <summary>Whether that answer stands out, which it does only for a tool that is recognized.</summary>
+    internal bool IsPrimary => IsRecognized;
+
+    /// <summary>Whether opening the settings stands out as what the card is for, and not as the way around a key the agent can't see.</summary>
+    internal bool OpensToSwitchOn => Ask.For == AskedFor.SwitchOn;
+
+    /// <summary>Whether the program is a tool the person connected, or one they let use its name.</summary>
+    internal bool IsRecognized => _question.IsRecognized;
+
+    /// <summary>What the card reaches beside its answers, or null where it stands without the app.</summary>
+    internal CardSettings? Settings { get; init; }
+
+    /// <summary>Opens the settings that decide the request, which goes on waiting.</summary>
+    internal RelayCommand OpenSettingsCommand { get; }
+
+    /// <summary>Opens the sheet that connects the tool, while the request goes on waiting.</summary>
+    internal RelayCommand ConnectCommand { get; }
+
+    /// <summary>Whether the foot leads to the settings: where the second answer already does, it says what the first one does instead.</summary>
+    internal bool OffersConfigure => OffersAllow && IsRecognized;
+
+    /// <summary>Whether the foot leads to connecting the tool.</summary>
+    internal bool OffersConnect => OffersAllow && !IsRecognized;
+
+    /// <summary>What stands in the foot where neither does, or nothing.</summary>
+    internal string FootWords => Ask.For == AskedFor.SwitchOn ? Strings.KeepItOffAndItWontAskAgain : Ask.HiddenKeyExists ? UseText.IsntToldYouHaveIt(AskWords.AgentInSentence(Ask)) : string.Empty;
+
+    /// <summary>Whether it does.</summary>
+    internal bool HasFootWords => FootWords.Length > 0;
+
+    /// <summary>Whether the foot says that the answer is for this time only, as the word Allow alone doesn't.</summary>
+    internal bool IsForThisTimeOnly => OffersAllow && OnceLabel == Strings.Allow;
+
+    /// <summary>The row that refuses the tool from now on, in Details, for one that isn't recognized; none otherwise.</summary>
+    internal IReadOnlyList<AgentSettingRow> WhenItAsks { get; }
+
+    /// <summary>Whether it shows.</summary>
+    internal bool ShowsWhenItAsks => ShowsDetails && WhenItAsks.Count > 0;
+
+    /// <summary>Why Never wasn't set, or nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNeverProblem), nameof(Tells))]
+    internal partial string NeverProblem { get; private set; } = string.Empty;
+
+    /// <summary>Whether it wasn't.</summary>
+    internal bool HasNeverProblem => NeverProblem.Length > 0;
+
+    private bool CanNever => !IsRecognized && Ask.Who.Name is not null;
 
     /// <summary>Whether the person has begun to answer: typed, or pressed Generate. From then the card waits for them.</summary>
     [ObservableProperty]
@@ -221,7 +290,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     protected override string Asks =>
-        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
+        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasExposure ? $"{Word.Join(Words.Exposure)}." : string.Empty, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
 
     // Who signed it is on the card alone; that nobody or somebody else did is a warning, which is told with the request.
     private string MakerSaid => Ask.Maker.Check == MakerCheck.Matches || HasNoName ? string.Empty : Maker;
@@ -233,12 +302,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     internal override bool HasDetails => Facts.Count > 0;
-
-    /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
-    internal bool HasNoteAbove => ShowsDetails || HasWarning;
-
-    /// <summary>Whether a yes gives the agent more than one value to read, so Details has room for each.</summary>
-    internal bool ReadsSeveral => Ask is { For: AskedFor.Read, Keys.Count: > 1 };
 
     /// <summary>What stands under Details when not all of it is in view, with how many values a yes gives.</summary>
     internal string MoreBelow => Ask.For == AskedFor.Read ? UseText.ValuesAskedFor(Ask.Keys.Count) : Strings.ScrollForTheRest;
@@ -255,13 +318,12 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         {
             case nameof(DetailsOpen):
                 OnPropertyChanged(nameof(ShowsDetails));
-                OnPropertyChanged(nameof(HasNoteAbove));
+                OnPropertyChanged(nameof(ShowsWhenItAsks));
                 break;
             case nameof(CutsName):
                 OnPropertyChanged(nameof(Facts));
                 OnPropertyChanged(nameof(HasDetails));
                 OnPropertyChanged(nameof(ShowsDetails));
-                OnPropertyChanged(nameof(HasNoteAbove));
                 OnPropertyChanged(nameof(OffersDetails));
                 OnPropertyChanged(nameof(HasFooter));
                 break;
@@ -278,10 +340,12 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     {
         GenerateCommand.NotifyCanExecuteChanged();
         UseOtherCommand.NotifyCanExecuteChanged();
+        OpenSettingsCommand.NotifyCanExecuteChanged();
+        ConnectCommand.NotifyCanExecuteChanged();
     }
 
     /// <inheritdoc/>
-    protected override bool CanAllow => (!HasOptions || Picked is not null) && (Value is null || Value.HasValue);
+    protected override bool CanAllow => OffersAllow && (!HasOptions || Picked is not null) && (Value is null || Value.HasValue);
 
     /// <summary>The value the person typed, read once they saved it.</summary>
     /// <returns>The value.</returns>
@@ -321,9 +385,42 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         generator.Generators.Open(_generator);
     }
 
+    /// <inheritdoc/>
+    protected override ApprovalAnswer Refusal => Ask.For == AskedFor.SwitchOn ? ApprovalAnswer.KeptOff : base.Refusal;
+
+    // A card hidden behind another in the line leads nowhere.
+    private void Reach(Action<AgentQuestion>? open)
+    {
+        if (IsShown?.Invoke() != false)
+        {
+            open?.Invoke(_question);
+        }
+    }
+
+    private AgentSettingWords WhenItAsksWords() => new("when-it-asks", [new Word(Strings.WhenItAsks)], SettingWords.Answer(AccessRule.Ask))
+    {
+        Signs = AnswerSigns.Of([AccessRule.Ask]),
+        Choices =
+        [
+            new AgentSettingChoice(SettingWords.Answer(AccessRule.Ask), true, new RelayCommand(() => { })) { Signs = AnswerSigns.Of([AccessRule.Ask]), Under = Strings.ItAsksYouEachTime },
+            new AgentSettingChoice(SettingWords.Answer(AccessRule.Block), false, new AsyncRelayCommand(NeverAsync)) { Signs = AnswerSigns.Of([AccessRule.Block]), Under = Strings.RefusesThisAndEverythingUsingThisName },
+            AgentSettingChoice.Rule,
+            AgentSettingChoice.Ends(Strings.YouCanChangeItInAgents),
+        ],
+    };
+
+    // The change refuses this request too, as it does everything that waits under the name.
+    private async Task NeverAsync()
+    {
+        if (Settings is { } settings && !IsAnswered && IsShown?.Invoke() != false)
+        {
+            NeverProblem = await settings.Never(_question) ?? string.Empty;
+        }
+    }
+
     private void UseOther()
     {
-        if (_otherValue?.Invoke() is { } value)
+        if (_question.OtherValue?.Invoke() is { } value)
         {
             Value?.Replace(value);
         }

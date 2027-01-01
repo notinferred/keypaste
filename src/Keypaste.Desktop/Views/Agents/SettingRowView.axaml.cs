@@ -11,6 +11,9 @@ namespace Keypaste.Desktop.Views.Agents;
 /// <summary>One row of an agent's settings: a button that opens the menu of its choices, or does what the row does where it has none, and one that opens the rows inside it.</summary>
 internal sealed partial class SettingRowView : UserControl
 {
+    /// <summary>Whether its menu is as wide as the card it opens on, for a row that fills one.</summary>
+    internal static readonly StyledProperty<bool> OpensOnCardProperty = AvaloniaProperty.Register<SettingRowView, bool>(nameof(OpensOnCard));
+
     private readonly Button _button;
     private readonly ButtonMenu _menu;
     private AgentSettingRow? _row;
@@ -30,6 +33,19 @@ internal sealed partial class SettingRowView : UserControl
             _row?.PropertyChanged += OnRowChanged;
             Offer();
         };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == OpensOnCardProperty)
+            {
+                Offer();
+            }
+        };
+    }
+
+    internal bool OpensOnCard
+    {
+        get => GetValue(OpensOnCardProperty);
+        set => SetValue(OpensOnCardProperty, value);
     }
 
     /// <summary>Takes the keyboard on the row's answer, or in its menu.</summary>
@@ -51,7 +67,8 @@ internal sealed partial class SettingRowView : UserControl
     {
         var answers = _row is { HasSigns: true };
         _menu.FlyoutPresenterClasses.Set("answers", answers);
-        _menu.Gap = (double)Application.Current!.FindResource(answers ? "KpAccessAnswersMenuGap" : "KpAccessMenuGap")!;
+        _menu.FlyoutPresenterClasses.Set("on-card", OpensOnCard);
+        _menu.Gap = (double)Application.Current!.FindResource(OpensOnCard ? "KpAgentCardMenuGap" : answers ? "KpAccessAnswersMenuGap" : "KpAccessMenuGap")!;
         _button.Flyout = _row is { HasMenu: true } ? _menu : null;
     }
 }

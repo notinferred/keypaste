@@ -50,7 +50,8 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
 
     /// <summary>The lines of a row's menu.</summary>
     /// <param name="row">The row.</param>
-    internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row)
+    /// <param name="comesTo">What an answer and its change come to for a request that waits on the row, or null where none does.</param>
+    internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row, Func<AccessRule, AccessChange, string?>? comesTo = null)
     {
         var own = OwnAllow(row);
 
@@ -67,7 +68,8 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
         [
             AgentSettingChoice.Says(UseText.Covers(row, tree.Covers(row), agent, Maker), Strings.ProdIncluded),
             .. row.Source == AccessSource.AllAgents && agent is not null ? [AgentSettingChoice.Says([new Word(UseText.SetForAllAgents(agent))])] : (IEnumerable<AgentSettingChoice>)[],
-            .. Answers(row, changes),
+            .. Answers(row, changes, comesTo),
+            .. comesTo is not null && row.Said != AccessRule.Allow && allow.WhyNot is null ? [AgentSettingChoice.Rule, AgentSettingChoice.Ends(allow.Lasts(null) ? Strings.StaysUntilYouChangeIt : allow.LastsAtFirst)] : (IEnumerable<AgentSettingChoice>)[],
             .. Ends(row, own, differ.Count == 0),
             .. Leaves(row, changes, differ, own?.End),
             .. row.Said is null ? [] : Remove(tree.Clear(row)),
@@ -76,7 +78,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
 
     private static readonly AccessRule[] _answers = [AccessRule.Ask, AccessRule.Allow, AccessRule.Block];
 
-    private IEnumerable<AgentSettingChoice> Answers(AccessNode row, Dictionary<AccessRule, AccessChange> changes)
+    private IEnumerable<AgentSettingChoice> Answers(AccessNode row, Dictionary<AccessRule, AccessChange> changes, Func<AccessRule, AccessChange, string?>? comesTo)
     {
         // Making or replacing one kind of value can't go without asking by its own row.
         foreach (var answer in _answers.Where(answer => answer != AccessRule.Allow || row.Actions is not (AccessActions.Make or AccessActions.Replace)))
@@ -99,7 +101,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
             yield return new AgentSettingChoice(SettingWords.Answer(answer), holds, holds && row.Said == answer ? Unchanged() : Saving(change.Write))
             {
                 Signs = AnswerSigns.Of([answer]),
-                Under = answer == AccessRule.Allow && row.Said != AccessRule.Allow ? allow.LastsAtFirst : string.Empty,
+                Under = comesTo is not null ? comesTo(answer, change) ?? string.Empty : answer == AccessRule.Allow && row.Said != AccessRule.Allow ? allow.LastsAtFirst : string.Empty,
             };
         }
     }

@@ -1490,6 +1490,9 @@ internal static class UseText
     /// <summary>A request allowed after its agent's call had ended.</summary>
     internal static string GoesThroughWhenItAsksAgain(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.GoesThroughWhenValueAsksAgain, agent);
 
+    /// <summary>That an agent doesn't learn of a key it can't see.</summary>
+    internal static string IsntToldYouHaveIt(string agent) => Capitalized(string.Format(CultureInfo.CurrentCulture, Strings.ValueIsntToldYouHaveIt, agent));
+
     /// <summary>The title of the sheet that connects a tool the person said isn't theirs.</summary>
     internal static string ConnectToolAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectValueAgain, tool);
 

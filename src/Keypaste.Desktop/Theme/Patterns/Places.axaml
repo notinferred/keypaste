@@ -13,6 +13,7 @@
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
       Grid.place-head             the header's columns, the tile 14 from the name
       StackPanel.place-actions    the header's buttons, 8 apart
+      Border.page-request        between the two, the request the page was opened for, which stays as the page scrolls
       Border.place-page           the page under its header, 36 in; ContentPresenter.place-page and place-fixed-page the same in PlaceFrame
       Border.place-notices        notices over a page, 20 down and 36 in, 8 apart
       ItemsControl.page-notes     notes over a page's settings, 8 apart; ctl:Note.answered one with its buttons under its words, 10 apart and 14 in:
@@ -115,6 +116,9 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.page-request">
+    <Setter Property="Padding" Value="{StaticResource KpPageRequestPad}" />
   </Style>
   <Style Selector="Border.place-page">
     <Setter Property="Padding" Value="{StaticResource KpPlacePagePad}" />

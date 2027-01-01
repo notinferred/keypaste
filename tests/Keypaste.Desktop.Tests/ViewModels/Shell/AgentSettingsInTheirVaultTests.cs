@@ -13,7 +13,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Shell;
 [Trait("Level", "UI")]
 public sealed class AgentSettingsInTheirVaultTests
 {
-    private static readonly DecidingSettings _all = new(null) { Access = [new AccessSetting(AccessActions.Use, new AccessPlace { Stages = StageKind.Any })] };
+    private static readonly DecidingSettings _projects = new(AgentsSample.Claude) { Access = [new AccessSetting(AccessActions.Use, new AccessPlace { Stages = StageKind.Any })] };
 
     [Fact]
     public Task Another_vault_comes_into_view_with_its_own_settings() => ImportWithTwoVaultsTests.WithAcmeInView((shell, acme, _) =>
@@ -23,13 +23,13 @@ public sealed class AgentSettingsInTheirVaultTests
         shell.Shell.AgentsOf = session => session == acme.Session ? (second, second) : (first, first);
         shell.Show<AgentsViewModel>(DestinationKind.AgentActivity);
 
-        shell.Shell.OpenAgentSettings(shell.Session, _all);
+        shell.Shell.OpenAgents(shell.Session, screen => screen.OpenSettings(_projects));
         shell.Settle();
         Assert.NotEqual("acme", shell.Shell.VaultTitle);
         var screen = Assert.IsType<AgentsViewModel>(shell.Shell.Content);
         Assert.Single(screen.Page!.Access.Projects, row => row.IsMarked);
 
-        shell.Shell.OpenAgentSettings(acme.Session, _all);
+        shell.Shell.OpenAgents(acme.Session, screen => screen.OpenSettings(_projects));
         shell.Settle();
         Assert.Equal("acme", shell.Shell.VaultTitle);
         Assert.Contains(Assert.IsType<AgentsViewModel>(shell.Shell.Content).Page!.Access.Projects, row => row.FullName.StartsWith("shopfront", StringComparison.Ordinal));
@@ -43,13 +43,13 @@ public sealed class AgentSettingsInTheirVaultTests
         shell.Shell.Vaults!.LockAlone(acme);
         shell.Settle();
 
-        shell.Shell.OpenAgentSettings(acme.Session, _all);
+        shell.Shell.OpenAgents(acme.Session, screen => screen.OpenSettings(_projects));
         shell.Settle();
         Assert.Equal("acme", Assert.IsType<LockedVaultViewModel>(shell.Shell.Content).Unlock.Heading);
 
         var content = shell.Shell.Content;
         using AppVaultSession closed = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: shell.Home);
-        shell.Shell.OpenAgentSettings(closed, _all);
+        shell.Shell.OpenAgents(closed, screen => screen.OpenSettings(_projects));
         shell.Settle();
         Assert.Same(content, shell.Shell.Content);
         return Task.CompletedTask;
@@ -66,7 +66,7 @@ public sealed class AgentSettingsInTheirVaultTests
         items.Detail!.EditCommand.Press();
         items.Detail.NewNotes.Replace("typed");
 
-        shell.Shell.OpenAgentSettings(acme.Session, _all);
+        shell.Shell.OpenAgents(acme.Session, screen => screen.OpenSettings(_projects));
         Assert.True(shell.Shell.HasDiscardPrompt);
         Assert.Same(items, shell.Shell.Content);
 

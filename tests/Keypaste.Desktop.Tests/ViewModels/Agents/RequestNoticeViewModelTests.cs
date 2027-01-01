@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Xunit;
@@ -102,7 +103,7 @@ public sealed class RequestNoticeViewModelTests
         using var on = new AgentsSample().WithThree();
         using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
         var place = on.Access.Place(AgentsSample.Services, "dev");
-        DecidingSettings settings = new(null) { Access = [new AccessSetting(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId })] };
+        DecidingSettings settings = new(AgentsSample.Claude) { Access = [new AccessSetting(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId })] };
         using var notice = Notice(on, Command(on, on.Database));
         screen.OpenSettings(settings, notice);
         Assert.Same(notice, screen.Page!.Request);
@@ -120,5 +121,5 @@ public sealed class RequestNoticeViewModelTests
         new(Who.Agent(AgentsSample.Claude), "Claude Code", AskedFor.Command, keys) { Tool = AgentsSample.Claude, What = "npm run migrate", In = keys.Length == 1 ? on.Access.Place(AgentsSample.Services, "dev") : null, At = AgentsSample.Now };
 
     private static RequestNoticeViewModel Notice(AgentsSample on, AgentAsk ask, TimeSpan? left = null) =>
-        new(ask, AgentsSample.Now + (left ?? TimeSpan.FromMinutes(58)), on.Clock, () => on.Asked.Add("back"), run => run());
+        new(new AgentQuestion(ask), AgentsSample.Now + (left ?? TimeSpan.FromMinutes(58)), on.Clock, () => on.Asked.Add("back"), run => run());
 }

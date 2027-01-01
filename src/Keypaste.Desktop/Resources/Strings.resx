@@ -2252,4 +2252,22 @@ A command already started can still finish.</value></data>
   <data name="NothingWasGivenLaterOnesRefused" xml:space="preserve"><value>Nothing was given. Later ones are refused too</value></data>
   <data name="ThisRequestRanOut" xml:space="preserve"><value>This request ran out</value></data>
   <data name="NothingWasGivenForLaterOnes" xml:space="preserve"><value>Nothing was given. What you pick here is for later ones</value></data>
+  <data name="Agent" xml:space="preserve"><value>Agent</value></data>
+  <data name="Allow" xml:space="preserve"><value>Allow</value></data>
+  <data name="AllowIsForThisTimeOnly" xml:space="preserve"><value>Allow is for this time only</value></data>
+  <data name="ConfigureAccess" xml:space="preserve"><value>Configure access</value></data>
+  <data name="ConnectEllipsis" xml:space="preserve"><value>Connect…</value></data>
+  <data name="OpenSettings" xml:space="preserve"><value>Open settings</value></data>
+  <data name="KeepItOff" xml:space="preserve"><value>Keep it off</value></data>
+  <data name="KeepItOffAndItWontAskAgain" xml:space="preserve"><value>Keep it off, and it won’t ask again</value></data>
+  <data name="ValueIsntToldYouHaveIt" xml:space="preserve"><value>{0} isn’t told that you have it</value></data>
+  <data name="WhenItAsks" xml:space="preserve"><value>When it asks</value></data>
+  <data name="ItAsksYouEachTime" xml:space="preserve"><value>It asks you each time</value></data>
+  <data name="RefusesThisAndEverythingUsingThisName" xml:space="preserve"><value>Refuses this and everything using this name</value></data>
+  <data name="YouCanChangeItInAgents" xml:space="preserve"><value>You can change it in Agents</value></data>
+  <data name="ThisRequestKeepsWaitingLaterOnesAsk" xml:space="preserve"><value>This request keeps waiting, and later ones ask</value></data>
+  <data name="ThisRequestGoesThroughLaterOnesToo" xml:space="preserve"><value>This request goes through, and later ones too</value></data>
+  <data name="ThisRequestKeepsWaitingLaterOnesGoThrough" xml:space="preserve"><value>This request keeps waiting, and later ones go through</value></data>
+  <data name="ThisRequestIsRefusedLaterOnesToo" xml:space="preserve"><value>This request is refused, and later ones too</value></data>
+  <data name="StaysUntilYouChangeIt" xml:space="preserve"><value>Stays until you change it</value></data>
 </root>

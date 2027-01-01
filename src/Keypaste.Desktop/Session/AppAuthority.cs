@@ -195,6 +195,9 @@ internal sealed class AppAuthority : IDisposable
     /// <inheritdoc cref="SessionHost.LetAnyProgram"/>
     internal RulesChangeReply LetAnyProgram(string agent, bool isAny) => _host.LetAnyProgram(agent, isAny);
 
+    /// <inheritdoc cref="SessionHost.NeverLet"/>
+    internal RulesChangeReply NeverLet(string agent) => _host.NeverLet(agent);
+
     /// <inheritdoc cref="SessionHost.StandingOf"/>
     internal Core.Agents.AgentStanding? StandingOf(string agent) => _host.StandingOf(agent);
 

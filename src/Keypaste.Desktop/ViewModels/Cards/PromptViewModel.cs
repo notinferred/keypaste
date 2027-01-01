@@ -23,7 +23,7 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// A card hidden behind another takes neither answer.
 /// </para>
 /// <para>
-/// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
+/// A claim card answers Return with its primary, the one-time answer, only once the prompt is armed, and Escape with Deny. A
 /// destructive primary takes no Return.
 /// </para>
 /// </remarks>
@@ -274,8 +274,11 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>What the card does by itself when its time runs out, which the time bar says before how long is left.</summary>
     protected virtual string AtTheEnd => "Denies";
 
-    /// <summary>What a window closed or withdrawn without an answer comes to, and Deny: a no, unless the prompt tells the two apart.</summary>
+    /// <summary>What a window closed or withdrawn without an answer comes to: a no, unless the prompt tells the two apart.</summary>
     protected virtual ApprovalAnswer WithoutAnAnswer => ApprovalAnswer.Denied;
+
+    /// <summary>What Deny comes to.</summary>
+    protected virtual ApprovalAnswer Refusal => WithoutAnAnswer;
 
     /// <summary>The window closed with no answer. Called on the UI thread.</summary>
     internal void Closed() => Decide(WithoutAnAnswer);
@@ -297,7 +300,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     {
         if (IsShown?.Invoke() != false && _canDeny?.Invoke() != false)
         {
-            Decide(WithoutAnAnswer);
+            Decide(Refusal);
         }
     }
 

@@ -44,6 +44,13 @@ public sealed class AgentScreensExport
     [Fact]
     public Task The_request_cards_are_drawn_to_files() => Draws(() =>
     {
+        Cards("request", on => [("It uses a key", on.Card(on.MigrateNews())), ("Details", Detailed(on.Card(on.MigrateNews()))), ("An older keypaste", Detailed(on.Card(on.MigrateNews() with { TimeLimit = null })))]);
+        Cards("request-not-recognized", on => [("Not connected", on.Card(on.MigrateByGemini())), ("No name", on.Card(on.MigrateByNobody())), ("Not signed by its maker", on.Card(on.MigrateNews() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") }))]);
+        Cards("request-never", on => [("When it asks", Detailed(on.Card(on.MigrateByGemini()))), ("Never", Detailed(on.Card(on.MigrateByGemini())))], opens: [1]);
+        Cards("request-gives-away", on => [("Shows a secret", on.Card(on.Shows())), ("Sends a secret", on.Card(on.Sends())), ("Can’t tell", on.Card(on.CantTell()))]);
+        Cards("request-long", on => [("As it opens", on.Card(on.LongAll())), ("Never cut where it shows a secret", on.Card(on.Shows(isLong: true)))]);
+        Cards("request-save", on => [("It saves a key", on.Card(on.SaveNews())), ("It replaces a key", on.Card(on.SaveOverNews())), ("It can’t see the key", on.Card(on.SaveOverHidden()))]);
+        Cards("request-switched-off", on => [("Logins are off", on.Card(on.SwitchedOff(ScopeKind.Logins))), ("Read values is off", on.Card(on.SwitchedOff(ScopeKind.ReadValues))), ("Two projects", on.Card(on.CopyOrders()))]);
         Cards("AA4-cards-use", on => [("Development", on.Card(on.Migrate())), ("Production", on.Card(on.Deploy()))]);
         Cards("who-made-it", on => [("Signed by its maker", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") })), ("Another program using the name", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") })), ("Nobody can check it", on.Card(on.Migrate()))]);
         Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign()))]);
@@ -618,7 +625,7 @@ public sealed class AgentScreensExport
     }
 
     // Each card's own window stands where the drawing places the card, over a frame of the drawing's size.
-    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int height = 800)
+    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int height = 800, int[]? opens = null)
     {
         using AgentCardSample on = new();
         Windows(
@@ -630,10 +637,12 @@ public sealed class AgentScreensExport
                     return (each.Caption, (PromptWindow)new AgentCardWindow(each.Card));
                 }),
             ],
-            height);
+            height,
+            opens);
     }
 
-    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int height = 800)
+    // With the menus of the cards that are to show one over their windows.
+    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int height = 800, int[]? opens = null)
     {
         Canvas captions = new();
         Window desk = new() { Width = 1280, Height = height, Background = new SolidColorBrush(Color.Parse("#0e0e12")), Content = captions, WindowDecorations = WindowDecorations.None };
@@ -656,6 +665,12 @@ public sealed class AgentScreensExport
                 window.SetRenderScaling(_scale);
                 window.Position = new PixelPoint((int)((_columns[index] - window.ShadowBand.Left) * _scale), (int)((79 - window.ShadowBand.Top) * _scale));
                 WindowInput.Drain();
+
+                if (opens?.Contains(index) == true)
+                {
+                    windows.Add(Menus.Open(window.GetVisualDescendants().OfType<SettingRowView>().Single().GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting")).Drawn);
+                    Menus.WaitOutTheEntrance();
+                }
             }
 
             ScreenDrawing.Save(desk, _output, name, over: windows);

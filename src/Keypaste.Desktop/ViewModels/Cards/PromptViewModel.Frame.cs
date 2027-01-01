@@ -69,14 +69,13 @@ internal abstract partial class PromptViewModel
     /// <summary>Whether the footer offers Details: the card keeps facts behind it and hasn't expired.</summary>
     internal bool OffersDetails => HasDetails && !IsExpired;
 
-    /// <summary>Whether the card has a footer: Details to open, or an expired card's time and Dismiss, or when a card opened again was asked.</summary>
-    internal bool HasFooter => OffersDetails || IsExpired || HasAskedAgo;
+    /// <summary>Whether the card has a footer: Details to open, or an expired card's time and Dismiss.</summary>
+    internal bool HasFooter => OffersDetails || IsExpired;
 
     partial void OnIsExpiredChanged(bool value)
     {
         OnPropertyChanged(nameof(OffersDetails));
         OnPropertyChanged(nameof(HasFooter));
-        OnPropertyChanged(nameof(HasAskedAgo));
-        OnPropertyChanged(nameof(HasAfterwards));
+        OnPropertyChanged(nameof(HasNobodyWaiting));
     }
 }

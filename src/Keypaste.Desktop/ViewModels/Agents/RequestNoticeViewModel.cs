@@ -1,5 +1,6 @@
 using Keypaste.Access;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
@@ -34,14 +35,15 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     private ITimer? _nextMinute;
     private RequestEnd? _end;
 
-    /// <param name="ask">The request.</param>
+    /// <param name="question">The request, as the person is asked about it.</param>
     /// <param name="ends">When it stops waiting.</param>
     /// <param name="clock">Tells how long it still waits.</param>
     /// <param name="backToRequest">Shows its card again.</param>
     /// <param name="post">Runs a change on the UI thread.</param>
-    internal RequestNoticeViewModel(AgentAsk ask, DateTimeOffset ends, TimeProvider clock, Action backToRequest, Action<Action> post)
+    internal RequestNoticeViewModel(AgentQuestion question, DateTimeOffset ends, TimeProvider clock, Action backToRequest, Action<Action> post)
     {
-        (_ends, _clock, _post) = (ends, clock, post);
+        (Question, _ends, _clock, _post) = (question, ends, clock, post);
+        var ask = question.Ask;
         var words = AskWords.Of(ask);
         _agent = AskWords.AgentInSentence(ask);
         _for = words.Lines is [var first, ..] ? Capitalized(first) : [];
@@ -49,6 +51,12 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
         Said = Sentences(Title, Waits);
         BackToRequestCommand = new RelayCommand(backToRequest);
     }
+
+    /// <summary>Raised when the request is gone with nothing to tell: answered on its card, asked anew or withdrawn.</summary>
+    internal event EventHandler? Withdrawn;
+
+    /// <summary>The request, as the person is asked about it.</summary>
+    internal AgentQuestion Question { get; }
 
     /// <summary>Who waits for what, or how it ended.</summary>
     [ObservableProperty]
@@ -117,6 +125,25 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
         _nextMinute?.Dispose();
         _nextMinute = MinutesLeft == 1 ? null : _clock.CreateTimer(_ => _post(OnMinute), null, untilNextMinute, Timeout.InfiniteTimeSpan);
         OnPropertyChanged(nameof(About));
+    }
+
+    /// <summary>What an answer in the settings comes to for this request and those after it, or null once it waits no more.</summary>
+    /// <param name="answer">What is picked.</param>
+    /// <param name="after">What the request then gets by the settings.</param>
+    internal string? ComesTo(AccessRule answer, AccessRule after) => !IsWaiting ? null : answer switch
+    {
+        AccessRule.Block => after == AccessRule.Block ? Strings.ThisRequestIsRefusedLaterOnesToo : null,
+        AccessRule.Allow => after == AccessRule.Allow && Question.CanGoThrough ? Strings.ThisRequestGoesThroughLaterOnesToo : Strings.ThisRequestKeepsWaitingLaterOnesGoThrough,
+        _ => Strings.ThisRequestKeepsWaitingLaterOnesAsk,
+    };
+
+    /// <summary>Goes, for a request with nothing to tell of how it ended.</summary>
+    internal void Withdraw()
+    {
+        if (IsWaiting)
+        {
+            Withdrawn?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>Says how it ended. The first end stays.</summary>

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Keypaste.Access;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -199,54 +200,78 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <param name="name">The name its requests carry; one that isn't listed opens nothing.</param>
     internal void OpenAgent(string name)
     {
-        if (Agents.FirstOrDefault(row => string.Equals(row.Agent.Name, name, StringComparison.Ordinal)) is { } row)
+        if (RowOf(name) is { } row)
         {
             Open(row);
         }
     }
 
     /// <summary>
-    /// Opens the page that holds the settings that decide a request, at their rows. An agent's own page beside that of all agents holds only what is set
-    /// for it alone, so what isn't there is opened on the page of all agents, and so is an agent that isn't listed. Where no row is for them, the
-    /// agent's page opens with nothing marked; where there is no such page either, nothing opens.
+    /// Opens the page of the agent that asks at the settings that decide its request, which are changed there for that agent alone, or the sheet that connects
+    /// a tool that has no page.
     /// </summary>
+    /// <param name="question">The request, as the person is asked about it.</param>
+    /// <param name="request">What the page shows of it, or null where it waits nowhere.</param>
+    internal void OpenSettings(AgentQuestion question, RequestNoticeViewModel? request)
+    {
+        if (RowOf(question.Ask) is not { } row)
+        {
+            request?.Dispose();
+            ConnectToolOf(question.Ask);
+            return;
+        }
+
+        OpenSettings(DecidingSettings.Of(row.Agent.Name, question, _access.Current, _access.Contents, _clock.GetLocalNow()), request);
+    }
+
+    /// <summary>Opens an agent's page at settings and marks their rows. Where no row is for them it opens with nothing marked, and an agent that isn't listed opens nothing.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="request">The request they decide, for the page to show, or null for none.</param>
     internal void OpenSettings(DecidingSettings settings, RequestNoticeViewModel? request = null)
     {
-        Reach(settings);
-        Page?.Show(request);
-    }
-
-    private void Reach(DecidingSettings settings)
-    {
-        Show(null);
-        Tabs.Chosen = settings.Tab;
-        var row = settings.Agent is { } name ? Agents.FirstOrDefault(each => string.Equals(each.Agent.Name, name, StringComparison.Ordinal))
-            : OffersAll ? null : Agents.FirstOrDefault();
-
-        if (row is not null)
-        {
-            Open(row);
-
-            if (Page!.Reach(settings))
-            {
-                return;
-            }
-        }
-
-        if (!OffersAll)
+        if (RowOf(settings.Agent) is not { } row)
         {
             return;
         }
 
-        ShowAll();
+        Show(null);
+        Tabs.Chosen = settings.Tab;
+        Open(row);
+        Page!.Reach(settings);
+        Page.Show(request);
+    }
 
-        if (!Page!.Reach(settings) && row is not null)
+    /// <summary>Opens the sheet that connects the tool a request is from: again where it is connected and something else asks by its name, and the choice of tools for one without a name.</summary>
+    /// <param name="ask">The request.</param>
+    internal void ConnectToolOf(AgentAsk ask)
+    {
+        if (RowOf(ask) is { Agent: { } agent })
         {
-            Open(row);
+            if (agent.Standing is { Confirmed: AgentConfirmation.No })
+            {
+                ConnectAgain(agent);
+            }
+            else
+            {
+                Repair(agent);
+            }
+
+            return;
+        }
+
+        var name = ask.Who.Name is { } given && AgentNames.IsNamed(given) ? given : null;
+        var tool = _tools.Tools.FirstOrDefault(each => string.Equals(each.Id, name, StringComparison.Ordinal));
+        OpenConnect(tool?.Id);
+
+        if (tool is null && name is not null)
+        {
+            Connect!.StartNamed(name);
         }
     }
+
+    private AgentListRow? RowOf(AgentAsk ask) => ask.Who.Name is { } name ? RowOf(name) : null;
+
+    private AgentListRow? RowOf(string name) => Agents.FirstOrDefault(row => string.Equals(row.Agent.Name, name, StringComparison.Ordinal));
 
     /// <summary>Goes back to the list in a narrow window.</summary>
     [RelayCommand]

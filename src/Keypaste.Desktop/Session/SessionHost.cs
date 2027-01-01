@@ -326,6 +326,21 @@ internal sealed class SessionHost : IDisposable
         return hosted?.LetAnyProgram(agent, isAny) ?? new RulesChangeReply(false, _notAnswering);
     }
 
+    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, recorded as keypaste app.</summary>
+    /// <param name="agent">The name.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    internal RulesChangeReply NeverLet(string agent)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.NeverLet(agent) ?? new RulesChangeReply(false, _notAnswering);
+    }
+
     /// <inheritdoc cref="Core.Ownership.SessionAuthority.StandingOf"/>
     internal Core.Agents.AgentStanding? StandingOf(string agent)
     {
@@ -686,6 +701,8 @@ internal sealed class SessionHost : IDisposable
             _server.Authority.ChangeRules(agent, change, Surface, out _);
 
         internal RulesChangeReply LetAnyProgram(string agent, bool isAny) => _server.Authority.LetAnyProgram(agent, isAny, Surface);
+
+        internal RulesChangeReply NeverLet(string agent) => _server.Authority.NeverLet(agent, Surface);
 
         internal Core.Agents.AgentStanding? StandingOf(string agent) => AnswersAgents ? _server.Authority.StandingOf(agent) : null;
 

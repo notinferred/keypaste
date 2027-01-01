@@ -81,6 +81,17 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessAnswerGap}" />
   </Style>
+  <!-- In a menu, a choice and what it does, over each other. -->
+  <Style Selector="StackPanel.may-answer.of-choice">
+    <Setter Property="Spacing" Value="{StaticResource KpMenuAnswerGap}" />
+  </Style>
+  <Style Selector="StackPanel.may-answer.of-choice > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpMenuAnswerLine}" />
+  </Style>
+  <Style Selector="StackPanel.may-answer.of-choice > TextBlock.may-under">
+    <Setter Property="LineHeight" Value="{StaticResource KpMenuUnderLine}" />
+    <Setter Property="Margin" Value="{StaticResource KpMenuUnderMargin}" />
+  </Style>
   <Style Selector="StackPanel.signs">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessSignGap}" />

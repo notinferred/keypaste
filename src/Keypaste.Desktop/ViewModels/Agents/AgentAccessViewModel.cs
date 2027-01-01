@@ -19,6 +19,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly IAgentPageOwner _owner;
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private IReadOnlyList<AccessSetting> _deciding = [];
     private HashSet<string> _marked = [];
     private Dictionary<string, ContentItem> _items = new(StringComparer.OrdinalIgnoreCase);
     private AgentAccessTree _tree = null!;
@@ -109,6 +110,9 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     [ObservableProperty]
     internal partial IReadOnlyList<AgentSettingRow> Reached { get; private set; } = [];
 
+    /// <summary>The request the person came from, which a marked row's menu tells each answer's effect on, or null.</summary>
+    internal RequestNoticeViewModel? Request { get; set; }
+
     private DateTimeOffset Now => _clock.GetLocalNow();
 
     private AgentTool? Tool => _tools.Tools.FirstOrDefault(tool => tool.Id == _agent?.Tool);
@@ -150,12 +154,13 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     private void ShowRows()
     {
         var (top, rest) = Split();
+        var own = HoldsOwn ? OwnAndDeciding(top, rest) : [];
         Show(Everything, IsBesideAll ? [] : Rows(top, AccessNodeKind.Everything));
         Show(Projects, IsBesideAll ? [] : Rows(top, AccessNodeKind.Projects, AccessNodeKind.Production, AccessNodeKind.Project));
         Show(Outside, IsBesideAll ? [] : Rows(top, AccessNodeKind.Outside));
         Show(Rest, IsBesideAll ? [] : [.. rest.Select(Flat)]);
         Show(Also, IsBesideAll ? [] : [.. PrivateKeys(top), .. Reading(top), Together(), .. Changing(top), .. AnyProgram(), .. OwnQuestion()]);
-        Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(KeyOf, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
+        Show(Own, HoldsOwn ? [.. own, .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
 
         void Show(ObservableCollection<AgentSettingRow> rows, IReadOnlyList<AgentSettingWords> next) =>
             AgentSettingRow.Show(rows, _marked.Count == 0 ? next : [.. next.Select(words => words with { IsMarked = _marked.Contains(words.Key) })]);
@@ -171,12 +176,14 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     /// <summary>
     /// Opens the page at settings and marks the row of each, or else the nearest row over it in its own project, folder or kind, which decides where nothing
     /// narrower is set. Everything and All projects never stand in for a row that isn't there, since a change of theirs would reach further than what was asked for.
+    /// Beside All agents, a row that isn't the agent's own is added with the answer it follows.
     /// </summary>
     /// <param name="settings">The settings.</param>
     /// <returns>Whether any of them has a row here.</returns>
     internal bool Reach(IReadOnlyList<AccessSetting> settings)
     {
-        _marked = [.. settings.Select(Unfold).OfType<string>()];
+        _deciding = settings;
+        _marked = IsBesideAll ? [] : [.. settings.Select(Unfold).OfType<string>()];
         ShowRows();
         Reached = [.. new[] { Everything, Projects, Outside, Also, Rest, Own }.SelectMany(rows => rows).Where(row => row.IsMarked)];
         return Reached.Count > 0;
@@ -193,26 +200,20 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     /// <summary>Marks nothing any more.</summary>
     internal void Unmark()
     {
-        _marked = [];
-        ShowRows();
+        (_deciding, _marked) = ([], []);
+
+        // Only the page in view is read, so the other has no rows to draw.
+        if (_isFilled)
+        {
+            ShowRows();
+        }
     }
 
     // The key of the row for a setting, once what it is in is open; null where no row is.
     private string? Unfold(AccessSetting setting)
     {
         var (top, rest) = Split();
-
-        if (IsBesideAll)
-        {
-            return Nearest(OwnRows(top, rest), setting) is { } own ? KeyOf(own) : null;
-        }
-
-        List<AccessNode> path = [];
-
-        for (IEnumerable<AccessNode> rows = top; Nearest(rows, setting) is { } row; rows = row.HasParts ? _tree.Under(row) : [])
-        {
-            path.Add(row);
-        }
+        var path = PathTo(top, setting);
 
         if (path.Count == 0)
         {
@@ -243,6 +244,38 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         }
 
         return key;
+    }
+
+    private List<AccessNode> PathTo(IEnumerable<AccessNode> top, AccessSetting setting)
+    {
+        List<AccessNode> path = [];
+
+        for (var rows = top; Nearest(rows, setting) is { } row; rows = row.HasParts ? _tree.Under(row) : [])
+        {
+            path.Add(row);
+        }
+
+        return path;
+    }
+
+    // What is set for the agent alone, then each row that decides the request and isn't.
+    private List<AgentSettingWords> OwnAndDeciding(IReadOnlyList<AccessNode> top, IReadOnlyList<AccessNode> rest)
+    {
+        var own = OwnRows(top, rest).DistinctBy(KeyOf, StringComparer.Ordinal).ToList();
+        var deciding = _deciding.Select(Deciding).OfType<AccessNode>().DistinctBy(KeyOf, StringComparer.Ordinal).ToList();
+        _marked = [.. deciding.Select(KeyOf)];
+        return [.. own.Select(Flat), .. deciding.ExceptBy(own.Select(KeyOf), KeyOf, StringComparer.Ordinal).Select(row => Flat(row) with { Except = Strings.FollowsAllAgents })];
+
+        // A wider setting of its own is marked where it is what decides.
+        AccessNode? Deciding(AccessSetting setting)
+        {
+            var held = Nearest(own, setting);
+            var exact = PathTo(top, setting) is [.., var last] ? Named(last) : Nearest(rest, setting);
+            return held is not null && exact is null or { Source: AccessSource.Own } ? held : exact;
+        }
+
+        // Out of the tree, a place is called by its project too.
+        AccessNode Named(AccessNode row) => row is { Actions: AccessActions.Use, Kinds.Count: 0, Kind: AccessNodeKind.Environment or AccessNodeKind.Item or AccessNodeKind.Field or AccessNodeKind.Folder } ? _tree.At(row.Place) : row;
     }
 
     private AccessNode? Nearest(IEnumerable<AccessNode> rows, AccessSetting setting) => rows.Where(row => IsFor(row, setting)).MaxBy(row => row.Kind);
@@ -344,9 +377,12 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         {
             Signs = signs,
             Until = _menu.Until(row),
-            Offer = () => _menu.Of(found),
+            Offer = () => _menu.Of(found, Request is { IsWaiting: true } request && IsMarked(found) ? (answer, change) => request.ComesTo(answer, DecidingSettings.AnswerTo(request.Question.Ask, _access.Read(change.Write(_access.Current)), Now)) : null),
         };
     }
+
+    // A row in the tree is marked by the key of where it is drawn, which ends in its own.
+    private bool IsMarked(AccessNode row) => _marked.Any(key => key == KeyOf(row) || key.EndsWith($"/{KeyOf(row)}", StringComparison.Ordinal));
 
     // Alone in its table, so its name says what it is a part of.
     private AgentSettingWords Flat(AccessNode row) => row.Actions == AccessActions.Use || row.Kind is AccessNodeKind.ReadValues or AccessNodeKind.Change || (row.Kind == AccessNodeKind.PrivateKeys && row.Place.InSight) ? Said(row) : Within(SettingWords.Action(row.Actions), row);

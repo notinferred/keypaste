@@ -7,10 +7,16 @@
 
   <Style Selector="Border.claim.agent-request">
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpShadowAgentCard}" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpAgentCardRing}" />
+  </Style>
+  <!-- A window that can't be seen through has no room outside the card for its ring. -->
+  <Style Selector=".opaque Border.claim.agent-request">
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <Style Selector="StackPanel.agent-card">
-    <Setter Property="Margin" Value="{StaticResource KpCardPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardPad}" />
   </Style>
   <Style Selector="ctl|CardHeadLine">
     <Setter Property="Spacing" Value="{StaticResource KpCardHeadGap}" />
@@ -62,6 +68,22 @@
   <Style Selector="StackPanel.agent-card-lines > TextBlock > Run.mono">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <Style Selector="StackPanel.agent-card TextBlock.mono">
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingCardMono}" />
+  </Style>
+  <Style Selector="StackPanel.agent-card TextBlock > Run.mono, StackPanel.agent-card TextBlock > Run.reveals">
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingCardMono}" />
+  </Style>
+  <!-- The part of a command that gives a secret away, on the card and in Details. -->
+  <Style Selector="StackPanel.agent-card TextBlock > Run.reveals">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="StackPanel.agent-card TextBlock">
+    <Setter Property="ctl:WordsText.RevealedGround" Value="{DynamicResource KpRevealMarkTint}" />
+    <Setter Property="ctl:WordsText.RevealedLine" Value="{DynamicResource KpWarn}" />
+  </Style>
   <Style Selector="StackPanel.agent-card-hint">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Height" Value="{StaticResource KpAgentCardHintHeight}" />
@@ -70,10 +92,12 @@
   <Style Selector="StackPanel.agent-card-hint > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpAgentCardHintIconSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardHintIconMargin}" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="StackPanel.agent-card-hint > TextBlock">
-    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardHintTextMargin}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <!-- The agent's words take two lines whatever it says and scroll past them, so no reason moves the answers (THREATS.md T-2). -->
   <Style Selector="ScrollViewer.agent-card-said">
@@ -102,11 +126,32 @@
   <Style Selector="ListBox.agent-card-options DockPanel.claim-option > TextBlock.claim-option-small">
     <Setter Property="MaxWidth" Value="{StaticResource KpAgentCardOptionSmallMostWidth}" />
   </Style>
-  <Style Selector="StackPanel.agent-card StackPanel.claim-note">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardNoteMargin}" />
+  <!-- What the card says of the request in its own words, each on a line of its own after its icon: what a command gives away, a key that expires. -->
+  <Style Selector="StackPanel.agent-card-tells.under-table">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardTellsUnderTableMargin}" />
   </Style>
-  <Style Selector="StackPanel.agent-card StackPanel.claim-note.below">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
+  <Style Selector="Grid.agent-card-tell">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardNoteMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardHeadGap}" />
+  </Style>
+  <Style Selector="Grid.agent-card-tell > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpAgentCardTellIconSize}" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardTellIconMargin}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Grid.agent-card-tell > TextBlock">
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpAgentCardLine}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.agent-card-tell.warn > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Grid.agent-card-tell.warn > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <Style Selector="StackPanel.agent-card-entry">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
@@ -125,30 +170,45 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <!-- Every fact whole, in a box that scrolls past its height so the answers stay in reach. -->
+  <!-- Every fact whole, in a box that scrolls past its height so the answers stay in reach. The most values a person can allow at once (SetRequestRules) fit in it. -->
   <Style Selector="ScrollViewer.agent-card-details">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardDetailsMostHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
-  <!-- The most values a person can allow at once (SetRequestRules) fit here where each name and place fit one line. -->
-  <Style Selector="ScrollViewer.agent-card-details.several">
-    <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardSeveralMostHeight}" />
+  <Style Selector="Border.agent-card-fact">
+    <Setter Property="MinHeight" Value="{StaticResource KpAgentCardFactHeight}" />
   </Style>
-  <!-- A key's name and its place, whole on as many lines as they need, since two that start alike must be told apart. -->
-  <Style Selector="ctl|TwoEnds.agent-card-key">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardKeyPad}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <Style Selector="ContentPresenter:nth-child(n+2) > Border.agent-card-fact">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
-  <Style Selector="ctl|TwoEnds.agent-card-key > TextBlock">
+  <!-- A fact stands whole under its name where the line has no room for both, since two that start alike must be told apart. -->
+  <Style Selector="ctl|FactLine">
+    <Setter Property="Spacing" Value="{StaticResource KpAgentCardFactGap}" />
+    <Setter Property="LinePadding" Value="{StaticResource KpAgentCardFactPad}" />
+    <Setter Property="TallPadding" Value="{StaticResource KpAgentCardTallFactPad}" />
+    <Setter Property="TallSpacing" Value="{StaticResource KpAgentCardTallFactGap}" />
+  </Style>
+  <Style Selector="ctl|FactLine TextBlock.may-name, ctl|FactLine TextBlock.may-value">
+    <Setter Property="LineHeight" Value="{StaticResource KpAgentCardFactLine}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />
   </Style>
-  <Style Selector="ctl|TwoEnds.agent-card-key > TextBlock.may-value">
-    <Setter Property="TextAlignment" Value="Right" />
+  <Style Selector="ctl|FactLine > StackPanel > TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
-  <Style Selector="ScrollViewer.agent-card-details TextBlock.may-name">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardDetailsNameMargin}" />
+  <Style Selector="ctl|FactLine:tall > StackPanel > TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="ctl|FactLine TextBlock.may-small">
+    <Setter Property="LineHeight" Value="{StaticResource KpAgentCardFactNoteLine}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.agent-card-when">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardWhenMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.agent-card-when Button.may-row:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <!-- What an answer does, under Details: its case, then what follows. -->
   <Style Selector="StackPanel.agent-card-lines.if">
@@ -161,10 +221,42 @@
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />
   </Style>
-  <Style Selector="DockPanel.agent-card-foot">
-    <Setter Property="MinHeight" Value="{StaticResource KpAgentCardFootHeight}" />
-  </Style>
-  <Style Selector="ProgressBar.agent-card-time, DockPanel.agent-card-foot">
+  <Style Selector="ProgressBar.agent-card-time">
+    <Setter Property="CornerRadius" Value="{StaticResource KpTimerRadius}" />
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
+  </Style>
+  <!-- The foot: the way to the settings, what Allow is for, and Details, each pressed on the whole height. -->
+  <Style Selector="ctl|FootLine.agent-card-foot">
+    <Setter Property="Height" Value="{StaticResource KpAgentCardFootHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardFootMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardAnswerGap}" />
+  </Style>
+  <Style Selector="ctl|FootLine.agent-card-foot TextBlock.claim-foot-line">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.agent-card-link, ToggleButton.agent-card-link">
+    <Setter Property="Height" Value="{StaticResource KpAgentCardFootHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpAgentCardFootHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpAgentCardLinkPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardLinkMargin}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.agent-card-link.lead">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardLeadLinkMargin}" />
+  </Style>
+  <Style Selector="Button.agent-card-link.lead /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.agent-card-link.lead:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.agent-card-link.lead:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+  </Style>
+  <Style Selector="ToggleButton.agent-card-link:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 </Styles>

@@ -75,8 +75,7 @@ public sealed class UnansweredRequestsTests
         Assert.Equal("Asked 12 minutes ago", card.AskedAgo);
         Assert.Equal($"Given when {card.Agent} asks again", card.Afterwards);
         Assert.EndsWith($"Asked 12 minutes ago. Given when {card.Agent} asks again.", card.Opening, StringComparison.Ordinal);
-        Assert.True(Named<TextBlock>(again, "AskedAgo").IsEffectivelyVisible);
-        Assert.True(Named<TextBlock>(again, "AfterwardsText").IsEffectivelyVisible);
+        Assert.True(Named<TextBlock>(again, "NobodyWaitsText").IsEffectivelyVisible);
 
         await app.ArmAsync();
         Click(again, "AllowOnce");
@@ -276,7 +275,7 @@ public sealed class UnansweredRequestsTests
 
         var card = (PromptViewModel)shown[0].DataContext!;
         Assert.Equal(waits ? string.Empty : $"Runs when {card.Agent} asks again", card.Afterwards);
-        Assert.False(card.HasAskedAgo);
+        Assert.Equal(!waits, card.HasNobodyWaiting);
         Click(shown[0], "Deny");
         Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, (await asked.WaitAsync(_wait, Token)).Answer);
         await PromptedApp.WithdrawnAsync(shown[0]);

@@ -730,13 +730,11 @@ public sealed class AgentsViewModelTests
         Assert.Single(screen.Page.Access.Reached);
     }
 
-    /// <summary>With several agents, one's own page holds only what is set for it alone.</summary>
+    /// <summary>The tool's own page opens even where its answer comes from all agents, whose settings no request's page changes.</summary>
     [Theory]
-    [InlineData("codex", true, false)]
-    [InlineData("codex", false, true)]
-    [InlineData("nobody", false, true)]
-    [InlineData(null, true, true)]
-    public void With_several_agents_the_page_that_has_the_row_opens(string? agent, bool hasOwn, bool opensAll)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void With_several_agents_the_row_is_on_the_tools_own_page(bool hasOwn)
     {
         using var on = new AgentsSample().WithThree();
 
@@ -746,13 +744,35 @@ public sealed class AgentsViewModelTests
         }
 
         using var screen = Screen(on);
-        screen.OpenAgent("cursor");
-        screen.OpenSettings(new DecidingSettings(agent) { Access = [Use(on, "dev")] });
-        Assert.Equal(opensAll, screen.ShowsAll);
-        Assert.Equal(opensAll ? screen.Page!.Access.Projects.Single(row => row.IsMarked) : screen.Page!.Access.Own.Single(row => row.IsMarked), Assert.Single(screen.Page.Access.Reached));
+        screen.OpenSettings(new DecidingSettings("codex") { Access = [Use(on, "dev")] });
+        Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
+        var row = Assert.Single(screen.Page!.Access.Own);
+        Assert.Equal(("keypaste-services dev", true), (row.FullName, row.IsMarked));
+        Assert.Equal(hasOwn ? "Never" : "Asks", row.Value);
+        Assert.Equal(hasOwn ? string.Empty : Strings.FollowsAllAgents, row.Except);
+        Assert.Same(row, Assert.Single(screen.Page.Access.TakeReached()));
+
+        screen.Page.DismissRequestCommand.Execute(null);
+        Assert.Equal(hasOwn, screen.Page.Access.HasOwn);
     }
 
-    /// <summary>Where no page has the row, the agent's own shows with nothing marked; an agent that isn't there changes nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_is_picked_for_a_request_is_set_for_its_tool_alone(bool isAmongSeveral)
+    {
+        using var on = isAmongSeveral ? new AgentsSample().WithThree() : new AgentsSample().WithClaude();
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, "dev")] });
+        var all = on.Current.Sentences.Access.Where(said => said.Who == Who.AllAgents).ToList();
+        var rows = screen.Page!.Access;
+        Choose(rows.Own.Concat(rows.Projects).Single(row => row.IsMarked), "Never");
+        Assert.Equal(all, on.Current.Sentences.Access.Where(said => said.Who == Who.AllAgents));
+        Assert.Equal(AccessRule.Block, Assert.Single(on.Current.Sentences.Access, said => said.Who == Who.Agent(AgentsSample.Claude)).Answer);
+        Assert.Single(rows.Own.Concat(rows.Projects), row => row.IsMarked);
+    }
+
+    /// <summary>Where the page has no row, it opens with nothing marked; an agent that isn't there changes nothing.</summary>
     [Fact]
     public void A_row_that_is_nowhere_opens_the_agents_page_unmarked()
     {
@@ -763,12 +783,10 @@ public sealed class AgentsViewModelTests
         Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
         Assert.Empty(screen.Page!.Access.Reached);
 
-        using var one = new AgentsSample().WithClaude();
-        using var alone = Screen(one);
-        var page = alone.Page;
-        alone.OpenSettings(new DecidingSettings("nobody") { Access = [Use(one, "dev")] });
-        Assert.Same(page, alone.Page);
-        Assert.Empty(Marked(alone));
+        var page = screen.Page;
+        screen.OpenSettings(new DecidingSettings("nobody") { Access = [Use(on, "dev")] });
+        Assert.Same(page, screen.Page);
+        Assert.Empty(Marked(screen));
     }
 
     [Fact]
@@ -777,12 +795,12 @@ public sealed class AgentsViewModelTests
         using var on = new AgentsSample().WithThree();
         using var screen = Screen(on);
         screen.StartConnectCommand.Execute(null);
-        screen.OpenSettings(new DecidingSettings(null) { Access = [Use(on, "dev")] });
+        screen.OpenSettings(new DecidingSettings("codex") { Access = [Use(on, "dev")] });
         Assert.Null(screen.Sheet);
-        Assert.Single(Marked(screen));
+        Assert.Single(screen.Page!.Access.Own);
         screen.OpenAgent("cursor");
-        screen.ShowAllCommand.Execute(null);
-        Assert.Empty(Marked(screen));
+        screen.OpenAgent("codex");
+        Assert.Empty(screen.Page.Access.Own);
     }
 
     [Fact]
@@ -805,15 +823,30 @@ public sealed class AgentsViewModelTests
         Assert.False(row.IsMarked);
     }
 
-    /// <summary>An agent's page that follows all agents has no switches, so those of all agents show.</summary>
-    [Fact]
-    public void Scope_an_agent_shares_with_all_opens_on_the_page_of_all_agents()
+    /// <summary>The switches an agent shares with all show on its own page for a request, and turning one is for it alone.</summary>
+    [Theory]
+    [InlineData(ScopeKind.Notes)]
+    [InlineData(ScopeKind.ReadValues)]
+    public void Scope_an_agent_shares_with_all_is_switched_for_it_alone(ScopeKind kind)
     {
         using var on = new AgentsSample().WithThree();
         using var screen = Screen(on);
-        screen.OpenSettings(new DecidingSettings("codex") { Scope = [new ScopeSetting(ScopeKind.Projects)] });
-        Assert.True(screen.ShowsAll);
-        Assert.Single(screen.Page!.Scope.Reached);
+        var before = new AgentScopePage(on, Who.AllAgents, on.Contents).Switches;
+        screen.OpenSettings(new DecidingSettings("codex") { Scope = [new ScopeSetting(kind)] });
+        Assert.Equal(("codex", false), (screen.Chosen!.Agent.Name, screen.ShowsAll));
+        var scope = screen.Page!.Scope;
+        Assert.Equal((kind != ScopeKind.ReadValues, kind == ScopeKind.ReadValues), (scope.ShowsRows, scope.ShowsReading));
+        var row = Assert.IsType<ScopeRow>(Assert.Single(scope.TakeReached()));
+        Assert.True(row.IsMarked);
+        var wasOn = row.IsOn;
+        row.Turn!();
+        Assert.NotEqual(wasOn, row.IsOn);
+        Assert.Equal(before, new AgentScopePage(on, Who.AllAgents, on.Contents).Switches);
+
+        scope.FollowAllCommand.Execute(null);
+        scope.FollowAllReadingCommand.Execute(null);
+        screen.Page.DismissRequestCommand.Execute(null);
+        Assert.False(scope.ShowsRows || scope.ShowsReading);
     }
 
     [Fact]

@@ -249,7 +249,8 @@ internal sealed partial class App : Application, IDisposable
                     () => _window is { } window ? Clipboards(window) : NoClipboard.Instance,
                     prompts,
                     () => OpenVaults.NameShown(session),
-                    new CardGenerator(generators, session, () => _shell?.Clipboard, () => _ = prompts.BringForward())),
+                    new CardGenerator(generators, session, () => _shell?.Clipboard, () => _ = prompts.BringForward()),
+                    SettingsFor(vaults, session, _unanswered)),
                 AppAuthority.RequestLock(session, UiThread.Post),
                 Unexpected,
                 vaults.Turns,
@@ -711,6 +712,20 @@ internal sealed partial class App : Application, IDisposable
         // The window comes forward for something else now, so an unlock the browser asked for earlier keeps it in front.
         _requested?.KeepWindowInFront();
         BringWindowForward();
+    }
+
+    /// <summary>What a card of one vault reaches beside its answers.</summary>
+    private CardSettings SettingsFor(OpenVaults vaults, AppVaultSession session, UnansweredRequests requests)
+    {
+        RequestSettings settings = new(requests, TimeProvider.System, UiThread.Post, OpenWindow, open => _shell?.OpenAgents(session, open));
+        return new(
+            question => _ = settings.OpenAsync(question),
+            question => _ = settings.ConnectAsync(question),
+            question => new(NeverProblem(question.Ask.Who.Name)));
+
+        string? NeverProblem(string? agent) =>
+            agent is null || vaults.All.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is not { } vault ? null
+            : vault.Authority.NeverLet(agent) is { Changed: false, Reason: var why } ? VaultAgents.Sentence(why) : null;
     }
 
     private void BringWindowForward()
