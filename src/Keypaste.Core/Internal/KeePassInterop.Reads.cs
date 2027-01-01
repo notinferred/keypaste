@@ -172,7 +172,8 @@ internal sealed partial class KeePassInterop
     /// <summary>Every live entry outside keypaste's own groups as a list shows it, by the traversal <see cref="Collect"/> uses; no password or note is read, and no custom field's value is given.</summary>
     /// <remarks>Of an item that may be a certificate's, the values of its typed fields are read to tell whether each type still holds. With <paramref name="seesTypes"/> those of every item are, and an untyped field's, hidden or not, to guess its type.</remarks>
     /// <param name="seesTypes">Whether each field's type is seen as it goes, so this computer records it (<see cref="TypeLedger"/>).</param>
-    internal IReadOnlyList<ListedItem> ReadItems(bool seesTypes)
+    /// <param name="goesOn">Asked before each item, and may let another reader in; once it says no, what was read is of no use and the rest is left out.</param>
+    internal IReadOnlyList<ListedItem> ReadItems(bool seesTypes, Func<bool> goesOn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         CountWholeRead();
@@ -195,6 +196,11 @@ internal sealed partial class KeePassInterop
 
             foreach (PwEntry entry in group.Entries)
             {
+                if (!goesOn())
+                {
+                    return;
+                }
+
                 items.Add(new ListedItem(
                     new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() },
                     KindOf(entry),

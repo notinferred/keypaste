@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.HardwareKeys;
@@ -112,6 +113,75 @@ public sealed class Vault : IDisposable
         if (WriteBlock is { } block)
         {
             throw new VaultNotSavedException(block);
+        }
+    }
+
+    /// <summary>How long a reading of every item holds the vault before it lets another reader in.</summary>
+    private static readonly TimeSpan _turn = TimeSpan.FromMilliseconds(5);
+
+    /// <summary>The most items it reads in that time.</summary>
+    internal const int ItemsPerTurn = 256;
+
+    // How often a save had features write their own records, which is no change of the vault, but may be under a reading in turns.
+    private long _upkeeps;
+
+    /// <summary>Called between two turns of a reading, with the vault free, so a test can use or change it there.</summary>
+    internal Action? BetweenTurns { get; set; }
+
+    /// <summary>Reads every item without keeping the window, or anyone else, from the vault for as long as a large one takes: in turns, and from the start again when the vault changed between two.</summary>
+    /// <typeparam name="T">What is read of an item.</typeparam>
+    /// <param name="read">The reading, which asks before each item whether to go on.</param>
+    /// <returns>What was read, all of one state of the vault.</returns>
+    /// <remarks>A vault that changes each time is read in one hold the third time, so the reading always ends.</remarks>
+    private IReadOnlyList<T> InTurns<T>(Func<Func<bool>, IReadOnlyList<T>> read)
+    {
+        lock (_state)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                var (at, began, items, shared, changed) = ((_changes, _upkeeps), Stopwatch.GetTimestamp(), 0, false, false);
+
+                try
+                {
+                    var found = read(attempt < 3 ? GoesOn : () => true);
+
+                    if (!changed)
+                    {
+                        return found;
+                    }
+                }
+                catch (InvalidOperationException e) when (shared && e is not ObjectDisposedException)
+                {
+                    // An edit refused halfway changed a group under the reading, and counts only once it is taken back.
+                }
+
+                bool GoesOn()
+                {
+                    if (changed || (++items < ItemsPerTurn && Stopwatch.GetElapsedTime(began) < _turn))
+                    {
+                        return !changed;
+                    }
+
+                    shared = true;
+                    _state.Exit();
+
+                    try
+                    {
+                        BetweenTurns?.Invoke();
+                        Thread.Yield();
+                    }
+                    finally
+                    {
+                        _state.Enter();
+                    }
+
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+                    (began, items, changed) = (Stopwatch.GetTimestamp(), 0, (_changes, _upkeeps) != at);
+                    return !changed;
+                }
+            }
         }
     }
 
@@ -2996,15 +3066,7 @@ public sealed class Vault : IDisposable
     /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password or note is read, and no custom field's value is given.</summary>
     /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule. That reads the value of a field with no type to guess one.</param>
     /// <returns>The items.</returns>
-    public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadItems(seesTypes);
-        }
-    }
+    public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false) => InTurns(goesOn => _interop.ReadItems(seesTypes, goesOn));
 
     /// <summary>How many entries each group outside the recycle bin holds itself, by its path; groups that share a path count as one. No entry is read.</summary>
     internal IReadOnlyDictionary<string, int> CountGroups()
@@ -5823,6 +5885,8 @@ public sealed class Vault : IDisposable
                     upkeep(new VaultUpkeep(_interop));
                 }
 
+                _upkeeps++;
+
                 _writing = true;
 
                 // A use counted while the bytes are produced may miss them, so only those counted before stay written.
@@ -6084,48 +6148,16 @@ public sealed class Vault : IDisposable
         new($"That file is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches.");
 
     /// <summary>Every live entry's lost project memberships, for <see cref="LostProjectTagCheck"/>.</summary>
-    internal IReadOnlyList<LostProjectTag> ReadLostProjectTags()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadLostProjectTags();
-        }
-    }
+    internal IReadOnlyList<LostProjectTag> ReadLostProjectTags() => InTurns(_interop.ReadLostProjectTags);
 
     /// <summary>Every live entry with notes, for <see cref="NoteKeyCheck"/>.</summary>
-    internal IReadOnlyList<EntryNotes> ReadNotes()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadNotes();
-        }
-    }
+    internal IReadOnlyList<EntryNotes> ReadNotes() => InTurns(_interop.ReadNotes);
 
     /// <summary>Every live entry's password rating and expiry outside keypaste's own groups, for <see cref="PasswordHealthCheck"/>.</summary>
-    internal IReadOnlyList<EntryPasswordHealth> ReadPasswordHealth()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadPasswordHealth();
-        }
-    }
+    internal IReadOnlyList<EntryPasswordHealth> ReadPasswordHealth() => InTurns(_interop.ReadPasswordHealth);
 
     /// <summary>Every live entry's expiry, URL, kind and needs-update tag outside keypaste's own groups, for <see cref="ItemReminderCheck"/>.</summary>
-    internal IReadOnlyList<EntryReminderFacts> ReadReminderFacts()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadReminderFacts();
-        }
-    }
+    internal IReadOnlyList<EntryReminderFacts> ReadReminderFacts() => InTurns(_interop.ReadReminderFacts);
 
     /// <summary>What one entry's move writes, or null with its refusals added.</summary>
     private (List<FieldWrite> Writes, string Notes)? PlanNoteMove(

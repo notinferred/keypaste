@@ -21,12 +21,12 @@ internal sealed partial class KeePassInterop
     private static readonly Lazy<bool> _commonPasswords = new(LoadCommonPasswords, LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>Every live entry's lost project memberships, by the traversal <see cref="Collect"/> uses.</summary>
-    internal IReadOnlyList<LostProjectTag> ReadLostProjectTags()
+    internal IReadOnlyList<LostProjectTag> ReadLostProjectTags(Func<bool> goesOn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<LostProjectTag> lost = [];
-        CollectLostProjectTags(_database.RootGroup, string.Empty, lost, Bin());
+        CollectLostProjectTags(_database.RootGroup, string.Empty, lost, Bin(), goesOn);
         return lost;
     }
 
@@ -35,7 +35,7 @@ internal sealed partial class KeePassInterop
     /// No password in <see cref="ReservedGroups"/> is decrypted. The digests are HMACs under a key drawn for this read and
     /// zeroed after it, so they compare passwords within it and confirm nothing outside it.
     /// </remarks>
-    internal IReadOnlyList<EntryPasswordHealth> ReadPasswordHealth()
+    internal IReadOnlyList<EntryPasswordHealth> ReadPasswordHealth(Func<bool> goesOn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -45,7 +45,7 @@ internal sealed partial class KeePassInterop
         try
         {
             List<EntryPasswordHealth> found = [];
-            CollectPasswordHealth(_database.RootGroup, string.Empty, found, Bin(), key);
+            CollectPasswordHealth(_database.RootGroup, string.Empty, found, Bin(), key, goesOn);
             return found;
         }
         finally
@@ -55,19 +55,24 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Every live entry's expiry, URL, kind and needs-update tag outside keypaste's own groups, by the traversal <see cref="Collect"/> uses; no secret is read.</summary>
-    internal IReadOnlyList<EntryReminderFacts> ReadReminderFacts()
+    internal IReadOnlyList<EntryReminderFacts> ReadReminderFacts(Func<bool> goesOn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryReminderFacts> found = [];
-        CollectReminderFacts(_database.RootGroup, string.Empty, found, Bin());
+        CollectReminderFacts(_database.RootGroup, string.Empty, found, Bin(), goesOn);
         return found;
     }
 
-    private static void CollectPasswordHealth(PwGroup group, string groupPath, List<EntryPasswordHealth> found, PwGroup? bin, byte[] key)
+    private static void CollectPasswordHealth(PwGroup group, string groupPath, List<EntryPasswordHealth> found, PwGroup? bin, byte[] key, Func<bool> goesOn)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            if (!goesOn())
+            {
+                return;
+            }
+
             var (bits, digest) = Rate(entry.Strings.GetSafe(PwDefs.PasswordField), key);
 
             found.Add(new EntryPasswordHealth(
@@ -85,15 +90,20 @@ internal sealed partial class KeePassInterop
 
             if (!ReferenceEquals(child, bin) && !ReservedGroups.IsReserved(childPath))
             {
-                CollectPasswordHealth(child, childPath, found, bin, key);
+                CollectPasswordHealth(child, childPath, found, bin, key, goesOn);
             }
         }
     }
 
-    private static void CollectReminderFacts(PwGroup group, string groupPath, List<EntryReminderFacts> found, PwGroup? bin)
+    private static void CollectReminderFacts(PwGroup group, string groupPath, List<EntryReminderFacts> found, PwGroup? bin, Func<bool> goesOn)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            if (!goesOn())
+            {
+                return;
+            }
+
             var needsUpdate = HasTag(entry, ItemChangeRules.NeedsUpdateTag);
 
             found.Add(new EntryReminderFacts(
@@ -113,7 +123,7 @@ internal sealed partial class KeePassInterop
 
             if (!ReferenceEquals(child, bin) && !ReservedGroups.IsReserved(childPath))
             {
-                CollectReminderFacts(child, childPath, found, bin);
+                CollectReminderFacts(child, childPath, found, bin, goesOn);
             }
         }
     }
@@ -175,10 +185,15 @@ internal sealed partial class KeePassInterop
         return true;
     }
 
-    private static void CollectLostProjectTags(PwGroup group, string groupPath, List<LostProjectTag> lost, PwGroup? bin)
+    private static void CollectLostProjectTags(PwGroup group, string groupPath, List<LostProjectTag> lost, PwGroup? bin, Func<bool> goesOn)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            if (!goesOn())
+            {
+                return;
+            }
+
             if (entry.History.UCount > 0)
             {
                 LostProjectTags(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, lost);
@@ -189,7 +204,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectLostProjectTags(child, ChildPath(groupPath, child.Name), lost, bin);
+                CollectLostProjectTags(child, ChildPath(groupPath, child.Name), lost, bin, goesOn);
             }
         }
     }
