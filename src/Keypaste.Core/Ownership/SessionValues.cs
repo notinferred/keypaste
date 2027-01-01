@@ -48,7 +48,7 @@ public sealed record ValueSurvey
     /// <returns>The survey.</returns>
     public static ValueSurvey Refused(AuditMethod method, string reason) => new() { Refusal = reason, RefusalMethod = method };
 
-    internal static ValueSurvey Unfound(LoggedAs log) => new() { Refusal = Approval.ApproverHandler.NothingFound, RefusalMethod = AuditMethod.OutOfScope, Logged = log };
+    internal static ValueSurvey Unfound(LoggedAs log) => new() { Refusal = NothingGiven.Reason, RefusalMethod = AuditMethod.OutOfScope, Logged = log };
 }
 
 /// <summary>Reads what a vault holds for a value an agent asks for by what it is for, and keeps which item answers for a key two of them hold.</summary>

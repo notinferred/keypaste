@@ -6,6 +6,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Totp;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -339,7 +340,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
             var second = await client.CallToolAsync(ToolText.AskToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
 
             Assert.False(first.IsError);
-            Assert.Equal(ToolText.DeniedByHuman, TextOf(second));
+            Assert.Equal(NothingGiven.Reason, TextOf(second));
             Assert.Equal(2, _human.Asked);
             Assert.Equal(["granted", "denied"], _log!.Lines().Select(line => line.GetProperty("decision").GetString()));
 
@@ -565,8 +566,8 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
-            Assert.True(byPath.IsError);
-            Assert.True(byHandle.IsError);
+            Assert.Equal(NothingGiven.Reason, TextOf(byPath));
+            Assert.Equal(NothingGiven.Reason, TextOf(byHandle));
 
             AssertNowhere(harness, SentinelOutOfScope, TextOf(byPath) + TextOf(byHandle), "out of scope");
 
@@ -656,8 +657,8 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
-            Assert.True(byPath.IsError);
-            Assert.True(byHandle.IsError);
+            Assert.Equal(NothingGiven.Reason, TextOf(byPath));
+            Assert.Equal(NothingGiven.Reason, TextOf(byHandle));
 
             AssertNowhere(harness, SentinelOutOfScope, TextOf(byPath) + TextOf(byHandle), "out of scope, Automatic");
 
@@ -748,7 +749,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 cancellationToken: Token);
 
             Assert.Equal(!answer.Releases() && answer is not (ApprovalAnswer.Denied or ApprovalAnswer.TimedOut), run.IsError);
-            Assert.True(outside.IsError);
+            Assert.Equal(NothingGiven.Reason, TextOf(outside));
 
             foreach (var sentinel in _everySentinel)
             {

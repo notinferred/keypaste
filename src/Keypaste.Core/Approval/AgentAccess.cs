@@ -86,10 +86,10 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>Whether the program can be the tool it says, or the person lets any program use that name.</summary>
     internal bool IsRecognized { get; }
 
-    /// <summary>What it is told in place of names, and with every <see cref="UnnamedRefusal"/>, while nothing shows that it is the tool it says; empty for any other.</summary>
+    /// <summary>What it is told in place of names, and with every <see cref="NothingGiven"/>, while nothing shows that it is the tool it says; empty for any other.</summary>
     internal string WhyNotRecognized => IsRecognized ? string.Empty : NotRecognized(Who.Name!, Asker.Maker.Check);
 
-    /// <summary>Whether it is told names; one that isn't reads <see cref="UnnamedRefusal"/> for whatever it names itself and doesn't get.</summary>
+    /// <summary>Whether it is told names; one that isn't reads <see cref="NothingGiven"/> for whatever it names itself and doesn't get.</summary>
     internal bool IsToldNames => Names == this;
 
     /// <summary>Whether the person confirmed it without a maker, and another run of it than the one its yeses hold for asks.</summary>

@@ -92,7 +92,7 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, file ? _fileValue : _text), (same.Decision, same.Value));
         Assert.NotEqual(AuditMethod.Prompt, same.Method);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (other.Decision, other.Method, other.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (other.Decision, other.Method, other.Value));
         Assert.Equal(2, _channel.Asked);
     }
 
@@ -144,7 +144,7 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
         var field = await RequestAsync("work/github", file: false);
         var file = await RequestAsync("work/github", file: true);
 
-        Assert.Equal((AuditMethod.Blocked, AuditDecision.Granted), (field.Method, file.Decision));
+        Assert.Equal((NothingGiven.Method, AuditDecision.Granted), (field.Method, file.Decision));
     }
 
     [Fact]

@@ -77,9 +77,6 @@ public sealed partial class ApproverHandler
         _narrate = narrate;
     }
 
-    /// <summary>Why a request for what the agent can't find is refused, the same whether it is there or not, so a refusal tells it nothing of the vault (THREATS.md T-4).</summary>
-    public const string NothingFound = "nothing this agent can find answers to that";
-
     private const string _noAttachment = "the item holds no attachment of that name";
 
     // No item has a field of this name, so what is said of it is what is said of a field that isn't there.
@@ -907,7 +904,7 @@ public sealed partial class ApproverHandler
 
         if (offered.Count > MaximumCandidates)
         {
-            return Refused(AuditMethod.OutOfScope, $"more than {MaximumCandidates} items this agent can see answer to that name, too many to pick from; a person can rename or move some");
+            return Refused(AuditMethod.InvalidRequest, $"more than {MaximumCandidates} items this agent can see answer to that name, too many to pick from; a person can rename or move some");
         }
 
         var display = EntryName.Shown(offered[0]);
@@ -1091,8 +1088,8 @@ public sealed partial class ApproverHandler
     /// <summary>Why a request a Block decides was refused.</summary>
     /// <param name="decided">The decision.</param>
     /// <returns>The reason.</returns>
-    public static string Blocked(DecidedRule decided) => decided.IsOutOfSight ? NothingFound
-        : decided.IsReadingOff ? ReadingOffRefusal.Reason
+    public static string Blocked(DecidedRule decided) => decided.IsOutOfSight ? "nothing this agent can find answers to that"
+        : decided.IsReadingOff ? "values can't be read into the conversation, unless the person turns on Read values for this agent in keypaste, under Agents"
         : decided.Level == RuleLevel.Rule
         ? $"the person {SettingWords.Decided(decided)}"
         : $"{decided.Target.Shown} are never released unless the person allows them by name in the app";

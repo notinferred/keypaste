@@ -74,7 +74,7 @@ public sealed class ItemPickerTests : IDisposable
         Assert.Equal(AskedFor.PickToRead, asked.For);
         Assert.All(asked.Keys, key => Assert.Equal(("Mail", "services", RequestSubject.OfField("password")), (key.Title, key.Where, key.Field)));
         Assert.Equal([Uuid("alice"), Uuid("bob")], asked.Keys.Select(key => key.Item));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (reply.Decision, reply.Method));
         Assert.Null(reply.Value);
     }
 
@@ -112,7 +112,7 @@ public sealed class ItemPickerTests : IDisposable
         _fixture.Channel.Pick = ask => ask.Keys[0] with { Item = Uuid("carol") };
         var outside = await AskAsync("services/Mail");
 
-        Assert.All([unpicked, outside], reply => Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value)));
+        Assert.All([unpicked, outside], reply => Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply.Decision, reply.Method, reply.Value)));
         Assert.All(_log.Lines(), line => Assert.False(line.GetProperty("args").TryGetProperty("item", out _)));
     }
 
@@ -193,9 +193,8 @@ public sealed class ItemPickerTests : IDisposable
         var several = await AskAsync("services/Mail");
 
         Assert.Equal((AuditMethod.InvalidRequest, "the item has no value in that field; it has password, username, API_KEY"), (empty.Method, empty.Reason));
-        Assert.Equal((AuditMethod.Blocked, held.Reason), (missing.Method, missing.Reason));
-        Assert.Equal(AuditMethod.Blocked, held.Method);
-        Assert.Equal((AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {held.Reason}"), (several.Method, several.Reason));
+        Assert.Equal((NothingGiven.Method, held.Reason), (missing.Method, missing.Reason));
+        Assert.Equal((NothingGiven.Method, held.Reason), (held.Method, several.Reason));
         Assert.Equal([false, true, true, true], _log.Lines().Select(line => line.TryGetProperty("decided", out var decided) && decided.GetProperty("by").GetString() == "rule"));
         Assert.Equal(0, _fixture.Channel.Asked);
     }

@@ -238,7 +238,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Contains("without SIGNING_KEY", whole.Reason, StringComparison.Ordinal);
         Assert.Equal(["REGION"], _fixture.Channel.LastAsk!.Keys.Select(key => key.Name));
         AssertNothingReleased(named);
-        Assert.Equal(AuditMethod.Blocked, named!.Method);
+        Assert.Equal(NothingGiven.Method, named!.Method);
         AssertNothingReleased(hidden);
         Assert.Empty(hidden!.LeftOut);
         Assert.DoesNotContain("SIGNING_KEY", hidden.Reason, StringComparison.Ordinal);
@@ -268,7 +268,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var reply = await client.ReleaseRunAsync(Run(project: "signed"), Token);
 
         AssertNothingReleased(reply);
-        Assert.Equal(AuditMethod.Blocked, reply!.Method);
+        Assert.Equal(NothingGiven.Method, reply!.Method);
         Assert.Empty(reply.LeftOut);
         Assert.Equal(0, _fixture.Channel.Asked);
     }
@@ -668,7 +668,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var altered = await client.ReleaseRunAsync(Run(command: ["npm", "run", "migrate", "--verbose"]), Token);
 
-        Assert.Equal(AuditMethod.Prompt, denied!.Method);
+        Assert.Equal(NothingGiven.Method, denied!.Method);
         Assert.Equal(AuditMethod.Cooldown, altered!.Method);
         Assert.Equal(1, _fixture.Channel.Asked);
     }
@@ -686,7 +686,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         await using (var client = await AttachedAsync(owner))
         {
-            Assert.Equal(AuditMethod.Prompt, (await client.ReleaseRunAsync(Run(), Token))!.Method);
+            Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(Run(), Token))!.Method);
         }
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -714,7 +714,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         {
             var refused = await client.ReleaseRunAsync(
                 References(("DB", "kp://acme-api/prod/DATABASE_URL"), ("GH", "kp:///personal/github#username")), Token);
-            Assert.Equal(AuditMethod.Prompt, refused!.Method);
+            Assert.Equal(NothingGiven.Method, refused!.Method);
         }
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -738,7 +738,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         await using (var client = await AttachedAsync(owner))
         {
-            Assert.Equal(AuditMethod.Prompt, (await client.ReleaseRunAsync(Run() with { Keys = ["DATABASE_URL"] }, Token))!.Method);
+            Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(Run() with { Keys = ["DATABASE_URL"] }, Token))!.Method);
         }
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -763,8 +763,8 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         await using (var client = await AttachedAsync(owner))
         {
-            Assert.Equal(AuditMethod.Prompt, (await client.RequestAsync(Credential("env/acme-api/variables", "DATABASE_URL"), Token))!.Method);
-            Assert.Equal(AuditMethod.Prompt, (await client.ReleaseRunAsync(References(("GH", "kp:///personal/github#username")), Token))!.Method);
+            Assert.Equal(NothingGiven.Method, (await client.RequestAsync(Credential("env/acme-api/variables", "DATABASE_URL"), Token))!.Method);
+            Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(References(("GH", "kp:///personal/github#username")), Token))!.Method);
         }
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;

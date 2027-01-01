@@ -251,7 +251,7 @@ public sealed class ApproverHandlerSetTests
 
         var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
-        Assert.Equal((AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Method, reply.Reason));
+        Assert.Equal((AuditMethod.OutOfScope, NothingGiven.Reason), (reply.Method, reply.Reason));
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -263,7 +263,7 @@ public sealed class ApproverHandlerSetTests
 
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("ops/jenkins", "password")), "conn-1", Token);
 
-        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
+        Assert.Equal(AuditMethod.InvalidRequest, reply.Method);
         Assert.Equal("ops/jenkins is not linked to env/dev/STRIPE_KEY, the set's first item, as find links items", reply.Reason);
         Assert.Equal(0, fixture.Channel.Asked);
     }
@@ -310,7 +310,7 @@ public sealed class ApproverHandlerSetTests
 
         var hidden = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 
-        Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
+        Assert.Equal(AuditMethod.InvalidRequest, hidden.Method);
         Assert.Equal(0, fixture.Channel.Asked);
 
         fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
@@ -332,7 +332,7 @@ public sealed class ApproverHandlerSetTests
 
         var hidden = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 
-        Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
+        Assert.Equal(AuditMethod.InvalidRequest, hidden.Method);
 
         fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Note);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -425,7 +425,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("work/github", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains(ApproverHandler.NothingFound, reply.Reason, StringComparison.Ordinal);
+        Assert.Contains(NothingGiven.Reason, reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 

@@ -116,7 +116,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         var again = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired));
         var tagged = await ChangeAsync(Change("work/github", ItemChangeRules.MarkNeedsUpdate));
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (denied.Decision, denied.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (denied.Decision, denied.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
         Assert.Matches("^a change to the same item was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
         Assert.Equal(AuditDecision.Granted, tagged.Decision);
@@ -354,7 +354,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate));
 
-        Assert.Equal((AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Method, reply.Reason));
+        Assert.Equal((AuditMethod.OutOfScope, NothingGiven.Reason), (reply.Method, reply.Reason));
     }
 
     [Fact]
@@ -416,7 +416,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         _rules.Rules = TestRules.Open with { Agents = [] };
         var elsewhere = await ChangeAsync(Change("work/scratch-token", change));
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (never.Decision, never.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (never.Decision, never.Method));
         Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected), (elsewhere.Decision, elsewhere.Method));
         Assert.Equal(asked, _channel.Asked);
 
@@ -457,7 +457,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin), label: null);
 
-        Assert.Equal((AuditDecision.Denied, UnnamedRefusal.Reason, 1), (reply.Decision, reply.Reason, _channel.Asked));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Reason, 1), (reply.Decision, reply.Reason, _channel.Asked));
         Assert.Equal("prompt", Assert.Single(_log.Lines()).GetProperty("method").GetString());
         Assert.NotNull(Reopened(vault => vault.Find(_github)));
     }

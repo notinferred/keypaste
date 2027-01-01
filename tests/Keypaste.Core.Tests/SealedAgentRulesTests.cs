@@ -155,7 +155,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var second = await RequestAsync();
         var written = await RequestAsync("cursor");
 
-        Assert.Equal((AuditMethod.Blocked, AuditMethod.Blocked, AuditMethod.NotConnected), (first.Method, second.Method, written.Method));
+        Assert.Equal((NothingGiven.Method, NothingGiven.Method, AuditMethod.NotConnected), (first.Method, second.Method, written.Method));
         Assert.Equal((null, null), (first.Value, written.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
@@ -271,7 +271,8 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditMethod.Blocked, null), (reply.Method, reply.Value));
+        Assert.Equal((NothingGiven.Method, null), (reply.Method, reply.Value));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         AsksAsNewlyConnected(_rules, _agent);
     }
@@ -400,10 +401,10 @@ public sealed class SealedAgentRulesTests : IDisposable
         var field = await _authority.RequestAsync(Request() with { Field = "RECOVERY" }, connection, Token);
 
         Assert.Equal((isLess, isLess, !isLess), (listed.Names.Count == 0, found.Found.Count == 0, listed.Complete));
-        Assert.Equal((isLess ? AuditMethod.OutOfScope : AuditMethod.Blocked, null, 0), (asked.Method, asked.Value, _channel.Asked));
+        Assert.Equal((NothingGiven.Method, null, 0), (asked.Method, asked.Value, _channel.Asked));
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (unseen.Decision, unseen.Method));
         Assert.Equal((unseen.Decision, unseen.Method, unseen.Value), (missing.Decision, missing.Method, missing.Value));
-        Assert.Equal((isLess, asked.Reason), (UnnamedRefusal.Is(field.Reason), field.Reason));
+        Assert.Equal((NothingGiven.Reason, NothingGiven.Reason), (asked.Reason, field.Reason));
     }
 
     /// <summary>What was hidden from all agents was hidden from one without a name too, so it is told no names either while the rules aren't used.</summary>
@@ -958,7 +959,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(SessionServer.RewroteEarlierFormReason, line.GetProperty("reason").GetString());
         _channel.Theirs = ToolAnswer.Yes;
         var reply = await RequestAsync();
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
     }
 
     /// <summary>A file keypaste 1.0.0 sealed whose run was turned on by hand breaks the seal, so the defaults hold and the file is left as it is.</summary>

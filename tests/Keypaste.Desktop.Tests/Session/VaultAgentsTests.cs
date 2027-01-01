@@ -412,7 +412,7 @@ public sealed class VaultAgentsTests
         await using var bridge = await app.ConnectAsync(label);
         var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
 
-        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.OutOfScope : UnnamedRefusal.Method, reply!.Method);
+        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.OutOfScope : NothingGiven.Method, reply!.Method);
         Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(app.Home), out var entries, out _, out var error), error);
         Assert.Equal((AuditTools.Run, "blocked"), (entries[^1].Tool, entries[^1].Method));
         Assert.Empty(reply.Set.Variables);

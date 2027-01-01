@@ -342,7 +342,7 @@ public sealed class CurrentStateTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         // What was set, reading values among it, was set for the vault the file held before.
-        Assert.Equal((AuditMethod.Blocked, null), await held);
+        Assert.Equal((NothingGiven.Method, null), await held);
         Assert.Equal(1, _prompt.Asked);
     }
 

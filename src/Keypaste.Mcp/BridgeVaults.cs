@@ -39,7 +39,7 @@ internal sealed record VaultAnswer(VaultRoute Route, EntryNameListing Listing)
 /// <param name="Method">How a refusal is recorded.</param>
 /// <param name="Reason">keypaste's sentence for the log.</param>
 /// <param name="Refusal">What the agent is told.</param>
-internal readonly record struct Routing(VaultRoute? Route, AuditMethod Method = AuditMethod.InvalidRequest, string Reason = "", string Refusal = "");
+internal readonly record struct Routing(VaultRoute? Route, AuditMethod Method = AuditMethod.InvalidRequest, string Reason = "", string? Refusal = null);
 
 /// <summary>
 /// The vaults a bridge serves, each through its own owner's pipe, and which one a request goes to.
@@ -239,11 +239,13 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <param name="vault">The vault the agent named, or null.</param>
     /// <param name="entries">Each item the request names, by handle or path.</param>
     /// <param name="projects">Each project the request names.</param>
+    /// <param name="isForNew">Whether it may name something no vault holds yet, which only its vault's name places.</param>
     /// <param name="cancellationToken">Cancelled when the call is no longer wanted.</param>
     internal async ValueTask<Routing> RouteAsync(
         string? vault,
         IReadOnlyList<string> entries,
         IReadOnlyList<string> projects,
+        bool isForNew,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrEmpty(vault))
@@ -295,9 +297,9 @@ internal sealed class BridgeVaults : IAsyncDisposable
             return new Routing(unread[0]);
         }
 
-        return unread.Count > 1
-            ? Ambiguous(unread)
-            : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see", ToolText.InNoVault);
+        return unread.Count > 1 ? Ambiguous(unread)
+            : isForNew ? Ambiguous(Routes)
+            : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see");
     }
 
     /// <summary>Tells each vault's app that this bridge is loaded, now and again as the app opens or unlocks, until the client goes.</summary>

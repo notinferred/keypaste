@@ -76,34 +76,24 @@ internal static class ToolText
     internal static string Nearest(EnvReference key, IReadOnlyList<string> near) =>
         $"{key.Project}/{key.Profile} has no {key.Key}. Closest: {string.Join(", ", near)}. For a new key, call save.";
 
-    /// <summary>The answer to a run whose key is missing or empty.</summary>
+    /// <summary>The answer to a run for a key the agent sees and that has no value.</summary>
     internal static string NoValueYet(EnvReference key) =>
         $"{key.Project}/{key.Profile} has no value for {key.Key}. Call ask with {KpReferences.For(key.Project, key.Profile, key.Key)} and the person can type it.";
 
     internal static string AskAlone(EnvReference key) =>
         $"{key.Project}/{key.Profile} has no single value for {key.Key}, so nobody was asked. Ask for {KpReferences.For(key.Project, key.Profile, key.Key)} by itself.";
 
-    internal const string NotTogether = "No visible match for at least one of these, or they aren't linked by a project or site. Nobody was asked. Ask for them one at a time.";
-
     internal const string ManyUnanswered = "Failed. Nothing was given: keypaste didn't answer. If it's older than this connection it takes four at most, so ask for fewer.";
 
     // Why nothing was given.
 
-    internal const string DeniedByHuman = "The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.";
-
     internal const string Cooldown = "Go on without it, or ask the person here. Ask again after that time only if they tell you to.";
-
-    internal const string Blocked = "This is set to Never for agents. Only the person can change that, in keypaste, under Agents.";
-
-    internal const string ReadingOff = "Reading values into the conversation is off for this agent, so nobody was asked. Use run, which gives the value to a command, or ask the person to turn on Read values in keypaste, under Agents › Scope.";
 
     internal const string LeftOut = "agents may not use these, such as a private key, so the command ran without them";
 
     internal const string LeavesOut = "something agents may not use, such as a private key, so the command ran without it; keypaste doesn't say which";
 
     internal const string RunOff = "This tool has no name of its own in keypaste, so it can't run commands and nothing was started. Ask the person to connect it in keypaste, under Agents.";
-
-    internal const string OutOfScope = $"No visible match, so nobody was asked. Call find with a word or website from its name, or ask the person here which item to use. {_outOfView}";
 
     internal const string NotConnected = "This agent isn't connected in this vault, so nothing was given. Ask the person to connect it there, in keypaste under Agents.";
 
@@ -181,8 +171,6 @@ internal static class ToolText
     internal static string VaultAmbiguous(IEnumerable<string> vaults) =>
         $"More than one vault could hold that: {string.Join(", ", vaults)}. Give the one you mean as vault.";
 
-    internal const string InNoVault = "No visible match in any vault this agent can reach. Call find, or give vault to say where a new item goes.";
-
     internal static string InVault(string vault, string refusal) => $"{vault}: {refusal}";
 
     // Runs.
@@ -200,25 +188,22 @@ internal static class ToolText
     {
         AuditMethod.NoApprover => NoApprover,
         AuditMethod.VaultLocked => VaultLocked,
-        AuditMethod.OutOfScope => OutOfScope,
+        _ when NothingGiven.Covers(method) => NothingGiven.Reason,
         AuditMethod.NotConnected => NotConnected,
         AuditMethod.TimedOut => TimedOut,
         AuditMethod.Busy => Busy,
-        AuditMethod.Prompt => DeniedByHuman,
         AuditMethod.Cancelled => Cancelled,
         AuditMethod.Undeliverable => Undeliverable,
         AuditMethod.Unfillable => Unfillable,
         AuditMethod.NoSession => NoSession,
         AuditMethod.VaultChanged => VaultChanged,
         AuditMethod.RunOff => RunOff,
-        AuditMethod.Blocked => Blocked,
         _ => ApproverFailed,
     };
 
     /// <summary>The denial, with the owner's reason where the request itself was wrong or came too soon after a refusal; its names are the vault's, so it travels as a JSON string.</summary>
     internal static string Refusal(AuditMethod method, string reason) =>
-        UnnamedRefusal.Is(reason) ? reason
-        : method == AuditMethod.Blocked && ReadingOffRefusal.Is(reason) ? ReadingOff
+        NothingGiven.Is(reason) ? reason
         : method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
         : ToolResults.Json(writer =>
         {

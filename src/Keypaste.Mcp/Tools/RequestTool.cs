@@ -1,4 +1,5 @@
 using Keypaste.Core.Audit;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -108,7 +109,7 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
 
         var refusal = verdict.Refusal ?? (verdict.AwaitsPerson && !asker.Waits ? ToolText.Asked : asked.Refusal(verdict));
 
-        return ToolResults.Denied(verdict, vaults.Several && verdict.Route?.Vault is { } named ? ToolText.InVault(named.Name, refusal) : refusal);
+        return ToolResults.Denied(verdict, vaults.Several && verdict.Route?.Vault is { } named && !NothingGiven.Is(refusal) ? ToolText.InVault(named.Name, refusal) : refusal);
     }
 
     /// <summary>The arguments, then the vault's owner, so nothing malformed ever reaches a person.</summary>
@@ -119,7 +120,7 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
             return Verdict.Invalid(problem.Argument, problem.Rule);
         }
 
-        var routing = await vaults.RouteAsync(vault, asked.Items, asked.Projects, cancellationToken).ConfigureAwait(false);
+        var routing = await vaults.RouteAsync(vault, asked.Items, asked.Projects, asked.IsForNew, cancellationToken).ConfigureAwait(false);
 
         return routing.Route is { } route
             ? await asked.SendAsync(route, cancellationToken).ConfigureAwait(false) with { Route = route }

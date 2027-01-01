@@ -209,7 +209,7 @@ public sealed partial class ApproverHandler
             {
                 var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find links items";
                 _narrate?.Invoke($"refused a set: {reason}");
-                return SetRefused(AuditMethod.OutOfScope, reason, shown);
+                return SetRefused(AuditMethod.InvalidRequest, reason, shown);
             }
         }
 

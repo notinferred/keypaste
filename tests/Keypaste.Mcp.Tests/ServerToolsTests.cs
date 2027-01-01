@@ -301,7 +301,7 @@ public sealed class ServerToolsTests
 
         Assert.NotEqual(true, result.IsError);
         Assert.Equal(
-            "The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.",
+            "Nothing was given. Don't ask again or look for another way unless the person tells you to. Go on without it, or ask them here.",
             TextOf(result));
     }
 
@@ -341,7 +341,7 @@ public sealed class ServerToolsTests
 
         Assert.False(saved.IsError, TextOf(saved));
         Assert.Equal("""{"status":"saved","where":"env/dev/stripe"}""", TextOf(saved));
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(refused));
+        Assert.Equal(NothingGiven.Reason, TextOf(refused));
         Assert.True(both.IsError);
         Assert.Equal(2, harness.Approver.SavesReceived.Count);
     }
@@ -366,7 +366,7 @@ public sealed class ServerToolsTests
 
         Assert.False(saved.IsError, TextOf(saved));
         Assert.Equal("""{"status":"saved","id":"kp://acme/dev/STRIPE_KEY"}""", TextOf(saved));
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(refused));
+        Assert.Equal(NothingGiven.Reason, TextOf(refused));
         Assert.True(empty.IsError);
         Assert.Equal(supplied, harness.Approver.SavesReceived.First().Value);
         Assert.Equal(2, harness.Approver.SavesReceived.Count);
@@ -403,7 +403,7 @@ public sealed class ServerToolsTests
 
         Assert.False(changed.IsError, TextOf(changed));
         Assert.All([changed, tagged, untagged], result => Assert.Equal("""{"status":"done"}""", TextOf(result)));
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(denied));
+        Assert.Equal(NothingGiven.Reason, TextOf(denied));
         Assert.True(unrecorded.IsError);
         Assert.Contains("Nothing was given or changed", TextOf(unrecorded), StringComparison.Ordinal);
         Assert.True(malformed.IsError);

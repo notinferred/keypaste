@@ -89,7 +89,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _password), (byItem.Decision, byItem.Method, byItem.Value));
         Assert.Equal("released without asking: the person set Read values to Without asking for this agent, for this field", byItem.Reason);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (byAgent.Decision, byAgent.Method, byAgent.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (byAgent.Decision, byAgent.Method, byAgent.Value));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (byEveryones.Decision, byEveryones.Method));
         Assert.Equal("released without asking: the person set Read values to Without asking for all agents, for everything", byEveryones.Reason);
         Assert.Equal(1, _channel.Asked);
@@ -107,8 +107,8 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (kept.Decision, kept.Method));
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal("the person set Read values to Never for this agent, for this field", reply.Reason);
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.StartsWith("the person set Read values to Never for this agent, for this field", _log.LastReason, StringComparison.Ordinal);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -122,7 +122,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(2));
         var variable = await RequestAsync("env/acme-api/variables", "DATABASE_URL", _other);
 
-        Assert.Equal([AuditMethod.Prompt, AuditMethod.Prompt], [password.Method, variable.Method]);
+        Assert.Equal([NothingGiven.Method, NothingGiven.Method], [password.Method, variable.Method]);
         Assert.Equal(2, _channel.Asked);
     }
 
@@ -153,7 +153,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         var unnamed = await RequestAsync("work/github", "password", label: null);
 
         Assert.Equal((AuditMethod.Allowed, _password), (other.Method, other.Value));
-        Assert.Equal((AuditDecision.Denied, UnnamedRefusal.Reason, null), (unnamed.Decision, unnamed.Reason, unnamed.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Reason, null), (unnamed.Decision, unnamed.Reason, unnamed.Value));
         Assert.Equal(("denied", "prompt"), Lines()[^1]);
         Assert.Equal(2, _channel.Asked);
     }
@@ -204,7 +204,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var reply = await RequestAsync("work/github", "password");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (reply.Decision, reply.Method));
         Assert.Equal(2, _channel.Asked);
     }
 
@@ -216,7 +216,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var reply = await RequestAsync("work/github", "KPEX_PASSKEY_PRIVATE_KEY_PEM");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -287,7 +287,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.Denied;
         var asked = await RequestAsync("services/Mail", "password");
 
-        Assert.Equal((AuditMethod.Prompt, null), (asked.Method, asked.Value));
+        Assert.Equal((NothingGiven.Method, null), (asked.Method, asked.Value));
         Assert.Equal(2, _channel.PickersAsked);
     }
 
@@ -301,7 +301,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var asked = await RequestAsync("services/Mail", "password");
 
-        Assert.Equal((AuditMethod.Prompt, null), (asked.Method, asked.Value));
+        Assert.Equal((NothingGiven.Method, null), (asked.Method, asked.Value));
         Assert.Equal(2, _channel.PickersAsked);
     }
 
@@ -317,8 +317,8 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         var byName = await RequestAsync("services/Mail", "password");
         var byItem = await RequestAsync(TestItems.HandleOf(new EntryName("services", "Mail") { Uuid = Uuid("bob") }), "password");
 
-        Assert.Equal((AuditMethod.Prompt, null), (byName.Method, byName.Value));
-        Assert.Equal((AuditMethod.Blocked, null), (byItem.Method, byItem.Value));
+        Assert.Equal((NothingGiven.Method, null), (byName.Method, byName.Value));
+        Assert.Equal((NothingGiven.Method, null), (byItem.Method, byItem.Value));
     }
 
     private void RenameTheFolder(string from, string to)
@@ -376,7 +376,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var reply = await RunAsync();
 
-        Assert.Equal((AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Method, reply.Reason));
+        Assert.Equal((AuditMethod.OutOfScope, NothingGiven.Reason), (reply.Method, reply.Reason));
         Assert.Empty(_channel.Questions);
     }
 

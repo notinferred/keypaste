@@ -131,7 +131,7 @@ public sealed class AskToolTests
         var unasked = await AskAsync(client, _key);
 
         Assert.NotEqual(true, denied.IsError);
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(denied));
+        Assert.Equal(NothingGiven.Reason, TextOf(denied));
         Assert.True(unasked.IsError);
         Assert.Equal(
             """{"status":"not asked","why":"the same request was refused a moment ago and can be asked again in 40 seconds","next":"Go on without it, or ask the person here. Ask again after that time only if they tell you to."}""",
@@ -252,8 +252,8 @@ public sealed class AskToolTests
 
         var result = await AskAsync(client, $"{_stripe}#password", $"{_stripe}#url");
 
-        Assert.Equal(method != AuditMethod.Prompt, result.IsError == true);
-        Assert.Equal(method == AuditMethod.OutOfScope ? ToolText.NotTogether : ToolText.Refusal(method), TextOf(result));
+        Assert.Equal(!NothingGiven.Covers(method), result.IsError == true);
+        Assert.Equal(ToolText.Refusal(method), TextOf(result));
         Assert.Empty(harness.AuditLines());
     }
 

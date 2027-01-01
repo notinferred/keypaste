@@ -70,8 +70,8 @@ public sealed partial class SessionAuthority
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
-        return finished.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, finished.Method) is { } unnamed
-            ? Refused(UnnamedRefusal.Method, unnamed) with { Session = finished.Session, Recorded = finished.Recorded }
+        return finished.Decision == AuditDecision.Denied && ToldInstead(asker, request.Exposure, finished.Method) is { } told
+            ? Refused(NothingGiven.Method, told) with { Session = finished.Session, Recorded = finished.Recorded }
             : finished;
 
         async ValueTask<ValueReply> DecidedAsync(CancellationToken stopped)

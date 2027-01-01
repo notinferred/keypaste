@@ -38,6 +38,12 @@ internal sealed class OwnerLog : IDisposable
         }
     }
 
+    /// <summary>How the request of the last line was decided, which a refusal doesn't tell the agent.</summary>
+    internal string? LastMethod => Lines()[^1].GetProperty("method").GetString();
+
+    /// <summary>Why it was, which a refusal doesn't tell the agent either.</summary>
+    internal string LastReason => Lines()[^1].GetProperty("reason").GetString()!;
+
     /// <summary>The log's text, read as a reader must while the owner holds it open, or nothing before it exists.</summary>
     internal string Text()
     {

@@ -48,7 +48,7 @@ public sealed partial class SessionAuthorityMergeTests
         owner.Authority.Merge(_vault, Swap, _surface);
         var reply = await pending.WaitAsync(_wait, Token);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply!.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply!.Decision, reply.Method, reply.Value));
         Assert.Equal(("denied", "blocked"), Decided(Assert.Single(_log.Lines())));
     }
 
@@ -257,7 +257,7 @@ public sealed partial class SessionAuthorityMergeTests
 
             var over = await (await AskAsync("one-more", "one")).WaitAsync(_wait, Token);
             Assert.Equal(AuditDecision.Denied, over!.Decision);
-            Assert.Equal(label is null, over.Reason == UnnamedRefusal.Reason);
+            Assert.Equal(label is null, over.Reason == NothingGiven.Reason);
             var line = _log.Lines()[^1];
             Assert.Equal(("denied", "busy"), Decided(line));
             Assert.StartsWith("this requester already has as many requests waiting", line.GetProperty("reason").GetString(), StringComparison.Ordinal);

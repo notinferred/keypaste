@@ -50,7 +50,7 @@ public sealed class ToolQuestionTests
         }
 
         var reply = (await asked)!;
-        Assert.Equal((AuditDecision.Denied, method, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, method == AuditMethod.Prompt ? NothingGiven.Method : method, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(windows, app.Windows.Count);
         Assert.Equal(confirmed, app.Authority.StandingOf(_helper)!.Confirmed);
     });

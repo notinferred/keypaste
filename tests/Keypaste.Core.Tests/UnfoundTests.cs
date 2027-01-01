@@ -36,7 +36,7 @@ public sealed class UnfoundTests
         Assert.All(sent, frame =>
         {
             Assert.DoesNotContain("SENTINEL", frame, StringComparison.Ordinal);
-            Assert.Contains(ApproverHandler.NothingFound, frame, StringComparison.Ordinal);
+            Assert.Contains("Nothing was given.", frame, StringComparison.Ordinal);
         });
 
         Assert.All(

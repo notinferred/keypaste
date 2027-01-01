@@ -147,7 +147,7 @@ public sealed class AskedAsShownTests : IDisposable
 
         var method = request == "read" ? (await ReadAsync("work/github")).Method : (await ChangeAsync("work/github", ItemChangeRules.MoveToRecycleBin)).Method;
 
-        Assert.Equal(AuditMethod.Blocked, method);
+        Assert.Equal(NothingGiven.Method, method);
         Assert.Equal(1, _channel.Asked);
         Assert.NotNull(_vault.Find(_github));
         Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");

@@ -76,14 +76,14 @@ public sealed class UnnamedProgramTests : IDisposable
 
         // An agent without a name runs nothing, whatever it names.
         var expected = program == Program.NoName && way.StartsWith("run", StringComparison.Ordinal) ? ToolText.RunOff
-            : program == Program.NoName ? UnnamedRefusal.Reason
-            : $"{UnnamedRefusal.Reason} {AgentAccess.NotRecognized(_label, program == Program.NotProven ? Core.Clients.MakerCheck.Unknown : Core.Clients.MakerCheck.Differs)}";
+            : program == Program.NoName ? NothingGiven.Reason
+            : $"{NothingGiven.Reason} {AgentAccess.NotRecognized(_label, program == Program.NotProven ? Core.Clients.MakerCheck.Unknown : Core.Clients.MakerCheck.Differs)}";
         var asksAnyway = way is "ask a key" or "save";
 
         foreach (var place in new[] { "missing", "hidden", "never" })
         {
             var refused = await CallAsync(client, owner, way, place);
-            Assert.Equal((place, expected, true), (place, TextOf(refused), refused.IsError));
+            Assert.Equal((place, expected, expected == ToolText.RunOff), (place, TextOf(refused), refused.IsError));
             Assert.True(asksAnyway || owner.Cards == 0, $"a card for {place}");
         }
 
@@ -111,24 +111,25 @@ public sealed class UnnamedProgramTests : IDisposable
         Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
     }
 
-    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out and what is set to Never are one reply, and nobody is asked. The person's own log says which it was, in words the bridge never has.</summary>
+    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out, what is set to Never and what the person denies are one reply, and only the last asks. The person's own log says which it was, in words the bridge never has.</summary>
     [Theory]
     [MemberData(nameof(EachWayAChosenToolAsks))]
-    public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_and_missing(string way)
+    public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_missing_and_denied(string way)
     {
         await using Owner owner = new(_directory, Program.Chosen, isTagged: way == "untag");
         await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = _label };
         var client = await harness.StartAsync("--expose", "**");
         List<(string Text, bool? IsError, int Cards)> replies = [];
         List<(string? Method, string Reason, string? By)> lines = [];
+        List<string?> metas = [];
 
         foreach (var place in new[] { "missing", "hidden", "never" })
         {
             (owner.Cards, owner.Answer) = (0, ApprovalAnswer.Denied);
             var reply = await CallAsync(client, owner, way, place);
-            var id = place == "missing" ? $"k2_{new string('0', EntryHandle.DigestLength)}" : EntryHandle.For(owner.NameOf(place));
-            replies.Add((TextOf(reply).Replace(id, "an id", StringComparison.Ordinal).Replace(place, "a place", StringComparison.Ordinal), reply.IsError, owner.Cards));
+            replies.Add((TextOf(reply), reply.IsError, owner.Cards));
             lines.Add(owner.LastLine());
+            metas.Add(reply.Meta?.ToJsonString());
             owner.Clock.Advance(TimeSpan.FromMinutes(10));
         }
 
@@ -150,9 +151,21 @@ public sealed class UnnamedProgramTests : IDisposable
 
         // A key or field nothing has is one the person may add, so only that is put to them.
         Assert.Equal(way is "ask a key" or "save" ? replies[2] : replies[0], replies[1]);
+        Assert.Equal((NothingGiven.Reason, false), (replies[1].Text, replies[1].IsError));
         Assert.Equal(replies[1], replies[2]);
         Assert.Equal(0, replies[1].Cards);
         Assert.DoesNotContain(_secret, harness.Transcript, StringComparison.Ordinal);
+
+        // A tag goes unasked for the person's own tool, so there is nothing to deny.
+        if (way is not ("tag" or "untag"))
+        {
+            (owner.Cards, owner.Answer) = (0, ApprovalAnswer.Denied);
+            var denied = await CallAsync(client, owner, way, "shown");
+            Assert.Equal((replies[2].Text, replies[2].IsError, 1), (TextOf(denied), denied.IsError, owner.Cards));
+            Assert.Equal(metas[2], denied.Meta?.ToJsonString());
+            Assert.Equal("prompt", owner.LastLine().Method);
+            owner.Clock.Advance(TimeSpan.FromMinutes(10));
+        }
 
         owner.Answer = ApprovalAnswer.ApprovedOnce;
         var allowed = await CallAsync(client, owner, way, "shown");

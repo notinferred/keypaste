@@ -185,7 +185,7 @@ public sealed class AskingAgentTests : IDisposable
             (await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Reason,
         ];
 
-        Assert.All(reasons, reason => Assert.Equal($"{UnnamedRefusal.Reason} {NotRecognized}", reason));
+        Assert.All(reasons, reason => Assert.Equal($"{NothingGiven.Reason} {NotRecognized}", reason));
     }
 
     /// <summary>A tool that also runs on Node.js isn't told to restart, which changes nothing for it, but to be let through by its name, unless another maker signed the program, for which that changes nothing either.</summary>
@@ -206,7 +206,7 @@ public sealed class AskingAgentTests : IDisposable
 
         var advice = AgentAccess.NotRecognized("cursor", MakerCheck.Unknown);
         Assert.Equal(advice, (await ListAsync()).Reason);
-        Assert.Equal($"{UnnamedRefusal.Reason} {advice}", (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
+        Assert.Equal($"{NothingGiven.Reason} {advice}", (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
 
         Set(rules => rules.LettingAnyProgram("cursor", isAny: true));
         Assert.Equal((string.Empty, true), ((await ListAsync()).Reason, (await ListAsync()).Names.Count > 0));
@@ -371,7 +371,8 @@ public sealed class AskingAgentTests : IDisposable
 
         var first = await ReadAsync(_run, _anthropic);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, "the person said this isn't their tool", 0), (first.Decision, first.Method, first.Reason, Cards));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason, 0), (first.Decision, first.Method, first.Reason, Cards));
+        Assert.Equal("the person said this isn't their tool", _log.LastReason);
         var rules = Read();
         Assert.Equal(AgentConfirmation.No, Assert.Single(rules.Agents).Confirmed);
         Assert.Contains("\nconfirmed = \"no\"\n", File.ReadAllText(RulesPath), StringComparison.Ordinal);
@@ -483,7 +484,7 @@ public sealed class AskingAgentTests : IDisposable
         _channel.WhileAsking = () => Assert.True(SpinWait.SpinUntil(() => tool.IsCompleted, TimeSpan.FromSeconds(10)));
         _channel.Release();
 
-        Assert.Equal(((AuditDecision.Denied, AuditMethod.Prompt), (AuditDecision.Granted, AuditMethod.Prompt)), (((await tool).Decision, (await tool).Method), ((await stranger).Decision, (await stranger).Method)));
+        Assert.Equal(((AuditDecision.Denied, NothingGiven.Method), (AuditDecision.Granted, AuditMethod.Prompt)), (((await tool).Decision, (await tool).Method), ((await stranger).Decision, (await stranger).Method)));
         Assert.Equal((1, 1), (Cards, _channel.ToolQuestions.Count));
     }
 
@@ -547,7 +548,7 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal((AuditMethod.OutOfScope, AuditMethod.OutOfScope), (read.Method, run.Method));
         Assert.DoesNotContain("Old", read.Reason + run.Reason + read.Entry, StringComparison.Ordinal);
-        Assert.Equal((false, isTheTool), (run.Entries.Count > 0, read.Reason == Keypaste.Core.Approval.ApproverHandler.NothingFound));
+        Assert.Equal((false, isTheTool), (run.Entries.Count > 0, read.Reason == NothingGiven.Reason));
         Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains(" is a reference to work/Old › password, which this agent can't reach: the Scope of all agents leaves this out", StringComparison.Ordinal)));
     }
 
@@ -597,7 +598,7 @@ public sealed class AskingAgentTests : IDisposable
         }
 
         Assert.StartsWith(
-            ToolMaker.CheckedHere(agent) is null ? "this requester already has as many requests waiting" : UnnamedRefusal.Reason,
+            ToolMaker.CheckedHere(agent) is null ? "this requester already has as many requests waiting" : NothingGiven.Reason,
             (await await Task.WhenAny(asked)).Reason,
             StringComparison.Ordinal);
         Assert.Equal("busy", LoggedMethod());

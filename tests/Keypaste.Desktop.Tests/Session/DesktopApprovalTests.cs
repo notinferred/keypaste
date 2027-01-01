@@ -144,7 +144,7 @@ public sealed class DesktopApprovalTests
 
             Assert.NotNull(answered);
             Assert.Equal(AuditDecision.Denied, answered.Decision);
-            Assert.Equal(how == "deny" ? AuditMethod.Prompt : AuditMethod.VaultLocked, answered.Method);
+            Assert.Equal(how == "deny" ? NothingGiven.Method : AuditMethod.VaultLocked, answered.Method);
             Assert.Null(answered.Value);
             await PromptedApp.WithdrawnAsync(window);
         });
@@ -187,7 +187,7 @@ public sealed class DesktopApprovalTests
 
             Assert.NotNull(answered);
             Assert.Equal(AuditDecision.Denied, answered.Decision);
-            Assert.Equal(method, answered.Method);
+            Assert.Equal(method == AuditMethod.Prompt ? NothingGiven.Method : method, answered.Method);
             Assert.Null(answered.Value);
             await PromptedApp.WithdrawnAsync(window);
         });
@@ -661,11 +661,11 @@ public sealed class DesktopApprovalTests
         switch (reply)
         {
             case CredentialReply credential:
-                Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (credential.Decision, credential.Method));
+                Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (credential.Decision, credential.Method));
                 Assert.Null(credential.Value);
                 break;
             case RunReply run:
-                Assert.Equal((EnvOutcome.Declined, AuditMethod.Prompt), (run.Set.Outcome, run.Method));
+                Assert.Equal((EnvOutcome.Declined, NothingGiven.Method), (run.Set.Outcome, run.Method));
                 Assert.Empty(run.Set.Variables);
                 break;
             default:
@@ -1034,7 +1034,7 @@ public sealed class DesktopApprovalTests
             var next = await app.PromptAsync(count: 2);
             Click(next, "Deny");
 
-            Assert.Equal(AuditMethod.Prompt, (await second.WaitAsync(_wait, Token))!.Method);
+            Assert.Equal(NothingGiven.Method, (await second.WaitAsync(_wait, Token))!.Method);
         });
 
     /// <summary>The head names the agent and who made it, and pointing at it says what keypaste knows of that name.</summary>

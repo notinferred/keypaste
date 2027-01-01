@@ -258,7 +258,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
 
         var reply = await RunAsync("shopfront", "production");
 
-        Assert.Equal((AuditMethod.Prompt, 1), (reply.Method, _person.Asked));
+        Assert.Equal((NothingGiven.Method, 1), (reply.Method, _person.Asked));
     }
 
     /// <summary>Each answer that is set is a row's, so the person can take it back.</summary>
@@ -367,7 +367,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         Saved();
         PressProject(Who.AllAgents, "shopfront", AccessRule.Allow);
         Keep(Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = Current.Vault, Item = _vault.EntryUuid(item), Field = "MAIL_KEY" }, null, AccessRule.Ask)));
-        Assert.Equal(AuditMethod.Prompt, (await RunAsync("shopfront", "dev", "MAIL_KEY")).Method);
+        Assert.Equal(NothingGiven.Method, (await RunAsync("shopfront", "dev", "MAIL_KEY")).Method);
         var asked = _person.Asked;
         Foreign("mail", entry =>
         {

@@ -33,10 +33,10 @@ internal static class ToolResults
 
     internal static CallToolResult Refuse(string explanation) => Said(explanation, isError: true);
 
-    /// <summary>A denial: the person's own no is an answer, their silence so far may still become one, and anything else is an error the client can show as one.</summary>
+    /// <summary>A denial: the one refusal is an answer, the person's silence so far may still become one, and anything else is an error the client can show as one.</summary>
     internal static CallToolResult Denied(Verdict verdict, string explanation)
     {
-        var answer = Said(explanation, isError: verdict.Method != AuditMethod.Prompt && !verdict.AwaitsPerson);
+        var answer = Said(explanation, isError: !NothingGiven.Is(explanation) && !verdict.AwaitsPerson);
         answer.Meta = Status(McpCheckStatus.Denied);
         return answer;
     }

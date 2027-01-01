@@ -166,7 +166,7 @@ public sealed class RunToolTests : IDisposable
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", marker), cancellationToken: Token);
 
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(result));
+        Assert.Equal(NothingGiven.Reason, TextOf(result));
         Assert.False(File.Exists(marker));
         Assert.Equal(1, owner.Asked);
 
@@ -296,7 +296,7 @@ public sealed class RunToolTests : IDisposable
 
             var named = Run("--held", key);
             named["keys"] = new[] { key };
-            Assert.True((await client.CallToolAsync(ToolText.RunToolName, named, cancellationToken: Token)).IsError);
+            Assert.Equal(NothingGiven.Reason, TextOf(await client.CallToolAsync(ToolText.RunToolName, named, cancellationToken: Token)));
             Assert.NotEqual(EnvOutcome.Resolved, owner.LastRun!.Set.Outcome);
         }
         finally
@@ -346,11 +346,11 @@ public sealed class RunToolTests : IDisposable
         Assert.Equal(0, owner.Asked);
     }
 
-    /// <summary>A key named slightly wrong comes back with the right one, and one the project lacks with how the person can give it.</summary>
+    /// <summary>A key named slightly wrong comes back with the right one, and one the project lacks as one the agent may not have.</summary>
     [Theory]
-    [InlineData("TOKENS", "Closest: kp://acme-api/dev/TOKEN")]
-    [InlineData("RESEND_KEY", "Call ask with kp://acme-api/dev/RESEND_KEY and the person can type it")]
-    public async Task AKeyTheProjectLacks_IsAnsweredWithTheNextStep(string key, string said)
+    [InlineData("TOKENS", true, "Closest: kp://acme-api/dev/TOKEN")]
+    [InlineData("RESEND_KEY", false, NothingGiven.Reason)]
+    public async Task AKeyTheProjectLacks_IsAnsweredWithTheClosestOrTheOneRefusal(string key, bool isError, string said)
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
@@ -360,7 +360,7 @@ public sealed class RunToolTests : IDisposable
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
-        Assert.True(result.IsError);
+        Assert.Equal(isError, result.IsError);
         Assert.Contains(said, TextOf(result), StringComparison.Ordinal);
         Assert.Equal(0, owner.Asked);
     }
@@ -415,10 +415,9 @@ public sealed class RunToolTests : IDisposable
         run["env"] = new Dictionary<string, string> { ["BANK"] = "kp:///personal/nothing" };
         var missing = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
-        Assert.True(result.IsError);
-        Assert.Equal(ToolText.OutOfScope, TextOf(result));
-        Assert.Equal(ToolText.OutOfScope, TextOf(missing));
-        Assert.Contains("under Agents › Scope", TextOf(missing), StringComparison.Ordinal);
+        Assert.False(result.IsError);
+        Assert.Equal(NothingGiven.Reason, TextOf(result));
+        Assert.Equal(NothingGiven.Reason, TextOf(missing));
         Assert.Equal(0, owner.Asked);
     }
 
@@ -579,8 +578,8 @@ public sealed class RunToolTests : IDisposable
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "DATABASE_URL"), cancellationToken: Token);
 
-        Assert.True(result.IsError);
-        Assert.Equal(ToolText.OutOfScope, TextOf(result));
+        Assert.False(result.IsError);
+        Assert.Equal(NothingGiven.Reason, TextOf(result));
         Assert.Equal(0, owner.Asked);
         Assert.Equal("blocked", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
         Assert.Empty(harness.AuditLines());

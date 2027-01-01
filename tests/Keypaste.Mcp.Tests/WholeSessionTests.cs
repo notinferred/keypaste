@@ -5,6 +5,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -88,12 +89,10 @@ public sealed class WholeSessionTests : IDisposable
         Assert.Equal("saved", typed.GetProperty("status").GetString());
         var id = typed.GetProperty("id").GetString()!;
 
-        // With commands set to Never, the answer is the one for a key that holds nothing.
+        // With commands set to Never, the answer is the one refusal.
         _rules.Rules = TestRules.Open.Saying(AccessActions.Commands, AccessRule.Block);
         var off = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
-        Assert.True(off.IsError);
-        Assert.Contains("has no value for STRIPE_KEY", TextOf(off), StringComparison.Ordinal);
-        Assert.DoesNotContain("Never", TextOf(off), StringComparison.Ordinal);
+        Assert.Equal(NothingGiven.Reason, TextOf(off));
         _rules.Rules = TestRules.Open;
 
         // A line break is named with the way around it, and nobody is asked about a command they can't be shown.
@@ -126,7 +125,7 @@ public sealed class WholeSessionTests : IDisposable
         _person.Answer = ApprovalAnswer.Denied;
         var denied = await CallAsync(client, "ask", new() { ["ids"] = new[] { "kp://acme-api/dev/DATABASE_URL" }, ["reason"] = "read the host" });
         Assert.NotEqual(true, denied.IsError);
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(denied));
+        Assert.Equal(NothingGiven.Reason, TextOf(denied));
 
         foreach (var value in new[] { _databaseUrl, _stripeKey })
         {
