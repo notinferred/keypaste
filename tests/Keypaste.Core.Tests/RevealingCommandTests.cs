@@ -95,6 +95,19 @@ public sealed class RevealingCommandTests : IDisposable
         IEnumerable<AccessActions> Actions() => _owner.Person.LastQuestion!.DecidedBy.Cast<AccessSentence>().Select(each => each.Actions & (AccessActions.Commands | AccessActions.Read)).Order();
     }
 
+    /// <summary>A Never on reading refuses it without a card whether Read values is on or off, so the stricter setup is never the weaker one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Never_on_reading_refuses_it_with_the_switch_on_or_off(bool isOn)
+    {
+        Set(AccessRule.Block, AccessRule.Allow, isOn);
+
+        var reply = await RunAsync(["printenv"]);
+
+        Assert.Equal((0, NothingGiven.Method), (_owner.Person.Shown, reply.Method));
+    }
+
     /// <summary>The card marks the part that gives the value away in the command it shows.</summary>
     [Fact]
     public async Task The_question_carries_where_the_command_reveals_it()
@@ -140,9 +153,9 @@ public sealed class RevealingCommandTests : IDisposable
         Assert.Equal(NothingGiven.Method, (await asked.WaitAsync(_wait, DecidingOwner.Token)).Method);
     }
 
-    private void Set(AccessRule? reading, AccessRule running)
+    private void Set(AccessRule? reading, AccessRule running, bool? isReadingOn = null)
     {
-        _owner.Change(rules => rules with { Sentences = rules.Sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, reading is not null)] } });
+        _owner.Change(rules => rules with { Sentences = rules.Sentences with { Reading = [new ReadingSentence("reading", Who.AllAgents, isReadingOn ?? reading is not null)] } });
         _owner.Say(AccessActions.Commands, running);
 
         if (reading is { } answer)

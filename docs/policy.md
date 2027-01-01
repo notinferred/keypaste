@@ -89,7 +89,7 @@ A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env
 
 Every agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says.
 
-A command that looks like it would show, copy or send a secret also follows Read values, and so does one whose effect can't be told, such as code written inside it. It asks even where its keys need no asking. Without asking on Read values lets it through too, and Never refuses it. A script or a renamed program can still reveal a value unnoticed.
+A command that looks like it would show, copy or send a secret also follows Read values, and so does one whose effect can't be told, such as code written inside it. It asks even where its keys need no asking. Without asking on Read values lets it through too, and Never refuses it. A script, a renamed program or code written in an unusual way can still reveal a value unnoticed.
 
 A key that is Never, or that the agent can't find, refuses a command that names it and is left out of one that takes the whole environment.
 

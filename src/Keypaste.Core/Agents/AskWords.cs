@@ -541,6 +541,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
     private static (AskHint, string) HintOf(AgentAsk ask, string agent) => ask switch
     {
+        { HiddenKeyExists: true, For: AskedFor.Add } => (AskHint.NotShown, $"Hidden from {agent}"),
         { HiddenKeyExists: true } => (AskHint.NotShown, $"Hidden from {agent}, so it can’t replace it"),
         { For: AskedFor.Save } => (AskHint.SentByAgent, $"Sent by {agent}"),
         { For: AskedFor.Add, IsOverAKey: true } => (AskHint.NotShown, $"Not shown to {agent}"),

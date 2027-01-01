@@ -156,6 +156,11 @@ public sealed partial class CommandExposure
                 end = line[_at - 1].End;
             }
 
+            if (header && words.Exists(word => word.Variable == Reference.Given))
+            {
+                reader.Assign(words[0].Text);
+            }
+
             if (reader.Failed || header || start < 0)
             {
                 return group == true;
@@ -411,15 +416,8 @@ public sealed partial class CommandExposure
         private Reference Variable(char marker, bool braced)
         {
             var start = _at + (braced ? 1 : 0);
-            if (shell == Shell.PowerShell)
-            {
-                if (At(start) is not ('e' or 'E') || At(start + 1) is not ('n' or 'N') || At(start + 2) is not ('v' or 'V') || At(start + 3) != ':')
-                {
-                    return Reference.Other;
-                }
-
-                start += 4;
-            }
+            var isEnvironment = At(start) is 'e' or 'E' && At(start + 1) is 'n' or 'N' && At(start + 2) is 'v' or 'V' && At(start + 3) == ':';
+            start += shell == Shell.PowerShell && isEnvironment ? 4 : 0;
 
             var end = start;
             while (char.IsAsciiLetterOrDigit(At(end)) || At(end) == '_')
@@ -429,7 +427,7 @@ public sealed partial class CommandExposure
 
             if (end == start)
             {
-                return Reference.None;
+                return shell == Shell.PowerShell ? Reference.Other : Reference.None;
             }
 
             if (shell == Shell.Cmd && At(end) != marker)
@@ -444,7 +442,7 @@ public sealed partial class CommandExposure
                     span[i] = from.line[from.start + i].Value;
                 }
             });
-            return reader.Given(name, shell) ? Reference.Given : Reference.Other;
+            return (shell == Shell.PowerShell && !isEnvironment ? reader.Assigned(name) : reader.Given(name, shell)) ? Reference.Given : Reference.Other;
         }
     }
 }

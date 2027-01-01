@@ -626,9 +626,14 @@ public sealed class LinkedAccess : IAccessReader
         }
     }
 
-    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) => request.Action == AccessActions.Read && Reads(request.Who) is { IsOn: false, By: var off }
-        ? new AccessDecision(AccessRule.Block, off) { IsReadingOff = true }
-        : Strictest(Steps(request).SelectMany(step => step.JudgedIn.Select(judged => DecideIn(new Case(step, step.Kind, judged, now)) with { FilledIn = ReferenceEquals(step, request) ? null : step.Field })));
+    // A Never is said before that reading is off, which a command may still ask past.
+    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now)
+    {
+        var decided = Strictest(Steps(request).SelectMany(step => step.JudgedIn.Select(judged => DecideIn(new Case(step, step.Kind, judged, now)) with { FilledIn = ReferenceEquals(step, request) ? null : step.Field })));
+        return request.Action == AccessActions.Read && decided is not { Answer: AccessRule.Block, By: not null } && Reads(request.Who) is { IsOn: false, By: var off }
+            ? new AccessDecision(AccessRule.Block, off) { IsReadingOff = true }
+            : decided;
+    }
 
     // A value that fills in others of its item gives those too, so it is decided for each as if that were asked for.
     private IEnumerable<AccessRequest> Steps(AccessRequest request) =>

@@ -28,10 +28,10 @@ public enum CommandEffect
 public sealed record CommandPart(Range Range, CommandEffect Effect, string? Address = null);
 
 /// <summary>What a command's arguments indicate about where its environment values go.</summary>
-/// <remarks>A script or a program under another name can do more than its arguments say.</remarks>
+/// <remarks>A script, a program under another name or code written in a way it doesn't know can do more than its arguments say.</remarks>
 public sealed partial class CommandExposure
 {
-    // Access cannot reference Messages. These are the run's bounds and the prompt's quoting rules.
+    // Access cannot reference Messages. These are the run's bounds.
     private const int _maximumLength = 4096;
     private const int _maximumArguments = 256;
     private const int _maximumNames = 32;
@@ -73,7 +73,7 @@ public sealed partial class CommandExposure
                 return Unreadable();
             }
 
-            var quoted = argument.Length == 0 || argument.Any(c => char.IsWhiteSpace(c) || c == '"');
+            var quoted = CommandQuoting.Needs(argument);
             position += (words.Count == 0 ? 0 : 1) + (quoted ? 1 : 0);
             List<Letter> spelling = new(argument.Length);
             foreach (var c in argument)
@@ -111,6 +111,9 @@ public sealed partial class CommandExposure
 
     private sealed class Reader(IReadOnlyCollection<string> names, int length)
     {
+        // What was given a value this run is given, in any case, as some shells take it.
+        private readonly HashSet<string> _assigned = new(StringComparer.OrdinalIgnoreCase);
+
         // A substitution is read before its enclosing command. Indexing by start keeps display order without a sort.
         internal CommandPart?[] Marks { get; } = new CommandPart?[length];
 
@@ -127,12 +130,74 @@ public sealed partial class CommandExposure
                 }
             }
 
-            return false;
+            return Assigned(name);
+        }
+
+        internal bool Assigned(ReadOnlySpan<char> name) => _assigned.GetAlternateLookup<ReadOnlySpan<char>>().Contains(name);
+
+        /// <summary>Whether a program's text holds a given name.</summary>
+        internal bool Names(string text) => names.Any(name => text.Contains(name, StringComparison.Ordinal));
+
+        internal void Assign(string name) => _assigned.Add(name);
+
+        // What a variable is assigned from a given one holds the value too.
+        private void Assign(List<Word> words, int program, Shell shell)
+        {
+            AssignEach(words.Take(program));
+
+            if (program == words.Count)
+            {
+                return;
+            }
+
+            var isSet = words[program].Text.Equals("set", StringComparison.OrdinalIgnoreCase);
+
+            if (isSet && shell == Shell.Fish)
+            {
+                if (words.Skip(program + 1).SkipWhile(word => word.Text is ['-', ..]).FirstOrDefault() is { } variable && words.Skip(program + 1).Any(word => word.Variable == Reference.Given))
+                {
+                    Assign(variable.Text);
+                }
+            }
+            else if (words[program].Text is "export" or "declare" or "typeset" or "local" or "readonly" || (isSet && shell == Shell.Cmd))
+            {
+                AssignEach(words.Skip(program + 1));
+            }
+
+            void AssignEach(IEnumerable<Word> assignments)
+            {
+                foreach (var word in assignments.Where(word => word.Variable == Reference.Given))
+                {
+                    Assign(word.Text.Split('=', 2)[0]);
+                }
+            }
+        }
+
+        // "$x = $env:KEY", with or without the spaces, and the "$x in" of a loop.
+        private bool PowerShellAssigns(List<Word> words)
+        {
+            var text = words[0].Text;
+            var equals = text.IndexOf('=', StringComparison.Ordinal);
+
+            if (equals < 0 && (words.Count < 2 || words[1].Text.ToLowerInvariant() is not ("=" or "+=" or "in" or ['=', ..])))
+            {
+                return false;
+            }
+
+            if (words.Any(word => word.Variable == Reference.Given || EnvFile(word)))
+            {
+                var name = equals < 0 ? text[1..] : text[1..equals].TrimEnd('+');
+                Assign(name.StartsWith("env:", StringComparison.OrdinalIgnoreCase) ? name[4..] : name);
+            }
+
+            // The same letters in quotes are text that is written out.
+            return equals < 0 || !words[0].Quoted;
         }
 
         internal bool Command(List<Word> words, Range range, Shell shell, int depth, bool piped = false, bool writes = false, bool readsFile = false)
         {
             var at = ProgramAt(words, shell);
+            Assign(words, at, shell);
             if (at == words.Count)
             {
                 var onlyRedirects = (readsFile || piped) && writes ? CommandEffect.Copies
@@ -170,11 +235,16 @@ public sealed partial class CommandExposure
 
             if (shell == Shell.PowerShell && words[at].Text.StartsWith('$', StringComparison.Ordinal))
             {
+                if (at == 0 && PowerShellAssigns(words))
+                {
+                    return Mark(CommandEffect.Uses);
+                }
+
                 var shows = words[at].Variable == Reference.Given;
                 return Mark(shows ? writes ? CommandEffect.Copies : CommandEffect.Shows : CommandEffect.Uses, shows && !writes);
             }
 
-            if (name.Length == 0 || words[at].Variable != Reference.None || Inline(name, words, at + 1))
+            if (name.Length == 0 || words[at].Variable != Reference.None || Inline(name, words, at + 1, this))
             {
                 return Mark(CommandEffect.CantTell);
             }
@@ -199,7 +269,7 @@ public sealed partial class CommandExposure
                 "printenv" or "env" or "export" or "set" or "declare" when lists => CommandEffect.Shows,
                 "echo" or "printf" or "write-output" or "write-host" when variable == Reference.Given => CommandEffect.Shows,
                 "cat" or "tac" or "less" or "more" or "head" or "tail" or "bat" or "nl" or "grep" or "egrep" or "rg" or "ag"
-                    or "sed" or "awk" or "cut" or "sort" or "uniq" or "strings" or "xxd" or "od" or "hexdump" or "base64"
+                    or "sed" or "awk" or "gawk" or "mawk" or "nawk" or "cut" or "sort" or "uniq" or "strings" or "xxd" or "od" or "hexdump" or "base64"
                     or "openssl" or "diff" or "cmp" or "jq" or "yq" or "view" or "type" or "get-content" or "gc" or "select-string"
                     or "findstr" => WhenCarried(CommandEffect.Shows),
                 "cp" or "mv" or "dd" or "tee" or "rsync" or "install" or "ln" or "tar" or "zip" or "gzip" or "7z" or "copy"
@@ -338,12 +408,12 @@ public sealed partial class CommandExposure
                     return (null, i + 1 < words.Count && EnvFile(words[i + 1]));
                 }
 
-                if (option.Length < 2 || option[0] != '-')
+                if (option.Length < 2 || option[0] is not ('-' or '+'))
                 {
                     return (null, EnvFile(words[i]));
                 }
 
-                if (option is "-o" or "-O" or "--init-file" or "--rcfile")
+                if (option is "-o" or "-O" or "+o" or "+O" or "--init-file" or "--rcfile")
                 {
                     i++;
                     if (i >= words.Count || (option is "--init-file" or "--rcfile" && EnvFile(words[i])))
@@ -354,7 +424,7 @@ public sealed partial class CommandExposure
                     continue;
                 }
 
-                if (option == "--command" || (option[1] != '-' && option.Contains('c', StringComparison.Ordinal)))
+                if (option == "--command" || (option[0] == '-' && option[1] != '-' && option.Contains('c', StringComparison.Ordinal)))
                 {
                     return (i + 1, false);
                 }
@@ -379,43 +449,5 @@ public sealed partial class CommandExposure
         }
 
         return line;
-    }
-
-    private static bool Inline(string name, List<Word> words, int start)
-    {
-        if (name is "eval" or "source" or "." or "invoke-expression" or "iex")
-        {
-            return true;
-        }
-
-        for (var i = start; i < words.Count; i++)
-        {
-            var option = words[i].Text;
-            if (name == "deno" && option == "eval")
-            {
-                return true;
-            }
-
-            if (option is not ['-', ..] or "--")
-            {
-                break;
-            }
-
-            if (name switch
-            {
-                "node" or "nodejs" or "bun" => option is "-e" or "-p" or "--eval" or "--print"
-                    || option.StartsWith("--eval=", StringComparison.Ordinal) || option.StartsWith("--print=", StringComparison.Ordinal),
-                "python" => option.StartsWith("-c", StringComparison.Ordinal),
-                "ruby" => option.StartsWith("-e", StringComparison.Ordinal),
-                "perl" => option is "-e" or "-E" or "-ne" or "-pe",
-                "php" => option.StartsWith("-r", StringComparison.Ordinal),
-                _ => false,
-            })
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

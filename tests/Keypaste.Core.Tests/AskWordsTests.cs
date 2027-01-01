@@ -193,6 +193,7 @@ public sealed class AskWordsTests
 
         Assert.Equal(("You already have KEY", "Hidden from Claude Code, so it can’t replace it"), (words.Question, words.HintText));
         Assert.Equal(["in keypaste-services dev"], Lines(words));
+        Assert.Equal("Hidden from Claude Code", AskWords.Of(Ask(AskedFor.Add, "KEY", "KEY") with { HiddenKeyExists = true }).HintText);
     }
 
     [Theory]
