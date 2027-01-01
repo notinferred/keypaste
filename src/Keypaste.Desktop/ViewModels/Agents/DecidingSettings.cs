@@ -78,17 +78,3 @@ internal sealed record DecidingSettings(string? Agent)
             : new(AgentScopeViewModel.SwitchOf(OutsideKinds.Of(item.Kind)));
     }
 }
-
-/// <summary>One setting of what happens when an agent uses something.</summary>
-/// <param name="Actions">What the request does.</param>
-/// <param name="Place">Where, a project, environment, folder or item by its ID.</param>
-internal sealed record AccessSetting(AccessActions Actions, AccessPlace Place)
-{
-    /// <summary>The kind of value, for one that is given only by naming it, such as a private key.</summary>
-    internal RuledType? Kind { get; init; }
-}
-
-/// <summary>One setting of what an agent can find.</summary>
-/// <param name="Kind">The switch.</param>
-/// <param name="Project">The ID of the project in its list, or null for the switch itself.</param>
-internal sealed record ScopeSetting(ScopeKind Kind, string? Project = null);

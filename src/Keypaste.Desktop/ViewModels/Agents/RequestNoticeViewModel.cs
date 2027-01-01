@@ -5,22 +5,6 @@ using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>How a request ended while the settings that decide it were open.</summary>
-internal enum RequestEnd
-{
-    /// <summary>It was given.</summary>
-    WentThrough = 0,
-
-    /// <summary>It was allowed after the agent's call had stopped waiting, so it is given when the agent asks again.</summary>
-    GoesThroughWhenAskedAgain = 1,
-
-    /// <summary>It was refused.</summary>
-    Refused = 2,
-
-    /// <summary>Nobody decided it in time.</summary>
-    RanOut = 3,
-}
-
 /// <summary>
 /// The request the person came to the settings from, over the page: who waits, for what and how much longer, then how it ended. It decides nothing:
 /// whoever holds the request says when it ends, also when its time is up.
@@ -193,7 +177,6 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     {
         // Its card's title tells the person of the key, and not what the tool wants.
         { HiddenKeyExists: true } when (ask with { HiddenKeyExists = false, KeyHasValue = false }) is var wanted => WantsOf(wanted, AskWords.Of(wanted).Question),
-        { For: AskedFor.Read, Keys.Count: 1 } => UseText.WantsToReadAValue(_agent),
         { For: AskedFor.Read } => UseText.WantsToReadValues(_agent, ask.Keys.Count),
         { For: AskedFor.SwitchOn } => UseText.WantsTo(_agent, AskWords.WhatSwitchesLet(ask)),
         { For: AskedFor.PickToRead } => UseText.WantsToReadAValue(_agent),

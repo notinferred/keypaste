@@ -1478,8 +1478,8 @@ internal static class UseText
     /// <summary>An agent that wants one value in its conversation.</summary>
     internal static string WantsToReadAValue(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToReadAValue, agent);
 
-    /// <summary>An agent that wants several values in its conversation.</summary>
-    internal static string WantsToReadValues(string agent, int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToReadValues, agent, Count(count));
+    /// <summary>An agent that wants values in its conversation.</summary>
+    internal static string WantsToReadValues(string agent, int count) => count == 1 ? WantsToReadAValue(agent) : string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToReadValues, agent, Count(count));
 
     /// <summary>An agent that wants a key the person is to pick.</summary>
     internal static string WantsToUseAKey(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToUseAKey, agent);
