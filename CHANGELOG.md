@@ -19,7 +19,8 @@
 - Two items with the same name in one folder each show their own star, shared mark and project in the list, no longer the other's.
 - **A vault that would not open.** Two copies upgraded on different computers and then merged could make keypaste quit each time you unlocked the vault. It opens again, with every value.
 - **Opening an older vault.** Its one-time upgrade no longer takes close to a minute when projects hold thousands of variables.
-- **A vault a newer keypaste saved** while it is open here is left as it is, and keypaste says to update. **Save what's open here** replaces only the file it was offered for.
+- **A vault a newer keypaste saved** while it is open here is left as it is, and keypaste says to update.
+- **Save what's open here** is offered only for a file that is damaged or is no vault, once it has stopped changing. It replaces only the file it was offered for, and keeps a copy of it. A file keypaste just can't open is left as it is.
 
 Restart your AI tools after updating.
 
