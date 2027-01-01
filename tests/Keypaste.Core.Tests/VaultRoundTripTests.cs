@@ -9,7 +9,7 @@ namespace Keypaste.Core.Tests;
 /// test enforces.
 /// </summary>
 /// <remarks>
-/// Each open and save derives a key, so these tests create and open vaults sparingly. The vaults take the
+/// Each open and first save derives a key, so these tests create and open vaults sparingly. The vaults take the
 /// token cost; <see cref="KeyDerivationCostTests"/> holds the production parameters.
 /// </remarks>
 [Trait("Level", "Integration")]
@@ -111,7 +111,7 @@ public sealed class VaultRoundTripTests : IDisposable
     }
 
     /// <summary>
-    /// Two saves of identical content must produce different bytes — the salt and nonces are
+    /// Two saves of identical content must produce different bytes — the master seed and nonces are
     /// regenerated per save — and both must still open and carry the same field values. This
     /// is what "byte-level reopenability" can mean for a format that is randomised by design;
     /// asserting byte-equality instead would be asserting a security defect.

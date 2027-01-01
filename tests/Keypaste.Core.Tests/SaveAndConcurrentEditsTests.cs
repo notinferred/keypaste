@@ -6,8 +6,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A save makes its bytes outside the vault's lock and keeps them only if no edit landed meanwhile, so an edit on another thread
-/// neither waits for a key derivation or a hardware key's touch nor goes missing; and its read-back derives the key again on its own,
-/// so a hardware key, which keeps its answer for the same challenge, is still asked once (D.6).
+/// neither waits for a key derivation or a hardware key's touch nor goes missing; and with a hardware key its read-back derives the
+/// key again on its own, and the hardware key, which keeps its answer for the same challenge, is still asked once (D.6).
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class SaveAndConcurrentEditsTests : IDisposable

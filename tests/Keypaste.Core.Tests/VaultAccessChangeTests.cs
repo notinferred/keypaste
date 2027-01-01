@@ -626,7 +626,7 @@ public sealed class VaultAccessChangeTests : IDisposable
         return key;
     }
 
-    /// <summary>The cipher and the key derivation with its parameters, leaving out the salt every save redraws.</summary>
+    /// <summary>The cipher and the key derivation with its parameters, leaving out the salt an access change redraws.</summary>
     private static string Settings(string path, CompositeKey key)
     {
         PwDatabase database = new();

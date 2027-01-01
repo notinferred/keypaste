@@ -5375,8 +5375,8 @@ public sealed class Vault : IDisposable
     /// <summary>Writes the vault to <see cref="Path"/>, encrypted, unless something else wrote
     /// there first.</summary>
     /// <remarks>
-    /// Two saves of the same content differ byte for byte: the salt, the nonces and the derived key
-    /// material are regenerated on every write.
+    /// Two saves of the same content differ byte for byte: the master seed, the nonces and the keys made from
+    /// them are new on every write. The salt is new only with a new key, new settings or a hardware key.
     /// On <see cref="VaultChangedOnDiskException"/> nothing is written; a caller that has asked a
     /// person and been told to go ahead calls <see cref="SaveOverwriting"/>.
     /// </remarks>
