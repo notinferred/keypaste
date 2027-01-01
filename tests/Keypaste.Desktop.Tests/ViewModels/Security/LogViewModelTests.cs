@@ -509,13 +509,13 @@ public sealed class LogViewModelTests : IDisposable
     {
         _home.Append("env/dev/STRIPE_KEY", "env/prod/GITHUB_TOKEN");
         _home.Alter();
-        var written = DateTimeOffset.Now;
 
-        var thisYear = new LogViewModel(_home.Home, new ManualClock(DateTimeOffset.UtcNow) { Zone = TimeZoneInfo.Local });
-        var nextYear = new LogViewModel(_home.Home, new ManualClock(DateTimeOffset.UtcNow.AddYears(1)) { Zone = TimeZoneInfo.Local });
+        // The records are from July 2026.
+        Assert.Equal("History edited at 28 Jul 09:12", EditedAsReadIn(2026));
+        Assert.Equal("History edited at 28 Jul 2026 09:12", EditedAsReadIn(2027));
 
-        Assert.DoesNotContain(written.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ", thisYear.Status.Split(" · ")[0], StringComparison.Ordinal);
-        Assert.Contains(written.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), nextYear.Status.Split(" · ")[0], StringComparison.Ordinal);
+        string EditedAsReadIn(int year) =>
+            new LogViewModel(_home.Home, new ManualClock(new DateTimeOffset(year, 12, 1, 12, 0, 0, TimeSpan.Zero)) { Zone = TimeZoneInfo.Utc }).Status.Split(" · ")[0];
     }
 
     [Fact]
