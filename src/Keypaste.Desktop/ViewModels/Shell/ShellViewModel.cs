@@ -2472,7 +2472,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (!File.Exists(vault.Path))
         {
             OffersSaveOverFile = true;
-            VaultChanged = $"{VaultName} is no longer where it was. What's open here is safe until you lock it. Save it back, or put the file back and keypaste carries on.";
+            VaultChanged = $"{VaultName} is no longer where it was. What's open here is safe until you lock it. Save it back, or put the file back and keypaste carries on.{LostAtLock(session, state)}";
             return;
         }
 
@@ -2487,14 +2487,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (session.MergeRefusal() is { } refused)
         {
             var cantBeRead = refused.CantBeRead is not null;
-            OffersSaveOverFile = refused.CanBeSavedOver;
+            OffersSaveOverFile = refused.OffersSaveOver;
             OffersReload = !cantBeRead;
             _offered = refused;
             VaultChangedDetail = UseText.ChangedElsewhere(VaultName);
             VaultChanged = string.Concat(
                 MergeNotice.NotMerged(refused, VaultName),
+                LostAtLock(session, state),
                 state.Unwritten && !cantBeRead ? Discarded() : string.Empty,
-                cantBeRead || refused.Outcome == VaultMergeSaveOutcome.NotConverted ? LostAtLock(session, state) : string.Empty,
                 _reloadFailure is { } failed && !cantBeRead ? $" Reloading failed: {failed}" : string.Empty);
             return;
         }
@@ -2508,6 +2508,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         VaultChangedDetail = null;
         VaultChanged = string.Concat(
             UseText.ChangedElsewhere(VaultName),
+            LostAtLock(session, state),
             state.Unwritten ? Discarded() : string.Empty,
             _reloadFailure is { } failure ? $" Reloading failed: {failure}" : string.Empty);
     }

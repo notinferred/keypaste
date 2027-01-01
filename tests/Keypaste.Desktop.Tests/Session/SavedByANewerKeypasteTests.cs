@@ -22,7 +22,11 @@ namespace Keypaste.Desktop.Tests.Session;
 public sealed class SavedByANewerKeypasteTests : IDisposable
 {
     private const string _said = "A newer keypaste saved this vault, and this version can’t take that in. The file wasn’t changed, and what’s open here stays open. Update keypaste.";
-    private const string _damaged = "Another program saved this vault with a damaged format mark, so keypaste can’t read it. What’s open here stays open. “Save what’s open here” replaces that file and keeps a copy of it with the backups.";
+    private const string _damaged = "Another program saved this vault with a damaged format mark, so keypaste can’t read it. What’s open here stays open.";
+    private const string _keeps = " “Save what’s open here” replaces that file and keeps a copy of it with the backups.";
+    private const string _unknown = "Another program saved this vault with settings keypaste doesn’t know, or the file is damaged, so it was left alone. See whether KeePassXC opens it. If you move the file away, you can save what’s open here back to its place.";
+    private const string _memory = "Opening what another program saved takes more memory than keypaste can use on this computer, so the file was left alone. If you move the file away, you can save what’s open here back to its place.";
+    private const string _settling = "Another program may still be writing this vault. keypaste is waiting for the file to settle.";
     private const string _lost = " Your unsaved edit is lost when the vault locks.";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
@@ -286,11 +290,11 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.NotNull(Session.Unlocked!.Find("env/app/THEIRS"));
     }
 
-    /// <summary>The refusals that say nothing against the file stand until it changes: one merge, a notice with Reload, and no offer to save over it.</summary>
+    /// <summary>The refusals that say nothing against the file stand until it changes: one merge, and no offer to save over it. Reload is offered, and named, only where it can help.</summary>
     [Theory]
-    [InlineData("too much memory", "Couldn’t merge: opening the file takes more memory than keypaste can use on this computer, so it was left alone.")]
-    [InlineData("an unknown cipher", "Couldn’t merge: another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it.")]
-    [InlineData("a wrong hash inside", "Couldn’t merge: another program saved the file with settings keypaste doesn't know, or it is damaged, so it was left alone; see whether KeePassXC opens it.")]
+    [InlineData("too much memory", _memory)]
+    [InlineData("an unknown cipher", _unknown)]
+    [InlineData("a wrong hash inside", _unknown)]
     [InlineData(null, "Couldn’t merge: the file kept changing while keypaste merged it; keypaste tries again when it changes.")]
     public async Task A_refusal_that_says_nothing_against_the_file_stands_and_offers_no_overwrite(string? kind, string said)
     {
@@ -314,9 +318,143 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Assert.Equal(1, tries);
         Assert.Equal(said, shell.VaultChanged);
         Assert.False(shell.OffersSaveOverFile);
-        Assert.True(shell.OffersReload);
-        Assert.Equal("Something else changed this vault since you opened it. Reload to see it, then add this again.", Session.Write(Add, added => added).Problem("add this again"));
+        Assert.Equal(kind is null, shell.OffersReload);
+
+        var write = Session.Write(Add, added => added);
+        Assert.Equal(kind is null ? "Something else changed this vault since you opened it. Reload to see it, then add this again." : $"Not saved. {said}", write.Problem("add this again"));
+        Assert.Equal(kind is null, SessionHost.Saved(write).Reason.Contains("reload", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(theirs, File.ReadAllBytes(File_));
+    }
+
+    /// <summary>The way out the notice names: with the file moved away, what is open goes back to its place and the moved file is as it was.</summary>
+    [Theory]
+    [InlineData("too much memory")]
+    [InlineData("an unknown cipher")]
+    public async Task Moving_a_file_keypaste_cant_open_away_lets_what_is_open_be_saved_in_its_place(string kind)
+    {
+        using var shell = Shell();
+        UnopenedFiles.Make(File_, TempVault.Password, kind);
+        var theirs = File.ReadAllBytes(File_);
+        await Until(shell, () => shell.HasVaultChanged);
+        Assert.Contains("If you move the file away, you can save what’s open here back to its place.", shell.VaultChanged, StringComparison.Ordinal);
+        var away = Path.Combine(_fixture.Home, "away.kdbx");
+        File.Move(File_, away);
+
+        await Until(shell, () => shell.OffersSaveOverFile);
+        shell.SaveOverFileCommand.Press();
+
+        Assert.False(shell.HasVaultChanged);
+        using var file = ClaimedVault.Open(File_, TempVault.Password);
+        Assert.NotNull(file.Find("example"));
+        Assert.Equal(theirs, File.ReadAllBytes(away));
+        Assert.Equal(WriteOutcome.Saved, Session.Write(Add, added => added).Outcome);
+    }
+
+    /// <summary>A notice that stands while a form holds an edit says a lock loses it, whatever the notice is for.</summary>
+    [Theory]
+    [InlineData("too much memory")]
+    [InlineData("an unknown cipher")]
+    [InlineData("a damaged mark")]
+    [InlineData("cut in a block")]
+    [InlineData("gone")]
+    public async Task Every_notice_says_an_unsaved_edit_goes_with_a_lock(string kind)
+    {
+        using var shell = Shell();
+        NewItemForm.Open(Assert.IsType<EntriesViewModel>(shell.Content), "HALF_TYPED");
+
+        if (kind == "gone")
+        {
+            File.Delete(File_);
+        }
+        else if (kind == "a damaged mark")
+        {
+            UpgradeFixture.WriteFormat(File_, "abc", TempVault.Password);
+        }
+        else
+        {
+            UnopenedFiles.Make(File_, TempVault.Password, kind);
+        }
+
+        await Until(shell, () => shell.HasVaultChanged);
+
+        Assert.Contains(_lost, shell.VaultChanged, StringComparison.Ordinal);
+    }
+
+    /// <summary>A file seen to change and then held for good is said to be unread, and is merged once it is let go.</summary>
+    [Fact]
+    public async Task A_file_held_for_good_is_said_to_be_unread()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Skip("This account reads a file whatever its permissions.");
+            return;
+        }
+
+        using var shell = Shell();
+        var tries = 0;
+        var mode = File.GetUnixFileMode(File_);
+        MergeThrough(open =>
+        {
+            if (++tries > 1)
+            {
+                return open.MergeAnotherSave();
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(File_, UnixFileMode.None);
+            }
+
+            return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, "held");
+        });
+        SaveElsewhere();
+
+        await TickAsync(shell, 50);
+
+        Assert.Equal(1, tries);
+        Assert.Equal("keypaste couldn’t read what another program saved. It tries again by itself.", shell.VaultChanged);
+        Assert.False(shell.OffersSaveOverFile);
+
+        File.SetUnixFileMode(File_, mode);
+        await TickAsync(shell, 10);
+
+        Assert.Equal(2, tries);
+        Assert.False(shell.HasVaultChanged);
+        Assert.NotNull(Session.Unlocked!.Find("env/app/THEIRS"));
+    }
+
+    /// <summary>A file still being written looks cut short or holds zeros, so it is offered only once the same bytes have stood for half a minute, after one merge.</summary>
+    [Theory]
+    [InlineData("cut")]
+    [InlineData("zeros")]
+    public async Task A_file_that_may_still_be_written_is_offered_only_once_it_settles(string kind)
+    {
+        using var shell = Shell();
+        var tries = 0;
+        MergeThrough(open =>
+        {
+            tries++;
+            return open.MergeAnotherSave();
+        });
+        var whole = File.ReadAllBytes(File_);
+        Write(whole.Length / 2);
+
+        await TickAsync(shell, 25);
+        Assert.Equal((1, _settling, false), (tries, shell.VaultChanged, shell.OffersSaveOverFile));
+        _ = Session.Write(Add, added => added);
+
+        // More of it arrives, and the wait begins again.
+        Write(whole.Length / 2 + 200);
+        await TickAsync(shell, 25);
+        Assert.Equal((3, _settling, false), (tries, shell.VaultChanged, shell.OffersSaveOverFile));
+
+        // A change refused meanwhile doesn't begin it again.
+        _ = Session.Write(Add, added => added);
+        await TickAsync(shell, 15);
+        Assert.Equal(4, tries);
+        Assert.True(shell.OffersSaveOverFile);
+
+        void Write(int length) => File.WriteAllBytes(File_, kind == "zeros" ? new byte[length] : whole[..length]);
     }
 
     /// <summary>A file that changed once more since its merge was refused has no notice, so no words name its Reload.</summary>
@@ -407,9 +545,14 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         await Until(shell, () => shell.HasVaultChanged);
 
         Assert.Equal(_damaged, shell.VaultChanged);
-        Assert.True(shell.OffersSaveOverFile);
+        Assert.False(shell.OffersSaveOverFile);
         Assert.False(shell.OffersReload);
-        Assert.Equal($"Not saved. {_damaged}", Session.Write(Add, added => added).Problem("add this again"));
+
+        await Until(shell, () => shell.OffersSaveOverFile);
+
+        Assert.Equal(_damaged + _keeps, shell.VaultChanged);
+        Assert.False(shell.OffersReload);
+        Assert.Equal($"Not saved. {_damaged}{_keeps}", Session.Write(Add, added => added).Problem("add this again"));
         Assert.Equal(theirs, File.ReadAllBytes(File_));
 
         shell.SaveOverFileCommand.Press();
@@ -514,7 +657,7 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
         Tick(5);
 
         Assert.True(shell.OffersReload);
-        Assert.EndsWith(" Your change to env/app/MINE was not saved, and reloading discards it." + _lost, shell.VaultChanged, StringComparison.Ordinal);
+        Assert.EndsWith(_lost + " Your change to env/app/MINE was not saved, and reloading discards it.", shell.VaultChanged, StringComparison.Ordinal);
     }
 
     /// <summary>A generated value is no draft to ask about, and a lock loses it all the same.</summary>
@@ -628,7 +771,7 @@ public sealed class SavedByANewerKeypasteTests : IDisposable
 
     private async Task Until(ShellViewModel shell, Func<bool> done)
     {
-        for (var tick = 0; tick < 20 && !done(); tick++)
+        for (var tick = 0; tick < 60 && !done(); tick++)
         {
             Tick(1);
             await shell.Merging.WaitAsync(_wait, Token);

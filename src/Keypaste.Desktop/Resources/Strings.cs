@@ -1102,6 +1102,7 @@ public static class Strings
     public static string Move => Manager.GetString("Move", CultureInfo.CurrentUICulture)!;
     public static string MoveDown => Manager.GetString("MoveDown", CultureInfo.CurrentUICulture)!;
     public static string MoveSelected => Manager.GetString("MoveSelected", CultureInfo.CurrentUICulture)!;
+    public static string MoveTheFileAway => Manager.GetString("MoveTheFileAway", CultureInfo.CurrentUICulture)!;
     public static string MoveTheKeysOfValueToAStage => Manager.GetString("MoveTheKeysOfValueToAStage", CultureInfo.CurrentUICulture)!;
     public static string MoveTheKeysOfValueToFields => Manager.GetString("MoveTheKeysOfValueToFields", CultureInfo.CurrentUICulture)!;
     public static string MoveThemIntoHiddenFields => Manager.GetString("MoveThemIntoHiddenFields", CultureInfo.CurrentUICulture)!;
@@ -1557,6 +1558,8 @@ public static class Strings
     public static string SavedValuesOnly => Manager.GetString("SavedValuesOnly", CultureInfo.CurrentUICulture)!;
     public static string SavedVariablesInValue => Manager.GetString("SavedVariablesInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedWithADamagedMark => Manager.GetString("SavedWithADamagedMark", CultureInfo.CurrentUICulture)!;
+    public static string SavedWithTooMuchMemory => Manager.GetString("SavedWithTooMuchMemory", CultureInfo.CurrentUICulture)!;
+    public static string SavedWithUnknownSettings => Manager.GetString("SavedWithUnknownSettings", CultureInfo.CurrentUICulture)!;
     public static string Saving => Manager.GetString("Saving", CultureInfo.CurrentUICulture)!;
     public static string SavingRemovesTheConnectionString => Manager.GetString("SavingRemovesTheConnectionString", CultureInfo.CurrentUICulture)!;
     public static string SavingTakesRows => Manager.GetString("SavingTakesRows", CultureInfo.CurrentUICulture)!;
@@ -2101,6 +2104,7 @@ public static class Strings
     public static string ViewTheReportValue => Manager.GetString("ViewTheReportValue", CultureInfo.CurrentUICulture)!;
     public static string Views => Manager.GetString("Views", CultureInfo.CurrentUICulture)!;
     public static string WaitingExpiresInValue => Manager.GetString("WaitingExpiresInValue", CultureInfo.CurrentUICulture)!;
+    public static string WaitingForTheFileToSettle => Manager.GetString("WaitingForTheFileToSettle", CultureInfo.CurrentUICulture)!;
     public static string WaitingForYourKey => Manager.GetString("WaitingForYourKey", CultureInfo.CurrentUICulture)!;
     public static string WaitingToUnlock => Manager.GetString("WaitingToUnlock", CultureInfo.CurrentUICulture)!;
     public static string WaitsForASave => Manager.GetString("WaitsForASave", CultureInfo.CurrentUICulture)!;
