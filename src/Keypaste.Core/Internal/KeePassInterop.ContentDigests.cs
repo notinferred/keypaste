@@ -19,21 +19,29 @@ internal sealed partial class KeePassInterop
         private readonly IncrementalHash _hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key);
         private readonly Dictionary<ProtectedBinary, byte[]> _attachments = new(ReferenceEqualityComparer.Instance);
 
+        // Hands the hash one run of bytes for an entry's many small parts, as each hand-over costs more than hashing them. It holds values, so it is cleared as each digest ends.
+        private readonly byte[] _run = GC.AllocateUninitializedArray<byte>(4096, pinned: true);
+        private int _held;
+
+        /// <summary>How many runs the hash was handed.</summary>
+        internal int HandOvers { get; private set; }
+
         internal byte[] Of(PwEntry entry) => Digest(entry, customData: true);
 
         /// <summary>An entry's digest and the one <see cref="OfHistoryCopy"/> gives it, from one reading of its content.</summary>
         internal (byte[] Whole, byte[] HistoryCopy) OfBoth(PwEntry entry)
         {
             AddContent(entry);
+            HandOver();
             var historyCopy = _hmac.GetCurrentHash();
             Add(entry.CustomData);
-            return (_hmac.GetHashAndReset(), historyCopy);
+            return (End(), historyCopy);
         }
 
         /// <summary>An entry's digest with what a merge settles by its own rules too: which custom fields are protected, its kind, its links to projects and its hidden notes.</summary>
         internal byte[] OfWhole(PwEntry entry)
         {
-            _hmac.AppendData("whole"u8);
+            Append("whole"u8);
             Add(string.Join('\n', entry.Strings.Where(field => field.Value.IsProtected && !PwDefs.IsStandardField(field.Key)).Select(field => field.Key).Order(StringComparer.Ordinal)));
 
             foreach (string name in (string[])[ItemKinds.CustomDataKey, ItemIdentity.CustomDataKey, _hiddenNotes])
@@ -57,19 +65,18 @@ internal sealed partial class KeePassInterop
                 Add(entry.CustomData);
             }
 
-            return _hmac.GetHashAndReset();
+            return End();
         }
 
         private void AddContent(PwEntry entry)
         {
-            _hmac.AppendData("entry"u8);
+            Append("entry"u8);
             Add(entry.Uuid);
 
             List<KeyValuePair<string, ProtectedString>> fields =
             [
-                .. entry.Strings
-                    .Where(field => !(field.Value.IsEmpty && PwDefs.IsStandardField(field.Key)))
-                    .OrderBy(field => field.Key, StringComparer.Ordinal),
+                // KeePassLib keeps the names in ordinal order, as it does those of attachments and custom data.
+                .. entry.Strings.Where(field => !(field.Value.IsEmpty && PwDefs.IsStandardField(field.Key))),
             ];
             Add(fields.Count);
 
@@ -88,14 +95,16 @@ internal sealed partial class KeePassInterop
                 }
             }
 
-            List<KeyValuePair<string, ProtectedBinary>> attachments = [.. entry.Binaries.OrderBy(attachment => attachment.Key, StringComparer.Ordinal)];
-            Add(attachments.Count);
+            Add((long)entry.Binaries.UCount);
 
-            foreach ((string name, ProtectedBinary content) in attachments)
+            if (entry.Binaries.UCount > 0)
             {
-                Add(name);
-                Add(content.IsProtected);
-                _hmac.AppendData(DigestOf(content));
+                foreach ((string name, ProtectedBinary content) in entry.Binaries)
+                {
+                    Add(name);
+                    Add(content.IsProtected);
+                    Append(DigestOf(content));
+                }
             }
 
             Add(entry.AutoType.Enabled);
@@ -121,7 +130,11 @@ internal sealed partial class KeePassInterop
             Add(entry.Expires);
             Add(entry.OverrideUrl);
             Add(entry.QualityCheck);
-            Add(TagsOf(entry));
+
+            lock (_tagsGate)
+            {
+                Add(entry.Tags);
+            }
         }
 
         internal byte[] Of(PwGroup group) => Digest(group, stamps: true);
@@ -131,7 +144,7 @@ internal sealed partial class KeePassInterop
 
         private byte[] Digest(PwGroup group, bool stamps)
         {
-            _hmac.AppendData("group"u8);
+            Append("group"u8);
             Add(group.Uuid);
             Add(group.Name);
             Add(group.Notes);
@@ -147,18 +160,55 @@ internal sealed partial class KeePassInterop
             Add(stamps ? group.LastTopVisibleEntry : PwUuid.Zero);
             Add(TagsOf(group));
             Add(group.CustomData);
-            return _hmac.GetHashAndReset();
+            return End();
         }
 
         /// <summary>A text's digest.</summary>
         internal byte[] Of(string text)
         {
-            _hmac.AppendData("text"u8);
+            Append("text"u8);
             Add(text);
+            return End();
+        }
+
+        public void Dispose()
+        {
+            CryptographicOperations.ZeroMemory(_run);
+            _hmac.Dispose();
+        }
+
+        private byte[] End()
+        {
+            HandOver();
             return _hmac.GetHashAndReset();
         }
 
-        public void Dispose() => _hmac.Dispose();
+        private void HandOver()
+        {
+            var run = _run.AsSpan(0, _held);
+            _hmac.AppendData(run);
+            HandOvers++;
+            CryptographicOperations.ZeroMemory(run);
+            _held = 0;
+        }
+
+        private void Append(ReadOnlySpan<byte> bytes)
+        {
+            if (bytes.Length > _run.Length - _held)
+            {
+                HandOver();
+            }
+
+            if (bytes.Length > _run.Length)
+            {
+                _hmac.AppendData(bytes);
+                HandOvers++;
+                return;
+            }
+
+            bytes.CopyTo(_run.AsSpan(_held));
+            _held += bytes.Length;
+        }
 
         private byte[] DigestOf(ProtectedBinary content)
         {
@@ -184,23 +234,41 @@ internal sealed partial class KeePassInterop
         private void Add(ReadOnlySpan<byte> bytes)
         {
             Add((long)bytes.Length);
-            _hmac.AppendData(bytes);
+            Append(bytes);
         }
 
-        private void Add(string text) => Add(Encoding.UTF8.GetBytes(text));
+        private void Add(string text)
+        {
+            var length = Encoding.UTF8.GetByteCount(text);
+
+            if (length > _run.Length)
+            {
+                Add(Encoding.UTF8.GetBytes(text));
+                return;
+            }
+
+            Add((long)length);
+
+            if (length > _run.Length - _held)
+            {
+                HandOver();
+            }
+
+            _held += Encoding.UTF8.GetBytes(text, _run.AsSpan(_held));
+        }
 
         private void Add(long number)
         {
             Span<byte> bytes = stackalloc byte[sizeof(long)];
             BinaryPrimitives.WriteInt64LittleEndian(bytes, number);
-            _hmac.AppendData(bytes);
+            Append(bytes);
         }
 
         private void Add(bool flag) => Add(flag ? 1L : 0L);
 
         private void Add(bool? flag) => Add(flag switch { null => 2L, true => 1L, false => 0L });
 
-        private void Add(PwUuid id) => _hmac.AppendData(id.UuidBytes);
+        private void Add(PwUuid id) => Append(id.UuidBytes);
 
         private void Add(List<string> tags)
         {
@@ -216,8 +284,7 @@ internal sealed partial class KeePassInterop
         {
             List<KeyValuePair<string, string>> items =
             [
-                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or _keePassXcStamp or _saveCountKey or ItemKinds.CustomDataKey or ItemIdentity.CustomDataKey or _hiddenNotes))
-                    .OrderBy(item => item.Key, StringComparer.Ordinal),
+                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or _keePassXcStamp or _saveCountKey or ItemKinds.CustomDataKey or ItemIdentity.CustomDataKey or _hiddenNotes)),
             ];
             Add((long)items.Count);
 

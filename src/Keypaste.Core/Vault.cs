@@ -136,6 +136,9 @@ public sealed class Vault : IDisposable
     /// <inheritdoc cref="KeePassInterop.SettledItems"/>
     internal int SettledItems => _interop.SettledItems;
 
+    /// <inheritdoc cref="KeePassInterop.HashHandOvers"/>
+    internal int HashHandOvers => _interop.HashHandOvers;
+
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 

@@ -484,6 +484,62 @@ public sealed class VaultSaveTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
+    /// <summary>An item's forty-odd parts reach the hash together, once for its whole and once for what its history keeps, since each hand-over costs more than hashing them.</summary>
+    [Fact]
+    public void A_save_hands_each_item_to_the_hash_at_most_twice()
+    {
+        var (vault, _) = NewVaultInItsOwnDirectory("hand-overs");
+        using var _ = vault;
+        var before = vault.HashHandOvers;
+
+        vault.Save();
+
+        var groups = vault.ReadGroupPaths().Count + 1;
+        Assert.InRange(vault.HashHandOvers - before, 1, (2 * groups) + (2 * vault.ReadEntries().Count));
+    }
+
+    /// <summary>The comparison takes an item's parts in runs of 4,096 bytes, so a value that ends, fills or crosses one is compared to its last character. Two copies edited at one moment differ in nothing else, a date included.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3_900)]
+    [InlineData(4_080)]
+    [InlineData(4_095)]
+    [InlineData(4_096)]
+    [InlineData(4_097)]
+    [InlineData(20_000)]
+    public void A_save_whose_bytes_differ_only_in_a_values_last_character_is_refused(int length)
+    {
+        var (created, home) = NewVaultInItsOwnDirectory("last-character");
+        created.Dispose();
+        var path = Path.Combine(home, "vault.kdbx");
+        var copy = Path.Combine(home, "copy.kdbx");
+        File.Copy(path, copy);
+        var before = File.ReadAllBytes(path);
+
+        using (var other = Edited(copy, 'a'))
+        {
+            other.Save();
+        }
+
+        using var vault = Edited(path, 'b');
+        vault.AfterSerializing = _ => File.ReadAllBytes(copy);
+
+        Assert.Contains("not the open vault", Assert.Throws<VaultException>(vault.Save).Message, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(path));
+
+        vault.AfterSerializing = null;
+        vault.Save();
+        Assert.Equal(new string('a', length - 1) + "b", vault.ReadField(EntryName.Parse("env/dev/T"), "Long"));
+
+        Vault Edited(string at, char last)
+        {
+            var opened = ClaimedVault.Open(at, MasterPassword);
+            opened.Clock = new SteppingClock(new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
+            opened.SetFields(EntryName.Parse("env/dev/T"), [new FieldWrite("Long", new string('a', length - 1) + last)]);
+            return opened;
+        }
+    }
+
     [Fact]
     public void Deleting_an_item_for_good_records_it_and_saves()
     {

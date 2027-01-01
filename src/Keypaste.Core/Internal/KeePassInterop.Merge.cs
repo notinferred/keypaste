@@ -38,8 +38,12 @@ internal sealed partial class KeePassInterop
             entries[entry.Uuid] = new BaseEntry(entry.ParentGroup.Uuid, entry.LocationChanged, whole, IsRecycled(entry, bin), historyCopy, [.. entry.History.Where(version => version.IsKeptVersion).Select(digests.Of)]);
         }
 
+        HashHandOvers += digests.HandOvers;
         return new MergeBase(key, groups, entries, Deletions(_database), _database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
     }
+
+    /// <summary>How many times <see cref="TakeBase"/> handed the hash a run of bytes. A test seam.</summary>
+    internal int HashHandOvers { get; private set; }
 
     /// <summary>Whether <paramref name="open"/> is the vault this file holds, by its root group.</summary>
     internal bool IsSameVaultAs(KeePassInterop open) => open._database.RootGroup.Uuid.Equals(_database.RootGroup.Uuid);
