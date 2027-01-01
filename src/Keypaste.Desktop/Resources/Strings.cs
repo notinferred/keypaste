@@ -432,6 +432,7 @@ public static class Strings
     public static string CouldntMergeValue => Manager.GetString("CouldntMergeValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntReadFileValue => Manager.GetString("CouldntReadFileValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntSaveTheUpgradeCheckTheFileCanBeWritten => Manager.GetString("CouldntSaveTheUpgradeCheckTheFileCanBeWritten", CultureInfo.CurrentUICulture)!;
+    public static string CouldntTakeInAnotherSave => Manager.GetString("CouldntTakeInAnotherSave", CultureInfo.CurrentUICulture)!;
     public static string CouldntUpgradeThisVault => Manager.GetString("CouldntUpgradeThisVault", CultureInfo.CurrentUICulture)!;
     public static string CountInEnvironmentValue => Manager.GetString("CountInEnvironmentValue", CultureInfo.CurrentUICulture)!;
     public static string CountMissingValue => Manager.GetString("CountMissingValue", CultureInfo.CurrentUICulture)!;

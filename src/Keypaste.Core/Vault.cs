@@ -775,6 +775,10 @@ public sealed class Vault : IDisposable
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.ChangedAgain, ex.Message);
         }
+        catch (Upgrades.VaultUpgradeException ex)
+        {
+            return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
+        }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message);
@@ -882,6 +886,10 @@ public sealed class Vault : IDisposable
             {
                 return new VaultMergeSave(VaultMergeSaveOutcome.HardwareKeyUnanswered, ex.Message);
             }
+            catch (Upgrades.VaultUpgradeException ex)
+            {
+                return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
+            }
             catch (VaultException ex)
             {
                 return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message);
@@ -927,6 +935,10 @@ public sealed class Vault : IDisposable
             catch (HardwareKeyException ex)
             {
                 return new VaultMergeSave(VaultMergeSaveOutcome.HardwareKeyUnanswered, ex.Message);
+            }
+            catch (Upgrades.VaultUpgradeException ex)
+            {
+                return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
             }
             catch (VaultException ex)
             {

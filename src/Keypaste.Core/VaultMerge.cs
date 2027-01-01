@@ -54,6 +54,9 @@ public enum VaultMergeSaveOutcome
 
     /// <summary>A conflicted copy and the vault keep different saved searches and this keypaste can't read those of one, so the copy is left where it is.</summary>
     SavedSearchesUnread = 12,
+
+    /// <summary>An unexpected error stopped keypaste converting what a file holds, which it could read, so nothing was merged and no file was written; the merge is tried again at the next save or change.</summary>
+    NotConverted = 13,
 }
 
 /// <summary>What a merge of another program's save with the open vault gave, or why it gave no merged copy.</summary>
@@ -96,6 +99,7 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
         VaultMergeSaveOutcome.ChangedAgain => "the file kept changing while keypaste merged it; keypaste tries again when it changes",
         VaultMergeSaveOutcome.KeyRefused => "the password or key you unlocked with no longer opens the file",
         VaultMergeSaveOutcome.SavedSearchesUnread => "it and your vault keep different saved searches, and a newer keypaste wrote some of them; update keypaste, then merge it",
+        VaultMergeSaveOutcome.NotConverted => "an unexpected error stopped keypaste, and no file was changed",
         _ => $"the merged vault could not be saved: {reason?.TrimEnd('.')}",
     };
 }

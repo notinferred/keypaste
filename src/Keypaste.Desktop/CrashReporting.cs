@@ -2,8 +2,10 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Home;
+using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop;
 
@@ -154,8 +156,15 @@ internal sealed class CrashReporting : IDisposable
             _hooked = true;
             AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
             TaskScheduler.UnobservedTaskException += OnUnobserved;
+            HookUpgrades();
         }
     }
+
+    /// <summary>Keeps a report of each error nobody expected in a vault's conversion, which its caller answers as a failure, until disposed.</summary>
+    /// <remarks>One place for the process, as <see cref="Hook"/>'s are, since an import has no session.</remarks>
+    internal void HookUpgrades() => VaultUpgrade.Unexpected = OnUpgradeStopped;
+
+    private bool OnUpgradeStopped(Exception exception) => Unexpected(exception, CrashSites.UpgradeSite);
 
     /// <summary>Keeps a report of an exception nothing caught.</summary>
     /// <returns>Whether a report was kept.</returns>
@@ -192,6 +201,11 @@ internal sealed class CrashReporting : IDisposable
 
             _disposed = true;
             _preferences.Changed -= OnPreferencesChanged;
+
+            if (VaultUpgrade.Unexpected == OnUpgradeStopped)
+            {
+                VaultUpgrade.Unexpected = null;
+            }
 
             if (_hooked)
             {

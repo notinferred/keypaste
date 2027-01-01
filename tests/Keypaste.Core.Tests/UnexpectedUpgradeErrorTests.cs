@@ -93,9 +93,9 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
 
     /// <summary>It fails as the file is opened, and again where what both copies hold is put together.</summary>
     [Theory]
-    [InlineData(false, VaultMergeSaveOutcome.Unreadable)]
-    [InlineData(true, VaultMergeSaveOutcome.SaveFailed)]
-    public void Merging_what_another_program_saved(bool upgraded, VaultMergeSaveOutcome expected)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Merging_what_another_program_saved(bool upgraded)
     {
         using var open = Upgraded();
 
@@ -108,7 +108,7 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
         File.Copy(Old, VaultPath, overwrite: true);
         Fail(upgraded ? ["MergeInto", "ConvertShapes"] : ["ConvertShapes"]);
 
-        Unchanged(open, () => Refused(expected, open.MergeAnotherSave()));
+        Unchanged(open, () => Refused(open.MergeAnotherSave()));
 
         using var merged = open.MergeAnotherSave().Copy;
         Assert.Equal("one", merged!.ReadField(_foo, "FOO"));
@@ -131,7 +131,7 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
         var before = File.ReadAllBytes(copy);
         Fail("ConvertUnsaved", "ConvertShapes");
 
-        Unchanged(open, () => Refused(VaultMergeSaveOutcome.Unreadable, open.MergeConflictedCopy(copy, save)));
+        Unchanged(open, () => Refused(open.MergeConflictedCopy(copy, save)));
         Assert.Equal(before, File.ReadAllBytes(copy));
 
         Assert.NotNull(open.MergeConflictedCopy(copy, save).Report);
@@ -162,9 +162,9 @@ public sealed class UnexpectedUpgradeErrorTests : IDisposable
         return vault;
     }
 
-    private static void Refused(VaultMergeSaveOutcome expected, VaultMergeSave merged)
+    private static void Refused(VaultMergeSave merged)
     {
-        Assert.Equal((expected, (Vault?)null), (merged.Outcome, merged.Copy));
+        Assert.Equal((VaultMergeSaveOutcome.NotConverted, (Vault?)null), (merged.Outcome, merged.Copy));
         Assert.StartsWith("keypaste couldn't upgrade this vault. The file wasn't changed. The error: InvalidOperationException at ", merged.Reason, StringComparison.Ordinal);
         Assert.DoesNotContain(FailingClock.Message, merged.Reason, StringComparison.Ordinal);
     }

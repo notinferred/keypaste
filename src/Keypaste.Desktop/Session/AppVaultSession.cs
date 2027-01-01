@@ -142,9 +142,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>
     internal InternetAccess Internet { get; init; }
 
-    /// <summary>Keeps a report of an unexpected failure in a vault's upgrade, at <see cref="CrashSites.UpgradeSite"/>, and says whether it did; or null.</summary>
-    internal Func<Exception, string, bool>? Unexpected { get; init; }
-
     /// <summary>Whether a crash report was kept of the last upgrade that answered <see cref="UnlockOutcome.UpgradeStopped"/>.</summary>
     internal bool IsUpgradeReported { get; private set; }
 
@@ -1769,7 +1766,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             refused = UnlockOutcome.UpgradeStopped;
             IsUpgradeFileUnchanged = ex.IsFileUnchanged;
-            IsUpgradeReported = Unexpected?.Invoke(ex.InnerException ?? ex, CrashSites.UpgradeSite) == true;
+            IsUpgradeReported = ex.IsReported;
         }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {

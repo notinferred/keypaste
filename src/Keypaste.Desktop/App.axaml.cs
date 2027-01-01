@@ -1587,7 +1587,6 @@ internal sealed partial class App : Application, IDisposable
             QuickUnlockKeys is { } keys ? keys() : MachineKeys(home))
         {
             Internet = preferences.Internet,
-            Unexpected = (exception, site) => Crashes?.Unexpected(exception, site) == true,
         };
     }
 

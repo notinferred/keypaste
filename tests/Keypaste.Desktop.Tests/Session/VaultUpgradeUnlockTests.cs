@@ -13,6 +13,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// it and says so once, with the copy to show; a newer vault is refused.
 /// </summary>
 [Trait("Level", "Integration")]
+[Collection(nameof(UnexpectedErrors))]
 public sealed class VaultUpgradeUnlockTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-upgrade-unlock-").FullName;
@@ -271,7 +272,8 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         var clock = new FailingClock(new ManualClock(AppClock.Start));
         using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
         Assert.Null(crashes.SetSending(reports));
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home) { Unexpected = crashes.Unexpected };
+        crashes.HookUpgrades();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home);
         using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
         Assert.True(unlock.Offer(path));
         Type(unlock);
@@ -324,7 +326,8 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         var home = Path.Combine(_directory, "home");
         var clock = new FailingClock(new ManualClock(AppClock.Start)) { Within = ["Vault.Save("] };
         using var crashes = new CrashReporting(home, new DesktopPreferences(home), endpoint: null);
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home) { Unexpected = crashes.Unexpected };
+        crashes.HookUpgrades();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home);
         using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
         Assert.True(unlock.Offer(path));
         Type(unlock);

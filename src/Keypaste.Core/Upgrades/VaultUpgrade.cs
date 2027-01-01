@@ -54,6 +54,12 @@ public sealed record VaultUpgradeReport(int FieldsTyped, int VariablesSplit, Vau
 /// </remarks>
 public static class VaultUpgrade
 {
+    /// <summary>
+    /// Told of every error nobody expected while a vault is converted or its upgrade saved, whatever asked for it, and says whether it kept a
+    /// report. One for the process, as the hooks for an error nothing caught are; null where nothing keeps reports, as in the command line.
+    /// </summary>
+    public static Func<Exception, bool>? Unexpected { get; set; }
+
     /// <summary>Whether a vault must be converted before it is read: an earlier format version holding a shape only an earlier keypaste wrote.</summary>
     /// <param name="vault">The open vault.</param>
     /// <returns>True when reading it unconverted would misread it.</returns>
@@ -149,7 +155,7 @@ public static class VaultUpgrade
         }
         catch (Exception ex) when (ex is not VaultException && IsUnexpected(ex))
         {
-            throw new VaultUpgradeException(ex, isFileUnchanged: true);
+            throw Stopped(ex, isFileUnchanged: true);
         }
     }
 
@@ -162,9 +168,11 @@ public static class VaultUpgrade
         }
         catch (Exception ex) when (ex.GetBaseException() is var cause && IsUnexpected(cause) && cause is not (VaultException or IOException or UnauthorizedAccessException or NotSupportedException or ExternalException))
         {
-            throw new VaultUpgradeException(ex.GetBaseException(), isFileUnchanged: false);
+            throw Stopped(ex.GetBaseException(), isFileUnchanged: false);
         }
     }
+
+    private static VaultUpgradeException Stopped(Exception cause, bool isFileUnchanged) => new(cause, isFileUnchanged) { IsReported = Unexpected?.Invoke(cause) == true };
 
     private static bool IsUnexpected(Exception ex) => ex is not (ObjectDisposedException or OutOfMemoryException);
 }
@@ -203,6 +211,9 @@ public sealed class VaultUpgradeException : VaultException
 
     /// <summary>Whether the upgrade is known to have stopped before anything was written.</summary>
     public bool IsFileUnchanged { get; }
+
+    /// <summary>Whether a report of it was kept (<see cref="VaultUpgrade.Unexpected"/>).</summary>
+    public bool IsReported { get; internal init; }
 }
 
 /// <summary>What keypaste asks before the one-time upgrade, in the app and from a terminal, and what a terminal says after it; the app says that in its own words.</summary>
