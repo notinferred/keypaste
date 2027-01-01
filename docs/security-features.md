@@ -8,9 +8,9 @@ A request for a value asks you unless a setting answers it. Each feature below s
 
 ### Approval prompts
 
-A request waits for your answer in keypaste's own window, which opens with nothing focused (Return and Space do nothing until you click or Tab, and Escape denies) and boxes the agent's reason as its words; an Always allow ends when the vault locks, by default, and a terminal's edits are asked every time.
+A request waits for your answer in keypaste's own window, which opens with nothing focused (Return and Space do nothing until you click or Tab, and Escape denies) and boxes the agent's reason as its words. An allow is for one request. A terminal's edits are asked every time.
 
-New in 1.0.1: opening with nothing focused, and an Always allow that ends at the lock.
+New in 1.0.1: opening with nothing focused.
 
 In 1.1.0 the app shows one card at a time. It takes up to twelve requests, three from each source. Each card gets 45 seconds from when it first appears. You can answer an agent later in [Waiting for you](approvals.md).
 
@@ -60,7 +60,7 @@ A `kp://` reference names a value and never holds it, and importing a `.env` is 
 
 ### Commands with your keys
 
-An agent can ask to run one command with keys in its environment. Your rules decide whether it needs to ask you. keypaste tries to remove the values from the output it returns.
+An agent can ask to run one command with keys in its environment. Your rules decide whether it needs to ask you, and [one that looks like it would reveal a secret](policy.md#running-commands) asks with that part marked. keypaste tries to remove the values from the output it returns.
 
 **Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30), [T-34](../THREATS.md#t-34), [T-35](../THREATS.md#t-35).
 

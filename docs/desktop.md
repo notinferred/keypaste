@@ -300,12 +300,11 @@ When an agent asks, a card says who is asking, puts the request as a question wi
 | Answer | What it does |
 |---|---|
 | Deny | Refuses. `Escape` works at once, except for a second on a card that takes the place of one that closed by itself; a click works once the card has been still for a second |
-| Allow once | Releases this one value. Other cards name their own answer, such as Save, Move it or Pair |
-| Always allow | For an agent with a name: opens a second step that shows what the yes covers and until when, and keeps nothing before you confirm there |
+| Allow | Allows this request, this time only. Other cards name their own answer, such as Save, Move it or Pair |
 
-What you allowed is on the agent's page in Agents, where you can change or remove it. It lasts until keypaste locks unless you chose another end.
+[Configure access](approvals.md#configure-access) opens the setting that decides the request.
 
-While an agent holds an Always allow that lasts until the vault locks, a strip at the window's foot says so, such as "Claude Code has access until lock", with Review, which opens the agent in Agents, and End, which ends those answers at once. End leaves the agent's saved rules, which last until you remove them; when it has some, the strip counts them, such as "+ 2 saved rules", beside Review. With several agents the strip says how many and Review opens Agents.
+While an agent may use something without asking until the vault locks, a strip at the window's foot says so, such as "Claude Code has access until lock", with Review, which opens the agent in Agents, and End, which ends that at once. End leaves the agent's saved rules, which last until you remove them; when it has some, the strip counts them, such as "+ 2 saved rules", beside Review. With several agents the strip says how many and Review opens Agents.
 
 A request's card appears without taking the keyboard, so what you type stays in the app you're in. Click the card to use it: a click on Allow, or a screen reader's press, answers once the card has been still for a second, and before that it does nothing. The Search from any app keys bring it forward with the keyboard. Until you've done one of the two, no key but Escape does anything on it. After your answer the keyboard goes back to where it was. The unlock card still takes the keyboard. Settings › General › Window › Keep typing where I am turns this off, and each card then takes the keyboard as it appears; a click on Deny then works as `Escape` does, and an allow once the card has had focus for a moment. On Linux the desktop has the last word on which window gets the focus.
 
@@ -402,7 +401,7 @@ The first time you close the window, keypaste asks once: "Keep keypaste running 
 
 Locking cancels pending requests. New requests can wait for you to unlock. Values already released to an agent, a terminal or the clipboard are not recalled. See [what can stay in memory or on the clipboard](../THREATS.md#someone-can-see-your-computer).
 
-Locking a vault also ends every Always allow kept until it locks; another open vault keeps its own.
+Locking a vault also ends every Without asking set until it locks; another open vault keeps its own.
 
 Settings also holds [Open at login](#open-at-login), the [search shortcut](#search-from-any-app) and crash reports. Send crash reports, under About › Diagnostics, is on until you turn it off.
 

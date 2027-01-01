@@ -2,7 +2,7 @@
 
 What each AI agent can find in a vault, and what happens when it uses something. It is set in the app, under Agents. [Set what each agent gets](developers/set-what-each-agent-gets.md) walks through it.
 
-An agent gets nothing from a vault until its tool is connected there, which one press on Agents does. Only a tool set up by hand without a name needs no connecting ([below](#which-setting-decides)). A vault opened later shows a tool that is set up on this computer, and connects it the same way.
+An agent finds nothing in a vault until its tool is connected there, which one press on Agents does. Until then [each use asks](#a-tool-keypaste-doesnt-recognize). A vault opened later shows a tool that is set up on this computer, and connects it the same way.
 
 ## Who a setting is for
 
@@ -23,7 +23,7 @@ What an agent can find and ask for. It sees names, never values.
 | Single folders and items | None | What you add. In a folder, private keys and passkeys need their own switch |
 | Read values | Off | It can ask for a value itself, which then reaches its AI provider |
 
-Outside your projects, an agent gets only what matches the words it searches for. What is off gets the answer a missing item gets, except that with Read values off the agent is told so. An item in a project goes by Projects, whatever its kind.
+Outside your projects, an agent gets only what matches the words it searches for. What is off gets the answer a missing item gets. When a connected tool first tries a kind that is off, or to read a value while that is off, one card asks you: **Keep it off**, or **Open settings** to turn it on. An item in a project goes by Projects, whatever its kind.
 
 ## Access
 
@@ -41,11 +41,11 @@ What happens when an agent uses something.
 | All projects, Production in every project, a project, an environment | Commands that use their keys, and those you add later |
 | Logins and the other kinds that are on, their folders and items | Commands that use them |
 | Private keys and passkeys | Commands that use one. No wider row allows it |
-| Read values | Giving the agent the value itself. Private keys, passkeys and setup keys have a row of their own, which starts at Never |
+| Read values | Giving the agent the value itself, or running a [command that could reveal it](#running-commands). Private keys, passkeys and setup keys have a row of their own, which starts at Never |
 | Values in one request | How many a request can ask for. [Several always ask](approvals.md#linked-sets) |
 | Add and change items | Saving keys the agent was given, moving items to Trash, and deleting forever an item the agent created. Replacing a value and marking an item expired never go without asking |
 
-An agent can tag an item `needs-update`, or take the tag off, without asking, except where Move to Trash is Never. A program its settings [aren't for](#which-program-a-setting-is-for) asks. A one-time code gives its current code only.
+An agent can tag an item `needs-update`, or take the tag off, without asking, except where Move to Trash is Never. A tool keypaste [doesn't recognize](#a-tool-keypaste-doesnt-recognize) asks. A one-time code gives its current code only.
 
 ## Which setting decides
 
@@ -56,7 +56,6 @@ An agent can tag an item `needs-update`, or take the tag off, without asking, ex
 - **For an agent with its own Scope,** All agents' wider Without asking covers projects only.
 - **A value that links to another item, or includes another field** as `{PASSWORD}` does, is checked at each, and the strictest answer holds. So a linked key asks until the linked item is set to Without asking too.
 - **A key you marked not secret** is read without asking once Read values is on, unless you set Asks or Never for it or a place it is in.
-- **A tool set up without a name** finds nothing. It follows All agents in every vault it reaches, but asks where All agents says Without asking.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself.
 
@@ -72,7 +71,13 @@ Any program can use a tool's name. Never and every other limit hold for all of t
 
 A tool connected before keypaste 1.2.0 asks once whether it is still yours. Yes keeps its settings. No ends what it did without asking.
 
-A program that uses Claude Code's, Codex's or Cursor's name and that keypaste can't match to its maker sees no names and asks each time. After an update that can be the tool itself, so restart it. Cursor's command line on Windows never matches, so turn on **Any program using this name** for it.
+### A tool keypaste doesn't recognize
+
+This is a tool with no name, one not connected in this vault, or a program that uses Claude Code's, Codex's or Cursor's name without matching its maker. It can't search or list, and is told no names. It can ask for what it names itself, within All agents' settings. Each use asks, one command included, and nothing you allow lasts.
+
+Its card has **Connect…** and, in Details, **Never**, for that name or for every tool with no name. Never refuses without a card.
+
+After an update, a program that doesn't match can be the tool itself, so restart it. Cursor's command line on Windows never matches, so turn on **Any program using this name** for it.
 
 <a id="protected-stages"></a>
 
@@ -82,7 +87,11 @@ A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env
 
 ## Running commands
 
-Every connected agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says. A key that is Never, or that the agent can't find, refuses a command that names it and is left out of one that takes the whole environment.
+Every agent is offered `run`, which puts values in one command's environment. A command asks as the row for its keys says.
+
+A command that looks like it would show, copy or send a secret also follows Read values, and so does one whose effect can't be told, such as code written inside it. It asks even where its keys need no asking. Without asking on Read values lets it through too, and Never refuses it. A script or a renamed program can still reveal a value unnoticed.
+
+A key that is Never, or that the agent can't find, refuses a command that names it and is left out of one that takes the whole environment.
 
 ## Disconnecting
 
@@ -98,7 +107,7 @@ After you move, rename or copy a vault, its agents' pages ask whether it is the 
 
 Saved permissions can work again when you unlock a read-only vault. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
 
-`~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only lets the tool ask while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. While the file is missing or can't be read, no tool is connected, but their settings are kept. In a vault without one, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
+`~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only keeps the tool connected while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. While the file is missing or can't be read, no tool is connected, but their settings are kept. In a vault without one, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
 
 ## From 1.0.2
 

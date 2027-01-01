@@ -20,7 +20,7 @@ keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--ask-onc
 | `--yes` | Answers the question; needed without a terminal. |
 | `--link` | Prints Cursor and VS Code setup links that can reveal local paths. |
 
-Each tool's bridge gets `--client-label` with the tool's id, the agent's name its settings and the audit log follow ([the bridge's flags](../mcp.md#flags)). It gets nothing until it is connected in a vault, which one press in the app's Agents does, and what it gets is then [set there](../policy.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; choose what it can see in Agents instead. No master password or key file goes into a tool's configuration. Running it again updates a moved vault path. Avoid simultaneous edits to the same file because one can overwrite the other. Where a tool's registration still holds an `--expose` of an earlier `setup` that names less than every item, the plan says before the question that it goes.
+Each tool's bridge gets `--client-label` with the tool's id, the agent's name its settings and the audit log follow ([the bridge's flags](../mcp.md#flags)). It finds nothing until it is connected in a vault, which one press in the app's Agents does, and what it gets is then [set there](../policy.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; choose what it can see in Agents instead. No master password or key file goes into a tool's configuration. Running it again updates a moved vault path. Avoid simultaneous edits to the same file because one can overwrite the other. Where a tool's registration still holds an `--expose` of an earlier `setup` that names less than every item, the plan says before the question that it goes.
 
 ## Exit codes
 

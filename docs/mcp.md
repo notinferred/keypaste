@@ -11,7 +11,7 @@ An AI tool's configuration passes these; you do not run the bridge yourself.
 | `--vault <path>` | A vault to ask, once for each vault this agent may reach. Or `KEYPASTE_VAULT` ([below](#which-vault-the-bridge-reaches)). |
 | `--all-vaults` | Every vault of this computer's local account, in place of `--vault`; the app's Connect registers it by default. |
 | `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). Neither `setup` nor Connect writes it: what an agent with a `--client-label` sees is set in the app's Agents. It limits only one without. |
-| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [settings](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow and may run commands. |
+| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [settings](policy.md) follow it, and the audit log uses it. keypaste [doesn't recognize](policy.md#a-tool-keypaste-doesnt-recognize) one without. |
 | `--allow-run` | Does nothing since 1.1.0 and is accepted so that earlier setups keep working: `run` is always offered. |
 | `--audit-log <path>` | Where the bridge records a call it refuses itself or that the app didn't answer. The app records the calls it answers in its own log. |
 | `--approver <name>` | Which pipe to ask the app on instead of the vault's own. Or `KEYPASTE_APPROVER`. 1.0.0's `setup` wrote it, and the bridge keeps accepting it. |
@@ -25,7 +25,7 @@ The bridge takes every flag keypaste 1.0.0's `setup` wrote, so a tool connected 
 - Otherwise, the vault chosen in the app's Settings or with `keypaste use <path>`. A running bridge keeps its vaults until its tool restarts it.
 - With none, the bridge is refused.
 
-`--all-vaults` finds the account and each vault's pipe under keypaste's usual home, `~/.keypaste`. A tool may start the bridge without `KEYPASTE_HOME` or `KEYPASTE_APPROVER`, so with either set in the app, Connect names the open vault with `--vault` instead. Reaching a vault gives a tool with a name nothing until you connect it there, in the app's [Agents](policy.md). One without a name needs no connecting ([below](#what-the-agent-can-see)).
+`--all-vaults` finds the account and each vault's pipe under keypaste's usual home, `~/.keypaste`. A tool may start the bridge without `KEYPASTE_HOME` or `KEYPASTE_APPROVER`, so with either set in the app, Connect names the open vault with `--vault` instead. A tool finds nothing in a vault it reaches until you connect it there, in the app's [Agents](policy.md).
 
 A key file goes to the app, never to the bridge.
 
@@ -35,7 +35,7 @@ A key file goes to the app, never to the bridge.
 
 An agent with a `--client-label`, as `setup` and Connect register, finds the names its [Scope](policy.md#scope) allows. Its [Access](policy.md#access) decides each request.
 
-An agent without one is told no names. It can ask for what it names itself, within All agents' Scope. `--expose` can limit it to less:
+An agent without one is [told no names](policy.md#a-tool-keypaste-doesnt-recognize). `--expose` can limit what it asks for:
 
 ```json
 "args": [
@@ -53,7 +53,7 @@ An agent without one is told no names. It can ask for what it names itself, with
 
 | Tool | Does |
 |---|---|
-| `find` | Finds names, none for an agent without a name of its own. A username can match and appear only if the agent may read it without asking ([THREATS](../THREATS.md) T-55). With `project` alone, keys by environment from up to 25 items at a time, those without a value apart. With `text`, up to five items matching a site or words and why each matched, such as a key's name, a host or words from an item's title, group, project or field names. A key on several items is listed once for each, with its item's folder and title. With neither, an overview: each project with its environments, and up to 25 other items in projects. Anything outside projects needs `text`. When more matches remain, a search counts them and gives an `after` for the next ones. |
+| `find` | Finds names, none for a tool keypaste [doesn't recognize](policy.md#a-tool-keypaste-doesnt-recognize). A username can match and appear only if the agent may read it without asking ([THREATS](../THREATS.md) T-55). With `project` alone, keys by environment from up to 25 items at a time, those without a value apart. With `text`, up to five items matching a site or words and why each matched, such as a key's name, a host or words from an item's title, group, project or field names. A key on several items is listed once for each, with its item's folder and title. With neither, an overview: each project with its environments, and up to 25 other items in projects. Anything outside projects needs `text`. When more matches remain, a search counts them and gives an `after` for the next ones. |
 | `ask` | Asks for one to four values by the `ids` from `find`, or as many as the agents' settings allow, at most six. One by itself follows the agents' settings; several are one question, all or none ([Approvals](approvals.md#linked-sets), T-56). A project's key without a value is one you type, and the agent learns only that it was saved ([below](#a-value-keypaste-doesnt-hold), T-77). An attachment is asked for by itself, up to 5 MiB. |
 | `save` | Asks you to save a secret for a project's key or an item's field. You type it or press Generate, and the agent isn't given it; with `value`, the agent hands over one it already holds ([below](#a-value-the-agent-hands-over), T-54, T-79). |
 | `change` | Asks to move an item to Trash, mark it expired or delete one the agent created; marks an item `needs-update`, usually without asking ([Approvals](approvals.md#item-changes), T-57). |
@@ -61,7 +61,7 @@ An agent without one is told no names. It can ask for what it names itself, with
 
 An id says what it names: `kp://<project>/<environment>/<KEY>` for a project's key, `k2_…#<field>` for an item's field and `k2_…#attachment/<name>` for an attachment. An item's `k2_…` stays its own through a rename or a move, and two items of one name have two. A name with a slip or two in it is answered with the closest names the agent can see, and nobody is asked.
 
-Each answer is sent once, as text, since some AI tools give their agent only an answer's text and others only its data. When you deny a request, the agent reads that you did and that it shouldn't ask again. That answer isn't marked as an error, nor is one that says you haven't answered yet; every other refusal is.
+Each answer is sent once, as text, since some AI tools give their agent only an answer's text and others only its data. What you deny, what is Never, what is hidden from the agent and what doesn't exist all get one answer: nothing was given, and don't ask again. It isn't marked as an error, nor is one that says you haven't answered yet; every other refusal is.
 
 ### When the agent doesn't wait
 
@@ -93,7 +93,7 @@ Item names are data: anyone who can edit the vault can use them for prompt injec
 
 ## A value keypaste doesn't hold
 
-`ask` with one project's key, such as `kp://billing/dev/STRIPE_KEY`, and a `reason` shown to you apart from keypaste's own words, asks for that key whether or not it has a value. When the vault holds the value, the request is a request for that field, by the same settings, Always allow included, and the agent gets the value if you allow it.
+`ask` with one project's key, such as `kp://billing/dev/STRIPE_KEY`, and a `reason` shown to you apart from keypaste's own words, asks for that key whether or not it has a value. When the vault holds the value, the request is a request for that field, by the same settings, and the agent gets the value if you allow it.
 
 When it doesn't, keypaste asks you on its own card, never in the conversation: "Add STRIPE_KEY", with the project and environment it goes to, that it isn't shown to the agent, and the agent's reason. What you type is masked, revealed only by its eye, and never filled in by the agent.
 
@@ -110,14 +110,14 @@ The call waits for your answer for up to 45 seconds. After that the agent is tol
 
 ## A value the agent hands over
 
-`save` takes `value` when the agent holds the value itself, such as an API key it just created, with the place, a `project`, its stage as `environment` and a `key`, or an item's path as `item` and its `field`, and a `reason`. If Save keys it was given is Never, keypaste refuses. For a key without a value, it asks unless you chose Without asking or an Always allow covers it. For a replacement, it refuses if replacing is Never and otherwise asks every time. A field that a database's `DATABASE_URL` is or will be written from counts as one even when it is empty, unless that address is kept as pasted. The value is the value itself: a reference, or a placeholder such as `{PASSWORD}` anywhere in it, is refused before anything is asked, since only you link one field to another. So is a character the vault's format can't hold, such as a control character; an emoji is fine. Nor is a KeePass placeholder that makes another KeePass app do something, such as `{CMD:…}`, which runs a command there; keypaste itself never runs one. Braces that name nothing, as in JSON, are fine. A new item's title and folder follow the same rule. The card asks "Save STRIPE_KEY?", or "Replace STRIPE_KEY?" where the key has a value, says where it goes and that the agent sent it, and offers Allow once, Deny and, for a key without a value, Always allow. The item's history keeps the old value within the same [history limits](desktop.md#restore-an-earlier-version). If the key gets a value or changes while the card is open, keypaste asks again.
+`save` takes `value` when the agent holds the value itself, such as an API key it just created, with the place, a `project`, its stage as `environment` and a `key`, or an item's path as `item` and its `field`, and a `reason`. If Save keys it was given is Never, keypaste refuses. For a key without a value, it asks unless you chose Without asking. For a replacement, it refuses if replacing is Never and otherwise asks every time. A field that a database's `DATABASE_URL` is or will be written from counts as one even when it is empty, unless that address is kept as pasted. The value is the value itself: a reference, or a placeholder such as `{PASSWORD}` anywhere in it, is refused before anything is asked, since only you link one field to another. So is a character the vault's format can't hold, such as a control character; an emoji is fine. Nor is a KeePass placeholder that makes another KeePass app do something, such as `{CMD:…}`, which runs a command there; keypaste itself never runs one. Braces that name nothing, as in JSON, are fine. A new item's title and folder follow the same rule. The card asks "Save STRIPE_KEY?", or "Replace STRIPE_KEY?" where the key has a value, says where it goes and that the agent sent it, and offers Deny and Save or Replace. The item's history keeps the old value within the same [history limits](desktop.md#restore-an-earlier-version). If the key gets a value or changes while the card is open, keypaste asks again.
 
 A saved field records who supplied it and when, never the value; the item's Details shows "Sent by claude-code on 6 Dec 2026" until the value changes, here or in another app. The audit line has `origin` `supplied by claude-code; a model has seen it`. The agent is told a project key's id, or the item it was saved on; the result never holds the value. An agent never sends a value you typed to it this way: a value a model has seen belongs rotated ([THREATS](../THREATS.md) T-79).
 
 ## Running a command with secrets
 
-The bridge offers `run` to every agent with a name. The [settings for its keys](policy.md#running-commands) decide each run ([Approvals](approvals.md#runs)). A tool set up without a name is told to have the person connect it in keypaste.
+The bridge offers `run` to every agent. The [settings](policy.md#running-commands) decide each run ([Approvals](approvals.md#runs)).
 
-`run` takes a `command` (never through a shell), an absolute `directory`, a `project` with its stage as `environment` (`dev` when left out), and `keys` for only some of its variables, or `env`, which gives each variable an id from `find`, a `reason`, and an optional `timeout` in seconds (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. A file variable, a project item's attachment named like a variable, reaches the command as a path to its content, served from memory until the command ends ([desktop guide](desktop.md#give-a-program-a-projects-variables)); the rule for files decides it. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
+`run` takes a `command` (never through a shell), an absolute `directory`, a `project` with its stage as `environment` (`dev` when left out), and `keys` for only some of its variables, or `env`, which gives each variable an id from `find`, a `reason`, and an optional `timeout` in seconds (1 to 600, default 120), which the card shows and the bridge enforces. It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. A file variable, a project item's attachment named like a variable, reaches the command as a path to its content, served from memory until the command ends ([desktop guide](desktop.md#give-a-program-a-projects-variables)); the rule for files decides it. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
 
 Without `keys`, a run gets the whole environment except what the agent may not use. The answer's `left_out` names those it can find, and says only that something was left out for the rest. An expired key is used once you approve the run, and the answer names it (`expired`); `find` marks it too.
