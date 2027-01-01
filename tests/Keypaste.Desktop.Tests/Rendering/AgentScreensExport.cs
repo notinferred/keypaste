@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Navigation;
@@ -68,6 +69,8 @@ public sealed class AgentScreensExport
         Cards("M16-more-cards-most", on => [("Four values", on.Card(on.ReadSeveral(4))), ("As many as can be allowed at once", on.Card(on.ReadSeveral(6)))]);
         Cards("long-values", on => [("40 characters", on.Card(on.ReadLong(6, 40))), ("50 characters", on.Card(on.ReadLong(6, 50))), ("60 characters", on.Card(on.ReadLong(6, 60)))]);
         InterfaceZoom.Set(200);
+        Cards("request-200", on => [("It uses a key", on.Card(on.MigrateNews()))]);
+        Cards("request-gives-away-200", on => [("Shows a secret", on.Card(on.Shows()))]);
         Cards("long-values-200", on => [("Six ordinary names", on.Card(on.ReadSeveral(6)))], height: 1450);
         Cards("long-values-200-long", on => [("60 characters", on.Card(on.ReadLong(6, 60, 60)))], height: 1450);
         InterfaceZoom.Set(100);
@@ -357,11 +360,6 @@ public sealed class AgentScreensExport
 
         Access("access", Claude(), on => on.Open("keypaste-services"));
         Access("scope-turned-on-later", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow).Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
-        Access("configure-access", Claude(), on =>
-        {
-            on.Open("keypaste-services");
-            on.OpenMenu("keypaste-services dev");
-        });
         Access("one-project", Claude().Answer(_claude, AccessNodeKind.Project, AccessRule.Allow), on => on.Open("keypaste-services"));
         Access("all-projects", Claude().WithDeeds().Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Answer(_claude, AccessNodeKind.Projects, AccessRule.Allow), _ => { });
         Access("everything", Claude(), on => on.OpenMenu("Everything"));
@@ -458,6 +456,66 @@ public sealed class AgentScreensExport
         Screen("refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
         Screen("refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
         Screen("not-loaded", new AgentsSample(_others).WithClaude(AgentPresence.NotLoaded), _ => { });
+    });
+
+    /// <summary>An agent's page with the request that waits over it, then each way it can end.</summary>
+    [Fact]
+    public Task A_request_over_an_agents_page_is_drawn_to_files() => Draws(() =>
+    {
+        try
+        {
+            Request("configure-access", on => on.OpenMenu("keypaste-services dev"));
+            Request("request-went-through", _ => { }, AccessRule.Allow, RequestEnd.WentThrough);
+            Request("request-goes-through-later", _ => { }, AccessRule.Allow, RequestEnd.GoesThroughWhenAskedAgain);
+            Request("request-refused", _ => { }, AccessRule.Block, RequestEnd.Refused);
+            Request("request-ran-out", _ => { }, end: RequestEnd.RanOut);
+            Request("request-two-projects", _ => { }, isForTwo: true);
+            Request("request-switched-off-page", _ => { }, isForReading: true);
+            Request("configure-access-smallest", on => on.OpenMenu("keypaste-services dev"), width: 720, height: 520);
+            InterfaceZoom.Set(200);
+            Request("configure-access-200", _ => { });
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
+        void Request(string name, Action<DrawnScreen> arrange, AccessRule? picked = null, RequestEnd? end = null, bool isForTwo = false, bool isForReading = false, int width = 1280, int height = 800)
+        {
+            AgentsSample sample = Signed(new AgentsSample("shopfront").WithClaude());
+            Screen(
+                name,
+                sample,
+                on =>
+                {
+                    AgentQuestion question = new(Asked(sample, isForTwo, isForReading)) { IsRecognized = true, IsReadingOff = isForReading };
+                    RequestNoticeViewModel notice = new(question, AgentsSample.Now.AddMinutes(58), sample.Clock, () => { }, run => run());
+                    on.Screen.OpenSettings(question, notice);
+
+                    if (picked is { } answer)
+                    {
+                        sample.Keep(_claude, "dev", answer);
+                    }
+
+                    if (end is { } how)
+                    {
+                        notice.End(how);
+                        on.CloseMenus();
+                    }
+
+                    WindowInput.Drain();
+                    arrange(on);
+                },
+                width,
+                height);
+        }
+
+        static AgentAsk Asked(AgentsSample on, bool isForTwo, bool isForReading)
+        {
+            var place = on.Access.Place(AgentsSample.Services, "dev");
+            AskedKey[] keys = isForTwo ? [on.Database with { In = place }, on.Access.Key("shopfront", "dev", "MAIL_TOKEN") with { In = on.Access.Place("shopfront", "dev") }] : [on.Database];
+            return new(_claude, "Claude Code", isForReading ? AskedFor.Read : AskedFor.Command, keys) { Tool = AgentsSample.Claude, What = isForReading ? string.Empty : "npm run migrate", In = isForTwo ? null : place, At = AgentsSample.Now };
+        }
     });
 
     private const string _longProject = "customer-notifications-gateway-integration-europe-west";
@@ -712,7 +770,7 @@ public sealed class AgentScreensExport
         internal void ScrollTo(double top)
         {
             WindowInput.Drain();
-            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!.Offset = new Vector(0, top);
+            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First().Offset = new Vector(0, top);
         }
 
         internal void ScrollSheetToEnd(string tool)
@@ -726,6 +784,17 @@ public sealed class AgentScreensExport
         {
             var access = Screen.Page!.Access;
             return access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).Concat(access.Own).Single(row => row.FullName == name);
+        }
+
+        internal void CloseMenus()
+        {
+            WindowInput.Drain();
+
+            foreach (var button in app.Window.GetVisualDescendants().OfType<Button>().Where(each => each.Flyout is MenuFlyout { IsOpen: true }))
+            {
+                button.Flyout!.Hide();
+                Menus.WaitOutTheExit((MenuFlyout)button.Flyout);
+            }
         }
 
         internal void Open(string name) => Row(name).TurnCommand.Execute(null);
