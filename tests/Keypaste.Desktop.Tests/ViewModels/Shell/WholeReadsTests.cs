@@ -157,6 +157,36 @@ public sealed class WholeReadsTests : IDisposable
     }
 
     [Fact]
+    public async Task Saving_an_items_field_leaves_the_window_only_the_tags_to_read()
+    {
+        (int Items, int Secrets, int Projects) back = default;
+        _session.WritingChanged += (_, _) => back = Vault.WholeReads;
+        Items.Selected = Items.Rows.Single(row => row.Title == _login.Title);
+        var detail = Items.Detail!;
+        detail.EditCommand.Press();
+        detail.EditorOf("Access key").Value.TypeOver("changed");
+
+        await detail.SaveCommand.ExecuteAsync(null);
+
+        // The security check's too, which begins then, away from the window where it has a thread.
+        Assert.Equal((2, 0, 0), Since(back));
+        Assert.Equal(8, Items.Rows.Count);
+    }
+
+    /// <summary>A counted copy is no change of the vault's, so rows read before it would show the item as it was last copied before.</summary>
+    [Fact]
+    public async Task Rows_read_ahead_give_way_to_a_copy_counted_since()
+    {
+        Assert.Equal(8, Items.Rows.Count);
+        await _session.WriteAsync(vault => vault.AddTag(_login, "one"), added => added);
+        Assert.True(_session.CountUse(_login));
+
+        Items.Reload();
+
+        Assert.True(Items.Rows.Single(row => row.Title == _login.Title).CopyCount == 1);
+    }
+
+    [Fact]
     public void Typing_in_a_projects_own_value_reads_nothing_once_the_cell_is_open()
     {
         Shell.OpenProjectCommand.Execute("shop");

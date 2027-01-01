@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
@@ -113,6 +114,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         listed.Edited += OnVaultEdited;
         listed.Used += OnUsed;
+        listed.WriteEnding += OnWriteEnding;
 
         foreach (var command in (IRelayCommand[])[DeleteCommand, DuplicateCommand, MoveToCommand, NewFolderForChosenItemsCommand, BeginMoveCommand, UndoCommand])
         {
@@ -226,6 +228,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             listed.Edited -= OnVaultEdited;
             listed.Used -= OnUsed;
+            listed.WriteEnding -= OnWriteEnding;
         }
 
         _alsoListed = [.. others.Where(other => !ReferenceEquals(other, _session))];
@@ -913,6 +916,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         if (_session.Unlocked is null)
         {
             _all = [];
+            _readAhead.Clear();
             _sorted = null;
             Rows = [];
             Select(null);
@@ -944,7 +948,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Reads the list's rows again from the vaults it holds, leaving the open item's pane alone.</summary>
     private void ReadRows()
     {
+        _drawn.Clear();
         _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
+        _readAhead.Clear();
         _sorted = null;
         CountCertificateDays();
         OnPropertyChanged(nameof(TotalCount));
@@ -987,35 +993,73 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return [];
         }
 
-        IReadOnlyList<ListedItem> items;
+        var drawn = _drawn[session] = DrawnFor(session);
 
         try
         {
-            items = vault.ReadItems();
+            return _readAhead.TryGetValue(session, out var ahead) && ahead.Drawn == drawn && ahead.Read.For(vault) is { } rows ? rows : RowsOf(vault, session, drawn);
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session.Unlocked, vault))
         {
             // Still reading past the read's grace after a lock or a merge let go of the copy: the rows are those of what replaced it.
             return RowsOf(session);
         }
+    }
 
+    /// <summary>What a row says besides its item, and how many copies were counted, which change no number of the vault's.</summary>
+    private readonly record struct Drawn(string VaultName, int WarnDays, int Uses);
+
+    private Drawn DrawnFor(AppVaultSession session) => new(NamesVaults ? _titleOf(session) : string.Empty, WarnDays, Volatile.Read(ref _uses));
+
+    private int _uses;
+
+    // What the last reading drew each listed vault's rows with, for a write's own thread to draw them with again.
+    private readonly ConcurrentDictionary<AppVaultSession, Drawn> _drawn = [];
+
+    // The rows as a write left them, until the list is next read or its vault locks.
+    private readonly ConcurrentDictionary<AppVaultSession, (Drawn Drawn, ReadAhead<List<EntryRow>> Read)> _readAhead = [];
+
+    // On the write's own thread, so the window never stands still for the items of the whole vault.
+    private void OnWriteEnding(object? sender, EventArgs e)
+    {
+        if (sender is not AppVaultSession { IsLastWrite: true } session || !_drawn.TryGetValue(session, out var last))
+        {
+            return;
+        }
+
+        var drawn = last with { Uses = Volatile.Read(ref _uses) };
+
+        if (session.Read<ReadAhead<List<EntryRow>>?>(vault => ReadAhead<List<EntryRow>>.Of(vault, now => RowsOf(now, session, drawn)), null) is { } read)
+        {
+            _readAhead[session] = (drawn, read);
+        }
+
+        // Closed or locked meanwhile.
+        if (Volatile.Read(ref _disposed) || !session.IsUnlocked)
+        {
+            _readAhead.Clear();
+        }
+    }
+
+    private static List<EntryRow> RowsOf(Vault vault, AppVaultSession session, Drawn drawn)
+    {
+        var items = vault.ReadItems();
         var tells = SameNameTells.Of(items);
         var titleTells = SameNameTells.OfTitles(items);
         var heldTwice = items.CountBy(item => item.Name.Uuid!, StringComparer.Ordinal).Where(holders => holders.Value > 1).Select(holders => holders.Key).ToHashSet(StringComparer.Ordinal);
-        var vaultName = NamesVaults ? _titleOf(session) : string.Empty;
 
         return [.. items
             .Select(item => new EntryRow(item.Name.Title, item.Name.GroupPath)
             {
                 Uuid = item.Name.Uuid!,
                 Vault = session,
-                VaultName = vaultName,
+                VaultName = drawn.VaultName,
                 SharesItsUuid = heldTwice.Contains(item.Name.Uuid!),
                 SharedNameTell = tells.Of(item.Name),
                 SharedTitleTell = titleTells.Of(item.Name),
                 Kind = EntryKinds.Of(item.Kind),
                 Certificate = item.Certificate,
-                CertificateWarnDays = WarnDays,
+                CertificateWarnDays = drawn.WarnDays,
                 Variable = item.Variable?.Variable,
                 StageLine = item.Variable is { } variable ? UseText.StageLine(variable.Where) : string.Empty,
                 Username = item.Username,
@@ -1172,6 +1216,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             listed.Edited -= OnVaultEdited;
             listed.Used -= OnUsed;
+            listed.WriteEnding -= OnWriteEnding;
         }
 
         Table.OrderChanged -= OnOrderChanged;
@@ -1183,6 +1228,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         _all = [];
+        _readAhead.Clear();
         _sorted = null;
         Rows = [];
         Select(null);
@@ -1949,6 +1995,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Gives the rows of an item the person just copied from its new use, which search ranks by.</summary>
     private void OnUsed(object? sender, PersonUsed used)
     {
+        Interlocked.Increment(ref _uses);
+
         foreach (var row in _all.Concat(Rows).Where(row => ReferenceEquals(row.Vault, sender) && row.Is(used.Item)))
         {
             row.CopiedTicks = used.At.UtcTicks;
