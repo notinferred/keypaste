@@ -2740,8 +2740,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Writes a change asked for outside the window, as <see cref="WriteFor{T}"/> does for a connection, and tells the window once it is saved.</summary>
     /// <param name="lifetime">The unlock the change was asked under.</param>
     /// <param name="edit">The change, answering whether it changed anything.</param>
-    /// <returns>What happened.</returns>
-    internal WriteResult<bool> WriteFromOutside(SessionLifetime lifetime, Func<Vault, bool> edit)
+    /// <param name="ended">Told once the save has ended, before the screens read what it left.</param>
+    /// <returns>What happened, once they have.</returns>
+    internal WriteResult<bool> WriteFromOutside(SessionLifetime lifetime, Func<Vault, bool> edit, Action? ended = null)
     {
         BeginWrite();
 
@@ -2754,6 +2755,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 WrittenFromOutside?.Invoke(this, EventArgs.Empty);
             }
 
+            ended?.Invoke();
             return written;
         }
         finally

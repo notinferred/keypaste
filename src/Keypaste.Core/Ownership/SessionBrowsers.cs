@@ -1743,7 +1743,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     /// <summary>Saves a new login the person answered for, or makes its draft here the login.</summary>
     private BrowserSaveReply SaveAnswered(BrowserPage page, BrowserSaveRequest request, AuditMethod method) =>
-        OneAtATime(page, () => SaveNew(page, request, method, DraftFor(page, request.Username)));
+        OneAtATime(page, ended => SaveNew(page, request, method, DraftFor(page, request.Username), ended));
 
     /// <summary>Saves a new login nobody was asked about, unless <see cref="WhyAsk"/> says the person must be.</summary>
     private BrowserSaveReply SaveUnasked(BrowserPage page, BrowserSaveRequest request)
@@ -1762,11 +1762,11 @@ public sealed class SessionBrowsers : IBrowserRequests
             return new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.None };
         }
 
-        return OneAtATime(page, () =>
+        return OneAtATime(page, ended =>
         {
             if (WhyAsk(page, request, out var draft) is not { } why)
             {
-                return SaveNew(page, request, AuditMethod.SavedUnasked, draft);
+                return SaveNew(page, request, AuditMethod.SavedUnasked, draft, ended);
             }
 
             _pairings.Unpropose(page.Pairing.Id, page.Origin);
@@ -1774,8 +1774,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         });
     }
 
-    /// <summary>Makes a save once no other is under way, or refuses it when one still is after <see cref="OwnerPairings.SavingWait"/>.</summary>
-    private BrowserSaveReply OneAtATime(BrowserPage page, Func<BrowserSaveReply> save)
+    /// <summary>Makes a save once no other is under way, or refuses it when one still is after <see cref="OwnerPairings.SavingWait"/>. The next may begin once the save tells it has ended, though its reply still waits for the window's list.</summary>
+    private BrowserSaveReply OneAtATime(BrowserPage page, Func<Action, BrowserSaveReply> save)
     {
         if (!_pairings.Saving.TryEnter(OwnerPairings.SavingWait))
         {
@@ -1783,15 +1783,34 @@ public sealed class SessionBrowsers : IBrowserRequests
             return RefuseWrite(page, BrowserAct.Save, AuditMethod.Busy, "keypaste was still saving another login; save it again", null);
         }
 
+        var held = true;
+
         try
         {
-            return save();
+            return save(LetNext);
         }
         finally
         {
-            _pairings.Saving.Exit();
+            LetNext();
+        }
+
+        // Told on the thread that saves, which took the lock.
+        void LetNext()
+        {
+            if (held)
+            {
+                held = false;
+                _pairings.Saving.Exit();
+            }
         }
     }
+
+    /// <summary>A write that tells <paramref name="ended"/> once its save has ended, or as soon as it returns where the owner can't tell sooner.</summary>
+    private Func<SessionLifetime, Func<Vault, bool>, AgentSave> Telling(Action? ended) =>
+        ended is null || WriteTelling is not { } write ? _write : (lifetime, edit) => write(lifetime, edit, ended);
+
+    /// <inheritdoc cref="SessionServerOptions.WriteTelling"/>
+    internal Func<SessionLifetime, Func<Vault, bool>, Action, AgentSave>? WriteTelling { get; init; }
 
     /// <summary>
     /// Why a login can't be saved with no answer, or null. It compares wider than a fill does, in doubt refusing, since a refusal only
@@ -1912,7 +1931,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     }
 
     /// <summary>Saves a new login for the tab's site in this vault, or makes <paramref name="draft"/> the login, only while it still is that login's.</summary>
-    private BrowserSaveReply SaveNew(BrowserPage page, BrowserSaveRequest request, AuditMethod method, BrowserItem? draft)
+    private BrowserSaveReply SaveNew(BrowserPage page, BrowserSaveRequest request, AuditMethod method, BrowserItem? draft, Action ended)
     {
         if (_unlockedFor(_lifetime) is not { } vault)
         {
@@ -1943,13 +1962,14 @@ public sealed class SessionBrowsers : IBrowserRequests
                 clearDraft: true,
                 "made the site's draft login a saved login",
                 entry => method == AuditMethod.SavedUnasked ? IsDraftOf(entry, request) : IsDraftFor(entry.Username, request.Username),
-                request.Email);
+                request.Email,
+                ended);
         }
 
         EntryName? added = null;
         ReplacedVersions? wrote = null;
         var written = LoggedWrite.Run(
-            _write,
+            Telling(ended),
             _lifetime,
             open =>
             {
@@ -2207,7 +2227,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     }
 
     /// <summary>Writes a login's password, and its username when given, keeping it as it was in its history, and clears its draft mark when asked; <paramref name="only"/> says inside the write whether it still may, and <paramref name="email"/> is kept where the login has none.</summary>
-    private BrowserSaveReply Rewrite(BrowserPage page, EntryName name, string? username, string password, BrowserAct act, AuditMethod method, bool clearDraft, string done, Predicate<VaultEntry>? only = null, string? email = null)
+    private BrowserSaveReply Rewrite(BrowserPage page, EntryName name, string? username, string password, BrowserAct act, AuditMethod method, bool clearDraft, string done, Predicate<VaultEntry>? only = null, string? email = null, Action? ended = null)
     {
         if (_unlockedFor(_lifetime) is null)
         {
@@ -2217,7 +2237,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         ReplacedVersions? replaced = null;
         ReplacedVersions? wrote = null;
         var written = LoggedWrite.Run(
-            _write,
+            Telling(ended),
             _lifetime,
             open =>
             {

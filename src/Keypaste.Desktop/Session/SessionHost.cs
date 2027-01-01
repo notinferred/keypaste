@@ -764,6 +764,7 @@ internal sealed class SessionHost : IDisposable
                     // through this session, never on a later unlock's vault.
                     // An agent's save or change and a browser's go the same way.
                     WriteEdit = (asked, edit) => Saved(session.WriteFromOutside(asked, edit)),
+                    WriteTelling = (asked, edit, ended) => Saved(session.WriteFromOutside(asked, edit, ended)),
                     Edited = edited,
                     SaveEnded = saveEnded,
                     Unexpected = unexpected,
