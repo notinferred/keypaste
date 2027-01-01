@@ -127,14 +127,14 @@ public sealed partial class ApprovalGate : IDisposable
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <param name="asker">The agent asking, from <see cref="AskingAgent.Key"/>, whose request waits its turn; null takes the turn now or is busy.</param>
     /// <returns>The answer; an allow that lacks what was asked for, or gives more than was offered, is a refusal.</returns>
-    /// <exception cref="ArgumentException">The request is about no key, so nobody could say what a yes gives.</exception>
+    /// <exception cref="ArgumentException">The request is about no key and no switch, so nobody could say what an answer does.</exception>
     public ValueTask<CardAnswer> AskAsync(IReadOnlyList<string> cooldownKeys, AgentQuestion question, CancellationToken cancellationToken, string? asker = null)
     {
         ArgumentNullException.ThrowIfNull(cooldownKeys);
         ArgumentNullException.ThrowIfNull(question);
 
-        return question.Ask.Keys.Count == 0
-            ? throw new ArgumentException("a request about no key is never put to a person", nameof(question))
+        return question.Ask is { Keys.Count: 0, SwitchesOff.Count: 0 }
+            ? throw new ArgumentException("a request about no key and no switch is never put to a person", nameof(question))
             : AskThroughAsync(cooldownKeys, token => AskedAsync(question, token), cancellationToken, asker: asker, question: question);
     }
 

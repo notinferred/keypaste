@@ -37,6 +37,9 @@ public enum AskedFor
 
     /// <summary>Take that mark off, by the same rules.</summary>
     ClearForUpdate = 10,
+
+    /// <summary>Nothing by itself: what it asked for needs switches of its Scope that are off, which are in <see cref="AgentAsk.SwitchesOff"/>. It is about no key, and no answer to it allows anything.</summary>
+    SwitchOn = 11,
 }
 
 /// <summary>One key a request is about.</summary>
@@ -135,6 +138,12 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
 
     /// <summary>Whether the key it asks to make exists and is hidden from this agent, which is never told. No answer allows it, so the person can only say no or change what the agent sees.</summary>
     public bool HiddenKeyExists { get; init; }
+
+    /// <summary>
+    /// For <see cref="AskedFor.SwitchOn"/>, each switch that is off and would have to be on, and that nobody has answered about; empty otherwise. They are
+    /// the same whatever the vault holds, so neither the person nor the agent learns from them that something matched.
+    /// </summary>
+    public IReadOnlyList<ScopeKind> SwitchesOff { get; init; } = [];
 
     /// <summary>For a save, what a yes does to a database's address, which is written from the field.</summary>
     public AddressChange Address { get; init; }

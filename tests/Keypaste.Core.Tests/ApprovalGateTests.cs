@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Messages.Requests;
 using Xunit;
@@ -51,6 +52,20 @@ public sealed class ApprovalGateTests
         using var owned = gate;
 
         Assert.Equal(ApprovalAnswer.Denied, await AskAsync(owned, "k", TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A question about switches that are off can only be answered with keeping them off: nothing a card says to it allows anything, and no other question takes that answer.</summary>
+    [Theory]
+    [InlineData(true, ApprovalAnswer.KeptOff, ApprovalAnswer.KeptOff)]
+    [InlineData(true, ApprovalAnswer.ApprovedOnce, ApprovalAnswer.Denied)]
+    [InlineData(false, ApprovalAnswer.KeptOff, ApprovalAnswer.Denied)]
+    public async Task ASwitchKeptOff_AllowsNothing_AndAnswersOnlyItsOwnQuestion(bool isAboutSwitches, ApprovalAnswer said, ApprovalAnswer expected)
+    {
+        var (gate, _) = Build(new ScriptedChannel(said));
+        using var owned = gate;
+        AgentQuestion switches = new(new AgentAsk(Who.Agent("claude-code"), "claude-code", AskedFor.SwitchOn, []) { SwitchesOff = [ScopeKind.Logins, ScopeKind.Notes] });
+
+        Assert.Equal(expected, await AskAsync(owned, "k", TestContext.Current.CancellationToken, isAboutSwitches ? switches : Asked()));
     }
 
     /// <summary>

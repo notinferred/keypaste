@@ -231,7 +231,7 @@ public sealed partial class ApprovalGate
                 token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(card, () => question.Ask(token))), deadline, entry, card, withdrawn.Token).ConfigureAwait(false);
 
             // Only what a person said ends it; a card that failed or ran out leaves it as it was, but the agent's call is told a failure at once.
-            if (!answer.Allows && answer.Answer != ApprovalAnswer.Denied)
+            if (!answer.Answer.IsAPersons())
             {
                 if (question.IsCallWaiting && answer.Answer != ApprovalAnswer.TimedOut && !withdrawn.IsCancellationRequested)
                 {

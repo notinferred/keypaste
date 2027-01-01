@@ -46,4 +46,7 @@ public enum ApprovalAnswer
 
     /// <summary>What agents may do changed in a way that settles the request or what it asks, so it is decided again from the start. It allows nothing.</summary>
     SettingsChanged = 11,
+
+    /// <summary>For a question about switches that are off (<see cref="Agents.AgentAsk.SwitchesOff"/>), a human keeps them off, which is saved, so nobody is asked about them again until they are turned on. It allows nothing.</summary>
+    KeptOff = 12,
 }
