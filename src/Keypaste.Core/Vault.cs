@@ -128,12 +128,15 @@ public sealed class Vault : IDisposable
     /// <summary>Called between two turns of a reading, with the vault free, so a test can use or change it there.</summary>
     internal Action? BetweenTurns { get; set; }
 
+    /// <summary>Called as a reading has taken the vault, so a test can have another reader wait for it.</summary>
+    internal Action? BeforeTurns { get; set; }
+
     /// <summary>Reads every item without keeping the window, or anyone else, from the vault for as long as a large one takes: in turns, and from the start again when the vault changed between two.</summary>
-    /// <typeparam name="T">What is read of an item.</typeparam>
+    /// <typeparam name="T">What is read.</typeparam>
     /// <param name="read">The reading, which asks before each item whether to go on.</param>
     /// <returns>What was read, all of one state of the vault.</returns>
     /// <remarks>A vault that changes each time is read in one hold the third time, so the reading always ends.</remarks>
-    private IReadOnlyList<T> InTurns<T>(Func<Func<bool>, IReadOnlyList<T>> read)
+    private T InTurns<T>(Func<Func<bool>, T> read)
     {
         lock (_state)
         {
@@ -142,6 +145,8 @@ public sealed class Vault : IDisposable
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
                 var (at, began, items, shared, changed) = ((_changes, _upkeeps), Stopwatch.GetTimestamp(), 0, false, false);
+
+                BeforeTurns?.Invoke();
 
                 try
                 {
@@ -2819,15 +2824,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Every entry outside the recycle bin that carries a tag of its own, with those tags.</summary>
     /// <returns>Each such entry depth-first; two entries sharing a name are both listed.</returns>
-    public IReadOnlyList<EntryTags> ReadTags()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadTags();
-        }
-    }
+    public IReadOnlyList<EntryTags> ReadTags() => InTurns(_interop.ReadTags);
 
     /// <summary>Adds one tag to an entry as an edit with one history revision. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The entry.</param>
@@ -3945,28 +3942,15 @@ public sealed class Vault : IDisposable
 
     /// <summary>What projects are resolved from, as this vault holds it now, saved or not.</summary>
     /// <param name="projects">The projects to resolve, whose items alone are read; none reads every item, for what depends on the others too.</param>
-    internal EnvSnapshot ReadEnvSnapshot(params IReadOnlyCollection<string> projects)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
-        }
-    }
+    /// <remarks>The folders and records are read in the last turn, so they are of the same state as the items, or all are read again.</remarks>
+    internal EnvSnapshot ReadEnvSnapshot(params IReadOnlyCollection<string> projects) =>
+        InTurns(goesOn => new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects, goesOn: goesOn), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() });
 
     /// <summary>What some of a project's variables are resolved from, whose items alone are read.</summary>
     /// <param name="project">The project.</param>
     /// <param name="keys">The variables.</param>
-    internal EnvSnapshot ReadEnvSnapshotOf(string project, IReadOnlyCollection<string> keys)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return new EnvSnapshot(_interop.ReadEnvEntries(projects: [project], keys: keys), []) { Records = _interop.ReadProjectRecords() };
-        }
-    }
+    internal EnvSnapshot ReadEnvSnapshotOf(string project, IReadOnlyCollection<string> keys) =>
+        InTurns(goesOn => new EnvSnapshot(_interop.ReadEnvEntries(projects: [project], keys: keys, goesOn: goesOn), []) { Records = _interop.ReadProjectRecords() });
 
     /// <summary>The names project records are matched against, with the records, as this vault holds them now; no value is read.</summary>
     internal EnvSnapshot ReadEnvNames()

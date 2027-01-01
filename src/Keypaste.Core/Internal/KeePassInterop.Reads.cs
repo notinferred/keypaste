@@ -340,7 +340,8 @@ internal sealed partial class KeePassInterop
     /// <param name="fileContents">Whether a File variable's content is read too, which only a release does; otherwise its name and size.</param>
     /// <param name="projects">The projects whose items are read, or null to read every item.</param>
     /// <param name="keys">The variables whose items are read, or null to read every item of those projects.</param>
-    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null, IReadOnlyCollection<string>? keys = null)
+    /// <param name="goesOn">Asked before each item, as <see cref="ReadItems"/> asks it, or null to read them in one hold.</param>
+    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null, IReadOnlyCollection<string>? keys = null, Func<bool>? goesOn = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -358,7 +359,7 @@ internal sealed partial class KeePassInterop
         }
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, keys, new(StringComparer.Ordinal));
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, keys, new(StringComparer.Ordinal), goesOn ?? (() => true));
         return found;
     }
 
@@ -767,10 +768,20 @@ internal sealed partial class KeePassInterop
         };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, IReadOnlyCollection<string>? keys, Dictionary<string, IReadOnlySet<string>> marks)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, IReadOnlyCollection<string>? keys, Dictionary<string, IReadOnlySet<string>> marks, Func<bool> goesOn)
     {
-        foreach (PwEntry entry in keys is null ? group.Entries : group.Entries.Where(entry => keys.Any(key => entry.Strings.Exists(key) || entry.Binaries.Get(key) is not null)))
+        foreach (PwEntry entry in group.Entries)
         {
+            if (!goesOn())
+            {
+                return;
+            }
+
+            if (keys?.Any(key => entry.Strings.Exists(key) || entry.Binaries.Get(key) is not null) == false)
+            {
+                continue;
+            }
+
             if (projects is not null && !ProjectsOf(entry).Exists(projects.Contains))
             {
                 continue;
@@ -822,7 +833,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, keys, marks);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, keys, marks, goesOn);
             }
         }
     }
