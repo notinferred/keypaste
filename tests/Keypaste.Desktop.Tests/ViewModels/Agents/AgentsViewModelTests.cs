@@ -959,6 +959,41 @@ public sealed class AgentsViewModelTests
         static void Asks(AgentsViewModel screen) => Choose(screen.Refused!.WhenItAsks[0], "Asks");
     }
 
+    /// <summary>Asks holds where all agents get Never for everything, and says so where a narrower Never of theirs still refuses.</summary>
+    [Theory]
+    [InlineData("gemini-cli", "Gemini CLI", false)]
+    [InlineData("gemini-cli", "Gemini CLI", true)]
+    [InlineData(null, "Tools with no name", false)]
+    [InlineData(null, "Tools with no name", true)]
+    public void Asks_tells_what_all_agents_Never_leaves_of_it(string? tool, string name, bool isNarrowerToo)
+    {
+        const string Stays = "It asks each time. What you set to Never stays.";
+        var who = tool is null ? Who.Unnamed : Who.Agent(tool);
+        using var on = new AgentsSample().WithClaude().Refusing(who);
+        using var screen = Screen(on);
+        Open(screen, name);
+        Assert.Equal("It asks you each time", Under());
+
+        on.Answer(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Block);
+
+        if (isNarrowerToo)
+        {
+            on.Answer(Who.AllAgents, AccessNodeKind.Projects, AccessRule.Block);
+        }
+
+        Assert.Equal(isNarrowerToo ? Stays : "It asks you each time", Under());
+        Choose(screen.Refused!.WhenItAsks[0], "Asks");
+        Assert.Equal($"{name}: Asks{(isNarrowerToo ? $". {Stays}" : string.Empty)}", screen.Said);
+        Assert.False(screen.HasRefused);
+        Assert.Equal(isNarrowerToo ? AccessRule.Block : AccessRule.Ask, Decided(who));
+        Assert.Equal(AccessRule.Block, Decided(Who.Agent("another-tool")));
+
+        string Under() => screen.Refused!.WhenItAsks[0].Choices[0].Under;
+
+        AccessRule Decided(Who asks) =>
+            new AgentAsk(asks, name, AskedFor.Command, [on.Database]) { In = on.Access.Place(AgentsSample.Services, "dev"), What = "npm run migrate" }.Decide(on.Current, AgentsSample.Now).Answer;
+    }
+
     [Fact]
     public void A_refused_tool_that_is_connected_keeps_its_page_in_view()
     {

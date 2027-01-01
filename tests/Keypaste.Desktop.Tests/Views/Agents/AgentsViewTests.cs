@@ -11,6 +11,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
@@ -489,6 +490,51 @@ public sealed class AgentsViewTests
             RenderedShell.Drain();
             Assert.Equal($"{name}: Asks", app.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
         }
+    });
+
+    /// <summary>Its page becomes an agent's, so the keyboard goes to its row, or to the way back where the page stands in the list's place.</summary>
+    [Theory]
+    [InlineData(1280, true)]
+    [InlineData(560, true)]
+    [InlineData(1280, false)]
+    [InlineData(560, false)]
+    public Task A_refused_tool_that_connects_keeps_the_keyboard(int width, bool isBySheet) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"));
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        screen.Open(Assert.Single(screen.Rows.OfType<RefusedTool>()));
+        RenderedShell.Drain();
+        app.Named<Button>(isBySheet ? "ConnectRefused" : "Setting").Focus(NavigationMethod.Tab);
+
+        if (isBySheet)
+        {
+            Press(app, PhysicalKey.Enter);
+            Assert.NotNull(screen.Connect);
+        }
+
+        on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
+        RenderedShell.Drain();
+        screen.Show(null);
+        RenderedShell.Drain();
+        Assert.Equal("gemini-cli", screen.Page?.Agent?.Name);
+        Assert.Same(width == 560 ? app.Named<Button>("BackToList") : app.Named<ListBox>("AgentRows").ContainerFromItem(screen.Chosen!), Focused(app));
+        Assert.Contains(":focus-visible", Focused(app).Classes);
+    });
+
+    [Fact]
+    public Task The_first_agent_connected_from_the_empty_list_has_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront");
+        using var app = Shown(on, out var screen);
+        app.Named<Button>("ConnectFromEmpty").Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.Enter);
+        Assert.NotNull(screen.Connect);
+        on.WithClaude();
+        on.Set(on.Agents[0]);
+        screen.Show(null);
+        RenderedShell.Drain();
+        Assert.Same(app.Named<ListBox>("AgentRows").ContainerFromIndex(0), Focused(app));
     });
 
     [Fact]

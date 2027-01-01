@@ -28,6 +28,7 @@ internal sealed partial class AgentsView : UserControl
         _rows.AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.CarryKeyboardTo(this.FindControl<Button>("BackToList")!, _rows);
+        this.FindControl<WindowSheet>("ConnectSheet")!.Instead = NextForKeyboard;
         DataContextChanged += (_, _) =>
         {
             _screen?.RefusedGoes -= OnRefusedGoes;
@@ -65,6 +66,11 @@ internal sealed partial class AgentsView : UserControl
 
     private Control? NextForKeyboard()
     {
+        if (_split.ShowsBack)
+        {
+            return this.FindControl<Button>("BackToList");
+        }
+
         if (_screen?.Chosen is not { } chosen)
         {
             return this.FindControl<Button>(_screen?.ShowsAll == true ? "OpenAllAgents" : "ConnectFromEmpty");

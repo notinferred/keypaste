@@ -349,7 +349,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
         if (await SaveAsync(tool.AskingAgain) is null)
         {
-            Said = $"{tool.Name}: {SettingWords.Answer(AccessRule.Ask)}";
+            Said = tool.SaidAsking;
         }
     }
 
@@ -386,10 +386,12 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         List<RefusedTool> never =
         [
             .. RefusedTool.Among(_access.Current, known.Select(agent => agent.Name).ToHashSet(StringComparer.Ordinal))
-                .Select(who => refused.Find(row => row.Who == who) ?? new RefusedTool(who, AskAgainAsync, ConnectNamed))
+                .Select(who => refused.Find(row => row.Who == who) ?? new RefusedTool(who, _access.Current, AskAgainAsync, ConnectNamed))
                 .OrderBy(row => row.Who == Who.Unnamed)
                 .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
+
+        never.ForEach(row => row.Refresh(_access.Current));
 
         if (never.Count > 0)
         {

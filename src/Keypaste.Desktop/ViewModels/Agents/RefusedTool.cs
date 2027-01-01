@@ -8,26 +8,22 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// <summary>What the person set to Never and nothing is connected by: a name, or every tool with no name. It is a row under the agents and the page that row opens.</summary>
 internal sealed class RefusedTool : IAgentsRow
 {
+    private readonly AsyncRelayCommand _askCommand;
+
+    // Whether another Never goes on refusing it some of what it asks for once this one is gone.
+    private bool _leavesNever;
+
     /// <param name="who">Whom it refuses.</param>
+    /// <param name="access">What is set.</param>
     /// <param name="ask">Has it ask again.</param>
     /// <param name="connect">Opens what connects a tool by its name, or the choice of tools for none.</param>
-    internal RefusedTool(Who who, Func<RefusedTool, Task> ask, Action<string?> connect)
+    internal RefusedTool(Who who, LinkedAccess access, Func<RefusedTool, Task> ask, Action<string?> connect)
     {
         Who = who;
         ConnectCommand = new RelayCommand(() => connect(who.Name));
-        WhenItAsks =
-        [
-            new AgentSettingRow(new AgentSettingWords("when-it-asks", [new Word(Strings.WhenItAsks)], Never)
-            {
-                Beside = Refuses,
-                Signs = Signs,
-                Choices =
-                [
-                    new AgentSettingChoice(SettingWords.Answer(AccessRule.Ask), false, new AsyncRelayCommand(() => ask(this))) { Signs = AnswerSigns.Of([AccessRule.Ask]), Under = Strings.ItAsksYouEachTime },
-                    new AgentSettingChoice(Never, true, new RelayCommand(() => { })) { Signs = Signs, Under = Refuses },
-                ],
-            }),
-        ];
+        _askCommand = new AsyncRelayCommand(() => ask(this));
+        _leavesNever = LeavesNever(access);
+        WhenItAsks = [new AgentSettingRow(WhenItAsksWords())];
     }
 
     /// <summary>Whom it refuses.</summary>
@@ -51,6 +47,9 @@ internal sealed class RefusedTool : IAgentsRow
     /// <inheritdoc/>
     public string Spoken => $"{Name}, {Never}";
 
+    /// <summary>What a screen reader says once it asks again, with what stays on Never, as the menu said before.</summary>
+    internal string SaidAsking => $"{Name}: {SettingWords.Answer(AccessRule.Ask)}{(_leavesNever ? $". {Strings.ItAsksEachTimeNeverStays}" : string.Empty)}";
+
     /// <summary>The one row of its page.</summary>
     internal IReadOnlyList<AgentSettingRow> WhenItAsks { get; }
 
@@ -66,12 +65,51 @@ internal sealed class RefusedTool : IAgentsRow
         access.Sentences.Access.Where(said => IsNever(access, said)).Select(said => said.Who).Distinct()
             .Where(who => who == Who.Unnamed || (who.Name is { } name && !connected.Contains(name)));
 
-    /// <summary>The settings without what refuses it.</summary>
+    /// <summary>The settings without what refuses it, and with an Ask of its own for what all agents' Never for everything would go on refusing it.</summary>
     /// <param name="now">What is set.</param>
-    internal AccessSentences AskingAgain(LinkedAccess now) =>
-        now.Sentences with { Access = [.. now.Sentences.Access.Where(said => said.Who != Who || !IsNever(now, said))] };
+    internal AccessSentences AskingAgain(LinkedAccess now)
+    {
+        var kept = now.Sentences.Access.Where(said => said.Who != Who || !IsNever(now, said)).ToList();
+        var refused = kept.Where(said => said.Who == Who.AllAgents && IsEverywhere(now, said)).Aggregate(AccessActions.None, (all, said) => all | said.Actions);
 
-    private static bool IsNever(LinkedAccess access, AccessSentence said) =>
-        said is { IsDefault: false, HasEnded: false, Answer: AccessRule.Block, Kind: null } && said.Actions.HasFlag(AgentAccessTree.Every)
-        && (said.Place.Vault is null || said.Place.Vault == access.Vault) && said.Place with { Vault = null, InSight = false } == AccessPlace.Everywhere;
+        if (refused != AccessActions.None)
+        {
+            kept.Add(new AccessSentence(AccessStatement.NewId(), Who, refused, new AccessPlace { Vault = now.Vault }, null, AccessRule.Ask));
+        }
+
+        return now.Sentences with { Access = kept };
+    }
+
+    /// <summary>Has its menu tell what asking comes to by what is set now.</summary>
+    /// <param name="access">What is set.</param>
+    internal void Refresh(LinkedAccess access)
+    {
+        if (LeavesNever(access) is var leaves && leaves != _leavesNever)
+        {
+            _leavesNever = leaves;
+            WhenItAsks[0].Words = WhenItAsksWords();
+        }
+    }
+
+    private AgentSettingWords WhenItAsksWords() => new("when-it-asks", [new Word(Strings.WhenItAsks)], Never)
+    {
+        Beside = Refuses,
+        Signs = Signs,
+        Choices =
+        [
+            new AgentSettingChoice(SettingWords.Answer(AccessRule.Ask), false, _askCommand) { Signs = AnswerSigns.Of([AccessRule.Ask]), Under = _leavesNever ? Strings.ItAsksEachTimeNeverStays : Strings.ItAsksYouEachTime },
+            new AgentSettingChoice(Never, true, new RelayCommand(() => { })) { Signs = Signs, Under = Refuses },
+        ],
+    };
+
+    private bool LeavesNever(LinkedAccess access) => access.Sentences.Access.Any(said =>
+        IsNeverHere(access, said) && (said.Who == Who ? !IsNever(access, said) : said.Who == Who.AllAgents && !IsEverywhere(access, said)));
+
+    private static bool IsNever(LinkedAccess access, AccessSentence said) => IsEverywhere(access, said) && said.Actions.HasFlag(AgentAccessTree.Every);
+
+    private static bool IsEverywhere(LinkedAccess access, AccessSentence said) =>
+        IsNeverHere(access, said) && said.Kind is null && said.Place with { Vault = null, InSight = false } == AccessPlace.Everywhere;
+
+    private static bool IsNeverHere(LinkedAccess access, AccessSentence said) =>
+        said is { IsDefault: false, HasEnded: false, Answer: AccessRule.Block } && (said.Place.Vault is null || said.Place.Vault == access.Vault);
 }

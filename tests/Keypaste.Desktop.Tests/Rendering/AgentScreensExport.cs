@@ -463,6 +463,11 @@ public sealed class AgentScreensExport
             on.OpenRefused("Gemini CLI");
             on.OpenMenuOf(on.Screen.Refused!.WhenItAsks[0]);
         });
+        Screen("set-to-never-menu-stays", Nevers().Answer(Who.AllAgents, AccessNodeKind.Projects, AccessRule.Block), on =>
+        {
+            on.OpenRefused("Gemini CLI");
+            on.OpenMenuOf(on.Screen.Refused!.WhenItAsks[0]);
+        });
         Screen("set-to-never-long", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"));
         Screen("set-to-never-no-name", Nevers(), on => on.OpenRefused("Tools with no name"));
         Screen("set-to-never-smallest", Nevers(), _ => { }, width: 720, height: 520);
