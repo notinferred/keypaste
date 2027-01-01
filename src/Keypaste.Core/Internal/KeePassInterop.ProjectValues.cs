@@ -133,8 +133,26 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static List<string> ProjectsOf(PwEntry entry) =>
-        [.. TagsOf(entry).Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => tag.Project!).Distinct(StringComparer.Ordinal)];
+    /// <summary>The projects an item's own tags put it in, each once. Asked of every item several times in a save, so a tag that is no project's is passed over unread.</summary>
+    private static List<string> ProjectsOf(PwEntry entry)
+    {
+        List<string> projects = [];
+
+        lock (_tagsGate)
+        {
+            foreach (string tag in entry.Tags)
+            {
+                if (tag.StartsWith(ProjectTag.Prefix, StringComparison.Ordinal)
+                    && ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member, Project: { } project }
+                    && !projects.Contains(project, StringComparer.Ordinal))
+                {
+                    projects.Add(project);
+                }
+            }
+        }
+
+        return projects;
+    }
 
     /// <summary>
     /// An item's or a revision's custom fields as they show: a project's value is one the file protects, whatever its flag or type says, unless
@@ -178,11 +196,11 @@ internal sealed partial class KeePassInterop
     /// Protects every value of a project that no mark shows, however it was written, as the vault is saved. The value stays as it is, so the
     /// item keeps its modification time and gains no revision.
     /// </summary>
-    private void ProtectProjectValues()
+    private void ProtectProjectValues(IReadOnlyList<PwEntry> entries)
     {
         Dictionary<string, IReadOnlySet<string>> marks = new(StringComparer.Ordinal);
 
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        foreach (PwEntry entry in entries)
         {
             foreach (var (name, notSecret) in ProjectValuesOf(entry, marks))
             {

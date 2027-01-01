@@ -478,6 +478,18 @@ public sealed class ProjectTableTests : IDisposable
         Assert.Equal((before.Items, before.Projects + 2), (_vault.WholeReads.Items, _vault.WholeReads.Projects));
     }
 
+    /// <summary>The save that follows makes every item ready, so telling what the edit did never does.</summary>
+    [Fact]
+    public void Only_the_changed_item_is_made_ready_for_the_file()
+    {
+        _vault.Save();
+        var before = _vault.SettledItems;
+
+        ProjectUndo.Apply(_vault, _project, [Set("API_URL", "dev", "https://other.acme.test")]);
+
+        Assert.Equal(before + 1, _vault.SettledItems);
+    }
+
     [Fact]
     public void Each_change_of_an_edit_is_made_over_what_the_one_before_it_left()
     {

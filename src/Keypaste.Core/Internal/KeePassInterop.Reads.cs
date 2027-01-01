@@ -765,13 +765,12 @@ internal sealed partial class KeePassInterop
     {
         foreach (PwEntry entry in keys is null ? group.Entries : group.Entries.Where(entry => keys.Any(key => entry.Strings.Exists(key) || entry.Binaries.Get(key) is not null)))
         {
-            List<string> tags = TagsOf(entry);
-
-            if (projects is not null && !ProjectTag.ProjectsOf(tags).Any(projects.Contains))
+            if (projects is not null && !ProjectsOf(entry).Exists(projects.Contains))
             {
                 continue;
             }
 
+            List<string> tags = TagsOf(entry);
             List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
