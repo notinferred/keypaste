@@ -711,6 +711,9 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <summary>What a change to all agents' rules is recorded as being about, as the app records it.</summary>
     public const string EveryAgent = "every agent";
 
+    /// <summary>What a change for every tool with no name is recorded as being about.</summary>
+    public const string EveryUnnamed = "every tool with no name";
+
     /// <summary>Asks the person to allow a terminal's change to the rules that gives agents more, as a terminal's edit is asked; null once they allowed it, else why not.</summary>
     private async ValueTask<(AuditMethod Method, string Reason)?> ConfirmAsync(TerminalEditPrompt prompt, SessionLifetime lifetime, CancellationToken cancellationToken)
     {
@@ -808,7 +811,17 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(surface);
 
-        return Changed(agent, (out string problem) => _inner.TryNeverLet(agent, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out _);
+        return Changed(agent, (out string problem) => _inner.TryNeverLet(Who.Agent(agent), out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out _);
+    }
+
+    /// <summary>Sets everything in this vault to Never for every tool with no name, for the person at this owner, and records it. It answers no request, and no agent with a name is held by it.</summary>
+    /// <param name="surface">Where the person said so.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    public RulesChangeReply NeverLetUnnamed(string surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        return Changed(EveryUnnamed, (out string problem) => _inner.TryNeverLet(Who.Unnamed, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out _);
     }
 
     /// <summary>Settles for the person whether this vault moved here or is a copy, and records it.</summary>

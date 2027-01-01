@@ -383,7 +383,13 @@ internal sealed class AccessSentenceSections(int format)
     private static TomlWriter Open(TomlWriter writer, string section, string id) => writer.BlankLine().Table(section).Text(_id, id);
 
     private static TomlWriter Who(TomlWriter writer, Who who) =>
-        who.Kind == AskerKind.Agent ? writer.Text("agent", who.Name!) : writer.Text("who", who.Kind == AskerKind.Terminals ? "terminals" : "all");
+        who.Kind switch
+        {
+            AskerKind.Agent => writer.Text("agent", who.Name!),
+            AskerKind.Terminals => writer.Text("who", "terminals"),
+            AskerKind.Unnamed => writer.Text("who", "unnamed"),
+            _ => writer.Text("who", "all"),
+        };
 
     private Who Asker(Section section) => (section.Text("agent"), section.Text("who")) switch
     {
@@ -391,6 +397,7 @@ internal sealed class AccessSentenceSections(int format)
         ({ } name, null) when AgentNames.IsNamed(name) => _agents[name] = Access.Who.Agent(name),
         (null, "all") => Access.Who.AllAgents,
         (null, "terminals") => Access.Who.Terminals,
+        (null, "unnamed") when format == AgentRulesFile.CurrentFormat => Access.Who.Unnamed,
         _ => section.Wrong<Who>() ?? Access.Who.AllAgents,
     };
 

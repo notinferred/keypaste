@@ -196,6 +196,36 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: stranger)).Decision, Cards));
     }
 
+    /// <summary>Every tool with no name can be set to Never by itself: it refuses those unasked and no tool with a name, outlives the unlock, is listed as its own, and ends when the person takes it back.</summary>
+    [Fact]
+    public async Task Every_tool_with_no_name_can_be_set_to_never()
+    {
+        Set(rules => TestRules.Connected(rules));
+        const string stranger = "a-new-tool";
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, null, agent: null)).Decision);
+
+        Assert.True(_server.Authority.NeverLetUnnamed("keypaste app").Changed);
+        var said = Assert.Single(Read().Sentences.Access, sentence => sentence.Who == Who.Unnamed);
+        Assert.Equal((AccessRule.Block, AgentAccessTree.Every, null), (said.Answer, said.Actions, said.End));
+        Assert.Contains(SessionAuthority.EveryUnnamed, _log.Text(), StringComparison.Ordinal);
+
+        Unlock();
+        var asked = Cards;
+        Assert.Equal((NothingGiven.Method, asked), ((await ReadAsync(_run, null, agent: null)).Method, Cards));
+        Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: stranger)).Decision, Cards));
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, _anthropic)).Decision);
+
+        Set(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access.Where(sentence => sentence.Id != said.Id)] } });
+        asked = Cards;
+        Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: null)).Decision, Cards));
+
+        Assert.True(_server.Authority.NeverLet(stranger, "keypaste app").Changed);
+        Set(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence("all", Who.AllAgents, AgentAccessTree.Every, AccessPlace.Everywhere, null, AccessRule.Block)] } });
+        asked = Cards;
+        Assert.Equal((NothingGiven.Method, asked), ((await ReadAsync(_run, null, agent: null)).Method, Cards));
+    }
+
     /// <summary>A program keypaste doesn't recognize, whatever the reason, reads the one refusal whatever refused it, a rest after a no included.</summary>
     [Theory]
     [InlineData(Asker.NoName)]
@@ -1367,7 +1397,7 @@ public sealed class AskingAgentTests : IDisposable
         return new Attached(connection, attached.Session!);
     }
 
-    private async ValueTask<CredentialReply> ReadAsync(InputPeer run, string? signer, CallerSignature? signature = null, string agent = _agent) =>
+    private async ValueTask<CredentialReply> ReadAsync(InputPeer run, string? signer, CallerSignature? signature = null, string? agent = _agent) =>
         await ReadOnAsync(await AttachAsync(run, signer, agent, signature: signature), "work/GitHub", agent);
 
     private ValueTask<CredentialReply> ReadOnAsync(Attached on, string entry, string? agent, bool waits = true, string field = "password") => _server.Authority.RequestAsync(

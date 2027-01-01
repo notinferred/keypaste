@@ -61,6 +61,9 @@ public enum AskerKind
 
     /// <summary>Terminals, which can't say what is asking in them.</summary>
     Terminals = 2,
+
+    /// <summary>Every agent without a name of its own, and no other.</summary>
+    Unnamed = 3,
 }
 
 /// <summary>Who a sentence is for, or who asks.</summary>
@@ -73,6 +76,9 @@ public sealed record Who
 
     /// <summary>Terminals.</summary>
     public static Who Terminals { get; } = new(AskerKind.Terminals, null);
+
+    /// <summary>Every agent without a name of its own, which no sentence for one agent can mean.</summary>
+    public static Who Unnamed { get; } = new(AskerKind.Unnamed, null);
 
     /// <summary>Which.</summary>
     public AskerKind Kind { get; }
@@ -87,13 +93,13 @@ public sealed record Who
     public static Who Agent(string name) =>
         AgentNames.IsNamed(name) ? new Who(AskerKind.Agent, name) : throw new ArgumentException("an agent's settings need its name", nameof(name));
 
-    /// <summary>The agent asking through a bridge; one without a name of its own goes by the sentences for all agents.</summary>
+    /// <summary>The agent asking through a bridge; one without a name of its own goes by the sentences for those and for all agents.</summary>
     /// <param name="label">The bridge's raw label, or null.</param>
-    /// <returns>The agent, or all agents.</returns>
-    public static Who Asking(string? label) => AgentNames.IsNamed(label) ? new Who(AskerKind.Agent, label) : AllAgents;
+    /// <returns>The agent, or <see cref="Unnamed"/>.</returns>
+    public static Who Asking(string? label) => AgentNames.IsNamed(label) ? new Who(AskerKind.Agent, label) : Unnamed;
 
     /// <summary>Whether a sentence for this one is about an asker.</summary>
-    internal bool Includes(Who asker) => this == asker || (Kind == AskerKind.AllAgents && asker.Kind == AskerKind.Agent);
+    internal bool Includes(Who asker) => this == asker || (Kind == AskerKind.AllAgents && asker.Kind is AskerKind.Agent or AskerKind.Unnamed);
 }
 
 /// <summary>When a sentence stops holding, if it does.</summary>

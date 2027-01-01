@@ -162,11 +162,11 @@ public sealed class AccessSentencesFileTests : IDisposable
             .. Enum.GetValues<OutsideKind>().SelectMany(kind => new AccessPlace[] { new() { Vault = "v1", Outside = kind }, new() { Vault = "v1", Outside = kind, Folder = _item, FolderName = odd } }),
         ];
         ScopeKept kept = new([places[2], places[3], places[4], places[7], new() { Vault = "v1", Stages = StageKind.Any }, new() { Vault = "v1", Folder = _item, Stages = StageKind.Any }], Enum.GetValues<ItemKind>(), HasPrivateKeys: true);
-        Who[] askers = [Who.AllAgents, Who.Terminals, Who.Agent("claude-code")];
+        Who[] askers = [Who.AllAgents, Who.Terminals, Who.Agent("claude-code"), Who.Unnamed];
         RuledType?[] kinds = [null, .. RuledType.All];
         AccessEnd?[] ends = [null, AccessEnd.AtLock, time];
         var actions = Enum.GetValues<AccessActions>().Where(action => action != AccessActions.None).ToArray();
-        List<AccessSentence> access = [.. Enumerable.Range(0, 200).Select(at => new AccessSentence($"a{at}", askers[at % 3], actions[at % actions.Length] | actions[(at * 7) % actions.Length], places[at % places.Length], kinds[at % kinds.Length], (AccessRule)(at % 3))
+        List<AccessSentence> access = [.. Enumerable.Range(0, 200).Select(at => new AccessSentence($"a{at}", askers[at % askers.Length], actions[at % actions.Length] | actions[(at * 7) % actions.Length], places[at % places.Length], kinds[at % kinds.Length], (AccessRule)(at % 3))
         {
             End = ends[at % 3],
             HasEnded = at % 5 == 0,
@@ -274,6 +274,18 @@ public sealed class AccessSentencesFileTests : IDisposable
     {
         File.WriteAllText(_file.Path, $"[[rules]]\nformat = 3\n\n{section}");
         Assert.False(_file.TryRead(out _, out _));
+    }
+
+    /// <summary>Every tool with no name is something only this form can say, so a file of the earlier one that names it is refused.</summary>
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    public void Only_this_form_says_every_tool_with_no_name(int format, bool isRead)
+    {
+        File.WriteAllText(_file.Path, $"[[rules]]\nformat = {format}\n\n[[access]]\nid = \"a\"\nwho = \"unnamed\"\nmay = [\"read\"]\nanswer = \"block\"\n");
+
+        Assert.Equal(isRead, _file.TryRead(out _, out var problem));
+        Assert.Equal(isRead, problem.Length == 0);
     }
 
     /// <summary>The control for what is refused above: a number in reach is read, and one raised by hand breaks the seal, so it never raises what an agent may ask for.</summary>

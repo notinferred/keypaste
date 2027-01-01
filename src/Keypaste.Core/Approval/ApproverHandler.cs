@@ -143,17 +143,15 @@ public sealed partial class ApproverHandler
         return true;
     }
 
-    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, as an ordinary sentence of that agent.</summary>
-    /// <param name="agent">The name.</param>
+    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, or for every tool with no name, as an ordinary sentence for it.</summary>
+    /// <param name="who">The one agent, or <see cref="Who.Unnamed"/>.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether it holds now.</returns>
-    public bool TryNeverLet(string agent, out string problem)
+    internal bool TryNeverLet(Who who, out string problem)
     {
-        ArgumentNullException.ThrowIfNull(agent);
-
         problem = Remember(rules => !_source.TryLink(rules.Sentences, out var linked, out var failure)
             ? throw new InvalidOperationException(Explain(failure))
-            : rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(agent), AgentAccessTree.Every, new AccessPlace { Vault = linked.Vault }, null, AccessRule.Block)) }) ?? string.Empty;
+            : rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), who, AgentAccessTree.Every, new AccessPlace { Vault = linked.Vault }, null, AccessRule.Block)) }) ?? string.Empty;
         return problem.Length == 0;
     }
 
