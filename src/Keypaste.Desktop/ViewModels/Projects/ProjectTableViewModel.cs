@@ -360,9 +360,11 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         NewKey?.Follow(Environments, _renamed);
         List<TableKeyRow> loaded = [.. table.Keys.Select(key => Row(key, isNew: false))];
 
+        var byName = loaded.ToDictionary(row => row.Name, StringComparer.Ordinal);
+
         foreach (var old in before)
         {
-            if (loaded.Find(row => row.Name == old.Name) is { } row)
+            if (byName.TryGetValue(old.Name, out var row))
             {
                 Carry(old, row);
             }
@@ -371,6 +373,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
                 var kept = Row(new ProjectTableKey(old.Name, false, []), isNew: true);
                 Carry(old, kept);
                 loaded.Add(kept);
+                byName[kept.Name] = kept;
             }
             else
             {
@@ -379,7 +382,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         }
 
         // A key keeps its place while the table is open, and one that arrives goes first, where it is seen.
-        _keys = placed.Count == 0 ? loaded : [.. loaded.OrderBy(row => placed.IndexOf(row.Name))];
+        var places = placed.Index().DistinctBy(place => place.Item, StringComparer.Ordinal).ToDictionary(place => place.Item, place => place.Index, StringComparer.Ordinal);
+        _keys = placed.Count == 0 ? loaded : [.. loaded.OrderBy(row => places.GetValueOrDefault(row.Name, -1))];
         FollowEdit();
         _keys.ForEach(row => row.Say());
 

@@ -721,12 +721,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         Dictionary<string, EntryName> entries = new(StringComparer.Ordinal);
         HashSet<string> ambiguous = new(StringComparer.Ordinal);
-        var held = vault.ReadEntries();
-        foreach (var entry in held)
+        var held = vault.ReadItems();
+        foreach (var one in held)
         {
-            if (!entries.TryAdd(entry.Path, EntryName.Of(entry)))
+            if (!entries.TryAdd(one.Path, one.Name with { Uuid = null }))
             {
-                ambiguous.Add(entry.Path);
+                ambiguous.Add(one.Path);
             }
         }
 

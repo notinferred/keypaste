@@ -586,15 +586,15 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            var entries = vault.ReadEntries();
+            var items = vault.ReadItems();
             var passwords = PasswordHealthCheck.Check(vault, now);
             return new Findings(
                 check.Scan(vault),
                 LostProjectTagCheck.Scan(vault),
                 passwords,
                 ItemReminderCheck.Scan(vault, now, expiryDays),
-                SameNameTells.Of(entries),
-                KindsOf(entries),
+                SameNameTells.Of(items),
+                KindsOf(items),
                 ItemReminderCheck.NextChange(vault, now, expiryDays));
         }
         catch (ObjectDisposedException)
@@ -1293,13 +1293,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal string IconOf(string entryUuid) => EntryKinds.Icon(_kinds.GetValueOrDefault(entryUuid));
 
-    private static Dictionary<string, EntryKind> KindsOf(IReadOnlyList<VaultEntry> entries)
+    private static Dictionary<string, EntryKind> KindsOf(IReadOnlyList<ListedItem> items)
     {
         Dictionary<string, EntryKind> kinds = new(StringComparer.Ordinal);
 
-        foreach (var entry in entries)
+        foreach (var item in items)
         {
-            kinds.TryAdd(entry.Uuid!, EntryKinds.Of(entry));
+            kinds.TryAdd(item.Name.Uuid!, EntryKinds.Of(item.Kind));
         }
 
         return kinds;

@@ -176,9 +176,11 @@ internal sealed partial class KeePassInterop
     /// </summary>
     private void ProtectProjectValues()
     {
+        Dictionary<string, IReadOnlySet<string>> marks = new(StringComparer.Ordinal);
+
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
         {
-            foreach (var (name, notSecret) in ProjectValuesOf(entry))
+            foreach (var (name, notSecret) in ProjectValuesOf(entry, marks))
             {
                 if (entry.Strings.Get(name) is { IsProtected: false } value && (!notSecret || NotSecretKeys.IsNeverShown(NotSecretKeys.TypeOf(name, Uncached(value)))))
                 {

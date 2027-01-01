@@ -268,36 +268,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private bool IsSelected(EntryRow row) => row.Is(_selection) && SameVault(row, _selectionVault);
 
-    /// <summary>Each item's tags by its group and title, which its kind reads.</summary>
-    internal static Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> TagsByName(Vault vault)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-
-        Dictionary<(string, string), IReadOnlyList<string>> tags = [];
-
-        foreach (var tagged in vault.ReadTags())
-        {
-            tags.TryAdd((tagged.Name.GroupPath, tagged.Name.Title), tagged.Tags);
-        }
-
-        return tags;
-    }
-
-    /// <summary>Each project variable that is an item of its own, by its UUID and name; read once for a whole list or count.</summary>
-    internal static Dictionary<(string Uuid, EntryName Name), VariableItem> VariablesByItem(Vault vault)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-
-        Dictionary<(string, EntryName), VariableItem> variables = [];
-
-        foreach (var variable in vault.ReadVariableItems())
-        {
-            variables.TryAdd((variable.Name.Uuid!, variable.Name), variable);
-        }
-
-        return variables;
-    }
-
     /// <summary>Whether the list finds project variables with no search typed, as the search field's own list does.</summary>
     internal bool FindsVariables
     {
@@ -1014,25 +984,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return [];
         }
 
-        IReadOnlyList<VaultEntry> entries;
-        IReadOnlyDictionary<string, DateTimeOffset> modified;
-        IReadOnlyDictionary<string, PersonUse> used;
-        HashSet<(string, string)> favorites;
-        HashSet<(string, string)> shared;
-        Dictionary<(string Uuid, EntryName Name), VariableItem> variables;
-        Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
-        IReadOnlyDictionary<string, CertificateFacts> certificates;
+        IReadOnlyList<ListedItem> items;
 
         try
         {
-            entries = vault.ReadEntries();
-            modified = vault.ReadModifiedTimes();
-            used = vault.ReadUses();
-            tags = TagsByName(vault);
-            variables = VariablesByItem(vault);
-            certificates = vault.ReadCertificateItems();
-            favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
-            shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
+            items = vault.ReadItems();
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session.Unlocked, vault))
         {
@@ -1040,34 +996,34 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return RowsOf(session);
         }
 
-        var tells = SameNameTells.Of(entries);
-        var titleTells = SameNameTells.OfTitles(entries);
-        HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
+        var tells = SameNameTells.Of(items);
+        var titleTells = SameNameTells.OfTitles(items);
+        var heldTwice = items.CountBy(item => item.Name.Uuid!, StringComparer.Ordinal).Where(holders => holders.Value > 1).Select(holders => holders.Key).ToHashSet(StringComparer.Ordinal);
         var vaultName = NamesVaults ? _titleOf(session) : string.Empty;
 
-        return [.. entries
-            .Select(entry => new EntryRow(entry.Title, entry.GroupPath)
+        return [.. items
+            .Select(item => new EntryRow(item.Name.Title, item.Name.GroupPath)
             {
-                Uuid = entry.Uuid!,
+                Uuid = item.Name.Uuid!,
                 Vault = session,
                 VaultName = vaultName,
-                SharesItsUuid = heldTwice.Contains(entry.Uuid!),
-                SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
-                SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
-                Kind = EntryKinds.Of(entry),
-                Certificate = certificates.GetValueOrDefault(entry.Uuid!),
+                SharesItsUuid = heldTwice.Contains(item.Name.Uuid!),
+                SharedNameTell = tells.Of(item.Name),
+                SharedTitleTell = titleTells.Of(item.Name),
+                Kind = EntryKinds.Of(item.Kind),
+                Certificate = item.Certificate,
                 CertificateWarnDays = WarnDays,
-                Variable = variables.GetValueOrDefault((entry.Uuid!, EntryName.Of(entry))) is var variable ? variable?.Variable : null,
-                StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where),
-                Username = entry.Username,
-                Url = entry.Url,
-                Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,
-                IsFavorite = favorites.Contains((entry.GroupPath, entry.Title)),
-                IsShared = shared.Contains((entry.GroupPath, entry.Title)),
-                Project = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member)?.Project ?? string.Empty,
-                ChangedText = modified.TryGetValue(entry.Uuid!, out var at) ? UseText.Changed(at) : string.Empty,
-                CopiedTicks = used.TryGetValue(entry.Uuid!, out var use) ? use.LastUsed.UtcTicks : null,
-                CopyCount = use?.Count ?? 0,
+                Variable = item.Variable?.Variable,
+                StageLine = item.Variable is { } variable ? UseText.StageLine(variable.Where) : string.Empty,
+                Username = item.Username,
+                Url = item.Url,
+                Modified = item.Modified,
+                IsFavorite = Favorites.AreFavorite(item.Tags),
+                IsShared = item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal),
+                Project = item.Tags.Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member)?.Project ?? string.Empty,
+                ChangedText = UseText.Changed(item.Modified),
+                CopiedTicks = item.Used?.LastUsed.UtcTicks,
+                CopyCount = item.Used?.Count ?? 0,
             })];
     }
 

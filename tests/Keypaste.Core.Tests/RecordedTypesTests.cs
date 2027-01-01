@@ -15,6 +15,41 @@ public sealed class RecordedTypesTests
     private const string _agent = "claude-code";
     private const string _item = "0123456789abcdef0123456789abcdef";
 
+    /// <summary>A stricter type another program saved is known as soon as the file is merged, though nothing has read the item since, so the looser one it saves next decides nothing.</summary>
+    [Fact]
+    public void A_stricter_type_is_known_from_the_merge_that_brings_it()
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-merged-types-").FullName;
+
+        try
+        {
+            var path = Path.Combine(directory, "vault.kdbx");
+            EntryName name = new("work", "github");
+            using var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
+            vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title });
+            Assert.True(vault.SetFields(name, [new FieldWrite("VALUE", "made up", Protect: false, FieldType.Text)]));
+            new EnvStore(vault).Set("shop", "dev", "API_KEY", "made up");
+            Projects.ProjectRecords.EnsurePlace(vault, "shop", "dev");
+            Projects.ProjectUpkeep.Attach(vault);
+            vault.Save();
+            vault.Types.Load(new Dictionary<string, FieldType>(StringComparer.Ordinal), full: false);
+
+            using (var other = ClaimedVault.Open(path, EnvStoreTests.MasterPassword))
+            {
+                Assert.True(other.SetFields(name, [new FieldWrite("VALUE", "made up", Protect: true, FieldType.Secret)]));
+                other.Save();
+            }
+
+            using var merged = vault.Reload();
+
+            Assert.Equal(FieldType.Secret, merged.Types.Seen[AgentRules.RecordKey(merged.EntryUuid(name)!, "VALUE")]);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     /// <summary>
     /// A type this computer knows decides beside a looser or other one the vault stores now, as another KeePass app or a synced copy may write:
     /// the stricter answer and the stricter release form are taken apart, so neither type's looser half decides, until the person confirms the new one.

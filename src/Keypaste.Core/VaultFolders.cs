@@ -72,17 +72,14 @@ public static class VaultFolders
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        var counts = vault.ReadEntries()
-            .GroupBy(entry => entry.GroupPath, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var counts = vault.CountGroups();
 
         return
         [
-            .. vault.ReadGroupPaths()
+            .. counts.Keys
                 .Where(IsFolder)
-                .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal)
-                .Select(path => new VaultFolder(path, NameOf(path), counts.GetValueOrDefault(path))),
+                .Select(path => new VaultFolder(path, NameOf(path), counts[path])),
         ];
     }
 

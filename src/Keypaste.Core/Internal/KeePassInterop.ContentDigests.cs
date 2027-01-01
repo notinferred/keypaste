@@ -21,6 +21,15 @@ internal sealed partial class KeePassInterop
 
         internal byte[] Of(PwEntry entry) => Digest(entry, customData: true);
 
+        /// <summary>An entry's digest and the one <see cref="OfHistoryCopy"/> gives it, from one reading of its content.</summary>
+        internal (byte[] Whole, byte[] HistoryCopy) OfBoth(PwEntry entry)
+        {
+            AddContent(entry);
+            var historyCopy = _hmac.GetCurrentHash();
+            Add(entry.CustomData);
+            return (_hmac.GetHashAndReset(), historyCopy);
+        }
+
         /// <summary>An entry's digest with what a merge settles by its own rules too: which custom fields are protected, its kind, its links to projects and its hidden notes.</summary>
         internal byte[] OfWhole(PwEntry entry)
         {
@@ -40,6 +49,18 @@ internal sealed partial class KeePassInterop
         internal byte[] OfHistoryCopy(PwEntry entry) => Digest(entry, customData: false);
 
         private byte[] Digest(PwEntry entry, bool customData)
+        {
+            AddContent(entry);
+
+            if (customData)
+            {
+                Add(entry.CustomData);
+            }
+
+            return _hmac.GetHashAndReset();
+        }
+
+        private void AddContent(PwEntry entry)
         {
             _hmac.AppendData("entry"u8);
             Add(entry.Uuid);
@@ -101,12 +122,6 @@ internal sealed partial class KeePassInterop
             Add(entry.OverrideUrl);
             Add(entry.QualityCheck);
             Add(TagsOf(entry));
-            if (customData)
-            {
-                Add(entry.CustomData);
-            }
-
-            return _hmac.GetHashAndReset();
         }
 
         internal byte[] Of(PwGroup group) => Digest(group, stamps: true);
