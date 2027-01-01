@@ -17,6 +17,7 @@
 - A failed copy no longer counts as a use, or returns you to another app, when a different copy succeeds.
 - **A vault that would not open.** Two copies upgraded on different computers and then merged could make keypaste quit each time you unlocked the vault. It opens again, with every value.
 - **Opening an older vault.** Its one-time upgrade no longer takes close to a minute when projects hold thousands of variables.
+- **A vault a newer keypaste saved** while it is open here is left as it is, and keypaste says to update. **Save what's open here** replaces only the file it was offered for.
 
 Restart your AI tools after updating.
 

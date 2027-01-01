@@ -129,8 +129,9 @@ public sealed class Vault : IDisposable
     {
         if (interop.FormatVersion is not (>= 0 and <= VaultFormat.Current))
         {
+            var isAnotherVault = copyOf?.Holds(interop) == false;
             interop.Dispose();
-            throw new VaultFormatTooNewException();
+            throw new VaultFormatTooNewException { IsAnotherVault = isAnotherVault };
         }
 
         _interop = interop;
@@ -179,6 +180,15 @@ public sealed class Vault : IDisposable
                 interop.Dispose();
                 throw;
             }
+        }
+    }
+
+    private bool Holds(KeePassInterop file)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return file.IsSameVaultAs(_interop);
         }
     }
 
@@ -779,11 +789,18 @@ public sealed class Vault : IDisposable
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
         }
+        catch (Upgrades.VaultFormatTooNewException ex)
+        {
+            return TooNew(ex);
+        }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.Unreadable, ex.Message);
         }
     }
+
+    private static VaultMergeSave TooNew(Upgrades.VaultFormatTooNewException refused) =>
+        new(refused.IsAnotherVault ? VaultMergeSaveOutcome.AnotherVault : VaultMergeSaveOutcome.FormatTooNew, refused.Message);
 
     private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, Vault copyOf)
     {
@@ -889,6 +906,10 @@ public sealed class Vault : IDisposable
             catch (Upgrades.VaultUpgradeException ex)
             {
                 return new VaultMergeSave(VaultMergeSaveOutcome.NotConverted, ex.Message);
+            }
+            catch (Upgrades.VaultFormatTooNewException ex)
+            {
+                return TooNew(ex);
             }
             catch (VaultException ex)
             {
@@ -5210,11 +5231,13 @@ public sealed class Vault : IDisposable
     /// A detector, not a lock, which KDBX does not define: a save reads the file again across every wait and before its rename, and
     /// looks at it once more after that read, so what stays open is a writer that commits between that last look and the rename.
     /// </remarks>
-    public bool HasFileChangedSinceOpen()
+    public bool HasFileChangedSinceOpen() => HasFileChanged(IsAnotherFile);
+
+    private bool HasFileChanged(KeePassInterop.ChangeCheck isAnotherFile)
     {
         try
         {
-            return _stamp is not null && IsAnotherFile(null, null);
+            return _stamp is not null && isAnotherFile(null, null);
         }
         catch (UnreadableVaultFileException)
         {
@@ -5226,11 +5249,14 @@ public sealed class Vault : IDisposable
     /// <remarks>Before the first confirmed save, only the exact bytes of an unconfirmed save can be this vault's.</remarks>
     /// <exception cref="UnreadableVaultFileException">The file is there and cannot be read.</exception>
     /// <exception cref="FileNotFoundException">The file about to be replaced is gone, so one that arrives now would be replaced unseen.</exception>
-    private bool IsAnotherFile(string? replacing, Action? beforeLastLook)
+    private bool IsAnotherFile(string? replacing, Action? beforeLastLook) => IsAnotherFile(_stamp ?? _interop.UnconfirmedFirstSave, replacing, beforeLastLook);
+
+    /// <summary>Whether the vault's path holds other bytes than those with the digest <paramref name="expected"/>, or any at all where it is null.</summary>
+    private bool IsAnotherFile(byte[]? expected, string? replacing, Action? beforeLastLook)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if ((_stamp ?? _interop.UnconfirmedFirstSave) is not { } stamp)
+        if (expected is not { } stamp)
         {
             return File.Exists(replacing ?? Path);
         }
@@ -5283,26 +5309,21 @@ public sealed class Vault : IDisposable
     /// <summary>Called with the file a save writes, before its flush, so a test can fail the write as a full disk does.</summary>
     internal Action<string>? WhileWriting { set => _interop.WhileWriting = value; }
 
-    /// <summary>Writes the vault to <see cref="Path"/>, discarding whatever else was written
-    /// there.</summary>
+    /// <summary>Writes the vault over the file a person was asked about, once a copy of that file is kept, and over no other.</summary>
+    /// <param name="asked">The SHA-256 of the file they were asked about, or null when there was none.</param>
     /// <remarks>
     /// For a caller that has put the choice to a person and been told to proceed, and for nothing
     /// else: one reaching for this to avoid handling <see cref="VaultChangedOnDiskException"/> has
     /// turned an audible data loss back into a silent one.
     /// </remarks>
-    public void SaveOverwriting()
+    /// <exception cref="VaultChangedOnDiskException">Another file is there than the one asked about. Nothing was written.</exception>
+    public void SaveOverwriting(byte[]? asked)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ThrowIfRekeyed();
 
-        // No check, at any point: this caller has already put the choice to a person and been told
-        // to go ahead, so a change arriving mid-retry is overwritten too, once a copy of it is kept.
-        //
-        // backUp is unconditional here, and deliberately does not consult or set _backedUp. This
-        // discards somebody else's write, and the vault it replaces is precisely the copy somebody
-        // needs when that turns out to have been the wrong choice — the one case this feature cannot
-        // afford to skip. A Save() later in the same unlock still gets its own per-unlock backup.
-        Commit(null, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false);
+        // Always with a copy, whatever this unlock has kept and however recent: it is what somebody needs when overwriting was the wrong choice.
+        Commit((replacing, beforeLastLook) => IsAnotherFile(asked, replacing, beforeLastLook), null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false);
     }
 
     /// <summary>Changes what unlocks this vault: its master password, its keyfile, its hardware key, or several.</summary>
@@ -5702,7 +5723,7 @@ public sealed class Vault : IDisposable
     }
 
     private void Commit(
-        KeePassInterop.ChangeCheck? hasChangedOnDisk,
+        KeePassInterop.ChangeCheck hasChangedOnDisk,
         Action<int>? waitBetweenAttempts,
         int attempts,
         Action<int>? duringAttempt = null,
@@ -5737,7 +5758,7 @@ public sealed class Vault : IDisposable
 
         try
         {
-            if (hasChangedOnDisk is not null && clock.Check(HasFileChangedSinceOpen))
+            if (clock.Check(() => HasFileChanged(hasChangedOnDisk)))
             {
                 throw new VaultChangedOnDiskException();
             }
@@ -5817,13 +5838,7 @@ public sealed class Vault : IDisposable
 
         Saved?.Invoke(this, EventArgs.Empty);
 
-        // The first copy is of the version this vault was opened from; one that arrived later is another program's.
-        string? Keep(string path)
-        {
-            var copy = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat);
-            keptBeforeSave ??= copy;
-            return copy?.Path;
-        }
+        void Keep(string path) => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat);
     }
 
     private void ThrowUnlessHeld()

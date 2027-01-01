@@ -111,5 +111,5 @@ internal sealed class VaultPlacement(string path, byte[] bytes)
 /// <summary>Raised when the file just put at the vault's path is gone from it, which another attempt puts there again.</summary>
 internal sealed class TakenVaultFileException(string path, Exception innerException) : FileNotFoundException(null, path, innerException);
 
-/// <summary>Raised when a version of the vault arrives after the one there was kept as a copy and before it is replaced, which another attempt keeps too.</summary>
+/// <summary>Raised when a file arrives at the path of a vault that was gone, which another attempt looks at first.</summary>
 internal sealed class ArrivedVaultFileException : IOException;

@@ -86,6 +86,6 @@ internal static class UpgradeFixture
         ForeignEdit.Read(path, Password, database => database.RootGroup.CustomData.Get("keypaste.format"));
 
     /// <summary>Stores a format version straight in the file, as another keypaste writes it.</summary>
-    internal static void WriteFormat(string path, string version) =>
-        ForeignEdit.InFile(path, Password, database => database.RootGroup.CustomData.Set("keypaste.format", version));
+    internal static void WriteFormat(string path, string version, string password = Password) =>
+        ForeignEdit.InFile(path, password, database => database.RootGroup.CustomData.Set("keypaste.format", version));
 }

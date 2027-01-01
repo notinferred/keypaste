@@ -467,7 +467,7 @@
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Classes="strip-links">
               <Button Name="SaveOverFile" Classes="link" Content="{x:Static res:Strings.SaveWhatsOpenHere}" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />
-              <Button Name="Reload" Classes="link" Content="{x:Static res:Strings.Reload}" Command="{Binding ReloadCommand}" />
+              <Button Name="Reload" Classes="link" Content="{x:Static res:Strings.Reload}" IsVisible="{Binding OffersReload}" Command="{Binding ReloadCommand}" />
             </StackPanel>
           </Grid>
         </Border>

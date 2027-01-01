@@ -183,7 +183,7 @@ public sealed class ConflictedCopyRecommendationTests : IDisposable
     {
         File.Delete(_fixture.Path_);
 
-        Assert.Null(_session.SaveOpenCopyOverFile());
+        Assert.Null(_session.SaveOpenCopyOverFile(offered: null));
 
         Assert.True(File.Exists(_fixture.Path_));
     }

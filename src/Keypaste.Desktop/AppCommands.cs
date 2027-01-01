@@ -209,7 +209,7 @@ internal sealed class AppCommands : IShellMenus
             Routed(Strings.AddVaultLabel, () => Unmodal() is { Vaults: not null } shell ? shell : null, shell => shell.OpenVaultCommand),
             Routed(Strings.CreateAVault, OpeningScreen, unlock => unlock.StartCreateCommand),
             Routed(Strings.RestoreABackupLabel, OpeningScreen, unlock => unlock.StartRestoreCommand),
-            Routed(Strings.Reload, () => Unmodal() is { HasVaultChanged: true } shell ? shell : null, shell => shell.ReloadCommand),
+            Routed(Strings.Reload, () => Unmodal() is { HasVaultChanged: true, OffersReload: true } shell ? shell : null, shell => shell.ReloadCommand),
             _line,
             new AppCommand(Strings.CloseWindow, Chord(Key.W), () => host.Window() is { IsVisible: true }, () => host.Window()?.Close()),
             lockNow,

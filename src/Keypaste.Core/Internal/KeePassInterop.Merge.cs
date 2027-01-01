@@ -38,6 +38,9 @@ internal sealed partial class KeePassInterop
         return new MergeBase(key, groups, entries, Deletions(_database), _database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
     }
 
+    /// <summary>Whether <paramref name="open"/> is the vault this file holds, by its root group.</summary>
+    internal bool IsSameVaultAs(KeePassInterop open) => open._database.RootGroup.Uuid.Equals(_database.RootGroup.Uuid);
+
     /// <summary>Merges the open copy into this fresh parse of its file, which becomes the result.</summary>
     /// <param name="open">The open copy, which nothing here changes.</param>
     /// <param name="lineage">What the open copy keeps of the file it last read or wrote.</param>
@@ -51,7 +54,7 @@ internal sealed partial class KeePassInterop
 
         report = null;
 
-        if (!open._database.RootGroup.Uuid.Equals(_database.RootGroup.Uuid))
+        if (!IsSameVaultAs(open))
         {
             return VaultMergeOutcome.AnotherVault;
         }

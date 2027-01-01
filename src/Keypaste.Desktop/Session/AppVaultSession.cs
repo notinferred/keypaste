@@ -95,7 +95,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private VaultLeftBehind? _leftBehind;
     private UnlockUpgrade _upgrade;
     private bool _unflushed;
-    private byte[]? _refusedDigest;
     private ITimer? _timer;
     private ITimer? _holderWatch;
     private string? _heldPath;
@@ -291,38 +290,73 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>Puts what is open over a file keypaste cannot read or that is gone, keeping that file as a backup.</summary>
-    /// <returns>Why it could not, or null.</returns>
-    internal string? SaveOpenCopyOverFile()
+    /// <summary>Puts what is open over the file that was offered to be replaced, keeping that file as a backup, and over no other.</summary>
+    /// <param name="offered">The refusal of the file keypaste could not read, or null when there was no file.</param>
+    /// <returns>Why it did not, or null.</returns>
+    internal string? SaveOpenCopyOverFile(MergeResult? offered)
     {
-        lock (_editGate)
+        var merging = Merging.None;
+
+        try
         {
-            Vault? vault;
+            lock (_editGate)
+            {
+                return SaveOver(offered, out merging);
+            }
+        }
+        finally
+        {
+            Finish(merging);
+        }
+    }
+
+    private string? SaveOver(MergeResult? offered, out Merging merging)
+    {
+        merging = Merging.None;
+
+        if (Unlocked is not { } vault)
+        {
+            return "The vault is locked.";
+        }
+
+        if (offered is null ? File.Exists(vault.Path) : !Same(offered.FileDigest, SourceSnapshot.Digest(vault.Path)))
+        {
+            return Resources.Strings.SaveOverChangedFile;
+        }
+
+        if (offered is not null)
+        {
+            // A whole file held for a moment, as by a sync program, was refused as one nobody can read.
+            merging = MergeNow(again: true);
+
+            if (merging.Result is not { Outcome: VaultMergeSaveOutcome.Unreadable })
+            {
+                return merging.Result is { Refused: true } ? Resources.Strings.SaveOverLeftTheFile : Resources.Strings.SaveOverReadableFile;
+            }
+        }
+
+        try
+        {
+            vault.SaveOverwriting(offered?.FileDigest);
 
             lock (_gate)
             {
-                vault = _vault;
-                _refusal = null;
+                ForgetRefusal();
             }
 
-            if (vault is null)
-            {
-                return "The vault is locked.";
-            }
-
-            try
-            {
-                vault.SaveOverwriting();
-                return null;
-            }
-            catch (Exception ex) when (ex is ObjectDisposedException || (ex is VaultException && vault.IsClosed))
-            {
-                return "The vault is locked.";
-            }
-            catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
-            {
-                return ex.Message;
-            }
+            return null;
+        }
+        catch (VaultChangedOnDiskException)
+        {
+            return Resources.Strings.SaveOverChangedFile;
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException || (ex is VaultException && vault.IsClosed))
+        {
+            return "The vault is locked.";
+        }
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
+        {
+            return ex.Message;
         }
     }
 
@@ -359,16 +393,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         string? path;
         MergeResult? refusal;
-        byte[]? digest;
 
         lock (_gate)
         {
             path = _vault?.Path;
             refusal = _refusal;
-            digest = _refusedDigest;
         }
 
-        return refusal is not null && path is not null && Same(digest, SourceSnapshot.Digest(path)) ? refusal : null;
+        return refusal is not null && path is not null && Same(refusal.FileDigest, SourceSnapshot.Digest(path)) ? refusal : null;
     }
 
     /// <summary>keypaste's home, where the vault's claim is kept.</summary>
@@ -2646,6 +2678,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             if (written.Outcome == WriteOutcome.ChangedOnDisk)
             {
                 merging = MergeNow(again: true);
+                written = SayingWhy(merging, written);
 
                 if (!lifetime.IsLive)
                 {
@@ -2734,6 +2767,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 if (written.Outcome == WriteOutcome.ChangedOnDisk)
                 {
                     merging = MergeNow(again: true);
+                    written = SayingWhy(merging, written);
 
                     if (!merging.Wrote && !lifetime.IsLive)
                     {
@@ -2772,6 +2806,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             ? written with { Outcome = WriteOutcome.Saved }
             : written with { Merged = true };
     }
+
+    /// <summary>What a write refused for another program's save came to: failed, saying why, where a newer keypaste made that save, since reloading it can't help.</summary>
+    private static WriteResult<T> SayingWhy<T>(Merging merging, WriteResult<T> written) =>
+        merging.Result is { Outcome: VaultMergeSaveOutcome.FormatTooNew }
+            ? written with { Outcome = WriteOutcome.Failed, Reason = $"{Resources.Strings.NotSaved}. {Resources.Strings.SavedByANewerKeypaste}" }
+            : written;
 
     /// <summary>Puts the open vault, and what it holds unsaved, back as they were before an edit that did not end saved.</summary>
     private void TakeBack(Vault vault, VaultCheckpoint checkpoint, IReadOnlyList<EntryName> unsaved)
@@ -2909,6 +2949,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             keyRefused = lifetime;
             return new ReloadResult(ReloadOutcome.Locked);
         }
+        catch (Core.Upgrades.VaultFormatTooNewException)
+        {
+            return new ReloadResult(ReloadOutcome.Failed, Resources.Strings.SavedByANewerKeypaste);
+        }
         catch (VaultException e)
         {
             return new ReloadResult(ReloadOutcome.Failed, e.Message);
@@ -3039,7 +3083,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         lock (_gate)
         {
-            if (!again && _refusal is { } standing && Same(_refusedDigest, digest))
+            if (!again && _refusal is { } standing && Same(standing.FileDigest, digest))
             {
                 return new Merging(standing, Attempted: false, KeyRefused: false, Wrote: false);
             }
@@ -3089,6 +3133,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             LeftBehind = merged.LeftBehind,
             Unflushed = merged.Unflushed,
+            FileDigest = digest,
         };
 
         lock (_gate)
@@ -3096,7 +3141,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             if (result.Refused && ReferenceEquals(_vault, vault))
             {
                 _refusal = result;
-                _refusedDigest = digest;
             }
             else if (result.Outcome == VaultMergeSaveOutcome.Unchanged)
             {
@@ -3137,11 +3181,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>Forgets a merge's refusal, once another copy is in place or the file holds what the open copy does. Call under <c>_gate</c>.</summary>
-    private void ForgetRefusal()
-    {
-        _refusal = null;
-        _refusedDigest = null;
-    }
+    private void ForgetRefusal() => _refusal = null;
 
     private static bool Same(byte[]? one, byte[]? other) =>
         one is not null && other is not null && CryptographicOperations.FixedTimeEquals(one, other);

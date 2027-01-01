@@ -76,7 +76,7 @@ public sealed class VaultSaveTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "after", Password = "p" });
 
         Assert.Throws<VaultException>(vault.Save);
-        Assert.Throws<VaultException>(vault.SaveOverwriting);
+        Assert.Throws<VaultException>(() => vault.SaveOverwriting(SourceSnapshot.Digest(path)));
         Assert.Equal(saved, File.ReadAllBytes(path));
     }
 

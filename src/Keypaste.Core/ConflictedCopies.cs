@@ -158,8 +158,8 @@ public sealed class ConflictedCopies
         }
 
         var review = vault.MergeConflictedCopy(path, save: false);
-        // One left out for its saved searches, or that could not be converted, can still have something in it, and choosing it says why it can't be merged yet.
-        var isCopy = review is { Outcome: VaultMergeSaveOutcome.Unchanged, Report.TookFromOpenCopy: true } or { Outcome: VaultMergeSaveOutcome.SavedSearchesUnread or VaultMergeSaveOutcome.NotConverted };
+        // One left out for its saved searches, or that could not be converted or read for its format, can still have something in it, and choosing it says why it can't be merged yet.
+        var isCopy = review is { Outcome: VaultMergeSaveOutcome.Unchanged, Report.TookFromOpenCopy: true } or { Outcome: VaultMergeSaveOutcome.SavedSearchesUnread or VaultMergeSaveOutcome.NotConverted or VaultMergeSaveOutcome.FormatTooNew };
         _verdicts[path] = new Verdict(file.Length, file.LastWriteTimeUtc, vaultDigest, isCopy);
         return isCopy;
     }

@@ -476,7 +476,7 @@ public sealed class VaultAccessChangeTests : IDisposable
         var bytes = File.ReadAllBytes(path);
 
         Assert.Contains("open it again", Assert.Throws<VaultException>(vault.Save).Message, StringComparison.Ordinal);
-        Assert.Throws<VaultException>(vault.SaveOverwriting);
+        Assert.Throws<VaultException>(() => vault.SaveOverwriting(SourceSnapshot.Digest(path)));
         Assert.Throws<VaultException>(() => vault.ExportTo(Path("copy.kdbx")));
         Assert.Throws<VaultException>(
             () => vault.ChangeAccess(new VaultAccessChange(true, AccessKeyfileChange.Keep), "third", "third"));

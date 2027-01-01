@@ -2452,6 +2452,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
 
         OffersSaveOverFile = false;
+        OffersReload = true;
+        _offered = null;
 
         if (!File.Exists(vault.Path))
         {
@@ -2470,12 +2472,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // The vault's watch merges another program's save; Reload is offered for one keypaste did not merge.
         if (session.MergeRefusal() is { } refused)
         {
+            var isTooNew = refused.Outcome == VaultMergeSaveOutcome.FormatTooNew;
+            var isLeftOut = isTooNew || refused.Outcome == VaultMergeSaveOutcome.NotConverted;
             OffersSaveOverFile = refused.Outcome == VaultMergeSaveOutcome.Unreadable;
+            OffersReload = !isTooNew;
+            _offered = refused;
             VaultChangedDetail = UseText.ChangedElsewhere(VaultName);
             VaultChanged = string.Concat(
                 MergeNotice.NotMerged(refused, VaultName),
-                state.Unwritten ? Discarded() : string.Empty,
-                _reloadFailure is { } failed ? $" Reloading failed: {failed}" : string.Empty);
+                isLeftOut ? LostAtLock(session, state) : state.Unwritten ? Discarded() : string.Empty,
+                _reloadFailure is { } failed && !isTooNew ? $" Reloading failed: {failed}" : string.Empty);
             return;
         }
 
@@ -2724,6 +2730,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _noticeStays |= stays;
     }
 
+    /// <summary>That a lock loses what isn't saved, where there is such an edit: one the vault holds, or one still in a form, since a refused save is taken back out of the vault.</summary>
+    private string LostAtLock(AppVaultSession session, VaultSaveState state) =>
+        state.Unwritten || (Content is IHoldsDraft { UnsavedDraft: not null } && ReadsVault(session)) ? $" {Strings.UnsavedEditLostAtLock}" : string.Empty;
+
     /// <summary>What reloading would discard, naming the items changed here since the last save and never a value.</summary>
     private string Discarded()
     {
@@ -2757,12 +2767,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool OffersSaveOverFile { get; private set; }
 
+    /// <summary>Whether the banner offers Reload, which can't open a file a newer keypaste saved.</summary>
+    [ObservableProperty]
+    internal partial bool OffersReload { get; private set; }
+
+    // The unreadable file the banner offers to replace, or null for one that is gone.
+    private MergeResult? _offered;
+
     [RelayCommand]
     private void SaveOverFile()
     {
-        if (ShownSession.SaveOpenCopyOverFile() is { } failed)
+        if (ShownSession.SaveOpenCopyOverFile(_offered) is { } why)
         {
-            _reloadFailure = failed;
+            Say(why, stays: true);
         }
 
         ReadVaultStatus();

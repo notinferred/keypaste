@@ -1524,12 +1524,16 @@ public static class Strings
     public static string SaveChangesToValue => Manager.GetString("SaveChangesToValue", CultureInfo.CurrentUICulture)!;
     public static string SaveChangesToValueOne => Manager.GetString("SaveChangesToValueOne", CultureInfo.CurrentUICulture)!;
     public static string SaveEllipsis => Manager.GetString("SaveEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string SaveOverChangedFile => Manager.GetString("SaveOverChangedFile", CultureInfo.CurrentUICulture)!;
+    public static string SaveOverLeftTheFile => Manager.GetString("SaveOverLeftTheFile", CultureInfo.CurrentUICulture)!;
+    public static string SaveOverReadableFile => Manager.GetString("SaveOverReadableFile", CultureInfo.CurrentUICulture)!;
     public static string SaveSearch => Manager.GetString("SaveSearch", CultureInfo.CurrentUICulture)!;
     public static string SaveSmartGroup => Manager.GetString("SaveSmartGroup", CultureInfo.CurrentUICulture)!;
     public static string SaveThisSearchValue => Manager.GetString("SaveThisSearchValue", CultureInfo.CurrentUICulture)!;
     public static string SaveToValue => Manager.GetString("SaveToValue", CultureInfo.CurrentUICulture)!;
     public static string SaveWhatsOpenHere => Manager.GetString("SaveWhatsOpenHere", CultureInfo.CurrentUICulture)!;
     public static string Saved => Manager.GetString("Saved", CultureInfo.CurrentUICulture)!;
+    public static string SavedByANewerKeypaste => Manager.GetString("SavedByANewerKeypaste", CultureInfo.CurrentUICulture)!;
     public static string SavedChangesValue => Manager.GetString("SavedChangesValue", CultureInfo.CurrentUICulture)!;
     public static string SavedChangesValueOne => Manager.GetString("SavedChangesValueOne", CultureInfo.CurrentUICulture)!;
     public static string SavedDeed => Manager.GetString("SavedDeed", CultureInfo.CurrentUICulture)!;
@@ -1944,6 +1948,7 @@ public static class Strings
     public static string UnsavedChanges => Manager.GetString("UnsavedChanges", CultureInfo.CurrentUICulture)!;
     public static string UnsavedCountedValue => Manager.GetString("UnsavedCountedValue", CultureInfo.CurrentUICulture)!;
     public static string UnsavedCountedValueOne => Manager.GetString("UnsavedCountedValueOne", CultureInfo.CurrentUICulture)!;
+    public static string UnsavedEditLostAtLock => Manager.GetString("UnsavedEditLostAtLock", CultureInfo.CurrentUICulture)!;
     public static string UntilValue => Manager.GetString("UntilValue", CultureInfo.CurrentUICulture)!;
     public static string UntilYouChangeIt => Manager.GetString("UntilYouChangeIt", CultureInfo.CurrentUICulture)!;
     public static string UntilYouChangeItAfterAnAnswer => Manager.GetString("UntilYouChangeItAfterAnAnswer", CultureInfo.CurrentUICulture)!;

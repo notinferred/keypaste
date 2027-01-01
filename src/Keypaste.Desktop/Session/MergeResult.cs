@@ -23,6 +23,9 @@ internal sealed record MergeResult(
     /// <summary>Whether the merged copy's save replaced the file without the system flushing its folder, as <see cref="VaultMergeSave.Unflushed"/>.</summary>
     internal bool Unflushed { get; init; }
 
+    /// <summary>The SHA-256 of the file as the merge began, or null when it could not be read.</summary>
+    internal byte[]? FileDigest { get; init; }
+
     /// <summary>Whether the merged copy is in place, so agents are served from it.</summary>
     internal bool Merged => Outcome is VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated;
 

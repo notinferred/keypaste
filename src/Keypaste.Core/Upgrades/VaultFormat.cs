@@ -45,6 +45,9 @@ public sealed class VaultFormatTooNewException : VaultException
     {
     }
 
+    /// <summary>Whether the file is another vault than the open one it was read to reload or merge.</summary>
+    public bool IsAnotherVault { get; internal init; }
+
     /// <summary>Creates the exception with a message.</summary>
     /// <param name="message">A description of the failure.</param>
     public VaultFormatTooNewException(string message)
