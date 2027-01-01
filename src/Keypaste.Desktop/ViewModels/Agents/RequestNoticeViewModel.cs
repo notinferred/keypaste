@@ -46,7 +46,7 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
         var ask = question.Ask;
         var words = AskWords.Of(ask);
         _agent = AskWords.AgentInSentence(ask);
-        _for = words.Lines is [var first, ..] ? Capitalized(first) : [];
+        _for = ask.For == AskedFor.SwitchOn ? [new Word(Word.Join(words.Lines[0]).TrimEnd('.'))] : words.Lines is [var first, ..] ? Capitalized(first) : [];
         Title = UseText.Capitalized(WantsOf(ask, words.Question));
         Said = Sentences(Title, Waits);
         BackToRequestCommand = new RelayCommand(backToRequest);
@@ -69,7 +69,8 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
         RequestEnd.GoesThroughWhenAskedAgain => [new Word(Strings.ItStoppedWaitingLaterOnesGoThrough)],
         RequestEnd.Refused => [new Word(Strings.NothingWasGivenLaterOnesRefused)],
         RequestEnd.RanOut => [new Word(Strings.NothingWasGivenForLaterOnes)],
-        _ when MarkedRows > 1 => [new Word($"{(MarkedRows == 2 ? Strings.BothMarkedRowsDecide : Strings.AllMarkedRowsDecide)} · {Waits}")],
+        // Any one of its switches can be what it needs, so no row decides it together with another.
+        _ when MarkedRows > 1 && Question.Ask.For != AskedFor.SwitchOn => [new Word($"{(MarkedRows == 2 ? Strings.BothMarkedRowsDecide : Strings.AllMarkedRowsDecide)} · {Waits}")],
         _ => _for.Count == 0 ? [new Word(Waits)] : [.. _for, new Word($" · {Waits}")],
     };
 
@@ -187,6 +188,7 @@ internal sealed partial class RequestNoticeViewModel : ObservableObject, IDispos
     {
         { For: AskedFor.Read, Keys.Count: 1 } => UseText.WantsToReadAValue(_agent),
         { For: AskedFor.Read } => UseText.WantsToReadValues(_agent, ask.Keys.Count),
+        { For: AskedFor.SwitchOn } => UseText.WantsTo(_agent, AskWords.WhatSwitchesLet(ask)),
         { For: AskedFor.PickToRead } => UseText.WantsToReadAValue(_agent),
         { For: AskedFor.Pick } => UseText.WantsToUseAKey(_agent),
         { For: AskedFor.Command } when ask.Keys.Select(key => key.In ?? ask.In).DistinctBy(at => at?.ProjectId, StringComparer.Ordinal).ToList() is [{ } one, { } other] =>

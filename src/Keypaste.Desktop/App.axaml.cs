@@ -721,11 +721,11 @@ internal sealed partial class App : Application, IDisposable
         return new(
             question => _ = settings.OpenAsync(question),
             question => _ = settings.ConnectAsync(question),
-            question => new(NeverProblem(question.Ask.Who.Name)));
+            question => new(NeverProblem(question.Ask.Who)));
 
-        string? NeverProblem(string? agent) =>
-            agent is null || vaults.All.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is not { } vault ? null
-            : vault.Authority.NeverLet(agent) is { Changed: false, Reason: var why } ? VaultAgents.Sentence(why) : null;
+        string? NeverProblem(Keypaste.Access.Who who) =>
+            vaults.All.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is not { } vault ? null
+            : (who.Name is { } agent ? vault.Authority.NeverLet(agent) : vault.Authority.NeverLetUnnamed()) is { Changed: false, Reason: var why } ? VaultAgents.Sentence(why) : null;
     }
 
     private void BringWindowForward()

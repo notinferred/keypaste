@@ -67,6 +67,7 @@ public sealed class AgentsViewTests
             }),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
             ("add", screen => screen.Page!.Access.AddItemCommand.Execute(null)),
+            ("refused", screen => _ = screen.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Unnamed, AgentAccessTree.Every, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block)))),
         })
         {
             using var on = new AgentsSample("shopfront") { IsQuestionStopped = true }.WithClaude().WithDeeds();

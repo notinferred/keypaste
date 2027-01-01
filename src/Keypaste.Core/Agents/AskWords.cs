@@ -442,21 +442,33 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     // Nothing says what the vault holds, so neither does this.
     private static Said SwitchOn(AgentAsk ask, string agent)
     {
-        List<string> kinds = [.. ask.SwitchesOff.Where(kind => kind != ScopeKind.ReadValues).Order().Select(kind => OutsideKinds.OfSwitch(kind) is { } outside ? SettingWords.Outside(outside) : "Project keys")];
+        var kinds = KindsOff(ask);
+        var question = $"Let it {WhatSwitchesLet(ask)}?";
         var reads = ask.SwitchesOff.Contains(ScopeKind.ReadValues);
         var then = reads ? "A value it reads goes into the conversation." : "It would search them by name and ask you.";
 
         if (kinds.Count == 0)
         {
-            return new("Let it read values?", [[new Word($"{SettingWords.Action(AccessActions.Read)} is off for {agent}.")], [new Word(then)]]);
+            return new(question, [[new Word($"{SettingWords.Action(AccessActions.Read)} is off for {agent}.")], [new Word(then)]]);
         }
 
-        List<string> named = [.. kinds.Select(kind => kind.ToLowerInvariant())];
-        List<string> off = [kinds[0], .. named.Skip(1), .. reads ? [SettingWords.Action(AccessActions.Read)] : (string[])[]];
-        return new($"Let it {(reads ? "read values from" : "use")} {All(named)}?", [[new Word($"{All(off)} are off for {agent}.")], [new Word(then)]]);
-
-        static string All(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
+        List<string> off = [kinds[0], .. kinds.Skip(1).Select(kind => kind.ToLowerInvariant()), .. reads ? [SettingWords.Action(AccessActions.Read)] : (string[])[]];
+        return new(question, [[new Word($"{All(off)} are off for {agent}.")], [new Word(then)]]);
     }
+
+    /// <summary>What the switches a request needs would let its agent do, as <c>use logins</c> inside a sentence.</summary>
+    /// <param name="ask">A request for switches that are off (<see cref="AgentAsk.SwitchesOff"/>).</param>
+    /// <returns>The words.</returns>
+    public static string WhatSwitchesLet(AgentAsk ask)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        var kinds = KindsOff(ask);
+        return kinds.Count == 0 ? "read values" : $"{(ask.SwitchesOff.Contains(ScopeKind.ReadValues) ? "read values from" : "use")} {All([.. kinds.Select(kind => kind.ToLowerInvariant())])}";
+    }
+
+    private static List<string> KindsOff(AgentAsk ask) => [.. ask.SwitchesOff.Where(kind => kind != ScopeKind.ReadValues).Order().Select(kind => OutsideKinds.OfSwitch(kind) is { } outside ? SettingWords.Outside(outside) : "Project keys")];
+
+    private static string All(List<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
 
     private static IReadOnlyList<Word> WarningOf(AgentAsk ask)
     {

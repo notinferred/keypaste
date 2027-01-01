@@ -884,6 +884,32 @@ public sealed class AgentsViewModelTests
         Assert.Null(screen.Page);
     }
 
+    /// <summary>A Never set on a card for what has no page is under the agents, with the way back, and one for a connected tool is on its page alone.</summary>
+    [Fact]
+    public async Task What_is_refused_and_has_no_page_is_listed_and_can_ask_again()
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var screen = Screen(on);
+        Assert.False(screen.HasRefused);
+
+        foreach (var who in new[] { Who.Agent(AgentsSample.Claude), Who.Agent("gemini-cli"), Who.Agent("a-new-tool"), Who.Unnamed })
+        {
+            await screen.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), who, AgentAccessTree.Every, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block)));
+        }
+
+        Assert.Equal(["a-new-tool: Never", "Gemini CLI: Never", "Tools with no name: Never"], screen.Refused.Select(row => row.Spoken));
+        Assert.Equal("Refuses every tool that gives no name", screen.Refused[2].Choices.Single(choice => choice.IsChosen).Under);
+
+        Choose(screen.Refused[2], "Asks");
+        Choose(screen.Refused[0], "Asks");
+        Assert.Equal(["Gemini CLI"], screen.Refused.Select(row => Word.Join(row.Name)));
+        Assert.DoesNotContain(on.Current.Sentences.Access, said => said.Who == Who.Unnamed || said.Who.Name == "a-new-tool");
+        Assert.Contains(on.Current.Sentences.Access, said => said.Who.Name == AgentsSample.Claude && said.Answer == AccessRule.Block);
+
+        on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
+        Assert.False(screen.HasRefused);
+    }
+
     private static ConnectAgentViewModel Opened(AgentsViewModel screen, string tool)
     {
         screen.StartConnectCommand.Execute(null);

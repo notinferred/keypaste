@@ -207,7 +207,7 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentAsk MigrateByGemini() => MigrateNews() with { Who = Who.Agent("gemini-cli"), Agent = "gemini-cli", Tool = "gemini-cli", Maker = AgentMaker.Unknown };
 
     /// <summary>A command from a program that gave no name.</summary>
-    internal AgentAsk MigrateByNobody() => MigrateNews() with { Who = Who.AllAgents, Agent = string.Empty, Tool = null, Maker = AgentMaker.Unknown };
+    internal AgentAsk MigrateByNobody() => MigrateNews() with { Who = Who.Unnamed, Agent = string.Empty, Tool = null, Maker = AgentMaker.Unknown };
 
     /// <summary>A command whose end prints what it was given.</summary>
     internal AgentAsk Shows(bool isLong = false) => isLong

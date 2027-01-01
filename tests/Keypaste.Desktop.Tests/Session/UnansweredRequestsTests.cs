@@ -45,6 +45,15 @@ public sealed class UnansweredRequestsTests
         Assert.Equal(("in “Stripe”", "in “Stripe” in first shop"), (Notice(null), Notice("first shop")));
     }
 
+    [Theory]
+    [InlineData("Read values", ScopeKind.ReadValues)]
+    [InlineData("Use logins and notes", ScopeKind.Logins, ScopeKind.Notes)]
+    public void A_question_about_switches_says_what_they_let_the_tool_do(string line, params ScopeKind[] off)
+    {
+        AgentAsk ask = new(Who.Agent("claude-code"), "claude-code", AskedFor.SwitchOn, []) { SwitchesOff = off };
+        Assert.Equal((line, string.Empty), (Word.Join(WaitingWords.Asks(ask)), WaitingWords.Afterwards(ask, "Claude Code", agentAsksAgain: true)));
+    }
+
     [Fact]
     public Task An_unanswered_card_steps_aside_into_the_list_and_its_line_opens_it_again() => HeadlessSession.On(async () =>
     {

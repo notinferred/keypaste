@@ -7,6 +7,7 @@
     settings are AccessRows.axaml's.
     Classes:
       Button.place-row.all-agents   All agents, 10 over the agents
+      StackPanel.refused-tools      what is set to Never with no page, at the foot of the list, scrolling past a few rows
       StackPanel.agent-marks        the marks of all agents, 9 apart, under the title
       Button.link.rest              where everything else comes from, 12 under the table
       WrapPanel.page-line           one quiet line over a page's sections, with the link it leads to
@@ -134,6 +135,16 @@
   </Style>
   <Style Selector="Border.all-agents">
     <Setter Property="Margin" Value="{StaticResource KpAllAgentsMargin}" />
+  </Style>
+  <Style Selector="StackPanel.refused-tools">
+    <Setter Property="Margin" Value="{StaticResource KpRefusedToolsMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpWaitingHeadGap}" />
+  </Style>
+  <Style Selector="StackPanel.refused-tools > TextBlock">
+    <Setter Property="Margin" Value="{StaticResource KpRefusedToolsHeadMargin}" />
+  </Style>
+  <Style Selector="StackPanel.refused-tools > ScrollViewer">
+    <Setter Property="MaxHeight" Value="{StaticResource KpRefusedToolsMostHeight}" />
   </Style>
   <Style Selector="ItemsControl.agent-marks">
     <Setter Property="Margin" Value="{StaticResource KpAgentMarksMargin}" />

@@ -1432,7 +1432,10 @@ public static class Strings
     public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
     public static string Refresh => Manager.GetString("Refresh", CultureInfo.CurrentUICulture)!;
     public static string RefusedDeed => Manager.GetString("RefusedDeed", CultureInfo.CurrentUICulture)!;
+    public static string RefusesEverythingUsingThisName => Manager.GetString("RefusesEverythingUsingThisName", CultureInfo.CurrentUICulture)!;
+    public static string RefusesEveryToolThatGivesNoName => Manager.GetString("RefusesEveryToolThatGivesNoName", CultureInfo.CurrentUICulture)!;
     public static string RefusesThisAndEverythingUsingThisName => Manager.GetString("RefusesThisAndEverythingUsingThisName", CultureInfo.CurrentUICulture)!;
+    public static string RefusesThisAndEveryToolThatGivesNoName => Manager.GetString("RefusesThisAndEveryToolThatGivesNoName", CultureInfo.CurrentUICulture)!;
     public static string ReleasedOnce => Manager.GetString("ReleasedOnce", CultureInfo.CurrentUICulture)!;
     public static string ReleasedValueTimes => Manager.GetString("ReleasedValueTimes", CultureInfo.CurrentUICulture)!;
     public static string Reload => Manager.GetString("Reload", CultureInfo.CurrentUICulture)!;
@@ -1630,6 +1633,7 @@ public static class Strings
     public static string SetCount => Manager.GetString("SetCount", CultureInfo.CurrentUICulture)!;
     public static string SetCountOne => Manager.GetString("SetCountOne", CultureInfo.CurrentUICulture)!;
     public static string SetForAllAgentsValueAlone => Manager.GetString("SetForAllAgentsValueAlone", CultureInfo.CurrentUICulture)!;
+    public static string SetToNever => Manager.GetString("SetToNever", CultureInfo.CurrentUICulture)!;
     public static string SetUpAOneTimeCode => Manager.GetString("SetUpAOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string SetUpPromptCommand => Manager.GetString("SetUpPromptCommand", CultureInfo.CurrentUICulture)!;
     public static string SetUpPromptLines => Manager.GetString("SetUpPromptLines", CultureInfo.CurrentUICulture)!;
@@ -1809,6 +1813,7 @@ public static class Strings
     public static string Support => Manager.GetString("Support", CultureInfo.CurrentUICulture)!;
     public static string Symbols => Manager.GetString("Symbols", CultureInfo.CurrentUICulture)!;
     public static string SymbolsRange => Manager.GetString("SymbolsRange", CultureInfo.CurrentUICulture)!;
+    public static string ToolsWithNoName => Manager.GetString("ToolsWithNoName", CultureInfo.CurrentUICulture)!;
     public static string TOTP => Manager.GetString("TOTP", CultureInfo.CurrentUICulture)!;
     public static string Tag => Manager.GetString("Tag", CultureInfo.CurrentUICulture)!;
     public static string TagIs => Manager.GetString("TagIs", CultureInfo.CurrentUICulture)!;

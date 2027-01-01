@@ -136,8 +136,10 @@ public sealed class AgentCardTests
     });
 
     /// <summary>A tool that isn't recognized is refused from now on from its own card, and where that fails the card says so and stays.</summary>
-    [Fact]
-    public Task Never_is_in_Details_of_a_tool_that_is_not_recognized() => Settled(on => on.MigrateByGemini(), (card, window, opened, _) =>
+    [Theory]
+    [InlineData(true, "Refuses this and everything using this name")]
+    [InlineData(false, "Refuses this and every tool that gives no name")]
+    public Task Never_is_in_Details_of_a_tool_that_is_not_recognized(bool hasName, string refuses) => Settled(on => hasName ? on.MigrateByGemini() : on.MigrateByNobody(), (card, window, opened, _) =>
     {
         Assert.False(Named<Control>(window, "WhenItAsks").IsEffectivelyVisible);
         card.DetailsOpen = true;
@@ -146,7 +148,7 @@ public sealed class AgentCardTests
 
         var (menu, drawn) = Menus.Open(Named<Control>(window, "WhenItAsks").GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Setting"));
         var shown = ShownText.Runs(drawn);
-        Assert.Contains("Refuses this and everything using this name", shown);
+        Assert.Contains(refuses, shown);
         Assert.Contains("You can change it in Agents", shown);
         Menus.Choose(menu, Menus.Rows(menu).Single(row => row.Header as string == "Never"));
         WindowInput.Drain();

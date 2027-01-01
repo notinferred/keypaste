@@ -16,6 +16,7 @@ internal static class WaitingWords
     {
         { For: AskedFor.Command, In: { } place } => [new("Use "), Name(place.Project), new($" {ShownName.Of(place.Environment)} keys")],
         { For: AskedFor.Command } => [new("Run "), Name(Program(ask.What))],
+        { For: AskedFor.SwitchOn } => [new(UseText.Capitalized(AskWords.WhatSwitchesLet(ask)))],
         { For: AskedFor.Pick, Keys: [var key, ..] } => [new("Use "), Field(key.Name)],
         { For: AskedFor.PickToRead, Keys: [var key, ..] } => [new("Show "), Item(key.Title), new(" "), Field(key.Field.Name)],
         { Keys: [var key] } => ask.For switch
@@ -72,6 +73,7 @@ internal static class WaitingWords
     internal static string Afterwards(AgentAsk ask, string agent, bool agentAsksAgain) => ask.For switch
     {
         AskedFor.Command => $"Runs when {agent} asks again",
+        AskedFor.SwitchOn => string.Empty,
         _ when agentAsksAgain => $"Given when {agent} asks again",
         AskedFor.Save => "Saved as soon as you allow it",
         AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MarkForUpdate or AskedFor.ClearForUpdate => "Done as soon as you allow it",

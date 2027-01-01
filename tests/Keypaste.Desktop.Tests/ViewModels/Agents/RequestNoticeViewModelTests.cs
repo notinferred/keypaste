@@ -51,6 +51,18 @@ public sealed class RequestNoticeViewModelTests
         Assert.EndsWith("Waits 58 minutes more", Word.Join(notice.About), StringComparison.Ordinal);
     }
 
+    /// <summary>A question about switches says what they would let the tool do, and any one of them can be what it needs, so none is said to decide with the others.</summary>
+    [Theory]
+    [InlineData("Claude Code wants to read values", "Read values is off for Claude Code · Waits 58 minutes more", ScopeKind.ReadValues)]
+    [InlineData("Claude Code wants to use logins and notes", "Logins and notes are off for Claude Code · Waits 58 minutes more", ScopeKind.Logins, ScopeKind.Notes)]
+    public void Switches_that_are_off_have_their_words(string title, string about, params ScopeKind[] off)
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var notice = Notice(on, Command(on) with { For = AskedFor.SwitchOn, What = string.Empty, SwitchesOff = off });
+        notice.MarkedRows = off.Length;
+        Assert.Equal((title, about), (notice.Title, Word.Join(notice.About)));
+    }
+
     /// <summary>The minutes pass on the page while a screen reader is told nothing new.</summary>
     [Fact]
     public void The_minutes_pass_quietly_down_to_the_last_one()

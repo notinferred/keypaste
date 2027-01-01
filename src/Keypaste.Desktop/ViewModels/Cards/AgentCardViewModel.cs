@@ -257,7 +257,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether it wasn't.</summary>
     internal bool HasNeverProblem => NeverProblem.Length > 0;
 
-    private bool CanNever => !IsRecognized && Ask.Who.Name is not null;
+    private bool CanNever => !IsRecognized && (Ask.Who.Name is not null || IsForEveryUnnamed);
+
+    private bool IsForEveryUnnamed => Ask.Who.Kind == AskerKind.Unnamed;
 
     /// <summary>Whether the person has begun to answer: typed, or pressed Generate. From then the card waits for them.</summary>
     [ObservableProperty]
@@ -403,13 +405,13 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         Choices =
         [
             new AgentSettingChoice(SettingWords.Answer(AccessRule.Ask), true, new RelayCommand(() => { })) { Signs = AnswerSigns.Of([AccessRule.Ask]), Under = Strings.ItAsksYouEachTime },
-            new AgentSettingChoice(SettingWords.Answer(AccessRule.Block), false, new AsyncRelayCommand(NeverAsync)) { Signs = AnswerSigns.Of([AccessRule.Block]), Under = Strings.RefusesThisAndEverythingUsingThisName },
+            new AgentSettingChoice(SettingWords.Answer(AccessRule.Block), false, new AsyncRelayCommand(NeverAsync)) { Signs = AnswerSigns.Of([AccessRule.Block]), Under = IsForEveryUnnamed ? Strings.RefusesThisAndEveryToolThatGivesNoName : Strings.RefusesThisAndEverythingUsingThisName },
             AgentSettingChoice.Rule,
             AgentSettingChoice.Ends(Strings.YouCanChangeItInAgents),
         ],
     };
 
-    // The change refuses this request too, as it does everything that waits under the name.
+    // The change refuses this request too, as it does everything else that waits and is held by it.
     private async Task NeverAsync()
     {
         if (Settings is { } settings && !IsAnswered && IsShown?.Invoke() != false)

@@ -2264,6 +2264,11 @@ A command already started can still finish.</value></data>
   <data name="WhenItAsks" xml:space="preserve"><value>When it asks</value></data>
   <data name="ItAsksYouEachTime" xml:space="preserve"><value>It asks you each time</value></data>
   <data name="RefusesThisAndEverythingUsingThisName" xml:space="preserve"><value>Refuses this and everything using this name</value></data>
+  <data name="RefusesThisAndEveryToolThatGivesNoName" xml:space="preserve"><value>Refuses this and every tool that gives no name</value></data>
+  <data name="RefusesEverythingUsingThisName" xml:space="preserve"><value>Refuses everything using this name</value></data>
+  <data name="RefusesEveryToolThatGivesNoName" xml:space="preserve"><value>Refuses every tool that gives no name</value></data>
+  <data name="SetToNever" xml:space="preserve"><value>Set to Never</value></data>
+  <data name="ToolsWithNoName" xml:space="preserve"><value>Tools with no name</value></data>
   <data name="YouCanChangeItInAgents" xml:space="preserve"><value>You can change it in Agents</value></data>
   <data name="ThisRequestKeepsWaitingLaterOnesAsk" xml:space="preserve"><value>This request keeps waiting, and later ones ask</value></data>
   <data name="ThisRequestGoesThroughLaterOnesToo" xml:space="preserve"><value>This request goes through, and later ones too</value></data>

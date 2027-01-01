@@ -39,6 +39,13 @@
               </StackPanel>
             </Button>
           </Border>
+          <!-- What the person set to Never from a card and nothing is connected by, so the answer can be taken back. -->
+          <StackPanel Name="RefusedTools" DockPanel.Dock="Bottom" Classes="refused-tools" IsVisible="{Binding HasRefused}">
+            <TextBlock Name="RefusedHeading" Classes="section-heading" Text="{x:Static res:Strings.SetToNever}" />
+            <ScrollViewer>
+              <agents:SettingRowsView DataContext="{Binding Refused}" AutomationProperties.Name="{x:Static res:Strings.SetToNever}" />
+            </ScrollViewer>
+          </StackPanel>
           <Panel>
             <ctl:EmptyState Name="NoAgents" Classes="raised" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding IsEmpty}">
               <Button Name="ConnectFromEmpty" Classes="link" Content="{x:Static res:Strings.ConnectAnAITool}" Command="{Binding StartConnectCommand}" />

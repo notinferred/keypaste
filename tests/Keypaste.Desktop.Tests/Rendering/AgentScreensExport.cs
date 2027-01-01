@@ -48,10 +48,12 @@ public sealed class AgentScreensExport
         Cards("request", on => [("It uses a key", on.Card(on.MigrateNews())), ("Details", Detailed(on.Card(on.MigrateNews()))), ("An older keypaste", Detailed(on.Card(on.MigrateNews() with { TimeLimit = null })))]);
         Cards("request-not-recognized", on => [("Not connected", on.Card(on.MigrateByGemini())), ("No name", on.Card(on.MigrateByNobody())), ("Not signed by its maker", on.Card(on.MigrateNews() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") }))]);
         Cards("request-never", on => [("When it asks", Detailed(on.Card(on.MigrateByGemini()))), ("Never", Detailed(on.Card(on.MigrateByGemini())))], opens: [1]);
+        Cards("request-never-no-name", on => [("Never, for no name", Detailed(on.Card(on.MigrateByNobody())))], opens: [0]);
         Cards("request-gives-away", on => [("Shows a secret", on.Card(on.Shows())), ("Sends a secret", on.Card(on.Sends())), ("Can’t tell", on.Card(on.CantTell()))]);
         Cards("request-long", on => [("As it opens", on.Card(on.LongAll())), ("Never cut where it shows a secret", on.Card(on.Shows(isLong: true)))]);
         Cards("request-save", on => [("It saves a key", on.Card(on.SaveNews())), ("It replaces a key", on.Card(on.SaveOverNews())), ("It can’t see the key", on.Card(on.SaveOverHidden()))]);
-        Cards("request-switched-off", on => [("Logins are off", on.Card(on.SwitchedOff(ScopeKind.Logins))), ("Read values is off", on.Card(on.SwitchedOff(ScopeKind.ReadValues))), ("Two projects", on.Card(on.CopyOrders()))]);
+        Cards("request-switched-off", on => [("Logins are off", on.Card(on.SwitchedOff(ScopeKind.Logins))), ("Read values is off", on.Card(on.SwitchedOff(ScopeKind.ReadValues))), ("Everything outside projects is off", on.Card(on.SwitchedOff(ScopeKind.Logins, ScopeKind.Notes, ScopeKind.Cards, ScopeKind.Others, ScopeKind.PrivateKeys)))]);
+        Cards("request-two-projects-card", on => [("Two projects", on.Card(on.CopyOrders()))]);
         Cards("AA4-cards-use", on => [("Development", on.Card(on.Migrate())), ("Production", on.Card(on.Deploy()))]);
         Cards("who-made-it", on => [("Signed by its maker", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") })), ("Another program using the name", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") })), ("Nobody can check it", on.Card(on.Migrate()))]);
         Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign()))]);
@@ -455,6 +457,9 @@ public sealed class AgentScreensExport
         Screen("same-vault", MovedAway(), _ => { });
         Screen("refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
         Screen("refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
+        Screen("set-to-never", Nevers(), _ => { });
+        Screen("set-to-never-smallest", Nevers(), _ => { }, width: 720, height: 520);
+        Screen("set-to-never-no-agent", Nevers(new AgentsSample(_others)), _ => { });
         Screen("not-loaded", new AgentsSample(_others).WithClaude(AgentPresence.NotLoaded), _ => { });
     });
 
@@ -470,7 +475,8 @@ public sealed class AgentScreensExport
             Request("request-refused", _ => { }, AccessRule.Block, RequestEnd.Refused);
             Request("request-ran-out", _ => { }, end: RequestEnd.RanOut);
             Request("request-two-projects", _ => { }, isForTwo: true);
-            Request("request-switched-off-page", _ => { }, isForReading: true);
+            Request("request-switched-off-page", _ => { }, off: ScopeKind.ReadValues);
+            Request("request-switched-off-page-many", _ => { }, off: [ScopeKind.Logins, ScopeKind.Notes, ScopeKind.Cards, ScopeKind.Others, ScopeKind.PrivateKeys]);
             Request("configure-access-smallest", on => on.OpenMenu("keypaste-services dev"), width: 720, height: 520);
             InterfaceZoom.Set(200);
             Request("configure-access-200", _ => { });
@@ -480,7 +486,7 @@ public sealed class AgentScreensExport
             InterfaceZoom.Set(100);
         }
 
-        void Request(string name, Action<DrawnScreen> arrange, AccessRule? picked = null, RequestEnd? end = null, bool isForTwo = false, bool isForReading = false, int width = 1280, int height = 800)
+        void Request(string name, Action<DrawnScreen> arrange, AccessRule? picked = null, RequestEnd? end = null, bool isForTwo = false, int width = 1280, int height = 800, params ScopeKind[] off)
         {
             AgentsSample sample = Signed(new AgentsSample("shopfront").WithClaude());
             Screen(
@@ -488,7 +494,7 @@ public sealed class AgentScreensExport
                 sample,
                 on =>
                 {
-                    AgentQuestion question = new(Asked(sample, isForTwo, isForReading)) { IsRecognized = true, IsReadingOff = isForReading };
+                    AgentQuestion question = new(Asked(sample, isForTwo, off)) { IsRecognized = true };
                     RequestNoticeViewModel notice = new(question, AgentsSample.Now.AddMinutes(58), sample.Clock, () => { }, run => run());
                     on.Screen.OpenSettings(question, notice);
 
@@ -510,11 +516,16 @@ public sealed class AgentScreensExport
                 height);
         }
 
-        static AgentAsk Asked(AgentsSample on, bool isForTwo, bool isForReading)
+        static AgentAsk Asked(AgentsSample on, bool isForTwo, ScopeKind[] off)
         {
+            if (off.Length > 0)
+            {
+                return new(_claude, "Claude Code", AskedFor.SwitchOn, []) { Tool = AgentsSample.Claude, SwitchesOff = off, At = AgentsSample.Now };
+            }
+
             var place = on.Access.Place(AgentsSample.Services, "dev");
             AskedKey[] keys = isForTwo ? [on.Database with { In = place }, on.Access.Key("shopfront", "dev", "MAIL_TOKEN") with { In = on.Access.Place("shopfront", "dev") }] : [on.Database];
-            return new(_claude, "Claude Code", isForReading ? AskedFor.Read : AskedFor.Command, keys) { Tool = AgentsSample.Claude, What = isForReading ? string.Empty : "npm run migrate", In = isForTwo ? null : place, At = AgentsSample.Now };
+            return new(_claude, "Claude Code", AskedFor.Command, keys) { Tool = AgentsSample.Claude, What = "npm run migrate", In = isForTwo ? null : place, At = AgentsSample.Now };
         }
     });
 
@@ -609,6 +620,18 @@ public sealed class AgentScreensExport
     {
         var on = Claude();
         on.Refusal = refusal;
+        return on;
+    }
+
+    private static AgentsSample Nevers(AgentsSample? to = null)
+    {
+        var on = to ?? Claude();
+
+        foreach (var who in new[] { Who.Agent("gemini-cli"), Who.Agent("customer-notifications-gateway-helper"), Who.Unnamed })
+        {
+            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), who, AgentAccessTree.Every, new AccessPlace { Vault = on.Current.Vault }, null, AccessRule.Block)));
+        }
+
         return on;
     }
 

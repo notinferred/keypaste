@@ -40,6 +40,12 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <summary>The agents connected.</summary>
     internal ObservableCollection<AgentListRow> Agents { get; } = [];
 
+    /// <summary>What is set to Never and has no page to change it on, under the agents.</summary>
+    internal ObservableCollection<AgentSettingRow> Refused { get; } = [];
+
+    /// <summary>Whether anything is.</summary>
+    internal bool HasRefused => Refused.Count > 0;
+
     /// <summary>How many there are.</summary>
     internal string Count => UseText.Count(Agents.Count);
 
@@ -353,8 +359,10 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
             Agents[index].Overrides = known.Count < 2 ? 0 : new AgentAccessTree(_access, Who.Agent(agent.Name), _access.Contents, _clock.GetLocalNow()).OwnCount;
         }
 
+        AgentSettingRow.Show(Refused, new RefusedTools(_access.Current, known.Select(agent => agent.Name).ToHashSet(StringComparer.Ordinal), change => SaveAsync(change)).Rows);
         ShowRight();
         TellProblem();
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasRefused)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsEmpty)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(OffersAll)));

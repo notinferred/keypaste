@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
@@ -171,6 +172,63 @@ public sealed class RequestSettingsTests
         Assert.Contains(log.Split('\n'), line => line.Contains("rules-changed", StringComparison.Ordinal) && line.Contains(DesktopApprovalTests.Label, StringComparison.Ordinal));
     });
 
+    /// <summary>Never for a program that gives no name is for all of those, is in the log, and refuses what waits.</summary>
+    [Fact]
+    public Task Never_for_no_name_is_recorded_and_refuses_the_request_that_waits() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await using var nameless = await app.ConnectAsync(label: null);
+        var asked = nameless.RequestAsync(app.Credential() with { ClientLabel = null }, Token).AsTask();
+        var card = await app.PromptAsync();
+        Assert.Equal(Who.Unnamed, Question(card).Who);
+
+        Assert.True(app.Authority.NeverLetUnnamed().Changed);
+
+        Assert.Null((await asked.WaitAsync(_wait, Token))!.Value);
+        await PromptedApp.WithdrawnAsync(card);
+        Assert.Contains(SessionAuthority.EveryUnnamed, await File.ReadAllTextAsync(KeypasteHome.AuditPath(app.Home), Token), StringComparison.Ordinal);
+    });
+
+    /// <summary>From the card about a switch that is off: kept off it is never asked about again, and turned on in the settings the request itself is asked.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_switch_that_is_off_is_kept_off_or_turned_on_in_the_settings(bool isKeptOff) => HeadlessSession.On(async () =>
+    {
+        using Settings on = new();
+        await using var app = await on.StartAsync(seed: vault => TempVault.Sets(vault, rules => rules with { Sentences = rules.Sentences with { Reading = [] } }));
+        var asked = app.Ask();
+        var card = await app.PromptAsync();
+        Assert.Equal([ScopeKind.ReadValues], Question(card).SwitchesOff);
+
+        if (isKeptOff)
+        {
+            DesktopApprovalTests.Click(card, "Deny");
+            Assert.Null((await asked.WaitAsync(_wait, Token))!.Value);
+
+            // A mere no would have it asked again after its minute.
+            await PromptedApp.AdvanceAsync(app.Clock, ApprovalLimits.Default.DenialCooldown);
+            Assert.Null((await app.Ask().WaitAsync(_wait, Token))!.Value);
+            Assert.Single(app.Windows);
+            return;
+        }
+
+        await on.OpenAsync(card);
+        Assert.Equal(AgentTab.Scope, on.Screen.Tabs.Chosen);
+        var notice = on.Screen.Page!.Request!;
+        Assert.Equal((true, 1), (notice.IsWaiting, notice.MarkedRows));
+
+        Assert.True(app.Authority.ChangeRules(DesktopApprovalTests.Label, rules => rules with { Sentences = rules.Sentences with { Reading = [new ReadingSentence(AccessStatement.NewId(), Who.AllAgents, IsOn: true)] } }).Changed);
+
+        var read = await app.PromptAsync(2);
+        Assert.Equal(AskedFor.Read, Question(read).For);
+        await app.ArmAsync();
+        DesktopApprovalTests.Click(read, "AllowOnce");
+        Assert.Equal(DesktopApprovalTests.Sentinel, (await asked.WaitAsync(_wait, Token))!.Value);
+        await PromptedApp.AdvanceAsync(app.Clock, RequestSettings.SaysHowItEnded);
+        await PromptedApp.UntilAsync(() => !on.Screen.Page.HasRequest);
+    });
+
     private static AgentAsk Question(Window card) => ((AgentCardViewModel)card.DataContext!).Ask;
 
     private static void Say(PromptedApp app, AccessRule answer) =>
@@ -188,9 +246,9 @@ public sealed class RequestSettingsTests
 
         internal AgentsViewModel Screen { get; private set; } = null!;
 
-        internal async Task<PromptedApp> StartAsync(bool keepsUnanswered = true)
+        internal async Task<PromptedApp> StartAsync(bool keepsUnanswered = true, Action<Core.Vault>? seed = null)
         {
-            var app = await PromptedApp.StartAsync(keepsUnanswered: keepsUnanswered, settings: new CardSettings(question => _going = _opens!.OpenAsync(question), question => _going = _opens!.ConnectAsync(question), _ => default));
+            var app = await PromptedApp.StartAsync(seed: seed, keepsUnanswered: keepsUnanswered, settings: new CardSettings(question => _going = _opens!.OpenAsync(question), question => _going = _opens!.ConnectAsync(question), _ => default));
             Sample.Set(new ConnectedAgent(DesktopApprovalTests.Label, null, AgentPresence.InSession));
             Screen = new AgentsViewModel(Sample, Sample, null, app.Clock, () => { });
             _opens = new RequestSettings(app.Unanswered, app.Clock, UiThread.Post, () => Done.Add($"window, {app.Unanswered.Aside} listed"), open =>
