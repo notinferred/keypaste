@@ -397,13 +397,13 @@
         "dependencies": {
           "Avalonia": "[12.2.2, )",
           "Avalonia.Desktop": "[12.2.2, )",
-          "Avalonia.Themes.Fluent": "[12.1.5, )",
+          "Avalonia.Themes.Fluent": "[12.2.2, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Keypaste.Access": "[1.1.2, )",
           "Keypaste.Core": "[1.1.2, )",
           "Keypaste.Messages": "[1.1.2, )",
           "Keypaste.Model": "[1.1.2, )",
-          "Tmds.DBus.Protocol": "[0.94.1, )",
+          "Tmds.DBus.Protocol": "[0.95.2, )",
           "Yubico.YubiKey": "[1.18.3, )"
         }
       },
@@ -481,11 +481,11 @@
       },
       "Avalonia.Themes.Fluent": {
         "type": "CentralTransitive",
-        "requested": "[12.1.5, )",
-        "resolved": "12.1.5",
-        "contentHash": "FGjtJEpeVIbth+u4r507c9nbm1NQWLTvT3RC4e/yqDceRC4crAl37zVUloElA6rexDz69y0WvDfMLGX+t12yBQ==",
+        "requested": "[12.2.2, )",
+        "resolved": "12.2.2",
+        "contentHash": "bK+BEe9eORVknbfNDcjk3XFHtgkIqTOnyT4SX5IMkvN/ZVV4eby3MclqpboZam32KJLpGxLteFll2CWmg5JddA==",
         "dependencies": {
-          "Avalonia": "12.1.5"
+          "Avalonia": "12.2.2"
         }
       },
       "CommunityToolkit.Mvvm": {
@@ -542,9 +542,9 @@
       },
       "Tmds.DBus.Protocol": {
         "type": "CentralTransitive",
-        "requested": "[0.94.1, )",
-        "resolved": "0.94.1",
-        "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
+        "requested": "[0.95.2, )",
+        "resolved": "0.95.2",
+        "contentHash": "4zlJSYYZGCKnF5xE1L5VEm5YsfjLTz5jlWBgvBxHA7yk8Lnys/6WWpeD+CWmNm4QmawR+x0xIbGGZNcMxcy8nQ=="
       },
       "Yubico.YubiKey": {
         "type": "CentralTransitive",
