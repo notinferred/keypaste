@@ -104,14 +104,12 @@ internal static class ToolResults
                 writer.WriteNumber("stopped_after_seconds", timeoutSeconds);
             }
 
-            writer.WriteStartArray("used");
-
-            foreach (var name in run.Set.Keys)
+            if (!run.NamesNothing)
             {
-                writer.WriteStringValue(name);
+                writer.WriteStartArray("used");
+                run.Set.Keys.ToList().ForEach(writer.WriteStringValue);
+                writer.WriteEndArray();
             }
-
-            writer.WriteEndArray();
 
             if (run.LeftOut.Count > 0)
             {

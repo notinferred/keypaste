@@ -449,19 +449,6 @@ public sealed class LateAnswerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("read")]
-    [InlineData("value")]
-    [InlineData("save")]
-    [InlineData("change")]
-    [InlineData("run")]
-    public async Task An_agent_that_isnt_connected_is_told_that_and_nothing_of_what_it_names(string request)
-    {
-        _rules.Rules = AgentRules.Defaults;
-        Assert.Equal((AuditMethod.NotConnected, "this agent isn't connected in this vault"), await AnsweredAsync(request));
-        Assert.Equal(0, _person.Shown);
-    }
-
-    [Theory]
     [InlineData("hour")]
     [InlineData("lock")]
     [InlineData("disconnect")]

@@ -115,6 +115,9 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
     /// <summary>Whether a whole-environment run went without variables that are not named here, since the program that asks is told no names.</summary>
     public bool LeavesOut { get; init; }
 
+    /// <summary>Whether the program that asks is told no names, so what it is told of the run names no variable.</summary>
+    public bool NamesNothing { get; init; }
+
     /// <summary>The variables released though the item holding them has expired.</summary>
     public IReadOnlyList<string> Expired { get; init; } = [];
 

@@ -1304,9 +1304,16 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused a run for {client}: {_unrecordedNarration}");
         }
 
-        if (answered is { Set.Outcome: EnvOutcome.Resolved, LeftOut.Count: > 0 } && !IsToldNames(asker, request.Exposure))
+        if (answered.Set.Outcome == EnvOutcome.Resolved && !IsToldNames(asker, request.Exposure))
         {
-            return answered with { LeftOut = [], LeavesOut = true, Reason = answered.Reason.Replace(Without(answered.LeftOut), _withoutHidden, StringComparison.Ordinal) };
+            return answered with
+            {
+                NamesNothing = true,
+                Expired = [],
+                LeftOut = [],
+                LeavesOut = answered.LeavesOut || answered.LeftOut.Count > 0,
+                Reason = answered.LeftOut.Count > 0 ? answered.Reason.Replace(Without(answered.LeftOut), _withoutHidden, StringComparison.Ordinal) : answered.Reason,
+            };
         }
 
         return answered.Set.Outcome != EnvOutcome.Resolved && ToldInstead(asker, request.Exposure, answered.Method) is { } told
@@ -1335,13 +1342,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         if ((RunRequestRules.Check(arguments) ?? RunRequestRules.CheckProgram(request.Program, request.Command)) is { } problem)
         {
             return Refuse(EnvOutcome.Invalid, AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
-        }
-
-        // Before anything is resolved, so an agent that never runs a command learns nothing of the vault from one.
-        if (asker.Name is null)
-        {
-            environments.Narrate?.Invoke("refused a run: the agent has no name of its own");
-            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "an agent without a name of its own runs no command, whatever all agents may do");
         }
 
         var (allowed, unread) = await _inner.AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
@@ -2441,16 +2441,13 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// </summary>
     private string? ToldInstead(AskingAgent asker, IReadOnlyList<string> exposure, AuditMethod method, bool isOfTheRequest = false)
     {
-        if (method is AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.NotConnected or AuditMethod.RunOff or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled
+        if (method is AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled
             || (isOfTheRequest && method == AuditMethod.InvalidRequest))
         {
             return null;
         }
 
-        return !_inner.TryAccess(asker, exposure, out var access, out _) ? NothingGiven.Reason
-            : !access.IsToldNames ? NothingGiven.ReasonFor(access.WhyNotRecognized)
-            : NothingGiven.Covers(method) ? NothingGiven.Reason
-            : null;
+        return NothingGiven.Covers(method) || !IsToldNames(asker, exposure) ? NothingGiven.Reason : null;
     }
 
     private bool IsToldNames(AskingAgent asker, IReadOnlyList<string> exposure) =>

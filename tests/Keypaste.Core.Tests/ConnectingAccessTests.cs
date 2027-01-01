@@ -458,16 +458,16 @@ public sealed class ConnectingAccessTests : IDisposable
         Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Answer(_cursor, AskedFor.Command, _database), Answer(_claude, AskedFor.Command, _database)));
     }
 
-    /// <summary>One without a name is never connected, and asks where all agents don't.</summary>
+    /// <summary>One without a name, or whose name was never connected, asks where all agents don't.</summary>
     [Fact]
-    public void An_agent_without_a_name_asks_for_what_all_agents_get()
+    public void An_agent_no_tool_is_connected_as_asks_for_what_all_agents_get()
     {
         Turn(ScopeKind.ReadValues);
         Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
         var rules = AgentRules.Defaults with { Sentences = _vault.Current.Sentences };
         Core.Approval.AgentAccess unnamed = new(_vault.Current, rules, new AskingAgent(null, "conn-1"), [], _now);
         Assert.Equal(AccessRule.Ask, unnamed.Decide(AskedFor.Read, _database, null).Rule);
-        Assert.Equal(AccessRule.Block, new Core.Approval.AgentAccess(_vault.Current, rules, new AskingAgent("cursor", "conn-1"), [], _now).Decide(AskedFor.Read, _database, null).Rule);
+        Assert.Equal(AccessRule.Ask, new Core.Approval.AgentAccess(_vault.Current, rules, new AskingAgent("cursor", "conn-1"), [], _now).Decide(AskedFor.Read, _database, null).Rule);
     }
 
     /// <summary>Over many sets of sentences: whatever would be given beyond a new agent's is told, asking each time gives none of it and lifts nothing, and the others keep theirs.</summary>

@@ -39,6 +39,9 @@ public sealed class UnnamedProgramTests : IDisposable
         /// <summary>One without a name.</summary>
         NoName,
 
+        /// <summary>One under a name nobody connected.</summary>
+        NotConnected,
+
         /// <summary>The one the person means, whatever program uses its name.</summary>
         Chosen,
     }
@@ -74,34 +77,25 @@ public sealed class UnnamedProgramTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = program == Program.NoName ? null : _label };
         var client = await harness.StartAsync("--expose", "**");
 
-        // An agent without a name runs nothing, whatever it names.
-        var expected = program == Program.NoName && way.StartsWith("run", StringComparison.Ordinal) ? ToolText.RunOff
-            : program == Program.NoName ? NothingGiven.Reason
-            : $"{NothingGiven.Reason} {AgentAccess.NotRecognized(_label, program == Program.NotProven ? Core.Clients.MakerCheck.Unknown : Core.Clients.MakerCheck.Differs)}";
         var asksAnyway = way is "ask a key" or "save";
 
         foreach (var place in new[] { "missing", "hidden", "never" })
         {
             var refused = await CallAsync(client, owner, way, place);
-            Assert.Equal((place, expected, expected == ToolText.RunOff), (place, TextOf(refused), refused.IsError));
+            Assert.Equal((place, NothingGiven.Reason, false), (place, TextOf(refused), refused.IsError));
             Assert.True(asksAnyway || owner.Cards == 0, $"a card for {place}");
         }
 
         owner.Cards = 0;
-        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
-        Assert.Equal(expected == ToolText.RunOff ? 0 : 1, owner.Cards);
+        Assert.Equal(NothingGiven.Reason, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(1, owner.Cards);
 
-        if (expected == ToolText.RunOff)
-        {
-            return;
-        }
-
-        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(NothingGiven.Reason, TextOf(await CallAsync(client, owner, way, "shown")));
         Assert.Equal(1, owner.Cards);
 
         owner.Clock.Advance(TimeSpan.FromMinutes(2));
         owner.Answer = ApprovalAnswer.TimedOut;
-        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(NothingGiven.Reason, TextOf(await CallAsync(client, owner, way, "shown")));
         Assert.Equal(2, owner.Cards);
 
         owner.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -109,6 +103,7 @@ public sealed class UnnamedProgramTests : IDisposable
         var allowed = await CallAsync(client, owner, way, "shown");
         Assert.False(allowed.IsError, TextOf(allowed));
         Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
+        Assert.DoesNotContain("\"used\"", TextOf(allowed), StringComparison.Ordinal);
     }
 
     /// <summary>To the person's own tool too, what isn't there, what its scope leaves out, what is set to Never and what the person denies are one reply, and only what they can answer asks. The person's own log says which it was, in words the bridge never has.</summary>
@@ -318,7 +313,7 @@ public sealed class UnnamedProgramTests : IDisposable
             // Shown to the asker, and what is hidden or refused said of the items themselves.
             AgentRules RulesFor(Who asker)
             {
-                var held = AgentRules.Defaults with { Agents = [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic", IsAnyProgram = program == Program.Chosen }] };
+                var held = AgentRules.Defaults with { Agents = program == Program.NotConnected ? [] : [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic", IsAnyProgram = program == Program.Chosen }] };
                 held = held with { Sentences = LinkedAccess.Read(_vault, identity, held.Sentences).With(new AccessSentence("first", asker, AccessActions.Save, AccessPlace.Everywhere, null, AccessRule.Ask)) };
                 held = held.Seeing(new SightSentence("shown", asker, AccessPlace.Everywhere, Sight.Shown));
                 held = held with { Sentences = held.Sentences with { Reading = [new ReadingSentence("reading", asker, IsOn: true), new ReadingSentence("all-reading", Who.AllAgents, IsOn: true)] } };

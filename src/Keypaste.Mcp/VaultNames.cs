@@ -141,6 +141,12 @@ internal static class VaultNames
         var names = route.Names is ApproverEntryNameSource source ? source.Waiting() : route.Names;
         var listing = await names.ListAsync(cancellationToken, locates: true).ConfigureAwait(false);
 
+        // An agent nobody connected is told no names and can still ask for what it names.
+        if (listing.Availability == VaultAvailability.NotConnected)
+        {
+            return ([], false, null);
+        }
+
         if (listing.Availability != VaultAvailability.Available)
         {
             return (null, false, listing.Availability == VaultAvailability.Unrecorded

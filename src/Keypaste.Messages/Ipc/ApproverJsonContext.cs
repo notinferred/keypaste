@@ -426,6 +426,7 @@ internal sealed class RunReplyFrame(RunReply reply)
     public IReadOnlyList<string> Entries => reply.Entries;
     public IReadOnlyList<string>? LeftOut => reply.LeftOut.Count > 0 ? reply.LeftOut : null;
     public bool? LeavesOut => reply.LeavesOut ? true : null;
+    public bool? NamesNothing => reply.NamesNothing ? true : null;
     public IReadOnlyList<string>? Expired => reply.Expired.Count > 0 ? reply.Expired : null;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;

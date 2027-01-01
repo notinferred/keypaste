@@ -1732,6 +1732,7 @@ public static partial class ApproverProtocol
                 Entries = entries,
                 LeftOut = leftOut,
                 LeavesOut = TrueOnly(root, "leaves_out"),
+                NamesNothing = TrueOnly(root, "names_nothing"),
                 Expired = expired,
                 HandOver = outcome == EnvOutcome.Resolved ? Optional(root, "release") : null,
                 Session = Optional(root, "session"),

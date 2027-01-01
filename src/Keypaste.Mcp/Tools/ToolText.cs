@@ -93,8 +93,6 @@ internal static class ToolText
 
     internal const string LeavesOut = "something agents may not use, such as a private key, so the command ran without it; keypaste doesn't say which";
 
-    internal const string RunOff = "This tool has no name of its own in keypaste, so it can't run commands and nothing was started. Ask the person to connect it in keypaste, under Agents.";
-
     internal const string NotConnected = "This agent isn't connected in this vault, so nothing was given. Ask the person to connect it there, in keypaste under Agents.";
 
     internal const string TimedOut = "Nobody answered yet, so nothing was done. Tell the person, and go on with what you can. Make the same call again once they're back: it brings their answer, or asks them again.";
@@ -197,7 +195,6 @@ internal static class ToolText
         AuditMethod.Unfillable => Unfillable,
         AuditMethod.NoSession => NoSession,
         AuditMethod.VaultChanged => VaultChanged,
-        AuditMethod.RunOff => RunOff,
         _ => ApproverFailed,
     };
 

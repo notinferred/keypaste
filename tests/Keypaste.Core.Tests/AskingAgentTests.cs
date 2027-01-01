@@ -78,6 +78,9 @@ public sealed class AskingAgentTests : IDisposable
 
         /// <summary>A program that gives no name.</summary>
         NoName,
+
+        /// <summary>A program under a name nobody connected in the vault.</summary>
+        NotConnected,
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -126,7 +129,8 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.NotTheirs, "list none; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.Differs, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.AnyButDiffers, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
-    [InlineData(Asker.NoName, "list none; find none; read Prompt; value Prompt; set Prompt; run RunOff; save Prompt; change Prompt; never Prompt")]
+    [InlineData(Asker.NoName, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Prompt")]
+    [InlineData(Asker.NotConnected, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     public async Task Each_way_in_goes_by_who_asks(Asker asker, string expected)
     {
         Assert.SkipWhen(asker == Asker.UnknownMaker && ToolMaker.CheckedHere(_agent) is null, "no maker can be checked here");
@@ -137,11 +141,18 @@ public sealed class AskingAgentTests : IDisposable
         var listed = await _server.Authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
         got.Add($"list {(listed.Names.Any(entry => entry.Name.Title == "GitHub") ? "names" : "none")}");
         var found = await _server.Authority.FindAsync(new FindRequest(["**"], "GitHub", null, null, null) { ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
-        Assert.All([listed.Reason, found.Reason], reason => Assert.Equal(asker is Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker ? NotRecognized : string.Empty, reason));
+        Assert.All([listed.Reason, found.Reason], reason => Assert.Equal(asker is Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker ? NotRecognized : asker == Asker.NotConnected ? "this agent isn't connected in this vault" : string.Empty, reason));
         got.Add($"find {(found.Found.Count > 0 ? "names" : "none")}{(found.Found.Any(item => item.Entry.Username is not null) ? ", value" : string.Empty)}");
         Assert.Equal(0, Cards);
 
-        got.Add($"read {Method((await ReadOnAsync(on, "work/GitHub", agent)).Method)}");
+        var read = await ReadOnAsync(on, "work/GitHub", agent);
+
+        if (_channel.Questions.LastOrDefault() is { } asked)
+        {
+            Assert.Equal((asker is not (Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker or Asker.NoName or Asker.NotConnected), asker == Asker.NotConnected), (asked.IsRecognized, asked.CanBeConnected));
+        }
+
+        got.Add($"read {Method(read.Method)}");
         got.Add($"value {Method((await ValueAsync(on, agent)).Method)}");
         got.Add($"set {Method((await SetAsync(on, agent, new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password"))).Method)}");
         got.Add($"run {Method((await RunAsync(on, agent)).Method)}");
@@ -161,12 +172,14 @@ public sealed class AskingAgentTests : IDisposable
         }
     }
 
-    /// <summary>A program that isn't recognized as the tool it says reads in every refusal what the search tells it, in the same words whatever refused it.</summary>
+    /// <summary>A program keypaste doesn't recognize, whatever the reason, reads the one refusal whatever refused it, a rest after a no included.</summary>
     [Theory]
+    [InlineData(Asker.NoName)]
+    [InlineData(Asker.NotConnected)]
     [InlineData(Asker.UnknownMaker)]
     [InlineData(Asker.Differs)]
     [InlineData(Asker.AnyButDiffers)]
-    public async Task Every_refusal_says_what_an_unrecognized_program_can_do(Asker asker)
+    public async Task Every_refusal_reads_the_same_to_a_program_that_is_not_recognized(Asker asker)
     {
         Assert.SkipWhen(asker == Asker.UnknownMaker && ToolMaker.CheckedHere(_agent) is null, "no maker can be checked here");
         var (run, signer, agent) = Prepare(asker);
@@ -185,7 +198,7 @@ public sealed class AskingAgentTests : IDisposable
             (await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Reason,
         ];
 
-        Assert.All(reasons, reason => Assert.Equal($"{NothingGiven.Reason} {NotRecognized}", reason));
+        Assert.All(reasons, reason => Assert.Equal(NothingGiven.Reason, reason));
     }
 
     /// <summary>A tool that also runs on Node.js isn't told to restart, which changes nothing for it, but to be let through by its name, unless another maker signed the program, for which that changes nothing either.</summary>
@@ -195,7 +208,7 @@ public sealed class AskingAgentTests : IDisposable
     public void A_tool_that_also_runs_on_Node_is_not_told_to_restart(MakerCheck check, string advice) =>
         Assert.Equal($"keypaste can't tell that this program is the tool it says it is, so it shows it no names.{advice}", AgentAccess.NotRecognized("cursor", check));
 
-    /// <summary>The program of a tool that also runs on Node.js reads that advice from the search and from a refusal alike, and is told names once it is followed.</summary>
+    /// <summary>The program of a tool that also runs on Node.js reads that advice from the search alone, and is told names once it is followed.</summary>
     [Fact]
     public async Task A_tool_on_Node_is_recognized_once_any_program_can_use_its_name()
     {
@@ -206,7 +219,7 @@ public sealed class AskingAgentTests : IDisposable
 
         var advice = AgentAccess.NotRecognized("cursor", MakerCheck.Unknown);
         Assert.Equal(advice, (await ListAsync()).Reason);
-        Assert.Equal($"{NothingGiven.Reason} {advice}", (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
+        Assert.Equal(NothingGiven.Reason, (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
 
         Set(rules => rules.LettingAnyProgram("cursor", isAny: true));
         Assert.Equal((string.Empty, true), ((await ListAsync()).Reason, (await ListAsync()).Names.Count > 0));
@@ -225,6 +238,7 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.ItsRun, false)]
     [InlineData(Asker.AnyProgram, false)]
     [InlineData(Asker.NoName, true)]
+    [InlineData(Asker.NotConnected, true)]
     public async Task A_program_that_is_not_the_tool_asks_to_tag_an_item(Asker asker, bool asks)
     {
         var (run, signer, agent) = Prepare(asker);
@@ -260,6 +274,7 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.Differs)]
     [InlineData(Asker.UnknownMaker)]
     [InlineData(Asker.NoName)]
+    [InlineData(Asker.NotConnected)]
     public async Task A_delayed_answer_is_for_the_program_that_asked(Asker asker)
     {
         var (run, signer, agent) = Prepare(asker, allows: false);
@@ -548,7 +563,7 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal((AuditMethod.OutOfScope, AuditMethod.OutOfScope), (read.Method, run.Method));
         Assert.DoesNotContain("Old", read.Reason + run.Reason + read.Entry, StringComparison.Ordinal);
-        Assert.Equal((false, isTheTool), (run.Entries.Count > 0, read.Reason == NothingGiven.Reason));
+        Assert.Equal((false, NothingGiven.Reason), (run.Entries.Count > 0, read.Reason));
         Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains(" is a reference to work/Old › password, which this agent can't reach: the Scope of all agents leaves this out", StringComparison.Ordinal)));
     }
 
@@ -1024,7 +1039,7 @@ public sealed class AskingAgentTests : IDisposable
             File.WriteAllText(ConnectionsPath, left);
         }
 
-        Assert.Equal((AuditMethod.NotConnected, 0), ((await ReadAsync(_run, _anthropic)).Method, Cards));
+        Assert.Equal((NothingGiven.Method, 0), ((await ReadAsync(_run, _anthropic)).Method, Cards));
         Assert.True(_server.Authority.ChangeRules("*", rules => rules.Saying(AccessActions.DeleteForever, AccessRule.Block), "keypaste app", out var said).Changed, said);
         Assert.Empty(Read().Agents);
 
@@ -1364,6 +1379,12 @@ public sealed class AskingAgentTests : IDisposable
             _ => agent with { Run = _run },
         };
         Set(allows ? Settings(agent) : rules => Shown(rules with { Agents = [agent] }));
+
+        if (asker == Asker.NotConnected)
+        {
+            Set(rules => rules with { Agents = [] });
+        }
+
         return (asker == Asker.AnotherRun ? _otherRun : _run, asker switch { Asker.ItsMakers => _anthropic, Asker.Differs or Asker.AnyButDiffers => "ANOTHERTEAM", _ => null }, asker == Asker.NoName ? null : agent.Name);
     }
 

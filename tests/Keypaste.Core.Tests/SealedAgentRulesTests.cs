@@ -155,7 +155,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var second = await RequestAsync();
         var written = await RequestAsync("cursor");
 
-        Assert.Equal((NothingGiven.Method, NothingGiven.Method, AuditMethod.NotConnected), (first.Method, second.Method, written.Method));
+        Assert.Equal((NothingGiven.Method, NothingGiven.Method, NothingGiven.Method), (first.Method, second.Method, written.Method));
         Assert.Equal((null, null), (first.Value, written.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
@@ -308,7 +308,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.True(AgentConnections.In(_directory).TryDisconnect(_agent, out problem), problem);
 
-        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(NothingGiven.Method, (await RequestAsync()).Method);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -321,8 +321,9 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
         File.Delete(_file.Path);
         Record(record);
+        _vault.Save();
 
-        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(NothingGiven.Method, (await RequestAsync()).Method);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -360,7 +361,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditMethod.NotConnected, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
+        Assert.Equal((NothingGiven.Method, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
     }
 
     /// <summary>
@@ -624,7 +625,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.NotConnected, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -638,7 +639,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.NotConnected, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -865,7 +866,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain(read.Sentences.Access, said => said.Answer == AccessRule.Allow);
         Assert.True(File.Exists(shared.Path));
         Assert.False(File.Exists(_file.Path));
-        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(NothingGiven.Method, (await RequestAsync()).Method);
     }
 
     /// <summary>A remembered fill changed in a file keypaste 1.0.0 sealed breaks the seal, so nothing it allows holds and it is left as it is.</summary>

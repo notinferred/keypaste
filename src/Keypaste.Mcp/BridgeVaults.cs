@@ -333,7 +333,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
         }
     }
 
-    /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole, and whether any was read and left names out.</summary>
+    /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole, and whether any is open and left names out, as one the agent isn't connected in does.</summary>
     private async Task<(List<VaultRoute> Unread, bool IsAnyShort)> LookAsync(CancellationToken cancellationToken)
     {
         var listings = await EachAsync(Routes, (_, names) => names.ListAsync(cancellationToken, locates: true), cancellationToken, waits: false).ConfigureAwait(false);
@@ -348,7 +348,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 
         return (
             [.. listings.Where(each => each.Listing is not { Availability: VaultAvailability.Available, Complete: true }).Select(each => each.Route)],
-            listings.Any(each => each.Listing is { Availability: VaultAvailability.Available, Complete: false }));
+            listings.Any(each => each.Listing is { Availability: VaultAvailability.Available, Complete: false } or { Availability: VaultAvailability.NotConnected }));
     }
 
     /// <summary>The routes every key was seen in.</summary>

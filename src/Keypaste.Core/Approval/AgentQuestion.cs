@@ -17,6 +17,12 @@ public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
     /// <summary>Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</summary>
     public Func<string?>? OtherValue { get; init; }
 
+    /// <summary>Whether the program is the tool the person connected here, or one they let use its name. Any other is asked about for each use, whatever is set.</summary>
+    public bool IsRecognized { get; init; }
+
+    /// <summary>Whether the person can connect it in this vault: it gives a name nobody connected there, and no maker's check says that the program is another's.</summary>
+    public bool CanBeConnected { get; init; }
+
     /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
     internal AskingAgent? Asker { get; init; }
 

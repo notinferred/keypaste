@@ -865,23 +865,29 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 
-    /// <summary>An agent without a name runs nothing and asks nobody, also where all agents run commands without asking.</summary>
-    [Fact]
-    public async Task AnAgentWithoutAName_RunsNoCommand_WhateverAllAgentsMayDo()
+    /// <summary>A tool without a name, and one nobody connected, is asked about for each command, also where all agents run commands without asking, and is told no key's name.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("a-new-tool")]
+    public async Task A_tool_keypaste_does_not_recognize_asks_for_each_command(string? label)
     {
         _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Allow);
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
+        await using var other = await AttachedAsync(owner, label: label);
 
         var named = await client.ReleaseRunAsync(Run(), Token);
-        await using var other = await AttachedAsync(owner, label: null);
-        var unnamed = await other.ReleaseRunAsync(Run() with { ClientLabel = null }, Token);
+        var first = await other.ReleaseRunAsync(Run() with { ClientLabel = label }, Token);
+        var second = await other.ReleaseRunAsync(Run() with { ClientLabel = label }, Token);
 
-        Assert.Equal(AuditMethod.Allowed, named!.Method);
-        AssertNothingReleased(unnamed);
-        Assert.Equal(AuditMethod.RunOff, unnamed!.Method);
-        Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Equal((AuditMethod.Allowed, false), (named!.Method, named.NamesNothing));
+        Assert.All([first, second], reply => Assert.Equal((AuditMethod.Prompt, EnvOutcome.Resolved, true), (reply!.Method, reply.Set.Outcome, reply.NamesNothing)));
+        Assert.Equal(2, _fixture.Channel.Asked);
+
+        _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Block);
+        AssertNothingReleased(await other.ReleaseRunAsync(Run() with { ClientLabel = label }, Token));
+        Assert.Equal(2, _fixture.Channel.Asked);
     }
 
     [Fact]

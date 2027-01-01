@@ -209,6 +209,10 @@
       "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[],\"leaves_out\":true,\"recorded\":false,\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}]}"
     },
     {
+      "name": "RunReplyFrame.namesNothing",
+      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[],\"names_nothing\":true,\"recorded\":false,\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}]}"
+    },
+    {
       "name": "RunReplyFrame.refused",
       "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":2,\"reason\":\"\\u0027api/dev\\u0027 cannot be used\",\"method\":12,\"entries\":[],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"problems\":[{\"key\":\"API_KEY\",\"reason\":\"is empty\"}]}"
     },

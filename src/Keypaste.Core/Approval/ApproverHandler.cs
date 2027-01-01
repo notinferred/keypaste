@@ -254,17 +254,20 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        var read = new AgentAccess(linked, rules, asker, line, _gate.Now);
+        access = new AgentAccess(linked, rules, asker, line, _gate.Now);
+        return true;
+    }
 
-        // Said before anything it names is looked for, so it learns of no item and is told what to do about it.
-        if (!read.IsConnected)
+    /// <summary>What an agent may be told the names of, which takes being connected in this vault; any other is told that it isn't.</summary>
+    private bool TryNames(AskingAgent asker, IReadOnlyList<string> line, [NotNullWhen(true)] out AgentAccess? access, [NotNullWhen(false)] out CredentialReply? refusal)
+    {
+        if (TryAccess(asker, line, out access, out refusal) && !access.IsConnected)
         {
             refusal = Refused(AuditMethod.NotConnected, _rules.Ignored is { } ignored ? $"this agent isn't connected in this vault: {ignored}" : "this agent isn't connected in this vault");
             return false;
         }
 
-        access = read;
-        return true;
+        return access is not null;
     }
 
     /// <summary>How an agent's request for one field or attachment of an entry is decided, and what a release of it carries.</summary>
@@ -484,7 +487,7 @@ public sealed partial class ApproverHandler
         // Complete on all three paths: this handler hands on every name the lister gave it, and a
         // refusal that names nothing has left nothing out. What one frame can carry is decided in
         // ApproverProtocol, which is the only place that knows what a name costs to encode.
-        if (!TryAccess(asker, request.Exposure, out var sight, out var unread))
+        if (!TryNames(asker, request.Exposure, out var sight, out var unread))
         {
             return ValueTask.FromResult(new NamesReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
@@ -513,7 +516,7 @@ public sealed partial class ApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryAccess(asker, request.Exposure, out var sight, out var unread))
+        if (!TryNames(asker, request.Exposure, out var sight, out var unread))
         {
             return ValueTask.FromResult(new FindReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }

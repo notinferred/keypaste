@@ -399,7 +399,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         }
     }
 
-    /// <summary>A never for one kind of change refuses it unasked for the agent it names, and for no other agent, and a never in another vault refuses nothing here.</summary>
+    /// <summary>A never for one kind of change refuses it unasked for the agent it names, and for no other agent, and a never in another vault refuses nothing here. A tool nobody connected asks, and reads the same when the person says no.</summary>
     [Theory]
     [InlineData(ItemChangeRules.MoveToRecycleBin, AccessActions.Edit)]
     [InlineData(ItemChangeRules.MarkExpired, AccessActions.Edit)]
@@ -413,12 +413,18 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         _rules.Rules = TestRules.Open.SayingIn(_vault, refused, AccessRule.Block, new AccessPlace(), agent: _label);
         var never = await ChangeAsync(Change("work/scratch-token", change));
+        Assert.Equal(asked, _channel.Asked);
         _rules.Rules = TestRules.Open with { Agents = [] };
-        var elsewhere = await ChangeAsync(Change("work/scratch-token", change));
+        _channel.Answer = ApprovalAnswer.Denied;
+        var unknown = await ChangeAsync(Change("work/scratch-token", change));
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _clock.Advance(TimeSpan.FromMinutes(2));
 
         Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (never.Decision, never.Method));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected), (elsewhere.Decision, elsewhere.Method));
-        Assert.Equal(asked, _channel.Asked);
+        Assert.Equal((never.Decision, never.Method, never.Reason), (unknown.Decision, unknown.Method, unknown.Reason));
+
+        // Only the agent that made an item may delete it, and nothing says that this one did.
+        Assert.Equal(asked + (change == ItemChangeRules.Delete ? 0 : 1), _channel.Asked);
 
         _rules.Rules = TestRules.Open.Saying(refused, AccessRule.Block, agent: "other").Saying(refused, AccessRule.Block, new AccessPlace { Vault = "0123456789abcdef" }, agent: _label);
         _rules.Rules = _rules.Rules with { Sentences = _rules.Rules.Sentences with { Vaults = [new KnownVault("0123456789abcdef", "elsewhere", "another root", "/elsewhere.kdbx")] } };

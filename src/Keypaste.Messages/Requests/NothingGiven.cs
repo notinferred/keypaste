@@ -12,22 +12,13 @@ public static class NothingGiven
     /// <summary>The reply.</summary>
     public const string Reason = "Nothing was given. Don't ask again or look for another way unless the person tells you to. Go on without it, or ask them here.";
 
-    /// <summary>The reply to a program that isn't taken for the tool it says, which depends on that alone and so says nothing of what it asked for.</summary>
-    /// <param name="whyNotRecognized">Why it isn't and what the person can do, or empty for any other program.</param>
-    /// <returns>The reply.</returns>
-    public static string ReasonFor(string whyNotRecognized) => string.IsNullOrEmpty(whyNotRecognized) ? Reason : $"{Reason} {whyNotRecognized}";
-
     /// <summary>Whether a refusal decided this way is told as this one.</summary>
     /// <param name="method">How it was decided.</param>
     /// <returns>Whether it is.</returns>
     public static bool Covers(AuditMethod method) => method is AuditMethod.Prompt or AuditMethod.Blocked or AuditMethod.OutOfScope;
 
-    /// <summary>Whether a refusal's reason is this reply, to any program.</summary>
+    /// <summary>Whether a refusal's reason is this reply.</summary>
     /// <param name="reason">The reason.</param>
     /// <returns>Whether it is.</returns>
-    public static bool Is(string reason)
-    {
-        ArgumentNullException.ThrowIfNull(reason);
-        return reason.StartsWith(Reason, StringComparison.Ordinal);
-    }
+    public static bool Is(string reason) => string.Equals(reason, Reason, StringComparison.Ordinal);
 }

@@ -107,6 +107,8 @@ public sealed partial class ApproverHandler
         {
             CanKeep = _source.KeepsRules && canKeep,
             NotKeptFor = !canKeep && access.IsForAnotherRun ? StandingOf(access.Rules, access.Who.Name!)?.Allows : null,
+            IsRecognized = access.IsRecognized,
+            CanBeConnected = !access.IsConnected && access.Asker.Maker.Check != MakerCheck.Differs,
             Asker = access.Asker,
             Versions = string.Join('\n', each.Select(key => key.Item is { } item && _source.ItemNamed(item) is { } held ? _source.Facts(held).Version : string.Empty)),
         };
