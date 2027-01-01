@@ -22,12 +22,10 @@ using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
 namespace Keypaste.Desktop.Tests.Views.Cards;
 
-/// <summary>An agent's request card: nothing gives access before the person's own press on a card that has been in front, on either step.</summary>
+/// <summary>An agent's request card: nothing gives access before the person's own press on a card that has been in front.</summary>
 [Trait("Level", "UI")]
 public sealed class AgentCardTests
 {
-    private static readonly string[] _allows = ["AllowOnce", "Always"];
-
     [Fact]
     public Task It_opens_with_nothing_focused_and_Tab_reaches_Deny_first() => Shown(on => on.Migrate(), (_, card, window, _) =>
     {
@@ -39,16 +37,26 @@ public sealed class AgentCardTests
         Assert.True(Named<Button>(window, "Deny").IsFocused);
     });
 
+    /// <summary>Whatever is asked and whoever asks, a card has two answers, and neither sets what an agent may do.</summary>
+    [Fact]
+    public Task Every_card_is_answered_with_Deny_or_Allow_once_alone() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+
+        foreach (var ask in new[] { on.Migrate(), on.ReadSite(), on.Save(), on.Trash(), on.Digest(), on.UseFile(), on.MigrateByHelper(), on.ReadSite() with { Who = Who.AllAgents, Agent = string.Empty, Tool = null } })
+        {
+            Shown(on.Card(ask), (window, _) => Assert.Equal(
+                ["Deny", "Allow once"],
+                window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Name != "DetailsToggle").Select(button => button.Content as string)));
+        }
+    });
+
     [Fact]
     public Task A_click_or_an_invoke_allows_only_once_the_card_has_been_in_front() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
-        foreach (var name in _allows)
-        {
-            WindowInput.Tap(window, Named<Button>(window, name));
-            Invoke(Named<Button>(window, name));
-            Assert.False(card.IsAnswered);
-            Assert.True(card.IsAsking);
-        }
+        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+        Invoke(Named<Button>(window, "AllowOnce"));
+        Assert.False(card.IsAnswered);
 
         clock.Advance(PromptWindow.FrontDelay);
         WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
@@ -60,35 +68,27 @@ public sealed class AgentCardTests
     {
         clock.Advance(PromptWindow.FrontDelay);
         WindowInput.Deactivate(window);
-
-        foreach (var name in _allows)
-        {
-            Invoke(Named<Button>(window, name));
-            Assert.False(card.IsAnswered);
-            Assert.True(card.IsAsking);
-        }
+        Invoke(Named<Button>(window, "AllowOnce"));
+        Assert.False(card.IsAnswered);
     });
 
-    [Theory]
-    [InlineData("AllowOnce")]
-    [InlineData("Always")]
-    public Task A_key_presses_no_allow_before_the_card_is_armed(string name) => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    [Fact]
+    public Task A_key_presses_no_allow_before_the_card_is_armed() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
-        Named<Button>(window, name).Focus(NavigationMethod.Tab);
+        Named<Button>(window, "AllowOnce").Focus(NavigationMethod.Tab);
         Tap(window, PhysicalKey.Enter);
         Tap(window, PhysicalKey.Space);
         Assert.False(card.IsAnswered);
-        Assert.True(card.IsAsking);
 
         card.Arm();
         Tap(window, PhysicalKey.Enter);
-        Assert.True(card.IsAnswered || card.IsChoosing);
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
     });
 
-    /// <summary>Return held from before the card could be answered allows nothing, and neither does the one that opened the second step.</summary>
+    /// <summary>Return held from before the card could be answered allows nothing.</summary>
     [Fact]
-    public Task A_held_key_allows_nothing_on_either_step() => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    public Task A_held_key_allows_nothing() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
         Named<Button>(window, "AllowOnce").Focus(NavigationMethod.Tab);
@@ -97,136 +97,8 @@ public sealed class AgentCardTests
         Hold(window, PhysicalKey.Enter);
         Assert.False(card.IsAnswered);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-
-        Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
-        Hold(window, PhysicalKey.Enter);
-        Assert.True(card.IsChoosing);
-        Arm(clock);
-        Named<Button>(window, "Keep").Focus(NavigationMethod.Tab);
-        Hold(window, PhysicalKey.Enter);
-        Assert.False(card.IsAnswered);
-        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Tap(window, PhysicalKey.Enter);
-        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
-    });
-
-    [Fact]
-    public Task Always_allow_opens_the_second_step_and_gives_nothing() => Shown(on => on.Migrate(), (_, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        Assert.True(card.IsChoosing);
-        Assert.False(card.IsAnswered);
-        Assert.False(Named<Control>(window, "TimeBar").IsEffectivelyVisible);
-        Assert.False(Named<Control>(window, "DetailsToggle").IsEffectivelyVisible);
-        AssertNothingFocused(window, "the step opened by a click");
-    });
-
-    [Theory]
-    [InlineData(AskedFor.Read)]
-    [InlineData(AskedFor.Save)]
-    [InlineData(AskedFor.Trash)]
-    public Task An_agent_without_a_name_gets_Deny_and_Allow_once_alone(AskedFor what) => Shown(on => Asking(on, what) with { Who = Who.AllAgents }, (_, _, window, _) =>
-    {
-        Assert.True(Named<Button>(window, "Deny").IsEffectivelyVisible);
-        Assert.True(Named<Button>(window, "AllowOnce").IsEffectivelyVisible);
-        Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
-    });
-
-    private static AgentAsk Asking(AgentCardSample on, AskedFor what) => what switch
-    {
-        AskedFor.Read => on.ReadSite(),
-        AskedFor.Save => on.Save(),
-        _ => on.Trash(),
-    };
-
-    [Fact]
-    public Task The_second_press_of_a_double_click_gives_nothing_and_neither_does_a_program_before_the_step_arms() => Shown(on => on.Migrate(), (_, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        var keep = Named<Button>(window, "Keep");
-        WindowInput.Tap(window, keep);
-        Invoke(keep);
-        clock.Advance(PromptWindow.FrontDelay);
-        WindowInput.Tap(window, keep);
-        Invoke(keep);
-        Assert.False(card.IsAnswered);
-
-        Arm(clock);
-        WindowInput.Tap(window, keep);
-        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
-    });
-
-    [Fact]
-    public Task A_card_that_left_the_keyboard_alone_counts_its_second_again_for_the_step_a_click_opens() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var card = on.Card(on.Migrate());
-        ManualClock clock = new(on.Clock.GetUtcNow()) { Zone = TimeZoneInfo.Utc };
-        AgentCardWindow window = new(card) { Clock = clock, LeavesKeyboard = true, ShowActivated = false };
-        window.Show();
-        WindowInput.Drain();
-        WindowInput.NextFrame(window);
-        clock.Advance(PromptWindow.StillDelay);
-        WindowInput.Tap(window, Named<Button>(window, "Always"));
-        Assert.True(card.IsChoosing);
-
-        clock.Advance(PromptWindow.FrontDelay);
-        WindowInput.Tap(window, Named<Button>(window, "Keep"));
-        Assert.False(card.IsAnswered);
-
-        WindowInput.NextFrame(window);
-        clock.Advance(PromptWindow.StillDelay);
-        Assert.True(window.HasBeenInFront);
-        WindowInput.Tap(window, Named<Button>(window, "Keep"));
-        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
-        window.Close();
-    });
-
-    [Fact]
-    public Task Changing_what_a_yes_covers_arms_the_card_again() => Shown(on => on.Migrate(), (_, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        Arm(clock);
-        Assert.True(card.IsArmed);
-        card.Rows[0].Choices[3].Command.Execute(null);
-        Assert.False(card.IsArmed);
-        WindowInput.Tap(window, Named<Button>(window, "Keep"));
-        Assert.False(card.IsAnswered);
-        Arm(clock);
-        WindowInput.Tap(window, Named<Button>(window, "Keep"));
-        Assert.Equal(YesSize.Projects, card.Terms!.Yes.Size);
-        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
-    });
-
-    [Fact]
-    public Task A_slow_double_click_on_Back_allows_nothing() => Shown(on => on.Migrate(), (_, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        WindowInput.Tap(window, Named<Button>(window, "Back"));
-        Assert.True(card.IsAsking);
-        clock.Advance(TimeSpan.FromMilliseconds(900));
-        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
-        Assert.False(card.IsAnswered);
-        Arm(clock);
-        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
         Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
-    });
-
-    /// <summary>What a tool nobody can check is allowed ends when it quits, so the step never says that only the person ends it, unless it is all agents'.</summary>
-    [Fact]
-    public Task A_yes_for_a_tool_nobody_can_check_is_until_it_quits() => Shown(on => on.MigrateByHelper(), (_, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        Assert.Equal(["keypaste locks", "18:00 today", "my-helper quits"], Ends());
-        Until().Choices[2].Command.Execute(null);
-        Assert.Equal("Until: my-helper quits", Until().Spoken);
-        Assert.Contains("Until: my-helper quits", card.Announced, StringComparison.Ordinal);
-
-        card.Rows.Single(row => row.Label == "For").Choices[1].Command.Execute(null);
-        Assert.Equal(["keypaste locks", "18:00 today", "I remove it"], Ends());
-
-        AgentCardRow Until() => card.Rows.Single(row => row.Label == "Until");
-        IEnumerable<string> Ends() => Until().Choices.Select(choice => choice.Label);
     });
 
     /// <summary>What is said of who made a tool is whole beside any name, which is shortened for it, and on a line of its own where a card in a line leaves too little for both.</summary>
@@ -321,110 +193,30 @@ public sealed class AgentCardTests
         Shown(on => on.Migrate() with { Maker = new AgentMaker(check, "Anthropic") }, (_, card, _, _) => Assert.StartsWith(says, card.Opening, StringComparison.Ordinal));
 
     [Fact]
-    public Task The_reason_and_a_row_that_changed_are_said() => Shown(on => on.Migrate() with { Reason = "The schema is behind" }, (_, card, window, clock) =>
-    {
-        Assert.Contains("Says, not verified: “The schema is behind”", card.Announced, StringComparison.Ordinal);
-        OpenStep(window, clock);
-        card.Rows[0].Choices[3].Command.Execute(null);
-        Assert.Contains(card.Rows[0].Spoken, card.Announced, StringComparison.Ordinal);
-        Assert.DoesNotContain("The schema is behind", card.Announced, StringComparison.Ordinal);
-    });
+    public Task The_reason_is_said() => Shown(on => on.Migrate() with { Reason = "The schema is behind" }, (_, card, window, clock) =>
+        Assert.Contains("Says, not verified: “The schema is behind”", card.Opening, StringComparison.Ordinal));
 
     [Fact]
-    public Task Escape_goes_back_from_the_second_step_and_denies_on_the_first() => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    public Task Escape_denies() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
-        OpenStep(window, clock);
-        WindowInput.Escape(window);
-        Assert.True(card.IsAsking);
-        Assert.False(card.IsAnswered);
-        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
-        Assert.False(card.IsAnswered);
         WindowInput.Escape(window);
         Assert.Equal(ApprovalAnswer.Denied, Answered(card));
     });
 
     [Fact]
-    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Migrate(), (_, card, window, clock) =>
-    {
-        clock.Advance(PromptWindow.FrontDelay);
-        card.Arm();
-        Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
-        Tap(window, PhysicalKey.Enter);
-        Assert.True(card.IsChoosing);
-        Assert.StartsWith("Use: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
-        card.Rows[0].Choices[4].Command.Execute(null);
-        WindowInput.Drain();
-
-        Tap(window, PhysicalKey.Tab);
-        var privateKeys = Assert.IsType<ToggleSwitch>(Focused(window));
-        Assert.Equal("Private keys and passkeys", ControlAutomationPeer.CreatePeerForElement(privateKeys).GetName());
-        Tap(window, PhysicalKey.Space);
-        Assert.True(card.Terms!.Yes.WithPrivateKeys);
-        Assert.Same(privateKeys, Focused(window));
-
-        List<string> stops = [];
-        for (var stop = 0; stop < 4; stop++)
-        {
-            Tap(window, PhysicalKey.Tab);
-            stops.Add(ControlAutomationPeer.CreatePeerForElement(Focused(window)).GetName());
-        }
-
-        Assert.Equal(["For: Claude Code", "Until: keypaste locks", "Back", "Always allow"], stops);
-        Named<Button>(window, "Back").Focus(NavigationMethod.Tab);
-        Tap(window, PhysicalKey.Enter);
-        Assert.Equal("Always", Focused(window).Name);
-    });
-
-    [Fact]
-    public Task Every_size_says_what_it_keeps_and_answers_the_request_it_was_given_for() => Shown(on => on.Migrate(), (on, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        string[] sizes = [.. card.Rows[0].Choices.Select(choice => choice.Label)];
-        Assert.Equal(["This key only", "keypaste-services dev", "keypaste-services, all environments", "All projects", "Everything it can see"], sizes);
-        string[] covers = ["DATABASE_URL", "keypaste-services dev keys", "keypaste-services, all environments", "All projects", "Everything it can see"];
-
-        for (var size = 0; size < sizes.Length; size++)
-        {
-            card.Rows[0].Choices[size].Command.Execute(null);
-            WindowInput.Drain();
-            Assert.Equal(size, Assert.Single(card.Rows[0].Choices.Index(), choice => choice.Item.IsChosen).Index);
-            Assert.Equal(covers[size], Word.Join(card.Rows[0].Value));
-            Assert.Equal(AccessRule.Allow, card.Ask.Decide(card.Terms!.Read(on.Access), clock.GetLocalNow()).Answer);
-            Assert.DoesNotContain(card.Rows, row => row.Label.Contains("secret", StringComparison.Ordinal));
-            Assert.Equal(size == 4, card.Rows.Any(row => row.Label == "Private keys and passkeys"));
-        }
-    });
-
-    [Fact]
-    public Task An_answer_changes_nothing_that_decides_until_somebody_keeps_it() => Shown(on => on.Migrate(), (on, card, window, clock) =>
-    {
-        OpenStep(window, clock);
-        Arm(clock);
-        WindowInput.Tap(window, Named<Button>(window, "Keep"));
-        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
-        Assert.Equal(AccessRule.Ask, card.Ask.Decide(on.Access.Current, clock.GetLocalNow()).Answer);
-        on.Access.Keep(card.Terms!);
-        Assert.Equal(AccessRule.Allow, card.Ask.Decide(on.Access.Current, clock.GetLocalNow()).Answer);
-    });
-
-    [Fact]
-    public Task Nothing_is_picked_for_the_person_and_Always_allow_is_for_the_one_picked() => Shown(on => on.Pick(), (on, card, window, clock) =>
+    public Task Nothing_is_picked_for_the_person_and_an_allow_waits_for_a_pick() => Shown(on => on.Pick(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
         Assert.Null(card.Picked);
-        Assert.All(_allows, name => Assert.False(Named<Button>(window, name).IsEffectivelyEnabled));
+        Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
         card.ReturnInField();
         Assert.False(card.IsAnswered);
 
         card.Picked = card.Options[1];
         WindowInput.Drain();
-        WindowInput.Tap(window, Named<Button>(window, "Always"));
-
-        // It is in none of the agent's projects, so what covers everything it can see would not cover this.
-        Assert.Equal(["This key only"], card.Rows[0].Choices.Select(choice => choice.Label));
-        Assert.True(card.Rows[0].IsFact);
-        Assert.Equal("Cloudflare login", Word.Join(card.Rows[0].Value));
-        Assert.Equal(on.CloudflareLogin.Item, card.Terms!.Sentences[0].Place.Item, ignoreCase: true);
+        Assert.True(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
+        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
     });
 
     [Fact]
@@ -433,7 +225,6 @@ public sealed class AgentCardTests
         clock.Advance(PromptWindow.FrontDelay);
         Assert.False(card.HasTimer);
         Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
-        Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
         Tap(window, PhysicalKey.Tab);
         const string typed = "card-test-only-871";
         WindowInput.Type(window, typed);
@@ -551,7 +342,7 @@ public sealed class AgentCardTests
         using var shell = new RenderedShell("keypaste-card-generator-");
         using AgentCardSample on = new();
         Window? front = null;
-        using AgentCardViewModel card = new(ask(on), on.Access, on.Clock)
+        using AgentCardViewModel card = new(ask(on), on.Clock)
         {
             Generator = new CardGenerator(shell.Shell.Generators, shell.Session, () => shell.Shell.Clipboard, () => ((PromptWindow)front!).BringForward()),
         };
@@ -568,40 +359,6 @@ public sealed class AgentCardTests
     {
         Assert.Equal(("An agent", "It gave no name"), (CardFrameTests.Head(window), CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
         Assert.Equal("Show an agent this value?", card.Question);
-        Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
-        Assert.False(Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible);
-    });
-
-    /// <summary>Where another run of the tool holds its settings the card offers no Always allow and says why, to a screen reader too; for any other reason it stays silent.</summary>
-    [Theory]
-    [InlineData(AllowHolds.SeveralConnected, "No Always allow while another run of Claude Code is open. Quit that one first.")]
-    [InlineData(AllowHolds.NotConnected, "No Always allow, because this computer doesn’t say which program asks.")]
-    [InlineData(AllowHolds.ForItsMaker, "")]
-    public Task Where_a_yes_could_not_be_kept_for_the_run_the_card_says_why(AllowHolds holds, string why) => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var card = on.Card(on.Migrate(), notKeptFor: holds);
-        Shown(card, (window, _) =>
-        {
-            Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
-            Assert.Equal((why, why.Length > 0), (Named<TextBlock>(window, "WhyNoAlways").Text, Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible));
-            Assert.Contains(why, card.Announced, StringComparison.Ordinal);
-        });
-    });
-
-    /// <summary>A vault that can't be saved keeps no answer, so its card gives this time's yes alone.</summary>
-    [Fact]
-    public Task Where_nothing_can_be_kept_the_card_offers_no_Always_allow() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        AgentCardViewModel card = new(on.Migrate(), on.Access, on.Clock, canKeep: false);
-        Shown(card, (window, clock) =>
-        {
-            clock.Advance(PromptWindow.FrontDelay);
-            Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
-            WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
-            Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
-        });
     });
 
     [Theory]
@@ -652,23 +409,10 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task Closing_the_window_denies_on_either_step() => HeadlessSession.On(() =>
+    public Task Closing_the_window_denies() => Shown(on => on.Migrate(), (_, card, window, _) =>
     {
-        foreach (var isStep in new[] { false, true })
-        {
-            using AgentCardSample on = new();
-            var card = on.Card(on.Migrate());
-            Shown(card, (window, clock) =>
-            {
-                if (isStep)
-                {
-                    OpenStep(window, clock);
-                }
-
-                window.Close();
-                Assert.Equal(ApprovalAnswer.Denied, Answered(card));
-            });
-        }
+        window.Close();
+        Assert.Equal(ApprovalAnswer.Denied, Answered(card));
     });
 
     [Fact]
@@ -716,72 +460,8 @@ public sealed class AgentCardTests
     public Task A_save_over_a_value_says_that_it_replaces_it() => Shown(on => on.SaveOver(), (_, card, window, _) =>
     {
         Assert.Contains("Replace RESEND_API_KEY?", ShownText.Runs(window));
-        Assert.Contains("Replace RESEND_API_KEY?", card.Announced, StringComparison.Ordinal);
-        Assert.False(card.OffersChoosing);
+        Assert.Contains("Replace RESEND_API_KEY?", card.Opening, StringComparison.Ordinal);
     });
-
-    /// <summary>A long name wraps before the chevron and is whole, whatever the yes covers, so two that start alike are told apart.</summary>
-    [Fact]
-    public Task Long_names_are_whole_before_the_chevron() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var card = on.Card(on.LongNames());
-        Shown(card, (window, clock) =>
-        {
-            OpenStep(window, clock);
-
-            foreach (var size in Enumerable.Range(0, card.Rows[0].Choices.Count))
-            {
-                card.Rows[0].Choices[size].Command.Execute(null);
-                WindowInput.Drain();
-                AssertWhole(window, "may-row", card.Rows[0]);
-            }
-
-            Assert.Contains(card.Rows[0].Choices, choice => choice.Label.Contains(AgentCardSample.LongProject, StringComparison.Ordinal));
-        });
-    });
-
-    [Fact]
-    public Task Two_projects_have_one_row_that_names_both_and_no_menu() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        (AgentAsk Ask, string Covers)[] all =
-        [
-            (on.Digest(), "shopfront dev and newsletter dev keys"),
-            (on.DigestLong(), $"{AgentCardSample.LongProject}-east {AgentCardSample.LongEnvironment} and {AgentCardSample.LongProject}-west {AgentCardSample.LongEnvironment} keys"),
-        ];
-
-        foreach (var (ask, covers) in all)
-        {
-            var card = on.Card(ask);
-            Shown(card, (window, clock) =>
-            {
-                OpenStep(window, clock);
-                Assert.True(card.Rows[0].IsFact);
-                Assert.Equal(covers, Word.Join(card.Rows[0].Value));
-                AssertWhole(window, "may-fact", card.Rows[0]);
-            });
-        }
-    });
-
-    private static void AssertWhole(Window window, string kind, AgentCardRow shown)
-    {
-        var row = window.GetVisualDescendants().OfType<Control>().First(control => control.Classes.Contains(kind) && control.DataContext == shown && control.IsEffectivelyVisible);
-        var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
-        var label = PlaceOf(texts.Single(text => text.Classes.Contains("may-name")));
-        var end = row.GetVisualDescendants().OfType<KpIcon>().SingleOrDefault() is { } chevron ? PlaceOf(chevron).X : row.Bounds.Width;
-
-        foreach (var text in texts.Where(text => !text.Classes.Contains("may-name")))
-        {
-            var place = PlaceOf(text);
-            Assert.True(place.X >= label.Right && place.Right <= end + 0.5 && place.Bottom <= row.Bounds.Height + 0.5, $"{Word.Join(shown.Value)}: {place} between {label.Right} and {end}, {row.Bounds.Height} high");
-            Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed || line.WidthIncludingTrailingWhitespace > place.Width + 8);
-        }
-
-        Assert.Contains(Word.Join(shown.Value), AutomationProperties.GetName(row), StringComparison.Ordinal);
-
-        Rect PlaceOf(Control control) => new(control.TranslatePoint(default, row)!.Value, control.Bounds.Size);
-    }
 
     /// <summary>What decides the most values a person can let an agent ask for at once: each is on the card without scrolling, and the card fits a screen of 1280 by 720 with a task bar.</summary>
     [Theory]
@@ -862,10 +542,9 @@ public sealed class AgentCardTests
     public Task The_most_values_at_once_open_Details() => Shown(on => on.ReadSeveral(SetRequestRules.MaximumFields), (_, card, _, _) => Assert.True(card.ShowsDetails));
 
     [Fact]
-    public Task Keys_from_three_projects_open_Details_with_each_ones_place_and_offer_no_Always_allow() => Shown(on => on.Report(), (_, card, window, _) =>
+    public Task Keys_from_three_projects_open_Details_with_each_ones_place() => Shown(on => on.Report(), (_, card, window, _) =>
     {
         Assert.True(card.ShowsDetails);
-        Assert.False(card.OffersChoosing);
         var shown = ShownText.Runs(window);
         Assert.All(new[] { "PAYMENTS_KEY", "shopfront", "MAIL_TOKEN", "newsletter", "CHAT_KEY", "helpdesk", "Folder", "~/code/report" }, text => Assert.Contains(text, shown));
     });
@@ -961,14 +640,7 @@ public sealed class AgentCardTests
                     Assert.Equal(Strings.TheValueToSave, AutomationProperties.GetName(Named<MaskedInput>(window, "ValueInput")));
                 }
 
-                Assert.Contains(AskWords.Of(ask).Question, card.Announced, StringComparison.Ordinal);
-
-                if (card.OffersChoosing && !card.HasOptions)
-                {
-                    OpenStep(window, clock);
-                    Check(window, $"{ask.For}, second step");
-                    Assert.StartsWith("Always allow. ", card.Announced, StringComparison.Ordinal);
-                }
+                Assert.Contains(AskWords.Of(ask).Question, card.Opening, StringComparison.Ordinal);
             });
         }
 
@@ -978,37 +650,6 @@ public sealed class AgentCardTests
             Assert.True(problems.Count == 0, $"{name}: {string.Join("; ", problems)}");
         }
     });
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task All_agents_is_offered_only_where_it_also_answers_the_agent_that_asked(bool hasItsOwn) => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var ask = on.Migrate();
-
-        if (hasItsOwn)
-        {
-            on.Access.Keep(on.Access.Current.With(new AccessSentence("own", ask.Who, AccessActions.Use, new AccessPlace { Vault = on.Access.Current.Vault, Stages = StageKind.Any }, null, AccessRule.Ask)));
-        }
-
-        using AgentCardViewModel card = new(ask, on.Access, on.Clock);
-        var row = card.Rows.Single(one => one.Label == "For");
-        Assert.Equal(hasItsOwn ? 0 : 2, row.Choices.Count);
-
-        if (!hasItsOwn)
-        {
-            row.Choices[1].Command.Execute(null);
-            Assert.All(card.Terms!.Sentences, sentence => Assert.Equal(Who.AllAgents, sentence.Who));
-            Assert.Equal(AccessRule.Allow, ask.Decide(card.Terms.Read(on.Access), on.Clock.GetLocalNow()).Answer);
-        }
-    });
-
-    private static void OpenStep(Window window, ManualClock clock)
-    {
-        clock.Advance(PromptWindow.FrontDelay);
-        WindowInput.Tap(window, Named<Button>(window, "Always"));
-    }
 
     private static void Arm(ManualClock clock)
     {

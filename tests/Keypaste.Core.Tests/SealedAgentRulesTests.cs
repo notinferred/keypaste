@@ -164,11 +164,11 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
-    /// Under an older copy of the vault, the agents connected since still ask, every never holds and no answer allows. A card's Always allow
-    /// gives that request its value, isn't kept, and says why.
+    /// Under an older copy of the vault, the agents connected since still ask, every never holds and nothing goes without asking. A yes
+    /// on a card gives that request its value.
     /// </summary>
     [Fact]
-    public async Task An_older_copy_of_the_vault_asks_every_time_and_keeps_no_Always_allow()
+    public async Task An_older_copy_of_the_vault_asks_every_time()
     {
         Assert.True(_rules.TryChange(rules => rules, out var problem), problem);
         var olderPath = Path.Combine(_directory, "older.kdbx");
@@ -178,7 +178,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         using var older = ClaimedVault.Open(olderPath, EnvStoreTests.MasterPassword);
         var rules = Sealer(_file, older);
         var handler = new ApproverHandler(new VaultCredentialSource(() => older, _clock), new VaultEntryNameLister(() => older), _gate, new ReadingRules(rules));
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var first = await handler.RequestAsync(Request(), "conn-1", Token);
         var second = await handler.RequestAsync(Request(), "conn-1", Token);
@@ -187,8 +187,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal((_password, _password), (first.Value, second.Value));
         Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, AuditMethod.InvalidRequest), (first.Method, second.Method, never.Method));
         Assert.Equal(2, _channel.Asked);
-        Assert.Contains($"could not keep Always allow: {SealedAgentRules.NewerText}", first.Reason, StringComparison.Ordinal);
-        Assert.NotNull(rules.Ignored);
+        Assert.Equal(SealedAgentRules.NewerText, rules.Ignored);
         Assert.Equal(written, File.ReadAllText(_file.Path));
     }
 
@@ -242,22 +241,6 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain(held.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
         Assert.Contains(held.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         Assert.Equal(counted, _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value);
-    }
-
-    /// <summary>An Always allow confirmed on a prompt is sealed like any change, so the next request is released unasked.</summary>
-    [Fact]
-    public async Task An_always_answered_on_a_prompt_is_sealed_and_holds()
-    {
-        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules), out var problem), problem);
-        Assert.Null(_lifetime.RulesWrite.KeptAccessId(_file.VaultKey));
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        var first = await RequestAsync();
-        var second = await RequestAsync();
-
-        Assert.Equal((AuditMethod.Prompt, AuditMethod.Allowed), (first.Method, second.Method));
-        Assert.Equal(1, _channel.Asked);
-        Assert.Null(_rules.Ignored);
     }
 
     /// <summary>A file this owner sealed, put back after a later sealed change, is ignored: the seal covers the vault's count of changes.</summary>

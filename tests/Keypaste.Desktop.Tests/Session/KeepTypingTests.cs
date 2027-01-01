@@ -453,7 +453,7 @@ public sealed class KeepTypingTests
         private async Task<ApprovalAnswer> Ask(string entry, AgentAsk ask) => (await AskAsync(entry, ask)).Answer;
 
         private Task<CardAnswer> AskAsync(string entry, AgentAsk ask) =>
-            _gate.AskAsync([$"{entry}|password"], _on.Question(ask), Token, "agent\0claude-code").AsTask();
+            _gate.AskAsync([$"{entry}|password"], new AgentQuestion(ask), Token, "agent\0claude-code").AsTask();
 
         /// <summary>Denies with a click, once the card has stood still.</summary>
         internal void Deny(PromptWindow card)

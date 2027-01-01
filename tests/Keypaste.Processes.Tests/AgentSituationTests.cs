@@ -37,7 +37,7 @@ public sealed class AgentSituationTests : IDisposable
     }
 
     [Fact]
-    public async Task A_pick_counts_for_one_run_unless_it_is_always_allowed()
+    public async Task A_pick_counts_for_one_run()
     {
         SetOnTwoItems();
         using var app = Connected();
@@ -54,14 +54,6 @@ public sealed class AgentSituationTests : IDisposable
             app.Do("once");
             Assert.Equal("20", (await once).Ran.Stdout.Trim());
         }
-
-        var kept = RunAsync(tool, Line);
-        app.Card("Which one should it use?");
-        app.Do("pick 1");
-        app.Do("always");
-        app.Do("keep");
-        Assert.Equal("13", (await AnswerRunsAsync(app, kept)).Ran.Stdout.Trim());
-        Assert.Equal("13", (await AnswerRunsAsync(app, RunAsync(tool, Line))).Ran.Stdout.Trim());
     }
 
     [Fact]
@@ -80,7 +72,7 @@ public sealed class AgentSituationTests : IDisposable
         app.Waiting(1);
 
         app.Do("open Use acme-shop dev keys");
-        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"echo ran >> runs\"", "with STRIPE_KEY", _says, "Runs when Devin asks again", "Deny", "Allow once", "Always allow", "Details", "Asked 10 minutes ago");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"echo ran >> runs\"", "with STRIPE_KEY", _says, "Runs when Devin asks again", "Deny", "Allow once", "Details", "Asked 10 minutes ago");
         app.Do("once");
         app.NoCard();
 
@@ -124,9 +116,9 @@ public sealed class AgentSituationTests : IDisposable
         await using var tool = await ToolSession.StartAsync(_home);
 
         var asked = tool.RunAsync(_home.Project, "acme-shop", "exit 0", _reason, environment: "prod");
-        app.Card("Use your acme-shop prod keys?", "Devin", " · ", _maker, "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop prod keys?", "Devin", " · ", _maker, "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Details");
         app.Do("deny");
-        (await asked).Says("denied this request");
+        (await asked).Says("Nothing was given.");
     }
 
     [Fact]
@@ -139,7 +131,7 @@ public sealed class AgentSituationTests : IDisposable
 
         File.WriteAllText(Path.Combine(_home.Project, "show.sh"), "printf '%s %s' \"${#STRIPE_KEY}\" \"${SIGNING_KEY-absent}\"\n");
         var asked = RunAsync(tool, "sh show.sh");
-        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"sh show.sh\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"sh show.sh\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Details");
         app.Do("once");
         var answer = await asked;
         Assert.Equal($"{_value.Length} absent", answer.Ran.Stdout.Trim());
@@ -149,7 +141,7 @@ public sealed class AgentSituationTests : IDisposable
     }
 
     [Fact]
-    public async Task A_command_running_when_access_ends_finishes_and_the_next_is_refused()
+    public async Task A_command_running_when_access_ends_finishes_and_the_next_is_asked_about()
     {
         _home.Set("acme-shop", $"STRIPE_KEY={_value}");
         using var app = Connected();
@@ -165,10 +157,10 @@ public sealed class AgentSituationTests : IDisposable
         File.WriteAllText(Path.Combine(_home.Project, "finish"), string.Empty);
         Assert.Equal((0, "finished"), ((await running).Ran.Exit, (await running).Ran.Stdout.Trim()));
 
-        var next = await RunAsync(tool, "echo ran > next");
-        Assert.True(next.IsError, $"the next command should be refused and is told:\n{next.Text}");
-        next.Says("isn't connected in this vault");
-        next.Says("in keypaste under Agents");
+        var next = RunAsync(tool, "echo ran > next");
+        app.Card("Use your acme-shop dev keys?");
+        app.Do("deny");
+        (await next).Says("Nothing was given.");
         Assert.False(File.Exists(Path.Combine(_home.Project, "next")), "a command started after access ended");
         Assert.Empty(app.Do("card"));
     }
@@ -197,15 +189,15 @@ public sealed class AgentSituationTests : IDisposable
         await using var vsCode = await ToolSession.StartAsync(_home, "vscode");
 
         var first = RunAsync(devin, "echo devin");
-        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"echo devin\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", _maker, "To run sh -c \"echo devin\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Details");
         var second = RunAsync(vsCode, "echo vscode");
         Core.Tests.Eventually.Holds(() => app.Do("card").Contains("1 of 2", StringComparison.Ordinal), RunningProcess.Wait, () => $"the card never said another request waits:\n{app.Do("card")}");
         app.Do("once");
         Assert.Equal("devin", (await first).Ran.Stdout.Trim());
 
-        app.Card("Use your acme-shop dev keys?", "VS Code", " · ", _maker, "To run sh -c \"echo vscode\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "VS Code", " · ", _maker, "To run sh -c \"echo vscode\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Details");
         app.Do("deny");
-        (await second).Says("denied this request");
+        (await second).Says("Nothing was given.");
         app.NoCard();
     }
 
@@ -217,11 +209,11 @@ public sealed class AgentSituationTests : IDisposable
         await using var main = await ToolSession.StartAsync(_home);
         await using var worker = await ToolSession.StartAsync(_home);
 
-        var asked = RunAsync(main, "echo main");
-        app.Card("Use your acme-shop dev keys?");
-        app.Do("always");
-        app.Do("keep");
-        Assert.Equal("main", (await asked).Ran.Stdout.Trim());
+        // What it may do unasked can be set once it is running.
+        (await main.FindAsync("acme-shop")).Says("STRIPE_KEY");
+        app.Agents("Devin In session");
+        app.Do("set All projects=Without asking");
+        Assert.Equal("main", (await RunAsync(main, "echo main")).Ran.Stdout.Trim());
 
         Assert.Equal("worker", (await RunAsync(worker, "echo worker")).Ran.Stdout.Trim());
         Assert.Empty(app.Do("card"));
@@ -229,7 +221,7 @@ public sealed class AgentSituationTests : IDisposable
     }
 
     [Fact]
-    public async Task A_program_that_calls_itself_Claude_Code_is_told_no_names_and_gets_no_Always_allow()
+    public async Task A_program_that_calls_itself_Claude_Code_is_told_no_names_and_is_asked_about()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "Only macOS and Windows check who made Claude Code.");
         _home.Set("acme-shop", $"STRIPE_KEY={_value}");
@@ -244,7 +236,7 @@ public sealed class AgentSituationTests : IDisposable
         var asked = RunAsync(tool, "exit 0");
         app.Card("Use your acme-shop dev keys?", "Claude Code", " · ", "Not signed by Anthropic. It may be something else.", "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Details");
         app.Do("deny");
-        Assert.True((await asked).IsError);
+        (await asked).Says("Nothing was given.");
     }
 
     [Fact]
@@ -256,18 +248,18 @@ public sealed class AgentSituationTests : IDisposable
         using var app = Connected();
         await using var tool = await ToolSession.StartAsync(_home);
 
-        var allowed = RunAsync(tool, "echo allowed");
-        app.Card("Use your acme-shop dev keys?");
-        app.Do("always");
-        app.Do("keep");
-        Assert.Equal("allowed", (await allowed).Ran.Stdout.Trim());
+        // What it may do unasked can be set once it is running.
+        (await tool.FindAsync("acme-shop")).Says("STRIPE_KEY");
+        app.Agents("Devin In session");
+        app.Do("set acme-shop dev=Without asking");
+        Assert.Equal("allowed", (await RunAsync(tool, "echo allowed")).Ran.Stdout.Trim());
 
         foreach (var (project, environment) in new[] { ("acme-shop", "prod"), ("acme-bank", "dev") })
         {
             var more = tool.RunAsync(_home.Project, project, "echo ran > more", _reason, environment: environment);
             app.Card($"Use your {project} {environment} keys?");
             app.Do("deny");
-            (await more).Says("denied this request");
+            (await more).Says("Nothing was given.");
             Assert.False(File.Exists(Path.Combine(_home.Project, "more")), $"a command got {project} {environment} without being allowed");
 
             // A denial holds back the agent's next run for a minute.
@@ -304,18 +296,4 @@ public sealed class AgentSituationTests : IDisposable
     }
 
     private Task<ToolAnswer> RunAsync(ToolSession tool, string line) => tool.RunAsync(_home.Project, "acme-shop", line, _reason);
-
-    // Allows the run's own card, if one follows the pick, and never a second pick.
-    private static async Task<ToolAnswer> AnswerRunsAsync(AgentDeskApp app, Task<ToolAnswer> run)
-    {
-        Core.Tests.Eventually.Holds(() => run.IsCompleted || app.Do("card").Length > 0, RunningProcess.Wait, "the run was neither answered nor asked about");
-
-        if (!run.IsCompleted)
-        {
-            app.Card("Use your acme-shop dev keys?");
-            app.Do("once");
-        }
-
-        return await run;
-    }
 }

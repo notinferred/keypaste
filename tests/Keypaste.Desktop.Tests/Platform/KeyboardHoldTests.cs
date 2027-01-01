@@ -87,7 +87,7 @@ public sealed class KeyboardHoldTests
         var screen = new SharedPromptScreen(clock) { Keyboard = keyboard };
         var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: screen);
         using AgentCardSample on = new();
-        var asking = channel.AskAsync(on.Question(on.AddCron()), TestContext.Current.CancellationToken).AsTask();
+        var asking = channel.AskAsync(new AgentQuestion(on.AddCron()), TestContext.Current.CancellationToken).AsTask();
         await ClosingTheMainWindowTests.Until(() => screen.Showing?.Window is { IsActive: true });
         var card = Assert.IsType<AgentCardWindow>(screen.Showing!.Window);
         var box = card.FindControl<MaskedInput>("ValueInput")!;

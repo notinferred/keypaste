@@ -67,7 +67,7 @@ internal sealed class WindowApprovalChannel(
 
         // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
 #pragma warning disable CA2000
-        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep, question.NotKeptFor) { Generator = generator };
+        var request = new AgentCardViewModel(question.Ask, _clock, clipboard?.Invoke(), question.OtherValue) { Generator = generator };
 #pragma warning restore CA2000
 
         if (CardOutlook.Current is { } outlook)
@@ -81,8 +81,8 @@ internal sealed class WindowApprovalChannel(
             var answer = await ShowAsync(request, () => new AgentCardWindow(request), cancellationToken).ConfigureAwait(false);
 
             // Read once the person answered, as a value typed on a card that went away is nobody's.
-            return answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed
-                ? new CardAnswer(answer) { Picked = request.Picked?.Key, Terms = request.Terms, Value = request.Composed() }
+            return answer == ApprovalAnswer.ApprovedOnce
+                ? new CardAnswer(answer) { Picked = request.Picked?.Key, Value = request.Composed() }
                 : new CardAnswer(answer);
         }
         finally

@@ -1,7 +1,6 @@
 using Keypaste.Access;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Cards;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -60,13 +59,20 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
     /// <summary>The ends it can have, as a menu offers them.</summary>
     /// <param name="now">The time, whose offset is the person's.</param>
     internal IEnumerable<(AccessEnd? End, string Words)> Ends(DateTimeOffset now) =>
-        AgentCardViewModel.Ends(now).Select(end => (end, Lasts(end) ? Strings.UntilYouChangeIt : UseText.Until(SettingWords.Until(end, now, RunOf))));
+        EndsFrom(now).Select(end => (end, Lasts(end) ? Strings.UntilYouChangeIt : UseText.Until(SettingWords.Until(end, now, RunOf))));
 
     /// <summary>The lines of a menu where Without asking can't be chosen: itself, and why.</summary>
     /// <param name="why">Why.</param>
     /// <param name="isChosen">Whether it is what holds once the person can say so.</param>
     internal static IEnumerable<AgentSettingChoice> Blocked(string why, bool isChosen) =>
         [new AgentSettingChoice(SettingWords.Answer(AccessRule.Allow), isChosen, null) { Signs = AnswerSigns.Of([AccessRule.Allow]), Off = why }, AgentSettingChoice.Why(why)];
+
+    // At the lock, at the next 18:00 that is an hour away, or never by itself.
+    private static IReadOnlyList<AccessEnd?> EndsFrom(DateTimeOffset now)
+    {
+        DateTimeOffset six = new(now.Date.AddHours(18), now.Offset);
+        return [AccessEnd.AtLock, AccessEnd.At(now.AddHours(1) <= six ? six : six.AddDays(1)), null];
+    }
 
     private string Reason(AgentStanding held) => held switch
     {

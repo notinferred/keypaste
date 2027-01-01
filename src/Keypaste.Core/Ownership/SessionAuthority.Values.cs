@@ -18,7 +18,7 @@ public sealed partial class SessionAuthority
     /// <para>
     /// The order is the security property. Admitted; the request's shape; this computer's rules and what the bridge may see; then
     /// the vault read for what holds the value, before anybody is asked. A held value is asked for, released and recorded exactly as a
-    /// request for its field is, under the same rules, Always allow included. A value nothing holds is asked for as a save the person types
+    /// request for its field is, under the same rules. A value nothing holds is asked for as a save the person types
     /// is (<see cref="SessionSaver"/>), another stage's value offered on the same card, and what they type never goes into the reply.
     /// </para>
     /// <para>

@@ -90,12 +90,6 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>Whether it is told names; one that isn't reads <see cref="NothingGiven"/> for whatever it names itself and doesn't get.</summary>
     internal bool IsToldNames => Names == this;
 
-    /// <summary>Whether the person confirmed it without a maker, and another run of it than the one its yeses hold for asks.</summary>
-    internal bool IsForAnotherRun => _known is { IsForARun: true } && !HasItsYeses && Asker.Maker.Check != MakerCheck.Differs;
-
-    /// <summary>Whose Allows end when the run that asks does: none where they hold for a maker's program or any.</summary>
-    internal IReadOnlyList<Who> EndWithItsRun => _known is { IsForARun: true } known ? Rules.OwnersOf(known.Name) : [];
-
     /// <summary>The agent the program that asks is taken for, which an item it saved is marked as created by; null for one its yeses don't count for, since its name proves nothing.</summary>
     internal string? KnownAs => HasItsYeses ? Who.Name : null;
 

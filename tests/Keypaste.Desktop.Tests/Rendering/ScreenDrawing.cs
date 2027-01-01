@@ -1197,10 +1197,12 @@ internal static partial class ScreenDrawing
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
 
-        // App 01 with access: Claude Code's Always allow lasts until the vault locks, so the access strip names it at the window's foot.
-        allowing.AlwaysAllows = true;
+        // App 01 with access: what Claude Code may do unasked lasts until the vault locks, so the access strip names it at the window's foot.
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");
-        allowing.AlwaysAllows = false;
+        Assert.True(authority.ChangeRules("claude-code", rules => rules with
+        {
+            Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Agent("claude-code"), AccessActions.Use, AccessPlace.Everywhere, null, AccessRule.Allow) { End = AccessEnd.AtLock }] },
+        }).Changed);
         await WaitUntilAsync(() =>
         {
             WindowInput.Drain();
@@ -1334,11 +1336,8 @@ internal static partial class ScreenDrawing
     /// <summary>Allows every request.</summary>
     private sealed class Allowing : IApprovalChannel
     {
-        /// <summary>Whether a prompt that offers Always allow is answered with it.</summary>
-        internal bool AlwaysAllows { get; set; }
-
         public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
-            new(AlwaysAllows && question.CanKeep && question.Ask.Lasting != Access.AccessActions.None ? AgentCardSample.AlwaysAllow(question) : new CardAnswer(ApprovalAnswer.ApprovedOnce));
+            new(new CardAnswer(ApprovalAnswer.ApprovedOnce));
     }
 
     /// <summary>

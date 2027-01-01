@@ -281,14 +281,11 @@ internal sealed class FakeChannel : IApprovalChannel
     /// <summary>What is typed on a card that asks for a value; nothing unless a test says otherwise.</summary>
     internal Func<AgentQuestion, string?> Type { get; set; } = _ => null;
 
-    /// <summary>What an Always allow is set to before it is pressed; what the card starts with unless a test says otherwise.</summary>
-    internal Func<AgentYes, AgentYes> Keep { get; set; } = yes => yes;
-
     public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
     {
         Questions.Add(question);
         var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
-        return CardAnswers.To(question, answer, Pick(question.Ask), Type(question), Keep);
+        return CardAnswers.To(answer, Pick(question.Ask), Type(question));
     }
 
     /// <summary>What is said when asked whether an agent is still the person's tool; nothing unless a test says otherwise.</summary>

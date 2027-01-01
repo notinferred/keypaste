@@ -158,7 +158,7 @@ public sealed class CardFrameTests
     });
 
     /// <summary>
-    /// An agent's card opens with nothing focused; the first Tab lands on Deny, then Allow once and Always allow, and Details, at the
+    /// An agent's card opens with nothing focused; the first Tab lands on Deny, then Allow once, and Details, at the
     /// footer's end, comes last; opening it shows the facts keypaste keeps behind it, and each stop says its name (A53).
     /// </summary>
     [Fact]
@@ -174,14 +174,14 @@ public sealed class CardFrameTests
         AssertNothingFocused(window, "the card opened with a control focused");
         List<string?> stops = [];
 
-        for (var stop = 0; stop < 4; stop++)
+        for (var stop = 0; stop < 3; stop++)
         {
             Tap(window, Avalonia.Input.PhysicalKey.Tab);
             var focused = window.FocusManager?.GetFocusedElement() as Control;
             stops.Add(focused is null ? null : Avalonia.Automation.AutomationProperties.GetName(focused) is { Length: > 0 } name ? name : (focused as ContentControl)?.Content as string);
         }
 
-        Assert.Equal(["Deny", "Allow once", "Always allow", "Details"], stops);
+        Assert.Equal(["Deny", "Allow once", "Details"], stops);
         Assert.False(window.FindControl<Control>("Details")!.IsEffectivelyVisible, "the facts behind Details showed before it opened");
         Tap(window, Avalonia.Input.PhysicalKey.Space);
         Assert.True(model.DetailsOpen);

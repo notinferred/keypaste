@@ -57,7 +57,7 @@ public sealed partial class SessionAuthority
     private static string PickOf(EnvClash clash, EnvHolder holder) =>
         AccessSentence.PickOf(NameOf(clash), clash.Holders.Select(each => each.Item), $"{holder.Item}#{holder.Source.Field}");
 
-    // The holder an Always allow given while picking goes on settling, as long as it still decides that very item.
+    // The holder an allow an earlier version kept with its pick goes on settling, as long as it still decides that very item.
     private EnvHolder? AlwaysPicked(AgentAccess access, EnvClash clash, AskedPlace? place) =>
         clash.Holders.Where(holder => DecideHolder(access, holder.Source, place) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(PickOf(clash, holder), StringComparer.Ordinal)).ToList() is [var one] ? one : null;
 
@@ -66,7 +66,7 @@ public sealed partial class SessionAuthority
 
     /// <summary>
     /// Asks the person, for each variable a set has on two items with different values, which item answers for it, one at a time, its line
-    /// written before it counts. Allow once settles it for this run; Always allow for each later one of this agent, while that allow holds.
+    /// written before it counts. Their pick settles it for this run alone.
     /// </summary>
     /// <param name="clashes">What the set has on more than one item.</param>
     /// <param name="picks">Gains what they pick.</param>
@@ -127,9 +127,8 @@ public sealed partial class SessionAuthority
             }
 
             var path = TerminalEdit.PathOf(chosen.Source.Entry);
-            var lasting = said.Answer == ApprovalAnswer.AlwaysAllowed ? $"; {_inner.Kept(new PersonsYes(question, said, PickOf(clash, chosen))).Approved}" : string.Empty;
 
-            if (!Record(AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {path} to answer for {clash.Key} in this run{lasting}", path))
+            if (!Record(AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {path} to answer for {clash.Key} in this run", path))
             {
                 return (AuditMethod.Failed, LoggedWrite.Unrecorded);
             }

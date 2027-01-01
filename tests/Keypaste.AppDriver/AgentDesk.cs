@@ -16,7 +16,6 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
-using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Cards;
@@ -158,17 +157,14 @@ internal sealed class AgentDesk : IDisposable
             case "once":
                 return await PressOnCardAsync("AllowOnce").ConfigureAwait(false);
 
-            case "always":
-                return await PressOnCardAsync("Always").ConfigureAwait(false);
-
-            case "keep":
-                return await PressOnCardAsync("Keep").ConfigureAwait(false);
-
             case "deny":
                 return await PressOnCardAsync("Deny").ConfigureAwait(false);
 
             case "connect":
                 return await ConnectAsync(rest).ConfigureAwait(false);
+
+            case "set":
+                return await SetAsync(rest).ConfigureAwait(false);
 
             case "disconnect":
                 return await DisconnectAsync(rest).ConfigureAwait(false);
@@ -281,7 +277,7 @@ internal sealed class AgentDesk : IDisposable
 
                 var button = Button(card, name);
 
-                if (!button.IsEffectivelyEnabled || (name != "Deny" && !card.HasBeenInFront) || (name == "Keep" && card.DataContext is not PromptViewModel { IsArmed: true }))
+                if (!button.IsEffectivelyEnabled || (name != "Deny" && !card.HasBeenInFront))
                 {
                     return null;
                 }
@@ -314,6 +310,45 @@ internal sealed class AgentDesk : IDisposable
         }).ConfigureAwait(false);
 
         return await PressOnSheetAsync("Connect", "ConnectTitle").ConfigureAwait(false);
+    }
+
+    /// <summary>Chooses an answer on a row of the one agent's Access page, each named as the page names it.</summary>
+    private async Task<string> SetAsync(string change)
+    {
+        var (name, answer) = change.Split('=') is [var first, var second] ? (first, second) : throw new DriverException("set takes a row and its answer");
+        var screen = (AgentsViewModel)_shell!.Content!;
+        await OnAsync(() =>
+        {
+            screen.OpenAgent(screen.Agents.Single().Agent.Name);
+            screen.Page!.Tabs.Chosen = AgentTab.Access;
+            return string.Empty;
+        }).ConfigureAwait(false);
+
+        var said = await WhenReadyAsync(
+            () =>
+            {
+                var access = screen.Page!.Access;
+
+                // An environment's row shows once its project's is open.
+                foreach (var closed in access.Projects.Where(each => each is { Turns: true, IsOpen: false } && name.StartsWith($"{each.FullName} ", StringComparison.Ordinal)).ToList())
+                {
+                    closed.TurnCommand.Execute(null);
+                }
+
+                // An answer it can't be given yet has no command.
+                if (access.Everything.Concat(access.Projects).FirstOrDefault(each => each.FullName == name) is not { } row
+                    || row.Choices.Single(each => each.Label == answer).Command is not { } choose)
+                {
+                    return null;
+                }
+
+                choose.Execute(null);
+                return row.Spoken;
+            },
+            () => { },
+            $"the agent's page doesn't offer {answer} for {name}").ConfigureAwait(false);
+
+        return said;
     }
 
     private async Task<string> DisconnectAsync(string agent)

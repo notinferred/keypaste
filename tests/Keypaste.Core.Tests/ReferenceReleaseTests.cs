@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.Editing;
@@ -470,7 +469,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
     /// <summary>
     /// What is said of an environment is no yes for an item outside it, so a run with a key that links to one asks each time, whichever of its
-    /// other keys it uses, and offers no Always allow. A run without that key doesn't ask, nor any once the linked field is said to need no question.
+    /// other keys it uses. A run without that key doesn't ask, nor any once the linked field is said to need no question.
     /// </summary>
     [Fact]
     public async Task A_yes_for_an_environment_still_asks_about_a_key_that_links_out_of_it()
@@ -487,7 +486,6 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         Assert.Equal((AuditMethod.Allowed, 0), (plain.Method, askedByPlain));
         Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, 2), (first.Method, second.Method, _channel.Asked));
-        Assert.Empty(AgentYes.Sizes(_channel.LastAsk!, _channel.Questions[^1].Access, _clock.GetUtcNow()));
 
         _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Use, AccessRule.Allow, new AccessPlace { Item = _vault.EntryUuid(_stripe)!.ToLowerInvariant(), Field = "Secret key" }, _agent);
 
@@ -521,7 +519,6 @@ public sealed class ReferenceReleaseTests : IDisposable
         var again = await RequestAsync("work/demo", "CHAIN");
 
         Assert.Equal((_secretKey, _secretKey, 2), (first.Value, again.Value, _channel.Asked));
-        Assert.All(_channel.Questions, question => Assert.Empty(AgentYes.Sizes(question.Ask, question.Access, _clock.GetUtcNow())));
     }
 
     private async ValueTask<RunReply> RunAsync(IReadOnlyList<string> keys)

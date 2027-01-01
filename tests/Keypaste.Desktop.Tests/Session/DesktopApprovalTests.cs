@@ -276,7 +276,7 @@ public sealed class DesktopApprovalTests
             Window? shown = null;
             channel.Shown += (_, window) => shown = window;
             using AgentCardSample on = new();
-            var question = on.Question(on.Migrate());
+            var question = new AgentQuestion(on.Migrate());
 
             var asking = channel.AskAsync(question, Token).AsTask();
             await PromptedApp.UntilAsync(() => shown is not null);
@@ -299,7 +299,7 @@ public sealed class DesktopApprovalTests
             channel.Shown += (_, _) => drawn++;
             using var withdrawn = new CancellationTokenSource();
             using AgentCardSample on = new();
-            var question = on.Question(on.Migrate());
+            var question = new AgentQuestion(on.Migrate());
 
             var asking = channel.AskAsync(question, withdrawn.Token).AsTask();
             withdrawn.Cancel();
@@ -322,7 +322,7 @@ public sealed class DesktopApprovalTests
             channel.Shown += (_, _) => drawn++;
             using var withdrawn = new CancellationTokenSource();
             using AgentCardSample on = new();
-            var question = on.Question(on.Migrate());
+            var question = new AgentQuestion(on.Migrate());
             var token = Token;
 
             var asking = channel.AskAsync(question, withdrawn.Token).AsTask();
@@ -357,7 +357,7 @@ public sealed class DesktopApprovalTests
             List<Window> shown = [];
             channel.Shown += (_, window) => shown.Add(window);
             using AgentCardSample on = new();
-            var question = on.Question(on.AddCron());
+            var question = new AgentQuestion(on.AddCron());
             var asked = channel.AskAsync(question, Token).AsTask();
             await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 
@@ -394,7 +394,7 @@ public sealed class DesktopApprovalTests
             var recorded = new HeldPrompt(channel, Token);
             using var gate = new ApprovalGate(recorded, clock, ApprovalLimits.Default);
             using AgentCardSample on = new();
-            var handler = new HeldAtTheGate(gate, on.Question(on.Migrate()), Token);
+            var handler = new HeldAtTheGate(gate, new AgentQuestion(on.Migrate()), Token);
             var pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
             using var listener = new ApproverListener(pipe, handler, PipeCaller.Identify);
             using var stop = new CancellationTokenSource();

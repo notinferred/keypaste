@@ -11,13 +11,11 @@ using Keypaste.Desktop.ViewModels.Generator;
 namespace Keypaste.Desktop.ViewModels.Cards;
 
 /// <summary>
-/// The card for an agent's request (DESIGN, approval card family): who asks, what for and the agent's own words; then Deny, an answer for
-/// this one time and Always allow, which turns the card into its second step (<c>AgentCardViewModel.Always.cs</c>). Every word on it is
-/// made from the request (<see cref="AskWords"/>) or from the sentences its yes would write (<see cref="YesWords"/>).
+/// The card for an agent's request (DESIGN, approval card family): who asks, what for and the agent's own words; then Deny and an answer
+/// for this one time. Every word on it is made from the request (<see cref="AskWords"/>).
 /// </summary>
 internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 {
-    private readonly IAccessReader _access;
     private readonly TimeProvider _clock;
     private readonly ClipboardCountdown? _clipboard;
     private readonly Func<string?>? _otherValue;
@@ -26,29 +24,17 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <summary>A card for a request.</summary>
     /// <param name="ask">The request.</param>
-    /// <param name="access">What decides, which says what a yes would come to.</param>
     /// <param name="clock">The clock.</param>
     /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
     /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
-    /// <param name="canKeep">Whether a yes for later can be kept.</param>
-    /// <param name="notKeptFor">Why it can't be for the run that asks, or null where that isn't why.</param>
-    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true, AllowHolds? notKeptFor = null)
+    internal AgentCardViewModel(AgentAsk ask, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null)
         : base(new RequesterIdentity(AskWords.AgentName(ask), null))
     {
-        (Ask, _access, _clock, _otherValue, CanKeep) = (ask, access, clock, otherValue, canKeep);
+        (Ask, _clock, _otherValue) = (ask, clock, otherValue);
         Words = AskWords.Of(ask);
-        WhyNoAlways = notKeptFor switch
-        {
-            AllowHolds.SeveralConnected => $"No Always allow while another run of {Agent} is open. Quit that one first.",
-            AllowHolds.NotConnected => "No Always allow, because this computer doesn’t say which program asks.",
-            _ => string.Empty,
-        };
         DetailsOpen = Words.IsCut;
         Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
         Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
-        ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
-        BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsAnswered);
-        KeepCommand = new RelayCommand(Keep, () => IsChoosing && AlwaysAllowCommand.CanExecute(null));
         GenerateCommand = new RelayCommand(Generate, () => !IsAnswered);
         UseOtherCommand = new RelayCommand(UseOther, () => !IsAnswered);
 
@@ -62,8 +48,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
                 HasBegun |= Value.HasValue;
             };
         }
-
-        Start(Picked is null && Options.Count > 0 ? null : ask);
     }
 
     /// <summary>The request.</summary>
@@ -95,8 +79,8 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     private string WholeName => RequesterAgent.Contains('…', StringComparison.Ordinal) ? ShownName.Of(Ask.Agent, AgentNames.MaximumLength) : RequesterAgent;
 
-    /// <summary>What it asks, or the second step's heading.</summary>
-    internal string Question => IsChoosing ? "Always allow" : Words.Question;
+    /// <summary>What it asks.</summary>
+    internal string Question => Words.Question;
 
     /// <summary>What it is for: a command or a place, and the keys.</summary>
     internal IReadOnlyList<Word> FirstLine => Words.Lines.Count > 0 ? Words.Lines[0] : [];
@@ -129,7 +113,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string Said => $"Says, not verified: “{Words.Reason}”";
 
     /// <summary>Whether the agent said why.</summary>
-    internal bool HasSaid => Words.Reason.Length > 0 && IsAsking;
+    internal bool HasSaid => Words.Reason.Length > 0;
 
     /// <summary>The keys the person picks from.</summary>
     internal IReadOnlyList<AgentCardOption> Options { get; }
@@ -144,7 +128,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     partial void OnPickedChanged(AgentCardOption? value)
     {
         Expiry = value is null ? null : KeyExpiry.Of(Ask.Picked(value.Key), _clock.GetLocalNow());
-        Start(value is null ? null : Ask.Picked(value.Key));
         Refresh();
     }
 
@@ -189,12 +172,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether another environment has a value to use.</summary>
     internal bool OffersOther => Value is not null && Ask.AlsoIn is not null && _otherValue is not null;
 
-    /// <summary>Why Always allow isn't among the answers, or empty where the request itself says it or nothing does.</summary>
-    internal string WhyNoAlways { get; }
-
-    /// <summary>Whether that shows.</summary>
-    internal bool HasWhyNoAlways => WhyNoAlways.Length > 0 && IsAsking;
-
     /// <summary>The first answer, which gives nothing.</summary>
     internal string DenyLabel => Ask.For switch
     {
@@ -213,7 +190,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         _ => "Allow once",
     };
 
-    /// <summary>Whether the person has begun to answer: typed, or pressed Generate or Always allow. From then the card waits for them.</summary>
+    /// <summary>Whether the person has begun to answer: typed, or pressed Generate. From then the card waits for them.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTimer))]
     internal partial bool HasBegun { get; private set; }
@@ -242,12 +219,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         ? "The name the agent gave itself; keypaste can't check it."
         : "The AI tool this connection was set up for. Another program on this computer could use the same name.";
 
-    /// <summary>What a screen reader is told as the card or its second step opens.</summary>
-    internal string Announced => IsChoosing && _stepSaid.Length > 0 ? _stepSaid : Opening;
-
     /// <inheritdoc/>
     protected override string Asks =>
-        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty, WhyNoAlways]).Where(part => part.Length > 0));
+        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
 
     // Who signed it is on the card alone; that nobody or somebody else did is a warning, which is told with the request.
     private string MakerSaid => Ask.Maker.Check == MakerCheck.Matches || HasNoName ? string.Empty : Maker;
@@ -258,7 +232,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal override string Wants => string.Empty;
 
     /// <inheritdoc/>
-    internal override bool HasDetails => IsAsking && Facts.Count > 0;
+    internal override bool HasDetails => Facts.Count > 0;
 
     /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
     internal bool HasNoteAbove => ShowsDetails || HasWarning;
@@ -269,7 +243,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What stands under Details when not all of it is in view, with how many values a yes gives.</summary>
     internal string MoreBelow => Ask.For == AskedFor.Read ? UseText.ValuesAskedFor(Ask.Keys.Count) : Strings.ScrollForTheRest;
 
-    /// <summary>Whether Details shows: open, and not on the second step.</summary>
+    /// <summary>Whether Details shows.</summary>
     internal bool ShowsDetails => HasDetails && DetailsOpen;
 
     /// <inheritdoc/>
@@ -291,15 +265,19 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
                 OnPropertyChanged(nameof(OffersDetails));
                 OnPropertyChanged(nameof(HasFooter));
                 break;
-            case nameof(Opening):
-                OnPropertyChanged(nameof(Announced));
-                break;
             case nameof(IsExpired):
                 OnPropertyChanged(nameof(HasTimer));
                 break;
             default:
                 break;
         }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAllowsChanged()
+    {
+        GenerateCommand.NotifyCanExecuteChanged();
+        UseOtherCommand.NotifyCanExecuteChanged();
     }
 
     /// <inheritdoc/>

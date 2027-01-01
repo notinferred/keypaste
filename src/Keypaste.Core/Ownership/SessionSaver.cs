@@ -239,12 +239,9 @@ public sealed partial class SessionSaver
         var isOutdated = false;
         string? unsaved = null;
         var made = !isAsked ? new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDeciders.Of(decided) }
-            : request.Supplied ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, $"{decider.Kept(allowed!).Approved}, and the value the agent supplied is saved, marked as supplied by it; it was not sent back")
+            : request.Supplied ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, $"{allowed!.Approved}, and the value the agent supplied is saved, marked as supplied by it; it was not sent back")
             : new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it");
         made = made with { Where = where, Replaced = check.Replaces };
-
-        // An Always allow just kept can be what makes the program that asked the tool.
-        var knownAs = allowed is not null && decider.TryAccess(asker, request.Exposure, out var since, out _) ? since.KnownAs : access.KnownAs;
 
         var written = LoggedWrite.Run(
             _write,
@@ -259,7 +256,7 @@ public sealed partial class SessionSaver
                         return false;
                     }
 
-                    applied = ValueSaves.Apply(open, request, check, value, scene, knownAs);
+                    applied = ValueSaves.Apply(open, request, check, value, scene, access.KnownAs);
 
                     if (applied.Refusal is { } refused)
                     {
@@ -268,7 +265,7 @@ public sealed partial class SessionSaver
                     }
 
                     // Unmarked, the value would be taken for the person's own, so it is not written at all (T-77).
-                    TypedMark mark = new(knownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+                    TypedMark mark = new(access.KnownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
 
                     if (request.Supplied)
                     {

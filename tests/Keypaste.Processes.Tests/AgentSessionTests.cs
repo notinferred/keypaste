@@ -33,12 +33,12 @@ public sealed class AgentSessionTests : IDisposable
         Assert.Equal(["ask", "change", "find", "run", "save"], (await tool.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Select(each => each.Name).Order(StringComparer.Ordinal));
         app.Agents("Devin In session");
 
-        // It finds the project, and learns that the payment key isn't there and how to get it.
+        // It finds the project, and is told no more of the payment key that isn't there than of one it can't see.
         var found = await tool.FindAsync("acme-shop");
         found.Says("DATABASE_URL");
         Assert.DoesNotContain("STRIPE_KEY", found.Text, StringComparison.Ordinal);
         var missing = await tool.RunAsync(_home.Project, "acme-shop", "exit 0", "take a test payment", ["STRIPE_KEY"]);
-        missing.Says("Call ask with kp://acme-shop/dev/STRIPE_KEY");
+        missing.Says("Nothing was given.");
 
         // The card names the key, its project and the agent's own reason, and stays while the person is typing past its 45 seconds.
         var asked = tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment");
@@ -65,7 +65,7 @@ public sealed class AgentSessionTests : IDisposable
         // Taken around it, the command gets the key and the agent gets its name.
         File.WriteAllText(Path.Combine(_home.Project, "pay.sh"), "printf 'paid with %s characters\\n' \"${#STRIPE_KEY}\"\nprintf %s \"$STRIPE_KEY\"\n");
         var running = tool.RunAsync(_home.Project, "acme-shop", "sh pay.sh", "take a test payment", ["STRIPE_KEY"]);
-        app.Card("Use your acme-shop dev keys?", "Devin", " · ", "Any program can use this name", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Always allow", "Details");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", "Any program can use this name", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Details");
         app.Do("once");
         var ran = (await running).Ran;
         Assert.Equal((0, $"paid with {_paymentKey.Length} characters\n[keypaste:STRIPE_KEY]"), (ran.Exit, ran.Stdout.Trim()));

@@ -180,21 +180,6 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal(1, fixture.Channel.Asked);
     }
 
-    /// <summary>An always answer is no answer for a set: a channel that says one has allowed nothing.</summary>
-    [Fact]
-    public async Task AnAlwaysAnswer_RefusesTheSet()
-    {
-        using var fixture = new ApproverFixture();
-        fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        var before = fixture.Rules.Rules;
-
-        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
-
-        Assert.Equal(AuditDecision.Denied, reply.Decision);
-        Assert.Equal(0, fixture.Source.Reads);
-        Assert.Equal(before, fixture.Rules.Rules);
-    }
-
     [Fact]
     public async Task ABlockedField_RefusesTheWholeSet_BeforeAnybodyIsAsked()
     {

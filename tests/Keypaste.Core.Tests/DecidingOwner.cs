@@ -215,5 +215,5 @@ internal sealed class WaitingCard(AgentQuestion question)
     /// <summary>Completes when the gate takes the card away.</summary>
     internal TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal void Answer(ApprovalAnswer answer) => Answered.TrySetResult(CardAnswers.To(question, answer, question.Ask.IsPick ? question.Ask.Keys[0] : null, Typed));
+    internal void Answer(ApprovalAnswer answer) => Answered.TrySetResult(CardAnswers.To(answer, question.Ask.IsPick ? question.Ask.Keys[0] : null, Typed));
 }

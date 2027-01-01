@@ -279,10 +279,7 @@ public sealed partial class ApprovalGate : IDisposable
         string? asker = null,
         bool front = false,
         Func<TerminalEditPrompt?>? edit = null) =>
-        (await AskThroughAsync(cooldownKeys, async token => Said(await ask(token).ConfigureAwait(false)), cancellationToken, coolUnanswered, asker, front, edit: edit).ConfigureAwait(false)).Answer;
-
-    // Only an agent's request offers more than a yes for this once.
-    private static CardAnswer Said(ApprovalAnswer answer) => new(answer == ApprovalAnswer.AlwaysAllowed ? ApprovalAnswer.Denied : answer);
+        (await AskThroughAsync(cooldownKeys, async token => new CardAnswer(await ask(token).ConfigureAwait(false)), cancellationToken, coolUnanswered, asker, front, edit: edit).ConfigureAwait(false)).Answer;
 
     private async ValueTask<CardAnswer> AskThroughAsync(
         IReadOnlyList<string> cooldownKeys,

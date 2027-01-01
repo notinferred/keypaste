@@ -213,19 +213,13 @@ public sealed partial class ApproverHandler
         return runs.Only is { } only && known.Run is { } holder && holder != only ? new ConnectedRuns(null, runs.Count + 1) : runs;
     }
 
-    /// <summary>Whether an Always allow on this agent's card would hold for the program that asks. While the rules aren't used none is kept, and the answer says why.</summary>
-    private bool CanKeepFor(AgentAccess access) =>
-        access.Who.Name is not { } name || access.HasItsYeses || access.Rules.AsksUnlessBlocked || (access.IsForAnotherRun && access.Asker.Run is { } run && RunsFor(access.Rules.Agents.First(agent => agent.Name == name)).Only == run);
-
     /// <summary>
-    /// The rules a change comes to, each Allow it adds for an agent without a maker holding for one run: the one that asked, or the agent's one
-    /// connected run where the person set it in the app.
+    /// The rules a change comes to, each Allow it adds for an agent without a maker holding for one run: the agent's one connected run.
     /// </summary>
     /// <param name="held">The rules before.</param>
     /// <param name="changed">The rules after.</param>
-    /// <param name="asker">Who asked for what the person allowed on a card, or null for a change made in the app.</param>
     /// <exception cref="ArgumentException">An Allow it adds would hold for no program.</exception>
-    private AgentRules Tied(AgentRules held, AgentRules changed, AskingAgent? asker)
+    private AgentRules Tied(AgentRules held, AgentRules changed)
     {
         var before = held.Sentences.Access.Select(sentence => sentence.Id).ToHashSet(StringComparer.Ordinal);
 
@@ -241,9 +235,7 @@ public sealed partial class ApproverHandler
                 continue;
             }
 
-            var isAskers = asker?.Name == agent.Name;
-
-            if (!isAskers && !changed.YesesOf(agent.Name).Any(sentence => !before.Contains(sentence.Id)))
+            if (!changed.YesesOf(agent.Name).Any(sentence => !before.Contains(sentence.Id)))
             {
                 continue;
             }
@@ -258,13 +250,10 @@ public sealed partial class ApproverHandler
                 var runs = RunsFor(agent);
                 changed = changed.Tying(
                     agent.Name,
-                    (!isAskers ? runs.Only : agent.Run is null || agent.Run == asker!.Run ? asker!.Run : null) ?? throw new ArgumentException(runs.Count > 1
+                    runs.Only ?? throw new ArgumentException(runs.Count > 1
                         ? "several runs of this tool are open, and keypaste can't tell which one you mean"
                         : "no run of this tool is connected that keypaste can tell from another program"),
-                    held);
-
-                // A card's yes says already which run it ends with, by what the person read there.
-                changed = isAskers ? changed : changed.EndingAsItsOwn(agent.Name, held);
+                    held).EndingAsItsOwn(agent.Name, held);
             }
         }
 

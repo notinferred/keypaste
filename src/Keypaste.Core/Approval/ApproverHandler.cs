@@ -27,8 +27,7 @@ namespace Keypaste.Core.Approval;
 /// prompt for an entry it was never allowed to name.
 /// </para>
 /// <para>
-/// A person answers Deny, Allow once or, where offered, Always allow, which lasts until the vault locks or until removed as the
-/// rules say. A field's type decides what a release carries, whatever the answer: a one-time code its current code, a Private key or a
+/// A person answers Deny or Allow once, and no answer changes the rules. A field's type decides what a release carries, whatever the answer: a one-time code its current code, a Private key or a
 /// Passkey nothing unless a rule naming it, confirmed in the app, gives its value. The rules are
 /// this computer's, never a vault's, so an agent record a vault carries releases nothing unasked.
 /// </para>
@@ -37,7 +36,6 @@ public sealed partial class ApproverHandler
 {
     // Enough for a login or a project's item, without letting one item fill the agent's reply.
     private const int _maximumFieldsNamed = 20;
-    private const int _mostPicks = 8;
 
     /// <summary>The most items a person picks from; a name more of them answer to is refused.</summary>
     public const int MaximumCandidates = 9;
@@ -88,11 +86,8 @@ public sealed partial class ApproverHandler
     /// <summary>keypaste's own sentence for a pick a person made in an earlier version and gave until the vault locked, which the activity log reads.</summary>
     public const string PickedUntilLocked = "a person picked this item and gives it to this agent for that name until the vault locks";
 
-    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    /// <summary>Raised, on the thread that changed them, after the rules changed.</summary>
     public event EventHandler? RulesChanged;
-
-    /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
-    public event EventHandler<string>? AlwaysAllowNotKept;
 
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>
     /// <param name="name">The entry.</param>
@@ -127,15 +122,13 @@ public sealed partial class ApproverHandler
     /// <returns>Whether the rules now hold the change.</returns>
     /// <exception cref="ArgumentException">The change gives back the very rules it was given, as one that no longer fits them does, so nothing is kept or counted.</exception>
     /// <remarks>Each refusal a person gave for a field ends with a change to what agents may do, so the field is decided by what holds now.</remarks>
-    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem) => TryChangeRules(change, asker: null, out problem);
-
-    private bool TryChangeRules(Func<AgentRules, AgentRules> change, AskingAgent? asker, out string problem)
+    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem)
     {
         ArgumentNullException.ThrowIfNull(change);
 
         var before = _rules.TryRead(out var held, out _) ? held : null;
 
-        if (!_rules.TryChange(rules => change(rules) is var changed && !ReferenceEquals(changed, rules) ? Tied(rules, changed, asker) : throw new ArgumentException("it no longer fits what is set"), out problem))
+        if (!_rules.TryChange(rules => change(rules) is var changed && !ReferenceEquals(changed, rules) ? Tied(rules, changed) : throw new ArgumentException("it no longer fits what is set"), out problem))
         {
             return false;
         }
@@ -827,8 +820,7 @@ public sealed partial class ApproverHandler
 
         if (allowed is not null && allowed.Question.IsSame(question))
         {
-            var (approved, lasting) = Kept(allowed);
-            return Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, lasting, approved, decided, cancellationToken);
+            return Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, allowed.Approved, decided, cancellationToken);
         }
 
         // Before Allow, not after. A person who refused this exact request a moment ago has said something more
@@ -850,16 +842,16 @@ public sealed partial class ApproverHandler
 
         return answer.Allows
             ? new Judged(null, new PersonsYes(question, answer))
-            : Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, answer.Answer, string.Empty, string.Empty, decided, cancellationToken);
+            : Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, answer.Answer, string.Empty, decided, cancellationToken);
     }
 
-    /// <summary>Remembers a person's Always allow as this owner changes the rules.</summary>
+    /// <summary>Keeps what the person said on a card as this owner changes the rules.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Remember(Func<AgentRules, AgentRules> change, AskingAgent? asker = null)
+    private string? Remember(Func<AgentRules, AgentRules> change)
     {
         try
         {
-            return TryChangeRules(change, asker, out var problem) ? null : problem;
+            return TryChangeRules(change, out var problem) ? null : problem;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -869,7 +861,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>
     /// Asks the person which of the items an agent's request names it may see, when more than one it can see does: the agent did not name one,
-    /// so nobody picks for them but an Always allow given with a pick for that very name. Their answer is for the item they picked alone,
+    /// so nobody picks for them but an allow an earlier version kept with a pick for that very name. Their answer is for the item they picked alone,
     /// which is then decided as if the agent had named it: should that ask for more than their card said, they are asked again.
     /// </summary>
     /// <remarks>
@@ -932,7 +924,7 @@ public sealed partial class ApproverHandler
         if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
         {
             var key = question.Ask.Keys.First(each => string.Equals(each.Item, picked, StringComparison.Ordinal));
-            return await DecideAsync(request, sight, chosen, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, PickOf(chosen)), cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, sight, chosen, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, IsPicked: true), cancellationToken).ConfigureAwait(false);
         }
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
@@ -963,7 +955,6 @@ public sealed partial class ApproverHandler
         string cooldownKey,
         string client,
         ApprovalAnswer answer,
-        string lasting,
         string approved,
         DecidedRule decided,
         CancellationToken cancellationToken)
@@ -1007,7 +998,7 @@ public sealed partial class ApproverHandler
                 Typed = decided.Named,
             },
             display,
-            $"released {display} to {client}{lasting}",
+            $"released {display} to {client} once",
             cooldownKey);
     }
 

@@ -270,7 +270,7 @@ public sealed class UnansweredRequestsTests
 
         LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
         using AgentCardSample on = new();
-        var asked = gate.AskAsync(["KEY|password"], on.Question(on.Migrate()), Token, "agent\0claude-code").AsTask();
+        var asked = gate.AskAsync(["KEY|password"], new AgentQuestion(on.Migrate()), Token, "agent\0claude-code").AsTask();
         LateAsk.Current = null;
         await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 
@@ -317,24 +317,6 @@ public sealed class UnansweredRequestsTests
         Click(card, "AllowOnce");
         await PromptedApp.UntilAsync(() => !app.Ends.IsEmpty);
         Assert.True(Assert.Single(app.Ends).Saved);
-    });
-
-    [Fact]
-    public Task The_second_step_of_Always_allow_stays_past_the_time_an_answer_has() => HeadlessSession.On(async () =>
-    {
-        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
-        var asked = app.AskRun();
-        var card = await app.PromptAsync();
-        await app.ArmAsync();
-        Click(card, "Always");
-        Assert.True(((AgentCardViewModel)card.DataContext!).IsChoosing);
-        Assert.False(((AgentCardViewModel)card.DataContext!).HasTimer);
-
-        app.Clock.Advance(ApprovalLimits.Default.Window);
-        Assert.Equal(AuditMethod.TimedOut, (await asked.WaitAsync(_wait, Token))!.Method);
-        WindowInput.Drain();
-
-        Assert.True(card.IsVisible, "the card closed while the person chose what it covers");
     });
 
     /// <summary>A card nobody has touched makes room for the next request; one the person has begun to answer doesn't.</summary>

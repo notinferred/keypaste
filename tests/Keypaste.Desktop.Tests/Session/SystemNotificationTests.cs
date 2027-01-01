@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Prompts;
@@ -375,7 +376,7 @@ public sealed class SystemNotificationTests
         var permission = new PermissionAsk(system, () => screen.IsAsking, clock, action => action());
 
         using var on = new AgentCardSample();
-        var answer = channel.AskAsync(on.Question(on.Migrate()), withdraw.Token);
+        var answer = channel.AskAsync(new AgentQuestion(on.Migrate()), withdraw.Token);
         Assert.True(screen.IsAsking);
         var asked = permission.AnsweredAsync(() => true);
         Assert.Equal(0, system.PermissionAsks);

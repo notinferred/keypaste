@@ -1,5 +1,4 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -74,7 +73,7 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentAsk Migrate() => Ask(AskedFor.Command, "Apply the new migration to the local database.", Dev, "npm run migrate", Database);
 
     /// <summary>The same from a tool nobody can check, so what it is allowed ends when it quits.</summary>
-    internal AgentAsk MigrateByHelper(string name = "my-helper") => Migrate() with { Who = Who.Agent(name), Agent = name, Tool = null, EndWithItsRun = [Who.Agent(name)] };
+    internal AgentAsk MigrateByHelper(string name = "my-helper") => Migrate() with { Who = Who.Agent(name), Agent = name, Tool = null };
 
     internal AgentAsk Deploy() => Ask(AskedFor.Command, "Release the newsletter fix.", Production, "npm run deploy", ProductionDatabase, ProductionResend);
 
@@ -197,22 +196,13 @@ internal sealed class AgentCardSample : IDisposable
         return key with { In = Access.Place(project, environment) };
     }
 
-    /// <summary>The answer a card gives when the person keeps what Always allow starts with.</summary>
-    internal static CardAnswer AlwaysAllow(AgentQuestion question) => new(ApprovalAnswer.AlwaysAllowed)
-    {
-        Terms = YesTerms.Of(AgentYes.First(question.Ask, question.Access, question.Ask.At)!, question.Access, question.Ask.At),
-    };
-
-    /// <summary>A request as the gate asks it.</summary>
-    internal AgentQuestion Question(AgentAsk ask) => new(ask, Access);
-
     /// <summary>A card for a request, with its time started.</summary>
-    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null, AllowHolds? notKeptFor = null) => Started(new(ask, Access, Clock, otherValue: other, canKeep: notKeptFor is null, notKeptFor: notKeptFor));
+    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null) => Started(new(ask, Clock, otherValue: other));
 
     /// <summary>A card opened again from the waiting list.</summary>
     internal AgentCardViewModel CardAgain(AgentAsk ask, string askedAgo, string afterwards)
     {
-        AgentCardViewModel card = new(ask, Access, Clock);
+        AgentCardViewModel card = new(ask, Clock);
         card.NobodyWaits(askedAgo, afterwards);
         return Started(card);
     }

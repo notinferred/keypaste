@@ -206,20 +206,6 @@
         <Setter Property="ctl:MenuKeys.Detail" Value="{ReflectionBinding Detail}" />
       </Style>
     </ControlTheme>
-    <!-- A choice whose words hold a name, drawn in the monospace. -->
-    <ControlTheme x:Key="WordsChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}" x:DataType="presentation:IMenuChoice">
-      <Setter Property="Header" Value="{ReflectionBinding Words}" />
-      <Setter Property="HeaderTemplate">
-        <DataTemplate x:DataType="x:Object">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource KpMenuRowGap}">
-            <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
-              <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
-            </Panel>
-            <ctl:WordsText Grid.Column="1" Words="{ReflectionBinding}" MaxWidth="{DynamicResource KpAgentCardMenuTextMostWidth}" TextWrapping="Wrap" VerticalAlignment="Center" />
-          </Grid>
-        </DataTemplate>
-      </Setter>
-    </ControlTheme>
     <!-- What an answer is, before its word: a full dot goes without asking, a ring asks, a bar is never. -->
     <DataTemplate x:Key="AnswerSigns" x:DataType="x:Object">
       <StackPanel Classes="signs">

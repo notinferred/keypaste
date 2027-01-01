@@ -133,18 +133,11 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <summary>What made the programs that asked in this process, and the runs agents are allowed things in.</summary>
     internal AgentRuns Runs { get; init; } = AgentRuns.OfThisProcess;
 
-    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    /// <summary>Raised, on the thread that changed them, after the rules changed.</summary>
     public event EventHandler? RulesChanged
     {
         add => _inner.RulesChanged += value;
         remove => _inner.RulesChanged -= value;
-    }
-
-    /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
-    public event EventHandler<string>? AlwaysAllowNotKept
-    {
-        add => _inner.AlwaysAllowNotKept += value;
-        remove => _inner.AlwaysAllowNotKept -= value;
     }
 
     /// <summary>Raised, on the thread that made it, when a change to the rules holds and its line could not be written.</summary>
@@ -1703,7 +1696,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
             }
 
-            // An Always allow given while picking decides the run too.
+            // The rules can have changed while the person picked.
             if (!_inner.TryAccess(asker, request.Exposure, out var now, out var gone))
             {
                 return Refuse(EnvOutcome.Declined, gone.Method, gone.Reason);
@@ -1716,7 +1709,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         if (resolved.Outcome == EnvOutcome.Resolved)
         {
             var how = allowedBy is { } by ? $"run without asking: the person {SettingWords.Decided(by)}"
-                : yes is { Answer.Answer: ApprovalAnswer.AlwaysAllowed } ? _inner.Kept(yes).Approved
                 : "a person approved this one run";
             var method = allowedBy is null ? AuditMethod.Prompt : AuditMethod.Allowed;
             IReadOnlyList<string> told = [.. leftOut.Except(untold, StringComparer.Ordinal)];

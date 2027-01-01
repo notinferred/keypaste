@@ -22,9 +22,6 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// delay, but for a second on a card that takes the place of one that closed by itself, since that press was meant for the other.
 /// </para>
 /// <para>
-/// Where a prompt offers a lasting answer, it is pressed under the same protections as one for this one time.
-/// </para>
-/// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
 /// destructive primary takes no Return.
 /// </para>
@@ -48,9 +45,8 @@ internal abstract partial class PromptViewModel : ObservableObject
     protected PromptViewModel(RequesterIdentity? requester)
     {
         Requester = requester;
-        AllowOnceCommand = new RelayCommand(() => Allow(ApprovalAnswer.ApprovedOnce), () => CanAllow && !IsAnswered);
+        AllowOnceCommand = new RelayCommand(Allow, () => CanAllow && !IsAnswered);
         DenyCommand = new RelayCommand(Deny, () => !IsAnswered);
-        AlwaysAllowCommand = new RelayCommand(() => Allow(ApprovalAnswer.AlwaysAllowed), () => CanAllow && OffersAlways && !IsAnswered);
         PreviousCommand = new RelayCommand(() => StepLine?.Invoke(-1), () => HasPlace);
         NextCommand = new RelayCommand(() => StepLine?.Invoke(1), () => HasPlace);
         DismissCommand = new RelayCommand(() => Dismiss?.Invoke(), () => IsExpired);
@@ -109,18 +105,12 @@ internal abstract partial class PromptViewModel : ObservableObject
     }
 
     /// <summary>Whether <paramref name="command"/> allows, so that a key reaches it only once the prompt is armed.</summary>
-    internal virtual bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
+    internal virtual bool IsAllow(ICommand? command) => command is not null && command == AllowOnceCommand;
 
     /// <summary>Allows this request and keeps nothing.</summary>
     internal RelayCommand AllowOnceCommand { get; }
 
     internal RelayCommand DenyCommand { get; }
-
-    /// <summary>Allows this request, and this agent always gets what it asks for from now on.</summary>
-    internal RelayCommand AlwaysAllowCommand { get; }
-
-    /// <summary>Whether the prompt offers Always allow.</summary>
-    internal virtual bool OffersAlways => false;
 
     /// <summary>How long until the prompt denies by itself, in words, which the time bar is named by.</summary>
     [ObservableProperty]
@@ -340,11 +330,11 @@ internal abstract partial class PromptViewModel : ObservableObject
         return false;
     }
 
-    private void Allow(ApprovalAnswer answer)
+    private void Allow()
     {
         if (InFrontToAllow())
         {
-            Decide(answer);
+            Decide(ApprovalAnswer.ApprovedOnce);
         }
     }
 
@@ -364,7 +354,6 @@ internal abstract partial class PromptViewModel : ObservableObject
     {
         AllowOnceCommand.NotifyCanExecuteChanged();
         DenyCommand.NotifyCanExecuteChanged();
-        AlwaysAllowCommand.NotifyCanExecuteChanged();
         DismissCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsArming));
         OnAllowsChanged();

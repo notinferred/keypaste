@@ -25,12 +25,11 @@
   </Window.Styles>
 
   <!-- An agent's request: the tool's mark and name, the question, what for, the agent's own words in a box of two lines at most
-       (THREATS.md T-2), then the answers. Always allow turns the card into its second step, the same card with what the yes
-       covers as rows. Nothing starts focused, and every allow waits for the card to be in front, a key's for it to arm. -->
+       (THREATS.md T-2), then the answers. Nothing starts focused, and every allow waits for the card to be in front, a key's for it to arm. -->
 
   <Border Classes="claim agent agent-request">
     <Panel>
-      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Announced}" />
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
       <StackPanel Classes="agent-card">
 
         <views:AgentCardHead />
@@ -39,7 +38,7 @@
 
         <TextBlock Name="Question" Classes="agent-card-question" Text="{Binding Question}" />
 
-        <StackPanel IsVisible="{Binding IsAsking}">
+        <StackPanel>
           <StackPanel Classes="agent-card-lines">
             <ctl:WordsText x:Name="FirstLine" Words="{Binding FirstLine}" IsVisible="{Binding HasFirstLine}" />
             <ctl:WordsText x:Name="SecondLine" Words="{Binding SecondLine}" IsVisible="{Binding HasSecondLine}" />
@@ -48,14 +47,13 @@
               <TextBlock Text="{Binding Words.HintText}" />
             </StackPanel>
           </StackPanel>
-
         </StackPanel>
 
         <ScrollViewer Name="Said" Classes="agent-card-said" Classes.first="{Binding !HasLines}" IsVisible="{Binding HasSaid}">
           <TextBlock Name="ReasonText" Text="{Binding Said}" />
         </ScrollViewer>
 
-        <StackPanel IsVisible="{Binding IsAsking}">
+        <StackPanel>
           <ListBox Name="Options" Classes="claim-options agent-card-options" ItemsSource="{Binding Options}" SelectedItem="{Binding Picked}"
                    IsVisible="{Binding HasOptions}" AutomationProperties.Name="{Binding Question}">
             <ListBox.ItemTemplate>
@@ -93,44 +91,6 @@
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Name="AlwaysStep" IsVisible="{Binding IsChoosing}">
-          <ctl:BoxedTable Classes="may-table agent-card-table first">
-            <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AgentCardRow">
-                  <Border Classes="may-line">
-                    <Panel>
-                      <Button Classes="may-row" IsVisible="{Binding HasMenu}" AutomationProperties.Name="{Binding Spoken}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                          <TextBlock Classes="may-name" Text="{Binding Label}" />
-                          <WrapPanel Grid.Column="1" Classes="may-values">
-                            <ctl:WordsText Classes="may-value" SetsNamesApart="{Binding SetsNamesApart}" Words="{Binding Value}" />
-                            <TextBlock Classes="may-small" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
-                          </WrapPanel>
-                          <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
-                        </Grid>
-                        <Button.Flyout>
-                          <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Gap="{StaticResource KpAccessMenuGap}" FlyoutPresenterClasses="covers" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource WordsChoiceItem}" />
-                        </Button.Flyout>
-                      </Button>
-                      <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">
-                        <TextBlock Classes="may-name" Text="{Binding Label}" />
-                        <WrapPanel Grid.Column="1" Classes="may-values">
-                          <ctl:WordsText Classes="may-value" SetsNamesApart="{Binding SetsNamesApart}" Words="{Binding Value}" />
-                        </WrapPanel>
-                      </Grid>
-                      <Grid Classes="may-fact" ColumnDefinitions="*,Auto" IsVisible="{Binding IsSwitch}">
-                        <TextBlock Classes="may-name" Text="{Binding Label}" />
-                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Spoken}" />
-                      </Grid>
-                    </Panel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ctl:BoxedTable>
-        </StackPanel>
-
         <ScrollViewer Name="Details" Classes="agent-card-details" Classes.several="{Binding ReadsSeveral}" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
           <ctl:BoxedTable Classes="may-table">
             <ItemsControl ItemsSource="{Binding Facts}">
@@ -162,7 +122,7 @@
           </StackPanel>
         </Panel>
 
-        <StackPanel IsVisible="{Binding IsAsking}">
+        <StackPanel>
           <StackPanel Name="Warning" Classes="claim-note warn" Classes.below="{Binding ShowsDetails}" IsVisible="{Binding HasWarning}">
             <ctl:KpIcon Icon="alert-triangle" />
             <ctl:WordsText x:Name="WarningText" Classes="claim-line" Words="{Binding Words.Warning}" />
@@ -174,15 +134,9 @@
           <views:PromptAfterwards />
         </StackPanel>
 
-        <UniformGrid Classes="claim-answers agent-card-answers" IsVisible="{Binding IsAsking}">
+        <UniformGrid Classes="claim-answers agent-card-answers">
           <Button Name="Deny" Classes="answer" Classes.danger="{Binding IsRefusal}" Classes.secondary="{Binding IsRefusal}" Content="{Binding DenyLabel}" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
-          <Button Name="Always" Classes="answer" Content="Always allow" Command="{Binding ChooseCommand}" IsVisible="{Binding OffersChoosing}" />
-        </UniformGrid>
-        <TextBlock Name="WhyNoAlways" Classes="agent-card-note under" Text="{Binding WhyNoAlways}" IsVisible="{Binding HasWhyNoAlways}" />
-        <UniformGrid Classes="claim-answers agent-card-answers last" IsVisible="{Binding IsChoosing}">
-          <Button Name="Back" Classes="answer" Content="Back" Command="{Binding BackCommand}" />
-          <Button Name="Keep" Classes="answer primary" Content="Always allow" Command="{Binding KeepCommand}" />
         </UniformGrid>
 
         <ProgressBar Name="TimeBar" Classes="claim-time agent agent-card-time" Value="{Binding TimeLeft}"

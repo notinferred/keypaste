@@ -79,7 +79,7 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 }
 
 /// <summary>
-/// One request an agent makes. What its card says (<see cref="AskWords"/>), the sentences an Always allow writes (<see cref="AgentYes"/>)
+/// One request an agent makes. What its card says (<see cref="AskWords"/>)
 /// and the line in Activity are all made from it, so none can say what the others don't.
 /// </summary>
 /// <param name="Who">Who asks: one agent, or all agents for one without a name of its own.</param>
@@ -102,9 +102,6 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
 
     /// <summary>Who made the program that asks.</summary>
     public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
-
-    /// <summary>Whose Allows end when the run that asks does, since nobody can check who made it; none for any other.</summary>
-    public IReadOnlyList<Who> EndWithItsRun { get; init; } = [];
 
     /// <summary>The command.</summary>
     public string What { get; init; } = string.Empty;
@@ -142,16 +139,6 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>How many days before its expiry a key is said to expire soon, as Settings reminds of it; with 0 only one that has expired is.</summary>
     public int ExpiryReminderDays { get; init; } = Settings.AppSettings.DefaultExpiryReminderDays;
 
-    /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
-    public AccessActions Lasting => For switch
-    {
-        AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
-        AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
-        AskedFor.PickToRead => AccessActions.Read,
-        AskedFor.Save when !IsOverAKey => AccessActions.Save,
-        _ => AccessActions.None,
-    };
-
     /// <summary>The one thing it asks to do, as the sentences are asked about it.</summary>
     public AccessActions Doing => For switch
     {
@@ -162,7 +149,8 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         AskedFor.DeleteForever => AccessActions.DeleteForever,
         AskedFor.Read or AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when IsOverAKey => AccessActions.Replace,
-        _ => Lasting,
+        AskedFor.Save => AccessActions.Save,
+        _ => AccessActions.None,
     };
 
     /// <summary>This request once the person picked one of its keys.</summary>

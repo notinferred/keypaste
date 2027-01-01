@@ -76,15 +76,11 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public async Task An_Always_allow_for_one_releases_it_unasked_and_the_other_is_asked(bool file, bool untilLocked)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_allow_for_one_releases_it_unasked_and_the_other_is_asked(bool file)
     {
-        _channel.Keep = yes => yes with { Until = untilLocked ? AccessEnd.AtLock : null };
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        await RequestAsync("work/github", file);
+        Allow(new EntryName("work", "github"), file);
         _channel.Answer = ApprovalAnswer.Denied;
 
         var same = await RequestAsync("work/github", file);
@@ -93,20 +89,15 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
         Assert.Equal((AuditDecision.Granted, file ? _fileValue : _text), (same.Decision, same.Value));
         Assert.NotEqual(AuditMethod.Prompt, same.Method);
         Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (other.Decision, other.Method, other.Value));
-        Assert.Equal(2, _channel.Asked);
+        Assert.Equal(1, _channel.Asked);
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public async Task An_Always_allow_on_a_pick_for_one_releases_it_of_that_item_unasked_and_the_other_is_asked(bool file, bool untilLocked)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_allow_for_one_of_two_items_of_a_name_releases_it_unasked_and_the_other_is_asked(bool file)
     {
-        _channel.Keep = yes => yes with { Until = untilLocked ? AccessEnd.AtLock : null };
-        _channel.Pick = ask => ask.Keys.Single(key => key.Item == Bob.Uuid);
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        await RequestAsync("work/Mail", file);
+        Allow(Bob, file);
         _channel.Answer = ApprovalAnswer.Denied;
 
         var bob = TestItems.HandleOf(Bob);
@@ -115,7 +106,7 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, file ? _fileValue : _text), (same.Decision, same.Value));
         Assert.Equal((AuditDecision.Denied, null), (other.Decision, other.Value));
-        Assert.Equal(2, _channel.Asked);
+        Assert.Equal(1, _channel.Asked);
     }
 
     [Theory]
@@ -155,6 +146,9 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
 
         Assert.Equal([RequestSubject.OfAttachment(_file), RequestSubject.OfField(_field)], _channel.Questions.Select(question => Assert.Single(question.Ask.Keys).Field));
     }
+
+    private void Allow(EntryName item, bool file) =>
+        _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item.Uuid ?? _vault.EntryUuid(item), Field = file ? RequestSubject.OfAttachment(_file) : RequestSubject.OfField(_field) }, _agent);
 
     private async Task<CredentialReply> RequestAsync(string entry, bool file)
     {

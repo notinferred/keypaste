@@ -66,10 +66,10 @@ internal abstract class PromptWindow : Window
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
 
-    // Longer after StartOver, since a slow double click's second press lands on what the first one brought, and where another card closed by itself, whose press lands on this one.
+    // Longer where another card closed by itself, whose press lands on this one.
     private TimeSpan _frontNeeded = FrontDelay;
 
-    // Arms the card again after StartOver or once it is given the keyboard.
+    // Arms the card again once it is given the keyboard.
     private ITimer? _rearming;
 
     // The keys that answer and are down, each with what it was pressed on, or null for one that does nothing until it is let go.
@@ -463,29 +463,6 @@ internal abstract class PromptWindow : Window
     private bool AnswersRequest => DataContext is PromptViewModel;
 
     private bool HasFocusedControl => FocusManager?.GetFocusedElement() is Visual focused && focused != this && this.IsVisualAncestorOf(focused);
-
-    /// <summary>
-    /// Starts the card's protections over, for a step that asks something else in the same window: nothing is focused, no press counts
-    /// until the card arms again, <see cref="PromptViewModel.ArmingDelay"/> from now.
-    /// </summary>
-    protected void StartOver()
-    {
-        if (DataContext is not PromptViewModel prompt)
-        {
-            return;
-        }
-
-        _frontSince = IsActive ? Clock.GetTimestamp() : null;
-        _frontNeeded = PromptViewModel.ArmingDelay;
-
-        foreach (var key in _down.Keys.ToList())
-        {
-            _down[key] = null;
-        }
-
-        StandStill();
-        ArmAgain(prompt);
-    }
 
     private void ArmAgain(PromptViewModel prompt)
     {

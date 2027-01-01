@@ -131,7 +131,7 @@ public sealed partial class ApproverHandler
         List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
 
         // Every value of a set is asked for each time, so its card offers nothing to keep.
-        var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { CanKeep = false };
+        var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason));
         var client = question.Ask.Agent;
 
         if (allowed is not null && allowed.Question.IsSame(question))

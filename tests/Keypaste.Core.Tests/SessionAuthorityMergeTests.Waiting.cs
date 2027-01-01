@@ -11,7 +11,7 @@ namespace Keypaste.Core.Tests;
 public sealed partial class SessionAuthorityMergeTests
 {
     [Fact]
-    public async Task AnAlwaysAllow_ReleasesNothingUntilTheReload_ThenTheReloadedValueOnce()
+    public async Task AnAllow_ReleasesNothingUntilTheReload_ThenTheReloadedValueOnce()
     {
         _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);

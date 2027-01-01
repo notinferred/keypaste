@@ -1154,7 +1154,7 @@ public sealed class LateAnswerTests : IDisposable
             Interlocked.Increment(ref _shown);
             _cards.Enqueue(card);
             _raised.Release();
-            return CardAnswers.To(question, await card.Task, typed: _typed);
+            return CardAnswers.To(await card.Task, typed: _typed);
         }
     }
 }

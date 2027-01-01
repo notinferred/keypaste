@@ -3,17 +3,10 @@ using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Approval;
 
-/// <summary>An agent's request as the person is asked about it, with what its card needs to say what a yes would come to.</summary>
+/// <summary>An agent's request as the person is asked about it, with what its card needs beside it.</summary>
 /// <param name="Ask">The request, read from the vault.</param>
-/// <param name="Access">What decides, as it did when the request was read.</param>
-public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
+public sealed record AgentQuestion(AgentAsk Ask)
 {
-    /// <summary>Whether Always allow can be kept, which a vault opened to read only can't.</summary>
-    public bool CanKeep { get; init; } = true;
-
-    /// <summary>Why Always allow can't be kept for the run that asks, as the agent's page says it, or null where that isn't why.</summary>
-    public AllowHolds? NotKeptFor { get; init; }
-
     /// <summary>Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</summary>
     public Func<string?>? OtherValue { get; init; }
 
@@ -56,9 +49,6 @@ public sealed class CardAnswer(ApprovalAnswer answer)
     /// <summary>For a pick (<see cref="AgentAsk.IsPick"/>), the key they picked.</summary>
     public AskedKey? Picked { get; init; }
 
-    /// <summary>What Always allow keeps, as the card said it.</summary>
-    public YesTerms? Terms { get; init; }
-
     /// <summary>For <see cref="AskedFor.Add"/>, the value they typed.</summary>
     public string? Value
     {
@@ -66,7 +56,7 @@ public sealed class CardAnswer(ApprovalAnswer answer)
     }
 
     /// <summary>Whether they allowed it.</summary>
-    public bool Allows => Answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed;
+    public bool Allows => Answer == ApprovalAnswer.ApprovedOnce;
 
     /// <summary>Hands over the value they typed, once, so nothing holds it after.</summary>
     /// <returns>The value, or null when there is none or it was taken.</returns>
@@ -90,14 +80,8 @@ public sealed class CardAnswer(ApprovalAnswer answer)
         var picked = ask.IsPick ? ask.Keys.FirstOrDefault(key => ReferenceEquals(key, Picked)) : null;
         var value = TakeValue();
 
-        if ((ask.IsPick && picked is null) || (ask.For == AskedFor.Add && value is not { Length: > 0 }))
-        {
-            return new CardAnswer(ApprovalAnswer.Denied);
-        }
-
-        var answered = picked is null ? ask : ask.Picked(picked);
-        return Answer == ApprovalAnswer.AlwaysAllowed && !(question.CanKeep && Terms is { } terms && terms.Yes.Ask.For == answered.For && terms.Yes.Ask.Keys.SequenceEqual(answered.Keys))
+        return (ask.IsPick && picked is null) || (ask.For == AskedFor.Add && value is not { Length: > 0 })
             ? new CardAnswer(ApprovalAnswer.Denied)
-            : new CardAnswer(Answer) { Picked = picked, Value = ask.For == AskedFor.Add ? value : null, Terms = Answer == ApprovalAnswer.AlwaysAllowed ? Terms : null };
+            : new CardAnswer(Answer) { Picked = picked, Value = ask.For == AskedFor.Add ? value : null };
     }
 }

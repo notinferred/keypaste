@@ -108,12 +108,6 @@
   <Style Selector="StackPanel.agent-card StackPanel.claim-note.below">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.agent-card-table">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
-  </Style>
-  <Style Selector="ctl|BoxedTable.agent-card-table.first">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardTableFirstMargin}" />
-  </Style>
   <Style Selector="StackPanel.agent-card-entry">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessValueGap}" />
@@ -130,10 +124,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <!-- In the place of an answer that isn't offered, under the row of those that are. -->
-  <Style Selector="TextBlock.agent-card-note.under">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardOptionsMargin}" />
   </Style>
   <!-- Every fact whole, in a box that scrolls past its height so the answers stay in reach. -->
   <Style Selector="ScrollViewer.agent-card-details">
@@ -170,10 +160,6 @@
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />
-  </Style>
-  <!-- With no Details under them, the answers keep its gap. -->
-  <Style Selector="UniformGrid.agent-card-answers.last">
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardLastAnswersMargin}" />
   </Style>
   <Style Selector="DockPanel.agent-card-foot">
     <Setter Property="MinHeight" Value="{StaticResource KpAgentCardFootHeight}" />
