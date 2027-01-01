@@ -5,6 +5,6 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@google/gemini-cli": "0.74.1",
-    "@openai/codex": "0.179.0"
+    "@openai/codex": "0.180.0"
   }
 }
