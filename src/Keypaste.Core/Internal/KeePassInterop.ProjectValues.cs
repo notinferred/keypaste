@@ -37,12 +37,6 @@ internal sealed partial class KeePassInterop
         return _notSecret.TryGetValue(project, out var keys) ? keys : _notSecret[project] = ProjectRecords.NotSecret(_markedIn, project);
     }
 
-    private IEnumerable<string> EverMarkedIn(string project)
-    {
-        _ = NotSecretIn(project);
-        return ProjectRecords.EverMarked(_markedIn, project);
-    }
-
     /// <summary>
     /// The fields of an item that are values of a project, each with whether its key's mark reaches it: marked in every project the item is in,
     /// and on an item of that project's own, never a login another app or the person put in it.
@@ -70,8 +64,11 @@ internal sealed partial class KeePassInterop
         return values;
 
         IReadOnlySet<string> Marked(string project) =>
-            marks is null ? NotSecretIn(project) : marks.TryGetValue(project, out var keys) ? keys : marks[project] = NotSecretIn(project);
+            marks is null ? NotSecretIn(project) : MarkedIn(project, marks);
     }
+
+    private IReadOnlySet<string> MarkedIn(string project, Dictionary<string, IReadOnlySet<string>> marks) =>
+        marks.TryGetValue(project, out var keys) ? keys : marks[project] = NotSecretIn(project);
 
     /// <summary>Whether a mark shows a field of an item, once the file protects it no longer.</summary>
     internal bool IsNotSecret(EntryName name, string field)
@@ -199,6 +196,7 @@ internal sealed partial class KeePassInterop
     private void ProtectProjectValues(IReadOnlyList<PwEntry> entries)
     {
         Dictionary<string, IReadOnlySet<string>> marks = new(StringComparer.Ordinal);
+        Dictionary<string, IReadOnlyList<string>> everMarked = new(StringComparer.Ordinal);
 
         foreach (PwEntry entry in entries)
         {
@@ -210,7 +208,19 @@ internal sealed partial class KeePassInterop
                 }
             }
 
-            ProtectEarlierValues(entry);
+            ProtectEarlierValues(entry, EverMarkedIn);
+        }
+
+        IReadOnlyList<string> EverMarkedIn(string project)
+        {
+            if (!everMarked.TryGetValue(project, out var keys))
+            {
+                // Its look-up, made here or for an item before, has the records read as they are now.
+                _ = MarkedIn(project, marks);
+                everMarked[project] = keys = [.. ProjectRecords.EverMarked(_markedIn, project)];
+            }
+
+            return keys;
         }
     }
 
@@ -218,7 +228,7 @@ internal sealed partial class KeePassInterop
     /// Protects a project's values in an item's earlier versions. A key marked now or once keeps them as they were written, since another copy
     /// of the vault holds the same versions, and a merge knows them by their content.
     /// </summary>
-    private void ProtectEarlierValues(PwEntry entry)
+    private static void ProtectEarlierValues(PwEntry entry, Func<string, IReadOnlyList<string>> everMarkedIn)
     {
         var projects = entry.History.UCount == 0 ? [] : ProjectsOf(entry);
 
@@ -227,7 +237,7 @@ internal sealed partial class KeePassInterop
             return;
         }
 
-        var kept = projects.SelectMany(EverMarkedIn).ToHashSet(StringComparer.Ordinal);
+        var kept = projects.SelectMany(everMarkedIn).ToHashSet(StringComparer.Ordinal);
 
         foreach (var version in entry.History)
         {

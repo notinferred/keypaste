@@ -518,6 +518,19 @@ public sealed class ProjectTableTests : IDisposable
         Assert.Equal(1, _vault.MarkLookups - before);
     }
 
+    /// <summary>An item's earlier versions are kept by what was ever marked in its project, which is looked up once too.</summary>
+    [Fact]
+    public void A_save_looks_up_each_projects_marks_once_however_many_items_have_earlier_versions()
+    {
+        Apply([.. Enumerable.Range(0, 10).Select(item => Set($"KEY_{item}", "dev", "first"))]);
+        Apply([.. Enumerable.Range(0, 10).Select(item => Set($"KEY_{item}", "dev", "second"))]);
+        var before = _vault.MarkLookups;
+
+        _vault.Save();
+
+        Assert.Equal(1, _vault.MarkLookups - before);
+    }
+
     private static string Tag(string environment) => ProjectTag.TryFor(_project, environment, out var tag, out _) ? tag : throw new InvalidOperationException();
 
     private static ProjectTableChange Set(string key, string environment, string value) => new(ProjectTableChangeKind.SetValue, key, environment, value);
