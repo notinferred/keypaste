@@ -1,3 +1,4 @@
+using System.Globalization;
 using KeePassLib;
 using KeePassLib.Security;
 using Keypaste.Core;
@@ -58,6 +59,56 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         using var vault = Vault.OpenReadOnly(_path, UpgradeFixture.Password);
         Assert.Null(vault.Find(UpgradeFixture.Home));
         Assert.Equal("new-value", vault.ReadField(new EntryName("env/shop", "NEW_KEY"), "NEW_KEY"));
+    }
+
+    /// <summary>1.1.2 could not open this vault again once KeePassXC merged its two copies: a command that reads and one that saves both use it, and tell of no web address as a changed key.</summary>
+    [Fact]
+    public void A_merged_vault_a_released_keypaste_could_no_longer_open_is_read_and_changed()
+    {
+        var path = UpgradeFixture.CopyMerged(Path.GetDirectoryName(_path)!);
+
+        foreach (var command in (string[][])[["project", "show", "shop"], ["project", "set", "shop", "NEW_KEY=new-value"], ["project", "show", "shop"]])
+        {
+            _harness.ResetOutput();
+            _harness.Prompt.Enqueue(UpgradeFixture.Password);
+            _harness.AssertExit(ExitCode.Success, _harness.Run([.. command, "--vault", path]));
+            Assert.DoesNotContain("URL", _harness.Err, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("API_KEY", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("NEW_KEY", _harness.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>An error nobody expected, once the person said yes: a command that reads and one that saves both say the upgrade failed and leave the file as it was, and the next one upgrades it.</summary>
+    [Theory]
+    [InlineData("project", "show", "shop")]
+    [InlineData("project", "set", "shop", "NEW_KEY=new-value")]
+    public void An_unexpected_error_in_the_upgrade_is_said_and_changes_nothing(params string[] command)
+    {
+        var before = File.ReadAllBytes(_path);
+        var culture = CultureInfo.CurrentCulture;
+        _harness.Prompt.Interactive = true;
+        _harness.Prompt.Enqueue(UpgradeFixture.Password, "y");
+        _harness.Prompt.OnPrompt = prompt => CultureInfo.CurrentCulture = prompt.Contains("Upgrade now?", StringComparison.Ordinal) ? new FailingCulture() : culture;
+
+        try
+        {
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run([.. command, "--vault", _path]));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+
+        Assert.Contains("keypaste: keypaste couldn't upgrade this vault. The file wasn't changed. The error: InvalidOperationException at ", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(FailingCulture.Message, _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_path));
+        Assert.Empty(VaultBackups.List(_path));
+
+        _harness.Prompt.OnPrompt = null;
+        _harness.Prompt.Enqueue(UpgradeFixture.Password, "y");
+        _harness.AssertExit(ExitCode.Success, _harness.Run([.. command, "--vault", _path]));
+        Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(_path));
     }
 
     /// <summary>An older keypaste on another device changed the old .env item since: each command names the key in one line, never a value, uses keypaste's own, and says nothing once that was dismissed here.</summary>

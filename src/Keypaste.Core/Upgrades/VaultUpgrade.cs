@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace Keypaste.Core.Upgrades;
 
@@ -53,6 +54,12 @@ public sealed record VaultUpgradeReport(int FieldsTyped, int VariablesSplit, Vau
 /// </remarks>
 public static class VaultUpgrade
 {
+    /// <summary>
+    /// Told of every error nobody expected while a vault is converted or its upgrade saved, whatever asked for it, and says whether it kept a
+    /// report. One for the process, as the hooks for an error nothing caught are; null where nothing keeps reports, as in the command line.
+    /// </summary>
+    public static Func<Exception, bool>? Unexpected { get; set; }
+
     /// <summary>Whether a vault must be converted before it is read: an earlier format version holding a shape only an earlier keypaste wrote.</summary>
     /// <param name="vault">The open vault.</param>
     /// <returns>True when reading it unconverted would misread it.</returns>
@@ -60,7 +67,7 @@ public static class VaultUpgrade
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return vault.FormatVersion < VaultFormat.Current && vault.HoldsEarlierShapes();
+        return Checked(() => vault.FormatVersion < VaultFormat.Current && vault.HoldsEarlierShapes());
     }
 
     /// <summary>
@@ -74,13 +81,14 @@ public static class VaultUpgrade
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return vault.FormatVersion < VaultFormat.Current && (vault.SaveCount is not null || vault.HoldsEarlierShapes());
+        return Checked(() => vault.FormatVersion < VaultFormat.Current && (vault.SaveCount is not null || vault.HoldsEarlierShapes()));
     }
 
     /// <summary>Converts the vault to the current shape and saves it when anything changed.</summary>
     /// <param name="vault">A vault opened under its claim, before anything else reads or edits it.</param>
     /// <returns>What a person is told about, or null when the format was current and no earlier shape was found, or the file is read-only.</returns>
     /// <remarks>A read-only file is left as it is and the vault is answered from the conversion in memory (<see cref="ConvertInMemory"/>).</remarks>
+    /// <exception cref="VaultUpgradeException">The conversion failed unexpectedly and nothing was saved.</exception>
     /// <exception cref="VaultException">The save failed, such as for a file another program changed; the caller must not use the vault as converted.</exception>
     public static VaultUpgradeReport? Run(Vault vault)
     {
@@ -99,7 +107,7 @@ public static class VaultUpgrade
             return null;
         }
 
-        vault.Save();
+        Save(vault);
 
         return changes.FormatUpgraded || changes.ConvertedEarlierShapes
             ? new VaultUpgradeReport(changes.FieldsTyped + changes.TokensRenamed, changes.VariablesSplit, changes.FormatUpgraded ? vault.LastKept : null)
@@ -135,6 +143,77 @@ public static class VaultUpgrade
             vault.KeepConversionInMemory(asksFirst);
         }
     }
+
+    /// <summary>Does one part of an upgrade, and raises what it throws unexpectedly as a <see cref="VaultUpgradeException"/>; a refusal, a vault closed meanwhile and memory running out pass as they are.</summary>
+    /// <param name="part">The part.</param>
+    /// <exception cref="VaultUpgradeException">It failed unexpectedly, having written nothing.</exception>
+    internal static T Checked<T>(Func<T> part)
+    {
+        try
+        {
+            return part();
+        }
+        catch (Exception ex) when (ex is not VaultException && IsUnexpected(ex))
+        {
+            throw Stopped(ex, isFileUnchanged: true);
+        }
+    }
+
+    /// <summary>Saves the upgrade. A save words whatever stopped it as a failure to save, so what did tells one that could not write from an error nobody expected.</summary>
+    private static void Save(Vault vault)
+    {
+        try
+        {
+            vault.Save();
+        }
+        catch (Exception ex) when (ex.GetBaseException() is var cause && IsUnexpected(cause) && cause is not (VaultException or IOException or UnauthorizedAccessException or NotSupportedException or ExternalException))
+        {
+            throw Stopped(ex.GetBaseException(), isFileUnchanged: false);
+        }
+    }
+
+    private static VaultUpgradeException Stopped(Exception cause, bool isFileUnchanged) => new(cause, isFileUnchanged) { IsReported = Unexpected?.Invoke(cause) == true };
+
+    private static bool IsUnexpected(Exception ex) => ex is not (ObjectDisposedException or OutOfMemoryException);
+}
+
+/// <summary>Raised when upgrading a vault failed in a way keypaste doesn't expect, so the caller must not use the vault it opened.</summary>
+public sealed class VaultUpgradeException : VaultException
+{
+    private const string _text = "keypaste couldn't upgrade this vault.";
+
+    /// <summary>Creates the exception.</summary>
+    public VaultUpgradeException()
+        : base(_text)
+    {
+    }
+
+    /// <summary>Creates the exception with a message.</summary>
+    /// <param name="message">A description of the failure.</param>
+    public VaultUpgradeException(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>Creates the exception with a message and cause.</summary>
+    /// <param name="message">A description of the failure.</param>
+    /// <param name="innerException">The underlying failure.</param>
+    public VaultUpgradeException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    /// <summary>Creates the exception for what stopped the upgrade, naming its type and where it was thrown but not its message, which can hold what the vault holds.</summary>
+    /// <param name="cause">What the upgrade threw.</param>
+    /// <param name="isFileUnchanged">Whether it stopped before anything was written.</param>
+    internal VaultUpgradeException(Exception cause, bool isFileUnchanged)
+        : base($"{_text}{(isFileUnchanged ? " The file wasn't changed." : string.Empty)} The error: {cause.GetType().Name}{cause.StackTrace?.Split('\n')[0].TrimEnd().Split(" in ")[0].Replace("   at ", " at ", StringComparison.Ordinal)}.", cause) => IsFileUnchanged = isFileUnchanged;
+
+    /// <summary>Whether the upgrade is known to have stopped before anything was written.</summary>
+    public bool IsFileUnchanged { get; }
+
+    /// <summary>Whether a report of it was kept (<see cref="VaultUpgrade.Unexpected"/>).</summary>
+    public bool IsReported { get; internal init; }
 }
 
 /// <summary>What keypaste asks before the one-time upgrade, in the app and from a terminal, and what a terminal says after it; the app says that in its own words.</summary>

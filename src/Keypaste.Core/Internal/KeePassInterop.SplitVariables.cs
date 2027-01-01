@@ -115,7 +115,10 @@ internal sealed partial class KeePassInterop
         {
             if (!_versions.TryGetValue(version, out HomeVersion? read))
             {
-                _versions[version] = read = new HomeVersion(FieldsOf(version).ToDictionary(field => field.Name, StringComparer.Ordinal), HiddenNotesOf(version).Unread);
+                _versions[version] = read = new HomeVersion(
+                    version.Strings.ToDictionary(field => field.Key, field => field.Value, StringComparer.Ordinal),
+                    FieldsOf(version).ToDictionary(field => field.Name, StringComparer.Ordinal),
+                    HiddenNotesOf(version).Unread);
             }
 
             return read;
@@ -130,10 +133,14 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>What one version of a home item says of its fields.</summary>
+    /// <summary>What one version of a home item says of its fields, each by exactly its name: where the culture passes over a character nobody sees, KeePassLib would find another name's.</summary>
+    /// <param name="Values">Its fields' values.</param>
     /// <param name="Fields">Its custom fields by name.</param>
     /// <param name="UnreadHidden">Its mark of hidden notes when this version can't read it (<see cref="HiddenNotes.Unread"/>).</param>
-    private sealed record HomeVersion(Dictionary<string, EntryField> Fields, string? UnreadHidden);
+    private sealed record HomeVersion(Dictionary<string, ProtectedString> Values, Dictionary<string, EntryField> Fields, string? UnreadHidden)
+    {
+        internal ProtectedString? ValueOf(string name) => Values.GetValueOrDefault(name);
+    }
 
     /// <summary>A folder's items by title and by the fields they hold, in the folder's order.</summary>
     private sealed class FolderItems
@@ -201,7 +208,7 @@ internal sealed partial class KeePassInterop
         bool IsOwn(PwEntry held, string name) => SameValue(held.Strings.Get(name), home.Strings.Get(name));
         HashSet<string> listed = isUpgrade ? [] : [.. variables.Select(variable => variable.Name).Where(name => OwnersOf(name) is { Count: > 0 } owners && !owners.Exists(held => IsOwn(held, name)))];
         EnvRecordLines read = new();
-        read.Read(home, listed);
+        read.Read(work, home, listed);
 
         foreach (string name in variables.Select(variable => variable.Name).Where(name => !listed.Contains(name)).ToList())
         {
@@ -220,16 +227,17 @@ internal sealed partial class KeePassInterop
         }
 
         // A variable the person had taken out before is one this vault does without, which a copy that took a value for it is compared with.
-        foreach (string name in WasHomeItem(home) ? VariablesEverIn(home).Where(name => !home.Strings.Exists(name)) : [])
+        foreach (string name in WasHomeItem(home) ? VariablesEverIn(home).Where(name => work.Read(home).ValueOf(name) is null) : [])
         {
             read.Took(name, null, IdOf(home));
         }
 
         SetAside(work, home, project, variables);
-        read.Read(home, listed);
+        read.Read(work, home, listed);
         read.Place(home);
         WriteEnvReading(work, IdOf(home), read);
         work.First.Add(IdOf(home));
+        work.Forget(home);
     }
 
     /// <summary>
@@ -406,7 +414,7 @@ internal sealed partial class KeePassInterop
     {
         List<VariableVersion> versions = [];
 
-        foreach (var (version, value, since) in Dated(home, version => version.Strings.Get(name)))
+        foreach (var (version, value, since) in Dated(home, version => work.Read(version).ValueOf(name)))
         {
             if (value is null)
             {
@@ -414,7 +422,7 @@ internal sealed partial class KeePassInterop
             }
 
             HomeVersion read = work.Read(version);
-            EntryField variable = read.Fields.GetValueOrDefault(name) ?? throw new InvalidOperationException("An old .env item's variable is none of its custom fields.");
+            EntryField variable = read.Fields[name];
             (FieldType type, bool guessed) = variable.Type is { } kept
                 ? (kept, variable.IsTypeGuessed)
                 : (FieldTypeGuesser.Guess(name, value.ReadString(), value.IsProtected), true);
@@ -552,8 +560,10 @@ internal sealed partial class KeePassInterop
             .SelectMany(root => root.Groups)
             .FirstOrDefault(group => string.Equals(group.Name, project, StringComparison.Ordinal) && !IsInBin(group));
 
-    private static IEnumerable<string> VariablesEverIn(PwEntry home) =>
-        home.History.Append(home).SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(HomeItems.IsVariable);
+    private static IEnumerable<string> VariablesEverIn(PwEntry home) => NamedLikeVariablesIn(home).Where(HomeItems.IsVariable);
+
+    private static IEnumerable<string> NamedLikeVariablesIn(PwEntry home) =>
+        home.History.Append(home).SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(EnvConvention.IsAnyVariableName);
 
     /// <summary>A home item's tags, or, when it is in no project now, those of the latest version that was.</summary>
     private static List<string> TagsWhenStaged(PwEntry home) =>

@@ -303,6 +303,67 @@ public sealed class CultureAgreementTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// The versions of an old <c>.env</c> item spell a variable once with a character nobody sees. The upgrade opens it in both programs and
+    /// gives the variable the values it had under its own name; what the other name held stays on the old item.
+    /// </summary>
+    [Theory]
+    [InlineData("FO\u200BO", "FOO")]
+    [InlineData("FOO", "FO\u200BO")]
+    [InlineData("FOO", "\u00ADFOO")]
+    public void An_old_env_items_variable_is_the_one_of_exactly_its_name_in_every_version(string earlier, string now)
+    {
+        var path = Path.Combine(_directory, "old.kdbx");
+        var copy = Path.Combine(_directory, "copy.kdbx");
+
+        var (live, old) = Under(HasIcu ? "de-DE" : string.Empty, () =>
+        {
+            using (var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
+            {
+                vault.Save();
+            }
+
+            ForeignEdit.InFile(path, EnvStoreTests.MasterPassword, database =>
+            {
+                database.RootGroup.CustomData.Remove(VaultFormat.Key);
+                var shop = database.RootGroup.FindCreateGroup("env", true).FindCreateGroup("shop", true);
+                AddTagged(shop, ".env", earlier);
+                var home = shop.Entries.Single();
+                home.CreateBackup(null);
+                home.Strings.Remove(earlier);
+                home.Strings.Set(now, new ProtectedString(true, "later"));
+                home.Strings.Set("BAR", new ProtectedString(true, "bar"));
+                home.LastModificationTime = home.LastModificationTime.AddDays(1);
+            });
+            File.Copy(path, copy);
+            Upgrade(path);
+            Upgrade(copy);
+            KeePassXcModel.Merge(path, copy, EnvStoreTests.MasterPassword);
+            Upgrade(path);
+            Upgrade(path);
+
+            return ForeignEdit.Read(path, EnvStoreTests.MasterPassword, database =>
+            {
+                var entries = database.RootGroup.GetEntries(true).Where(entry => !entry.ParentGroup.GetFullPath("/", false).StartsWith(".keypaste", StringComparison.Ordinal)).ToLookup(entry => entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env", StringComparison.Ordinal));
+                return (Held(entries[false]), Held(entries[true]));
+            });
+        });
+
+        Assert.Equal(now == "FOO" ? ["BAR=bar", "FOO=later"] : ["BAR=bar"], live);
+        Assert.Superset(new HashSet<string> { earlier + "=same", now + "=later", "BAR=bar" }, old.ToHashSet(StringComparer.Ordinal));
+    }
+
+    private static void Upgrade(string path)
+    {
+        using var vault = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+        VaultUpgrade.Run(vault);
+    }
+
+    /// <summary>Every custom field of every version of these, by exactly its name.</summary>
+    private static List<string> Held(IEnumerable<PwEntry> entries) =>
+        [.. entries.SelectMany(entry => entry.History.Append(entry)).SelectMany(version => version.Strings).Where(field => !PwDefs.IsStandardField(field.Key))
+            .Select(field => $"{field.Key}={field.Value.ReadString()}").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
     private static void AddTagged(PwGroup group, string title, string field)
     {
         var entry = new PwEntry(true, true) { Tags = ["env:shop"] };

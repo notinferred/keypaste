@@ -60,4 +60,7 @@ internal enum UnlockOutcome
 
     /// <summary>A lock arrived while the vault was being opened, such as the computer going to sleep, so it was not opened.</summary>
     LockedMeanwhile = 14,
+
+    /// <summary>An unexpected error stopped the vault's upgrade, so it was not opened; <see cref="AppVaultSession.IsUpgradeFileUnchanged"/> and <see cref="AppVaultSession.IsUpgradeReported"/> say what is known of it.</summary>
+    UpgradeStopped = 15,
 }
