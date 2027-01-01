@@ -306,6 +306,7 @@ public sealed class SettingsDecideAgainTests : IDisposable
         await AskAsync("read", waits: false);
         var card = await _owner.Person.NextAsync();
         await EndCardAsync(card);
+        await Eventually.HoldsAsync(() => _owner.Gate.Open.Count == 1, _wait, "the request isn't on the list");
         Assert.Equal(OpenQuestion.KeptFor, Assert.Single(_owner.Gate.Open) is var open ? open.Ends - open.Asked : default);
 
         _owner.Clock.Advance(OpenQuestion.KeptFor);
