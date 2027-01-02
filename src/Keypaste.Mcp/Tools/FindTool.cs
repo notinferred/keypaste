@@ -417,7 +417,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
     private static string PathOf(ListedEntry entry)
     {
-        var group = EntryNameSanitizer.SanitizePath(entry.Name.GroupPath).Text;
+        var group = EntryNameSanitizer.SanitizePath(entry.ToldGroupPath).Text;
         var title = EntryNameSanitizer.Sanitize(entry.Name.Title).Text;
         return group.Length == 0 ? title : $"{group}/{title}";
     }

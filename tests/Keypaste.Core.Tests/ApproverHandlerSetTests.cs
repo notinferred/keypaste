@@ -250,8 +250,24 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("ops/jenkins", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.InvalidRequest, reply.Method);
-        Assert.Equal("ops/jenkins is not linked to env/dev/STRIPE_KEY, the set's first item, as find links items", reply.Reason);
+        Assert.Equal("ops/jenkins is not linked to STRIPE_KEY, the set's first item, as find links items", reply.Reason);
         Assert.Equal(0, fixture.Channel.Asked);
+    }
+
+    /// <summary>The agent can name an item by its id, so a refusal that said its folder would tell it of a project it was never shown.</summary>
+    [Fact]
+    public async Task ARefusedSet_NamesNoProjectTheAgentDoesNotSee()
+    {
+        using var fixture = new ApproverFixture();
+        EntryName kept = new("env/secret", "jenkins");
+        fixture.Source.Added.Add(Item(kept.GroupPath, kept.Title, "https://ci.example.org"));
+        fixture.Source.Tagged[kept] = ["env:acme:dev"];
+
+        var reply = await fixture.Handler.RequestSetAsync(Set(new(_bank, "password"), new("env/secret/jenkins", "password")), "conn-1", Token);
+
+        Assert.Equal(AuditMethod.InvalidRequest, reply.Method);
+        Assert.StartsWith("env/acme/jenkins is not linked to", reply.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", reply.Reason, StringComparison.Ordinal);
     }
 
     /// <summary>Two fields of the anchor alone are a set: an item is linked to itself.</summary>

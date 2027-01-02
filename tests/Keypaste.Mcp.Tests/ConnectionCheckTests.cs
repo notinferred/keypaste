@@ -30,7 +30,7 @@ public sealed class ConnectionCheckTests
 
         var listing = await check.ListAsync(Token);
         var entry = Assert.Single(listing.Entries);
-        Assert.Equal("env/dev/STRIPE_KEY", entry.Name);
+        Assert.Equal("STRIPE_KEY", entry.Name);
 
         var answer = await check.RequestAsync(entry, Token);
 

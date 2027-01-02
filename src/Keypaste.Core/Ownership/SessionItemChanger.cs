@@ -224,7 +224,7 @@ public sealed class SessionItemChanger
         {
             if (!TryTakeTagTurn(EntryHandle.For(item), out var until, out var recordsRefusal))
             {
-                var held = $"{ItemChangeRules.NeedsUpdateTag} on {where} changed less than a minute ago; try again after {MinuteAfter(until, zone)}";
+                var held = $"{ItemChangeRules.NeedsUpdateTag} on {access.Told(name, vault.Tags(name) ?? [])} changed less than a minute ago; try again after {MinuteAfter(until, zone)}";
 
                 if (recordsRefusal)
                 {

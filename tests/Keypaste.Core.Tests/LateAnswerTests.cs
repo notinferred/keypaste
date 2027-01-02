@@ -940,6 +940,31 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(told, Assert.Single(_ends).Folder);
     }
 
+    /// <summary>An item kept in another project's folder is said to be in its own, on the card, in the owner's notice and on Agents.</summary>
+    [Theory]
+    [InlineData("env:acme", "env:acme:prod", "acme")]
+    [InlineData("env:acme", "env:shop", "acme and shop")]
+    [InlineData(null, null, "env/billing")]
+    public async Task An_item_in_another_projects_folder_is_told_by_its_own_project(string? tag, string? other, string told)
+    {
+        EntryName kept = new("env/billing", "github");
+        _vault.AddEntry(new VaultEntry { GroupPath = kept.GroupPath, Title = kept.Title, Password = "other" });
+        Assert.All(new[] { tag, other }.OfType<string>(), each => Assert.True(_vault.AddTag(kept, each)));
+        _vault.Save();
+
+        var asked = SaveAsync(item: "env/billing/github");
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+        await asked;
+
+        var reading = AskAsync("read it", item: "env/billing/github");
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
+        await reading;
+
+        Assert.Equal($"github from {told}", Word.Join(AskWords.Of(_person.Last!).Lines[0]));
+        Assert.Equal(told, Assert.Single(_ends).Folder);
+        Assert.Equal(told, LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), AccessSentences.Defaults).FolderToTellApart(_vault.EntryUuid(kept)!));
+    }
+
     [Fact]
     public async Task The_owner_is_told_why_a_save_they_allowed_was_not_made()
     {
@@ -1024,7 +1049,7 @@ public sealed class LateAnswerTests : IDisposable
         _session = attached.Session!;
     }
 
-    private async Task<CredentialReply> AskAsync(string reason, string field = "password", string connection = _connection, string? bridge = null, bool waits = true, bool attaches = true, CancellationToken? token = null, string name = "Claude Code", string? label = "claude-code")
+    private async Task<CredentialReply> AskAsync(string reason, string field = "password", string connection = _connection, string? bridge = null, bool waits = true, bool attaches = true, CancellationToken? token = null, string name = "Claude Code", string? label = "claude-code", string item = "work/github")
     {
         if (attaches)
         {
@@ -1032,7 +1057,7 @@ public sealed class LateAnswerTests : IDisposable
         }
 
         return await _authority.RequestAsync(
-            new CredentialRequest { Entry = "work/github", Field = field, Reason = reason, Waits = waits, Exposure = ["**"], ClientName = name, ClientLabel = label, Vault = VaultPath, Session = _session },
+            new CredentialRequest { Entry = item, Field = field, Reason = reason, Waits = waits, Exposure = ["**"], ClientName = name, ClientLabel = label, Vault = VaultPath, Session = _session },
             connection,
             token ?? Token);
     }

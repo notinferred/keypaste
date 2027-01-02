@@ -176,7 +176,7 @@ public sealed class AccessMatcher
             names.Add(new(SearchField.Username, username));
         }
 
-        names.Add(new(SearchField.Group, name.GroupPath));
+        names.Add(new(SearchField.Group, entry.Listing.ToldGroupPath));
         names.AddRange(entry.Projects.Concat(entry.Listing.Stages).Select(projectPart => new SearchName(SearchField.Tag, projectPart)));
         names.AddRange(entry.Listing.Fields.Concat(entry.Listing.WithoutValue).Where(field => !CredentialFields.IsRequestWord(field)).Select(field => new SearchName(SearchField.FieldName, field)));
         return names;

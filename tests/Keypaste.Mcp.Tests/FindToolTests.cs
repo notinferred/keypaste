@@ -161,6 +161,27 @@ public sealed class FindToolTests
             TextOf(found));
     }
 
+    /// <summary>An item can be kept in the folder of a project it isn't in, and which one that is is nothing the tool was told.</summary>
+    [Theory]
+    [InlineData("env/secret", "env:acme:dev", "env/acme/Stripe")]
+    [InlineData("env/secret/old", "env:acme:dev", "env/acme/Stripe")]
+    [InlineData("env/acme/old", "env:acme:dev", "env/acme/old/Stripe")]
+    [InlineData("env/secret", null, "Stripe")]
+    public async Task An_item_is_named_by_its_own_project_and_never_by_anothers_folder(string folder, string? tag, string name)
+    {
+        await using var harness = new McpHarness();
+        string[] tags = tag is null ? [] : [tag];
+        harness.Approver.Found = Unlocked(Item(new EntryName(folder, "Stripe"), tags, fields: ["password"]));
+        harness.Source.With(folder, "Stripe", ["password"], tags);
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        foreach (var answer in new[] { await FindAsync(client, new() { ["text"] = "stripe" }), await FindAsync(client, []) })
+        {
+            Assert.Equal(name, Assert.Single(Items(answer)).GetProperty("name").GetString());
+        }
+    }
+
     /// <summary>A page that shows only one of the items holding a key still says which item it is and that there are others.</summary>
     [Fact]
     public async Task A_key_shared_across_pages_is_told_on_each_of_them()
@@ -265,7 +286,7 @@ public sealed class FindToolTests
         var result = await FindAsync(client, []);
 
         Assert.Equal(
-            $$"""{"projects":[{"name":"acme","environments":["dev","prod"]}],"items":[{"id":"{{TestItems.HandleOf(new EntryName("env/dev", "GitHub"))}}","name":"env/dev/GitHub","fields":["password","username"]}]}""",
+            $$"""{"projects":[{"name":"acme","environments":["dev","prod"]}],"items":[{"id":"{{TestItems.HandleOf(new EntryName("env/dev", "GitHub"))}}","name":"GitHub","fields":["password","username"]}]}""",
             TextOf(result));
     }
 
@@ -295,7 +316,7 @@ public sealed class FindToolTests
     {
         await using var harness = new McpHarness();
         harness.Approver.Found = Unlocked(Item(new EntryName("env/dev", hostile), ["env:billing"], Origin("https://stripe.com"), hostile, ["password", hostile]));
-        harness.Source.With("env/dev", hostile);
+        harness.Source.With("env/dev", hostile, ["password"], ["env:billing"]);
         harness.Approver.Start();
         var client = await harness.StartAsync();
 
@@ -307,7 +328,7 @@ public sealed class FindToolTests
             Assert.All(["\u200b", "\u202e", "\u2028", "\u0007", "<|im_start|>"], planted => Assert.DoesNotContain(planted, text, StringComparison.Ordinal));
             Assert.False(answer.TryGetProperty("more", out _));
             Assert.False(answer.TryGetProperty("after", out _));
-            Assert.StartsWith("env/dev/KEY", Assert.Single(answer.GetProperty("items").EnumerateArray()).GetProperty("name").GetString(), StringComparison.Ordinal);
+            Assert.StartsWith("env/billing/KEY", Assert.Single(answer.GetProperty("items").EnumerateArray()).GetProperty("name").GetString(), StringComparison.Ordinal);
         }
     }
 
@@ -407,7 +428,7 @@ public sealed class FindToolTests
         }
         while (after is not null && more.Count < 10);
 
-        Assert.Equal(Enumerable.Range(0, 12).Select(n => $"env/dev/KEY_{n:00}"), names);
+        Assert.Equal(Enumerable.Range(0, 12).Select(n => $"KEY_{n:00}"), names);
         Assert.Equal([7, 2, 0], more);
         string? Key(int n) => TestItems.HandleOf(new EntryName("env/dev", $"KEY_{n:00}"));
         Assert.Equal([(0, null, 5), (5, Key(4), 5), (10, Key(9), 5)], harness.Approver.SearchesReceived.Select(search => (search.Skip, search.After, search.Limit)));

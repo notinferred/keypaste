@@ -122,7 +122,7 @@ public sealed partial class ApproverHandler
 
             if (Lacking(sight, [entry], field) is { } lacking)
             {
-                return SetRefused(AuditMethod.InvalidRequest, $"{EntryName.Shown(entry)}: {lacking}", shown);
+                return SetRefused(AuditMethod.InvalidRequest, $"{sight.Told(entry, _source.Tags(entry))}: {lacking}", shown);
             }
 
             decisions.Add(decided);
@@ -220,7 +220,7 @@ public sealed partial class ApproverHandler
         {
             if (!entry.IsSameItem(anchor) && !links.Any(link => link.Name.IsSameItem(entry)))
             {
-                var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find links items";
+                var reason = $"{sight.Told(entry, _source.Tags(entry))} is not linked to {sight.Told(anchor, _source.Tags(anchor))}, the set's first item, as find links items";
                 _narrate?.Invoke($"refused a set: {reason}");
                 return SetRefused(AuditMethod.InvalidRequest, reason, shown);
             }

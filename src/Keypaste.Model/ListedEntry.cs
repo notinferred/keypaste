@@ -39,6 +39,9 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <remarks>Read once from <see cref="Tags"/> and again whenever they are set, since a search reads it for every pair of entries.</remarks>
     internal IReadOnlyList<string> Projects { get; private init; } = ProjectsOf(Tags);
 
+    /// <summary>The group path an agent is told it is in (<see cref="EnvConvention.ToldGroupPath"/>).</summary>
+    public string ToldGroupPath => EnvConvention.ToldGroupPath(Name.GroupPath, Projects);
+
     /// <summary>The stages its own project tags name, such as <c>prod</c> in <c>env:web:prod</c>, ordinally and each once; a tag naming none adds none.</summary>
     internal IReadOnlyList<string> Stages { get; private init; } = StagesOf(Tags);
 

@@ -44,7 +44,7 @@ public sealed record AgentQuestion(AgentAsk Ask)
         Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), string.Join(',', Ask.SwitchesOff), Versions,
         .. Ask.Keys.SelectMany(key => new[]
         {
-            key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",
+            key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.ProjectsNotOfWhere, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",
             string.Join('\n', key.Elsewhere),
         }),
     ]);
