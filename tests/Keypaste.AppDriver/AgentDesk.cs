@@ -447,8 +447,8 @@ internal sealed class AgentDesk : IDisposable
     private static string RowText(Control row) =>
         string.Join(' ', row.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(TextOf).Where(text => text.Length > 0));
 
-    // A space that keeps a name and its environment on one line reads as any other.
-    private static string TextOf(TextBlock block) => ((block.Inlines is { Count: > 0 } runs ? runs.Text : block.Text) ?? string.Empty).Replace('\u00A0', ' ');
+    // What only keeps words on one line, a hard space or a joiner after a hyphen, is not read.
+    private static string TextOf(TextBlock block) => ((block.Inlines is { Count: > 0 } runs ? runs.Text : block.Text) ?? string.Empty).Replace('\u00A0', ' ').Replace("\u2060", string.Empty, StringComparison.Ordinal);
 
     // Escaped to ASCII, so no console encoding changes what the test reads.
     private static void Say(string said) => Console.Out.WriteLine($"\"{JsonEncodedText.Encode(said)}\"");

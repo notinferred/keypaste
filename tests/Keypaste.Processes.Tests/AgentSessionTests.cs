@@ -42,7 +42,7 @@ public sealed class AgentSessionTests : IDisposable
 
         // The card names the key, its project and the agent's own reason, and stays while the person is typing past its 45 seconds.
         var asked = tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment");
-        app.Card("Add STRIPE_KEY", "Devin", " · ", "Any program can use this name", "to acme-shop dev", "Not shown to Devin", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
+        app.Card("Add STRIPE_KEY", "Devin", " · ", "Any program can use this name", "to acme-shop dev", "Not shown to Devin", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Configure access", "Details");
         app.Do($"type {_paymentKey[..8]}");
         app.Do("clock 60");
         (await asked).Says("Make the same call again");
@@ -65,7 +65,7 @@ public sealed class AgentSessionTests : IDisposable
         // Taken around it, the command gets the key and the agent gets its name.
         File.WriteAllText(Path.Combine(_home.Project, "pay.sh"), "printf 'paid with %s characters\\n' \"${#STRIPE_KEY}\"\nprintf %s \"$STRIPE_KEY\"\n");
         var running = tool.RunAsync(_home.Project, "acme-shop", "sh pay.sh", "take a test payment", ["STRIPE_KEY"]);
-        app.Card("Use your acme-shop dev keys?", "Devin", " · ", "Any program can use this name", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Details");
+        app.Card("Use your acme-shop dev keys?", "Devin", " · ", "Any program can use this name", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow", "Configure access", "Allow is for this time only", "Details");
         app.Do("once");
         var ran = (await running).Ran;
         Assert.Equal((0, $"paid with {_paymentKey.Length} characters\n[keypaste:STRIPE_KEY]"), (ran.Exit, ran.Stdout.Trim()));
