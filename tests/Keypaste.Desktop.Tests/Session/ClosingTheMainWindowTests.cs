@@ -327,6 +327,25 @@ public sealed class ClosingTheMainWindowTests
             app.Unanswered.Leave(gate);
         });
 
+    /// <summary>What the person sets for agents' requests is in force for the next request in every open vault, from the start and at each change.</summary>
+    [Fact]
+    public Task What_is_set_for_agents_requests_is_in_force_from_the_start_and_at_each_change() =>
+        HeadlessSession.On(() =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var preferences = Tray(fixture, stays: true);
+            preferences.Update(settings => settings with { Requests = ApprovalLimits.Default with { MostWaiting = 3 } });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences };
+            app.Launch(lifetime);
+            Assert.Equal(3, app.Vaults!.Turns.Limits.MostWaiting);
+
+            preferences.Update(settings => settings with { Requests = settings.Requests with { MostWaiting = 6, Window = TimeSpan.FromSeconds(55) } });
+
+            Assert.Equal((6, TimeSpan.FromSeconds(55)), (app.Vaults.Turns.Limits.MostWaiting, app.Vaults.Turns.Limits.Window));
+        });
+
     // Shows every card and answers none, taking each down when it is withdrawn.
     private sealed class UnansweredChannel : IApprovalChannel
     {

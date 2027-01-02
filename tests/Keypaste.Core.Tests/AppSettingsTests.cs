@@ -1,3 +1,4 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
@@ -405,6 +406,69 @@ public sealed class AppSettingsTests : IDisposable
         File.WriteAllText(SettingsFile, $"[[updates]]\ncheck_automatically = {value}\n");
 
         Assert.Equal(checks, AppSettings.Load(SettingsFile).CheckForUpdates);
+    }
+
+    /// <summary>What agents' requests may do is absent until one of the six differs, and then each of its choices round-trips beside what a later version wrote.</summary>
+    [Fact]
+    public void Each_choice_for_agents_requests_round_trips_and_is_absent_until_one_differs()
+    {
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+        Assert.DoesNotContain("[[requests]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        File.AppendAllText(SettingsFile, "\n[[requests]]\nlater = 7\n");
+
+        List<ApprovalLimits> each =
+        [
+            .. ApprovalLimits.Windows.Select(window => ApprovalLimits.Default with { Window = window }),
+            .. ApprovalLimits.Keeps.Select(kept => ApprovalLimits.Default with { KeptFor = kept }),
+            .. ApprovalLimits.DenialCooldowns.Select(cooldown => ApprovalLimits.Default with { DenialCooldown = cooldown }),
+            .. ApprovalLimits.DenialCounts.Select(count => ApprovalLimits.Default with { QuietAfterDenials = count }),
+            .. ApprovalLimits.CardCounts.Select(count => ApprovalLimits.Default with { QuietAfterCards = count }),
+            .. ApprovalLimits.WaitingCounts.Select(count => ApprovalLimits.Default with { MostWaiting = count }),
+        ];
+
+        Assert.Equal(25, each.Count);
+
+        foreach (var limits in each)
+        {
+            Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { Requests = limits }));
+            Assert.Equal(limits, AppSettings.Load(SettingsFile).Requests);
+            Assert.Contains("later = 7", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A value that is none of its choices, or can't be read, is its default and leaves the others as they are.</summary>
+    [Theory]
+    [InlineData("card_seconds = 46")]
+    [InlineData("card_seconds = 60")]
+    [InlineData("card_seconds = \"long\"")]
+    [InlineData("keep_minutes = 0")]
+    [InlineData("keep_minutes = 241")]
+    [InlineData("after_deny_minutes = 2147483647")]
+    [InlineData("after_deny_minutes = \"forever\"")]
+    [InlineData("quiet_after_denials = 4")]
+    [InlineData("quiet_after_denials = 2147483647")]
+    [InlineData("quiet_after_cards = 1")]
+    [InlineData("quiet_after_cards = 2147483647")]
+    [InlineData("most_waiting = 13")]
+    [InlineData("most_waiting = 0")]
+    [InlineData("other = 1")]
+    public void A_value_for_agents_requests_that_is_no_choice_is_its_default(string line)
+    {
+        File.WriteAllText(SettingsFile, $"[[requests]]\n{line}\n{(line.StartsWith("most", StringComparison.Ordinal) ? "card_seconds = 15" : "most_waiting = 3")}\n");
+
+        var read = AppSettings.Load(SettingsFile).Requests;
+
+        Assert.Equal(line.StartsWith("most", StringComparison.Ordinal) ? ApprovalLimits.Default with { Window = TimeSpan.FromSeconds(15) } : ApprovalLimits.Default with { MostWaiting = 3 }, read);
+    }
+
+    [Fact]
+    public void Agents_requests_start_at_what_the_person_is_told()
+    {
+        var start = AppSettings.Default.Requests;
+
+        Assert.Equal(
+            (TimeSpan.FromSeconds(45), TimeSpan.FromHours(1), TimeSpan.FromMinutes(1), 2, 3, 12),
+            (start.Window, start.KeptFor, start.DenialCooldown, start.QuietAfterDenials, start.QuietAfterCards, start.MostWaiting));
     }
 
     [Fact]

@@ -218,7 +218,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
-        var turns = new PromptTurns();
+        var turns = new PromptTurns { Limits = preferences.Current.Requests };
+        preferences.Changed += (_, _) => turns.Limits = preferences.Current.Requests;
         var prompts = new SharedPromptScreen(TimeProvider.System, turns)
         {
             CaptureWarning = _captureWarning,
