@@ -1124,8 +1124,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         // The rows stay for when the form closes.
         if (HoldsChangesOff)
         {
-            unshown.TryRemove(session, out _);
-            ShowChangeFromElsewhere();
+            if (unshown.TryRemove(session, out _))
+            {
+                ShowChangeFromElsewhere();
+            }
+
             return;
         }
 
