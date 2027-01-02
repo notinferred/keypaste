@@ -42,7 +42,8 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         return Locate(name) is { } found && !PwDefs.IsStandardField(field)
-            ? found.Entry.Strings.Get(field)?.ReadString()
+            && found.Entry.Strings.Get(field) is { } value
+            ? Uncached(value)
             : null;
     }
 
@@ -203,7 +204,11 @@ internal sealed partial class KeePassInterop
     /// the open database; a standard field the entry does not hold is empty. Null when there is no such entry or custom field.
     /// </summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal string? ReadStoredField(EntryName name, string field)
+    internal string? ReadStoredField(EntryName name, string field) => ReadHeldField(name, field)?.Text();
+
+    /// <summary>One field's value as <see cref="ReadStoredField"/> finds it, made text only where it is used.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal HeldValue? ReadHeldField(EntryName name, string field)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -212,25 +217,27 @@ internal sealed partial class KeePassInterop
             return null;
         }
 
-        return found.Entry.Strings.Get(field) is { } value ? Uncached(value)
-            : PwDefs.IsStandardField(field) ? string.Empty
+        return found.Entry.Strings.Get(field) is { } value ? Held(value)
+            : PwDefs.IsStandardField(field) ? HeldValue.Empty
             : null;
     }
 
-    /// <summary>A copy of the value that leaves it protected in the open database, where <see cref="ProtectedString.ReadString"/> would keep the plaintext for as long as the database stays open.</summary>
-    private static string Uncached(ProtectedString value)
+    /// <summary>One field's stored value as <see cref="ReadStoredField"/> reads it, named as a request names it.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal string? ReadRequestedField(EntryName name, string field)
     {
-        char[] chars = value.ReadChars();
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
-        try
-        {
-            return new string(chars);
-        }
-        finally
-        {
-            Array.Clear(chars);
-        }
+        return Locate(name) is { } found ? ValueOf(found.Entry, field)?.Text() : null;
     }
+
+    private static HeldValue Held(ProtectedString value) => new(value.ReadChars, value.IsEmpty);
+
+    /// <summary>Each of an entry's values by its KeePass name, as the entry holds them now: another value put in its place later doesn't change them.</summary>
+    private static Dictionary<string, HeldValue> HeldBy(PwEntry entry) => entry.Strings.ToDictionary(field => field.Key, field => Held(field.Value), StringComparer.Ordinal);
+
+    /// <summary>A copy of the value that leaves it protected in the open database, where <see cref="ProtectedString.ReadString"/> would keep the plaintext for as long as the database stays open.</summary>
+    private static string Uncached(ProtectedString value) => Held(value).Text();
 
     /// <summary>What a placeholder in a value of the one entry with this name may fill in from, or null when there is no such entry.</summary>
     /// <param name="name">The entry.</param>
@@ -346,7 +353,7 @@ internal sealed partial class KeePassInterop
 
             ProtectedString? existing = entry.Strings.Get(write.Name);
             bool protect = decided.TryGetValue(write.Name, out var given) ? given.Protect : write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
-            written.Add((write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString())));
+            written.Add((write.Name, new ProtectedString(protect, write.Value ?? Uncached(existing!))));
             RefuseUnstorable(write.Name, written[^1].Value);
         }
 
@@ -609,7 +616,7 @@ internal sealed partial class KeePassInterop
     /// <summary>The DATABASE_URL text the fields stand for, with the other options its address needs; null for an entry whose address doesn't follow them.</summary>
     private static DatabaseTemplate? AddressOf(PwEntry entry) =>
         KindOf(entry) == ItemKind.Database && AddressFollows(entry, entry.CustomData.Get(_address)) == true
-            ? new DatabaseTemplate(ReadField(entry, DatabaseEngines.UrlField), entry.Strings.Get(KindFieldNames.Options)?.ReadString())
+            ? new DatabaseTemplate(Held(entry.Strings.GetSafe(DatabaseEngines.UrlField)), entry.Strings.Exists(KindFieldNames.Options))
             : null;
 
     private static bool ChangesExpiry(PwEntry entry, ItemExpiry expires) =>
@@ -624,7 +631,7 @@ internal sealed partial class KeePassInterop
 
         ProtectedString existing = entry.Strings.Get(field.From);
 
-        return (field.Value is not null && !string.Equals(existing.ReadString(), field.Value, StringComparison.Ordinal))
+        return (field.Value is not null && !Held(existing).Is(field.Value))
             || (field.Protect is { } protect && protect != existing.IsProtected)
             || (field.ShowsNote && HiddenNotesOf(entry).Names.Contains(field.From));
     }
@@ -746,9 +753,10 @@ internal sealed partial class KeePassInterop
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var (plain, hidden) = PlainFieldsOf(entry, ShownFieldsOf(entry, item ?? entry));
 
-        return PlaceholderFields.Of(
-            Read(entry, groupPath),
-            names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
+        return PlaceholderFields.Reading(
+            KindOf(entry),
+            HeldBy(entry),
+            names,
             names,
             TypesOf(entry, groupPath),
             plain,
@@ -760,11 +768,11 @@ internal sealed partial class KeePassInterop
     /// <summary>The fields a placeholder of the same item may fill in though no request may name them, and those of them that are hidden.</summary>
     /// <param name="entry">The item or one of its revisions.</param>
     /// <param name="shown">Its fields as they show, from <see cref="ShownFieldsOf(PwEntry, PwEntry)"/>.</param>
-    private static (List<KeyValuePair<string, string>> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, List<EntryField> shown)
+    private static (List<string> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, List<EntryField> shown)
     {
         var kind = KindOf(entry);
         List<EntryField> plain = [.. shown.Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.FillsThoughHidden, kind))];
 
-        return ([.. plain.Select(field => KeyValuePair.Create(field.Name, ReadField(entry, field.Name)))], plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
+        return (plain.ConvertAll(field => field.Name), plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
     }
 }

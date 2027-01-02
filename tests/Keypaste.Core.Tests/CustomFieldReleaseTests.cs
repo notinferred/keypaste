@@ -164,13 +164,13 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Theory]
     [InlineData(false, CredentialFailure.Unsaved)]
     [InlineData(true, CredentialFailure.ChangedOnDisk)]
-    public void AChangeAfterTheEntriesAreReadAndBeforeTheFieldIs_ReleasesNothing(bool onDisk, CredentialFailure expected)
+    public void AChangeBeforeTheFieldIsRead_ReleasesNothing(bool onDisk, CredentialFailure expected)
     {
-        // The source asks for the vault once to read the entries and again to read the custom field.
+        // The source asks for the vault once: the item is found and its field read in one step, so no change fits between them.
         var calls = 0;
         var source = new VaultCredentialSource(() =>
         {
-            if (++calls == 2)
+            if (++calls == 1)
             {
                 Change(onDisk);
             }
@@ -186,7 +186,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
         }
 
         Assert.Equal(expected, failure);
-        Assert.Equal(2, calls);
+        Assert.Equal(1, calls);
     }
 
     /// <summary>A value naming its own item's fields is released filled in, and a timed grant serves the filled value.</summary>
@@ -254,11 +254,11 @@ public sealed class CustomFieldReleaseTests : IDisposable
     {
         Plant("DATABASE_URL", _databaseUrl);
 
-        // The source asks for the vault to read the entries, then the custom field, then the fields it names.
+        // The source asks for the vault to find the item and read its custom field, then for the fields it names.
         var calls = 0;
         var source = new VaultCredentialSource(() =>
         {
-            if (++calls == 3)
+            if (++calls == 2)
             {
                 Change(onDisk);
             }
@@ -275,7 +275,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
 
         Assert.Equal(expected, failure);
         Assert.Empty(unfilled);
-        Assert.Equal(3, calls);
+        Assert.Equal(2, calls);
     }
 
     [Fact]

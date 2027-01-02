@@ -103,13 +103,13 @@ public static class ValueSaves
 
         var name = EntryName.Parse(request.Item);
 
-        if (vault.Find(name) is null)
+        if (vault.EntryUuid(name) is null)
         {
             return new SaveCheck { Holder = name, Creates = true };
         }
 
         var replaces = string.Equals(request.Field, SaveRequestRules.Password, StringComparison.Ordinal)
-            ? vault.Find(name) is { Password.Length: > 0 }
+            ? !vault.IsFieldEmpty(name, "Password")
             : vault.Fields(name)?.Any(field => string.Equals(field.Name, request.Field, StringComparison.Ordinal)) == true && !vault.IsFieldEmpty(name, request.Field);
 
         return new SaveCheck { Holder = name, Replaces = replaces, ChangedAt = replaces ? vault.ModifiedAt(name) : null, HolderTags = vault.Tags(name) ?? [] };

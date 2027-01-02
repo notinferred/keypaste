@@ -12,6 +12,7 @@
 - **Commands that could reveal a secret** ask with [that part marked](docs/policy.md#running-commands). A command's card also says how long it may run.
 - **Something off in Scope** asks once when a connected tool tries it.
 - **One refusal.** A tool can't tell what you denied or hid from what you don't have.
+- **Less in memory.** When an AI tool asks for a value, keypaste no longer makes readable copies of all your passwords and notes.
 - **The password generator** is smaller. A long password or passphrase takes two lines, and the length slider is easier to set. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
 - **Large vaults.** The list after you unlock, opening an item or a project, and saving are faster in a vault with thousands of items. Saving no longer freezes the window for seconds in very large projects.

@@ -73,7 +73,7 @@ public sealed class SessionEnvResolver
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
 
-        return ResolveAsync(vault => EnvResolution.Resolve(vault, project, profile, keys, _clock, UsesExpired, Picked), project, profile, confirm, cancellationToken);
+        return ResolveAsync((vault, isAsked) => EnvResolution.Resolve(vault, project, profile, keys, _clock, UsesExpired, Picked, isAsked), project, profile, confirm, cancellationToken);
     }
 
     /// <summary>Resolves a reference document's variables, asking <paramref name="confirm"/> about their names first when given.</summary>
@@ -90,7 +90,7 @@ public sealed class SessionEnvResolver
         ArgumentNullException.ThrowIfNull(document);
 
         return ResolveAsync(
-            vault => EnvReferenceResolution.Resolve(vault, document, _clock, UsesExpired, Picked),
+            (vault, isAsked) => EnvReferenceResolution.Resolve(vault, document, _clock, UsesExpired, Picked, isAsked),
             EnvReferenceResolution.MixedProject,
             EnvReferenceResolution.MixedProfile,
             confirm,
@@ -98,7 +98,7 @@ public sealed class SessionEnvResolver
     }
 
     private async ValueTask<EnvResolved> ResolveAsync(
-        Func<Vault, EnvResolved> resolve,
+        Func<Vault, bool, EnvResolved> resolve,
         string project,
         string profile,
         Func<EnvPreview, CancellationToken, ValueTask<bool>>? confirm,
@@ -110,7 +110,7 @@ public sealed class SessionEnvResolver
         }
 
         var waiting = lifetime.Waiting;
-        var resolved = Read(lifetime, resolve, project, profile);
+        var resolved = Read(lifetime, vault => resolve(vault, confirm is not null), project, profile);
 
         if (resolved.Outcome != EnvOutcome.Resolved)
         {
@@ -140,7 +140,7 @@ public sealed class SessionEnvResolver
                 return EnvResolved.Refused(preview.Project, EnvOutcome.Declined, profile: preview.Profile);
             }
 
-            resolved = Read(lifetime, resolve, project, profile);
+            resolved = Read(lifetime, vault => resolve(vault, false), project, profile);
 
             if (resolved.Outcome != EnvOutcome.Resolved)
             {

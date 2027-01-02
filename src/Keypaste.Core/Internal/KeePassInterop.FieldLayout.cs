@@ -69,11 +69,10 @@ internal sealed partial class KeePassInterop
     private static LayoutField Referring(PwEntry entry, string name, bool guessed)
     {
         var held = entry.Strings.Get(name)!;
-        var value = Uncached(held);
 
-        return FieldReferences.IsReference(value)
+        return Held(held).IsReference()
             ? new LayoutField(name, FieldType.Reference, guessed)
-            : new LayoutField(name, FieldTypeGuesser.Guess(name, value, held.IsProtected), true);
+            : new LayoutField(name, FieldTypeGuesser.Guess(name, Uncached(held), held.IsProtected), true);
     }
 
     /// <summary>The stored layout's fields as written, each name once, or null when there is none or it is not a list.</summary>

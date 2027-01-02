@@ -83,8 +83,8 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Bin() is { } bin && LocateRecycled(bin, id) is { Entry: var entry } && ValueOf(entry, field) is { } value && FieldReferences.IsReference(value)
-            ? Follow(entry, field, value)
+        return Bin() is { } bin && LocateRecycled(bin, id) is { Entry: var entry } && ValueOf(entry, field) is { } value && value.IsReference()
+            ? Follow(entry, field, value.Text())
             : null;
     }
 

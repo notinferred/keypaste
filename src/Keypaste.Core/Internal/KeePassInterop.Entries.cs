@@ -133,6 +133,25 @@ internal sealed partial class KeePassInterop
         return 1;
     }
 
+    /// <summary>Replaces one entry's password in place, as <see cref="UpdateEntry"/> does with every field.</summary>
+    /// <returns>0 when there is no such entry, otherwise 1.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name, or the file can't hold the password. Nothing is changed.</exception>
+    internal int SetPassword(EntryName name, string password)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return 0;
+        }
+
+        RefuseUnstorable(PwDefs.PasswordField, new ProtectedString(false, password));
+        KeepRevision(found.Entry);
+        SetField(found.Entry, PwDefs.PasswordField, password);
+        MarkEdited(found.Entry);
+        return 1;
+    }
+
     /// <summary>Deletes the one entry with this name, reversibly where the vault allows it.</summary>
     /// <param name="name">The entry to delete.</param>
     /// <param name="recycled">

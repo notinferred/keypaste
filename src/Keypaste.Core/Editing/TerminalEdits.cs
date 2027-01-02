@@ -231,14 +231,14 @@ public static partial class TerminalEdits
 
         // An entry is its group and its title, so it is looked up by both: a title `b/c` in `a`
         // is not the entry `c` in `a/b`.
-        if (vault.Find(add.Name) is not null)
+        if (vault.EntryUuid(add.Name) is not null)
         {
             return Refused(EditRefusalKind.Invalid, $"'{path}' already exists");
         }
 
         // Throws when the path already names two: a third would deepen a collision `get` already
         // refuses, and nothing keypaste writes gets to make that worse.
-        var sharesPath = vault.Find(path) is not null;
+        var sharesPath = vault.HoldsPath(path);
 
         List<string> given = [];
         if (add.Username.Length > 0)
@@ -284,7 +284,7 @@ public static partial class TerminalEdits
     {
         var path = TerminalEdit.PathOf(set.Name);
 
-        if (!TryPlace(vault, set.Name, out var existing, out var sharesPath, out var refused))
+        if (!TryPlace(vault, set.Name, out var isNew, out var sharesPath, out var refused))
         {
             return refused;
         }
@@ -295,14 +295,14 @@ public static partial class TerminalEdits
             EditAction.Set,
             Shown(path),
             [
-                existing is null
+                isNew
                     ? $"Creates {Shown(path)} with {password}."
                     : $"Replaces the password of {Shown(path)} with {password}; {Fate(vault, set.Name, "the old one stays in its history")}.",
                 .. Planting([new("Its new password", set.Password?.Text, "Password")], () => Held(vault, set.Name, [])),
                 .. SharedPath(path, sharesPath),
             ])
         {
-            Creates = existing is null,
+            Creates = isNew,
             SharesPath = sharesPath,
         });
     }
@@ -311,15 +311,15 @@ public static partial class TerminalEdits
     {
         var path = TerminalEdit.PathOf(asked.Name);
 
-        if (!TryPlace(vault, asked.Name, out var existing, out var sharesPath, out var refused))
+        if (!TryPlace(vault, asked.Name, out var isNew, out var sharesPath, out var refused))
         {
             return refused;
         }
 
-        var set = asked.Settled(isNew: existing is null);
+        var set = asked.Settled(isNew);
 
         // Never a new login without a password.
-        if (existing is null && set.Password is null)
+        if (isNew && set.Password is null)
         {
             return Refused(EditRefusalKind.NotFound, $"no item '{Shown(path)}' yet; creating it needs its password, which --password asks for and --generate makes");
         }
@@ -327,7 +327,7 @@ public static partial class TerminalEdits
         var password = set.Password?.Describe("password");
         List<string> changes = [];
 
-        if (existing is null)
+        if (vault.Find(asked.Name) is not { } existing)
         {
             List<string> given = [];
             if (set.Username is { } username)
@@ -400,7 +400,7 @@ public static partial class TerminalEdits
 
         return Ready(new EditPreview(EditAction.SetDetails, Shown(path), changes)
         {
-            Creates = existing is null,
+            Creates = isNew,
             SharesPath = sharesPath,
         });
     }
@@ -410,13 +410,13 @@ public static partial class TerminalEdits
     /// item's path is one another already answers to.
     /// </summary>
     /// <exception cref="VaultException">More than one item answers to the path, which a write would only deepen.</exception>
-    private static bool TryPlace(Vault vault, EntryName name, out VaultEntry? existing, out bool sharesPath, out EditCheck refused)
+    private static bool TryPlace(Vault vault, EntryName name, out bool isNew, out bool sharesPath, out EditCheck refused)
     {
-        existing = vault.Find(name);
-        sharesPath = vault.Find(TerminalEdit.PathOf(name)) is not null && existing is null;
+        isNew = vault.EntryUuid(name) is null;
+        sharesPath = vault.HoldsPath(TerminalEdit.PathOf(name)) && isNew;
         refused = new EditCheck();
 
-        if (existing is null && !Vault.IsCreatable(name, out var refusal))
+        if (isNew && !Vault.IsCreatable(name, out var refusal))
         {
             refused = Refused(EditRefusalKind.Invalid, refusal);
             return false;
@@ -848,7 +848,7 @@ public static partial class TerminalEdits
         }
         else
         {
-            vault.UpdateEntry(vault.Find(set.Name)! with { Password = value });
+            vault.SetPassword(set.Name, value);
         }
 
         return Done(new EditDone(EditAction.Set, preview.Creates ? EditOutcome.Created : EditOutcome.Updated, TerminalEdit.PathOf(set.Name))

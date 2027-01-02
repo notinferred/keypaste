@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.RegularExpressions;
 
 namespace Keypaste.Core;
@@ -57,7 +58,7 @@ public static partial class KeePassPlaceholders
 
     private const string _host = "{S:" + IndexedEntry.HostField;
 
-    private static readonly char[] _braces = ['{', '}'];
+    private static readonly SearchValues<char> _dateTimeLetters = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz");
 
     private static readonly KeyValuePair<string, string>[] _fills =
     [
@@ -98,22 +99,12 @@ public static partial class KeePassPlaceholders
     /// <summary>Whether a value holds any placeholder, filled in or not, or an escape: whether it leaves keypaste other than as it is held.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> when <see cref="Fill"/> would change or refuse it.</returns>
-    internal static bool Holds(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-
-        return Scan(value).Any();
-    }
+    internal static bool Holds(ReadOnlySpan<char> value) => Scan(value).Count > 0;
 
     /// <summary>Whether a value holds a placeholder, filled in or not, an escape aside: the test made before any field is read.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> when <see cref="Fill"/> could read its item's fields or would refuse it.</returns>
-    internal static bool HoldsPlaceholder(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-
-        return Scan(value).Any(token => token.Placeholder is not null);
-    }
+    internal static bool HoldsPlaceholder(ReadOnlySpan<char> value) => Scan(value).Exists(token => token.Placeholder is not null);
 
     /// <summary>Whether a text from an agent or a page isn't taken as a value of its own: one <see cref="LeadsElsewhere"/> refuses from anyone but the person, or one KeePass 2 <see cref="FillsFromAround"/>.</summary>
     /// <param name="value">The value.</param>
@@ -173,7 +164,7 @@ public static partial class KeePassPlaceholders
 
         var filling = new Filling(fields, draftField);
 
-        return filling.Stored(field, value, 1) is { } filled
+        return filling.Stored(field, HeldValue.Of(value), 1) is { } filled
             ? PlaceholderFill.Filled(filled.Text, filling.Parts)
             : PlaceholderFill.Refused(filling.Refusal!);
     }
@@ -183,16 +174,17 @@ public static partial class KeePassPlaceholders
     internal static string Requested(string field) => field switch { "UserName" => "username", "Password" => "password", "URL" => "url", "Notes" => "notes", "Title" => "title", _ => field };
 
     /// <summary>The item's fields <see cref="Fill"/> reads for a value, at any depth, up to the one that refuses it: a change to any of them changes what the value gives.</summary>
+    /// <remarks>No value is made text, so one refused for its length, or for an address its fields can't write, is read on past that.</remarks>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
     /// <param name="field">The field the value is stored in, as <see cref="Fill"/> takes it.</param>
     /// <returns>Their names, such as <c>Password</c> or <c>API_KEY</c>.</returns>
-    internal static IReadOnlySet<string> Reads(string value, Func<PlaceholderFields> fields, string? field)
+    internal static IReadOnlySet<string> Reads(HeldValue value, Func<PlaceholderFields> fields, string? field)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(fields);
 
-        var filling = new Filling(fields, null);
+        var filling = new Filling(fields, null, composes: false);
         filling.Stored(field, value, 1);
         return filling.Reads;
     }
@@ -256,7 +248,7 @@ public static partial class KeePassPlaceholders
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(field);
 
-        return Scan(value).Any(token =>
+        return Scan(value).Exists(token =>
             token.Placeholder is { Keyword: null } named && string.Equals(named.Field, field, StringComparison.Ordinal));
     }
 
@@ -275,70 +267,80 @@ public static partial class KeePassPlaceholders
     /// escape inside <see cref="Groups"/> refuses the value, whatever it would fill in.
     /// </para>
     /// </remarks>
-    private static IEnumerable<Token> Scan(string text)
+    private static List<Token> Scan(ReadOnlySpan<char> text)
     {
-        if (text.IndexOf('{', StringComparison.Ordinal) < 0)
+        if (!text.Contains('{'))
         {
-            yield break;
+            return [];
         }
 
         if (Escaped(text))
         {
-            yield return new Token(0, text.Length - 1, null);
-            yield break;
+            return [new Token(0, text.Length - 1, null)];
         }
 
         var matched = new MatchedBraces(text);
-        var groups = Groups(text, matched);
+        var tokens = Tokens(text, matched);
+        var groups = tokens.Count > 0 ? Groups(text, matched) : [];
         var group = 0;
 
-        foreach (var token in Tokens(text, matched))
+        for (var at = 0; at < tokens.Count; at++)
         {
+            var token = tokens[at];
+
             while (group < groups.Count && groups[group].Close < token.Open)
             {
                 group++;
             }
 
-            yield return group < groups.Count && groups[group].Open < token.Open
-                ? token with { Placeholder = (token.Placeholder ?? _escape) with { Refused = _differs } }
-                : token;
+            if (group < groups.Count && groups[group].Open < token.Open)
+            {
+                tokens[at] = token with { Placeholder = (token.Placeholder ?? _escape) with { Refused = _differs } };
+            }
         }
+
+        return tokens;
     }
+
+    /// <summary>Where the next opening brace at or after <paramref name="from"/> is, or -1.</summary>
+    private static int NextOpen(ReadOnlySpan<char> text, int from) => text[from..].IndexOf('{') is var at and >= 0 ? from + at : -1;
 
     /// <summary>Each placeholder and escape in a text that is not wholly an escape, left to right, wherever it sits.</summary>
     /// <remarks>
     /// Braces whose inside is wholly an escape, such as <c>{\{PASSWORD\}}</c>, give that inside as an escape.
     /// </remarks>
-    private static IEnumerable<Token> Tokens(string text, MatchedBraces matched)
+    private static List<Token> Tokens(ReadOnlySpan<char> text, MatchedBraces matched)
     {
-        for (var open = text.IndexOf('{', StringComparison.Ordinal); open >= 0;)
+        List<Token> tokens = [];
+
+        for (var open = NextOpen(text, 0); open >= 0;)
         {
             if (EscapeInside(text, open, matched) is { } close)
             {
-                yield return new Token(open + 1, close - 1, null);
-                open = text.IndexOf('{', close + 1, StringComparison.Ordinal);
+                tokens.Add(new Token(open + 1, close - 1, null));
+                open = NextOpen(text, close + 1);
                 continue;
             }
 
             if (Named(text, open) && matched.Close(open) is { } end)
             {
-                yield return new Token(open, end, new Placeholder(null, text[(open + 1 + _named.Length)..end]));
-                open = text.IndexOf('{', end + 1, StringComparison.Ordinal);
+                tokens.Add(new Token(open, end, new Placeholder(null, text[(open + 1 + _named.Length)..end].ToString())));
+                open = NextOpen(text, end + 1);
                 continue;
             }
 
-            var next = text.IndexOfAny(_braces, open + 1);
+            var next = text[(open + 1)..].IndexOfAny('{', '}') is var brace and >= 0 ? open + 1 + brace : -1;
 
             if (next < 0)
             {
-                yield break;
+                break;
             }
 
             if (text[next] == '{')
             {
-                if (Prefixed(text[(open + 1)..next]) is { } enclosing && text.IndexOf('}', next + 1, StringComparison.Ordinal) >= 0)
+                if (Prefixed(text[(open + 1)..next]) is { } enclosing && text[(next + 1)..].Contains('}'))
                 {
-                    yield return new Token(open, next - 1, enclosing);
+                    tokens.Add(new Token(open, next - 1, enclosing));
                 }
 
                 open = next;
@@ -347,11 +349,13 @@ public static partial class KeePassPlaceholders
 
             if (Classify(text[(open + 1)..next]) is { } placeholder)
             {
-                yield return new Token(open, next, placeholder);
+                tokens.Add(new Token(open, next, placeholder));
             }
 
-            open = text.IndexOf('{', next + 1, StringComparison.Ordinal);
+            open = NextOpen(text, next + 1);
         }
+
+        return tokens;
     }
 
     /// <summary>
@@ -359,24 +363,24 @@ public static partial class KeePassPlaceholders
     /// whose inside 2.7.11 fills in and 2.8 does not. A <c>{S:…}</c> names a field by all its inside in both.
     /// </summary>
     /// <remarks>The pattern goes on after the partner of a brace it matches from, or after a brace it does not.</remarks>
-    private static List<(int Open, int Close)> Groups(string text, MatchedBraces matched)
+    private static List<(int Open, int Close)> Groups(ReadOnlySpan<char> text, MatchedBraces matched)
     {
         List<(int Open, int Close)> groups = [];
 
-        for (var open = text.IndexOf('{', StringComparison.Ordinal); open >= 0;)
+        for (var open = NextOpen(text, 0); open >= 0;)
         {
             if (matched.Close(open) is { } close)
             {
-                if (text.IndexOf('{', open + 1, close - open - 1, StringComparison.Ordinal) >= 0 && !Named(text, open))
+                if (text[(open + 1)..close].Contains('{') && !Named(text, open))
                 {
                     groups.Add((open, close));
                 }
 
-                open = text.IndexOf('{', close + 1, StringComparison.Ordinal);
+                open = NextOpen(text, close + 1);
             }
             else
             {
-                open = text.IndexOf('{', open + 1, StringComparison.Ordinal);
+                open = NextOpen(text, open + 1);
             }
         }
 
@@ -384,22 +388,22 @@ public static partial class KeePassPlaceholders
     }
 
     /// <summary>Whether a text is wholly KeePassXC's escape, starting <c>\{</c> and ending <c>\}</c>.</summary>
-    private static bool Escaped(string text) =>
+    private static bool Escaped(ReadOnlySpan<char> text) =>
         text.StartsWith(_escapeOpen, StringComparison.Ordinal) && text.EndsWith(_escapeClose, StringComparison.Ordinal);
 
     /// <summary>The text a wholly escaped one gives: itself, with <c>\{</c> and <c>\}</c> made braces.</summary>
     private static string Unescaped(string text) => "{" + (text.Length > 4 ? text[2..^2] : string.Empty) + "}";
 
     /// <summary>Where the braces opening at <paramref name="open"/> close when KeePassXC's pattern matches them and their inside is wholly an escape; null when not.</summary>
-    private static int? EscapeInside(string text, int open, MatchedBraces matched) =>
-        text.AsSpan(open + 1).StartsWith(_escapeOpen, StringComparison.Ordinal)
+    private static int? EscapeInside(ReadOnlySpan<char> text, int open, MatchedBraces matched) =>
+        text[(open + 1)..].StartsWith(_escapeOpen, StringComparison.Ordinal)
         && matched.Close(open) is { } close
         && Escaped(text[(open + 1)..close])
             ? close
             : null;
 
     /// <summary>Whether the brace at <paramref name="open"/> starts <c>{S:</c>, which KeePassXC reads in capitals only, as a field's name.</summary>
-    private static bool Named(string text, int open) => text.AsSpan(open + 1).StartsWith(_named, StringComparison.Ordinal);
+    private static bool Named(ReadOnlySpan<char> text, int open) => text[(open + 1)..].StartsWith(_named, StringComparison.Ordinal);
 
     /// <summary>The placeholder the text between two braces names, or null when it is text.</summary>
     /// <remarks>
@@ -407,41 +411,52 @@ public static partial class KeePassPlaceholders
     /// <c>{DT_…}</c> that is not one of KeePass's date and time names is shown without its letters, which a value
     /// could have supplied.
     /// </remarks>
-    private static Placeholder? Classify(string inner)
+    private static Placeholder? Classify(ReadOnlySpan<char> inner)
     {
         foreach (var (keyword, field) in _fills)
         {
-            if (string.Equals(keyword, inner, StringComparison.OrdinalIgnoreCase))
+            if (inner.Equals(keyword, StringComparison.OrdinalIgnoreCase))
             {
                 return new Placeholder("{" + keyword + "}", field);
             }
         }
 
-        if (_unfilled.FirstOrDefault(keyword => string.Equals(keyword, inner, StringComparison.OrdinalIgnoreCase)) is { } unfilled)
+        foreach (var unfilled in _unfilled)
         {
-            return new Placeholder("{" + unfilled + "}", null);
+            if (inner.Equals(unfilled, StringComparison.OrdinalIgnoreCase))
+            {
+                return new Placeholder("{" + unfilled + "}", null);
+            }
         }
 
         if (inner.StartsWith(_dateTime, StringComparison.OrdinalIgnoreCase)
             && inner.Length > _dateTime.Length
-            && inner.All(c => char.IsAsciiLetter(c) || c == '_'))
+            && !inner.ContainsAnyExcept(_dateTimeLetters))
         {
             return new Placeholder(_dateTimeShown, null);
         }
 
         if (inner.StartsWith(_named, StringComparison.OrdinalIgnoreCase))
         {
-            return new Placeholder(null, inner[_named.Length..]);
+            return new Placeholder(null, inner[_named.Length..].ToString());
         }
 
         return Prefixed(inner);
     }
 
     /// <summary>The placeholder keypaste does not fill in that text after an opening brace starts, such as <c>{REF:…}</c>, or null.</summary>
-    private static Placeholder? Prefixed(string inner) =>
-        _unfilledPrefixes.FirstOrDefault(prefix => inner.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) is { } found
-            ? new Placeholder("{" + found + "…}", null)
-            : null;
+    private static Placeholder? Prefixed(ReadOnlySpan<char> inner)
+    {
+        foreach (var prefix in _unfilledPrefixes)
+        {
+            if (inner.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return new Placeholder("{" + prefix + "…}", null);
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Why a field a placeholder names cannot be read.</summary>
     /// <summary>Whether a placeholder is refused because it reaches past its own item: a <c>{S:…}</c> naming a field the item lacks, or a <c>{REF:…}</c> among other text.</summary>
@@ -472,7 +487,7 @@ public static partial class KeePassPlaceholders
         private readonly Dictionary<int, int> _partners = [];
         private readonly int[] _empties;
 
-        internal MatchedBraces(string text)
+        internal MatchedBraces(ReadOnlySpan<char> text)
         {
             var opens = new Stack<int>();
             _empties = new int[text.Length + 1];
@@ -518,7 +533,10 @@ public static partial class KeePassPlaceholders
     }
 
     /// <summary>One value's filling: each field filled in once, whatever fans out to it, and the first refusal.</summary>
-    private sealed class Filling(Func<PlaceholderFields> read, string? draftField)
+    /// <param name="read">Reads the item's fields.</param>
+    /// <param name="draftField">The field being edited, if any.</param>
+    /// <param name="composes">Whether the filled text is written; without it no value is made text, and only <see cref="Reads"/> is told.</param>
+    private sealed class Filling(Func<PlaceholderFields> read, string? draftField, bool composes = true)
     {
         private readonly Dictionary<string, FilledText> _filled = new(StringComparer.Ordinal);
         // A draft replaces its field. Following a reference back to it must never release the previous value.
@@ -540,11 +558,17 @@ public static partial class KeePassPlaceholders
 
         /// <summary>Fills in a text whose placeholders sit at this level, the value's own at 1.</summary>
         /// <returns>The filled text, or null once <see cref="Refusal"/> is set.</returns>
-        /// <param name="text">The text.</param>
+        /// <param name="value">The text, as it is held.</param>
         /// <param name="level">How deep it sits.</param>
         /// <param name="encode">How each filled part is written into it, or null for as it is.</param>
-        internal FilledText? Text(string text, int level, Func<string, string>? encode = null)
+        private FilledText? Text(HeldValue value, int level, Func<string, string>? encode)
         {
+            if (!composes)
+            {
+                return Followed(value.Look(Scan), level);
+            }
+
+            var text = value.Text();
             var builder = new StringBuilder();
             var height = 0;
             var position = 0;
@@ -589,9 +613,27 @@ public static partial class KeePassPlaceholders
             return last is not null && builder.Length > MaximumLength ? Refuse(last, _long) : new FilledText(builder.ToString(), height);
         }
 
-        /// <summary>A field's stored text filled in: written from the item's fields for the DATABASE_URL that follows them.</summary>
-        internal FilledText? Stored(string? field, string text, int level, Func<string, string>? encode = null) =>
-            field == DatabaseEngines.UrlField && text.Contains(_host, StringComparison.Ordinal) && Fields.IsAddress(text) ? Address(level) : Text(text, level, encode);
+        /// <summary>Follows each placeholder to what it names, at any depth, writing nothing.</summary>
+        private FilledText? Followed(List<Token> tokens, int level)
+        {
+            var height = 0;
+
+            foreach (var placeholder in tokens.Select(token => token.Placeholder).OfType<Placeholder>())
+            {
+                if (Resolve(placeholder, level) is not { } filled)
+                {
+                    return null;
+                }
+
+                height = Math.Max(height, filled.Height + 1);
+            }
+
+            return new FilledText(string.Empty, height);
+        }
+
+        /// <summary>A field's stored value filled in: written from the item's fields for the DATABASE_URL that follows them.</summary>
+        internal FilledText? Stored(string? field, HeldValue value, int level, Func<string, string>? encode = null) =>
+            field == DatabaseEngines.UrlField && value.Meets(text => text.Contains(_host, StringComparison.Ordinal)) && Fields.IsAddress(value) ? Address(level) : Text(value, level, encode);
 
         /// <summary>A Database item's connection, each field filled in; null once one refuses.</summary>
         internal DatabaseConnection? Connection(int level, out int height)
@@ -636,6 +678,11 @@ public static partial class KeePassPlaceholders
             if (Connection(level, out var height) is not { } connection)
             {
                 return null;
+            }
+
+            if (!composes)
+            {
+                return new FilledText(string.Empty, height);
             }
 
             if (connection.Write() is not { } address)

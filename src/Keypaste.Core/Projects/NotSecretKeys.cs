@@ -129,7 +129,7 @@ public static class NotSecretKeys
            where !entry.IsInReservedGroup && entry.IsTaggedInto(project) && EnvConvention.IsHomeGroup(entry.GroupNames, project)
            from field in entry.VariableFields(project)
            where string.Equals(field.Key, key, StringComparison.Ordinal)
-           select (entry, field.Value),
+           select (entry, field.Value.Text()),
     ];
 
     private static EntryName ItemOf(EnvEntry entry) => entry.Name with { Uuid = entry.Uuid };

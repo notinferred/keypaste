@@ -70,7 +70,7 @@ public sealed class FileVariableTests : IDisposable
     {
         var file = _vault.ReadEnvSnapshot().Entries.Single(entry => entry.Name == _item).Files.Single(attachment => attachment.Name == "DEPLOY_KEY");
 
-        Assert.Equal((_content.Length, null), (file.Size, file.Base64));
+        Assert.Equal((_content.Length, true), (file.Size, file.Base64.IsEmpty));
     }
 
     /// <summary>What a run prints is scrubbed of a file's content as text, as it is of every other value.</summary>

@@ -484,10 +484,10 @@ internal sealed partial class KeePassInterop
         Dictionary<RequestSubject, IReadOnlyList<RequestSubject>> fills = [];
         PlaceholderFields? fields = null;
 
-        foreach (var field in entry.Strings.Where(field => (bool)_filling.GetValue(field.Value, value => KeePassPlaceholders.HoldsPlaceholder(Uncached(value)))))
+        foreach (var field in entry.Strings.Where(field => (bool)_filling.GetValue(field.Value, value => Held(value).HoldsPlaceholder())))
         {
             fields ??= PlaceholderFieldsOf(entry, groupPath);
-            var read = KeePassPlaceholders.Reads(Uncached(field.Value), () => fields, field.Key).Where(filled => filled != PwDefs.TitleField && filled != field.Key).Select(KeePassPlaceholders.Requested);
+            var read = KeePassPlaceholders.Reads(Held(field.Value), () => fields, field.Key).Where(filled => filled != PwDefs.TitleField && filled != field.Key).Select(KeePassPlaceholders.Requested);
             var requested = RequestSubject.OfField(KeePassPlaceholders.Requested(field.Key));
 
             // A standard field and a custom one another program named as a request names it, such as password, are one subject.

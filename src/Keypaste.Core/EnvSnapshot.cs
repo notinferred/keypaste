@@ -1,22 +1,23 @@
 namespace Keypaste.Core;
 
 /// <summary>One live entry as project resolution reads it.</summary>
-/// <param name="Entry">Its standard fields and place.</param>
+/// <param name="Name">The entry's name.</param>
 /// <param name="Tags">Its own tags, never its group's.</param>
-/// <param name="Fields">
-/// Its custom fields that may be variables (<see cref="EnvConvention.IsEnvNamedField"/>, or a lower-case name on the item titled with it (<see cref="EnvConvention.IsVariableField"/>)), with their values, in
-/// ordinal order of name, read only when a project tag names the entry.
-/// </param>
-internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IReadOnlyList<KeyValuePair<string, string>> Fields)
+/// <param name="Held">Each value it holds, by its KeePass name, made text only where it is used.</param>
+internal sealed record EnvEntry(EntryName Name, IReadOnlyList<string> Tags, IReadOnlyDictionary<string, HeldValue> Held)
 {
-    private VaultEntry Entry { get; } = Entry;
-
     private IReadOnlyList<string> Tags { get; } = Tags;
 
-    private IReadOnlyList<KeyValuePair<string, string>> Fields { get; } = Fields;
+    private IReadOnlyDictionary<string, HeldValue> Held { get; } = Held;
 
     /// <summary>The item's UUID as hex, or null when it could not be read.</summary>
-    public string? Uuid => Entry.Uuid;
+    public string? Uuid { get; init; }
+
+    /// <summary>The kind of item it is.</summary>
+    public ItemKind Kind { get; init; }
+
+    /// <summary>When it expires, or null for never.</summary>
+    public DateTimeOffset? Expires { get; init; }
 
     /// <summary>Its own tags, each as a project tag reads it.</summary>
     public IReadOnlyList<ProjectTag> ProjectTags => field ??= [.. Tags.Select(ProjectTag.Read)];
@@ -31,22 +32,17 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <summary>Whether releasing one of its values must be asked about live, by any of its own tags.</summary>
     public bool RequiresLiveApproval => EnvProfileNames.RequiresLiveApproval(Tags);
 
-    /// <summary>The value of one of its standard fields: <c>username</c>, <c>url</c>, <c>notes</c>, or its password for any other name.</summary>
-    /// <param name="field">The standard field's name.</param>
-    /// <returns>The field's value.</returns>
-    public string StandardValue(string field) => field switch
-    {
-        "username" => Entry.Username,
-        "url" => Entry.Url,
-        "notes" => Entry.Notes,
-        _ => Entry.Password,
-    };
-
-    /// <summary>The entry's name.</summary>
-    public EntryName Name => EntryName.Of(Entry);
+    /// <summary>One field's value, or an empty one where the item has no such field.</summary>
+    /// <param name="field">The field as a request names it: <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    public HeldValue ValueOf(string field) => Held.GetValueOrDefault(field switch { "username" => "UserName", "password" => "Password", "url" => "URL", "notes" => "Notes", _ => field }, HeldValue.Empty);
 
     /// <summary>Each of its groups' own names from the top of the vault down, which <see cref="EnvConvention.IsHomeGroup"/> matches.</summary>
     public IReadOnlyList<string> GroupNames { get; init; } = [];
+
+    /// <summary>
+    /// The names of its custom fields that may be variables (<see cref="EnvConvention.IsVariableField"/>), in ordinal order, read only when a project tag names the entry.
+    /// </summary>
+    public IReadOnlyList<string> Variables { get; init; } = [];
 
     /// <summary>The name of each of its custom fields in ordinal order, read only when a project tag names the entry; no value.</summary>
     public IReadOnlyList<string> FieldNames { get; init; } = [];
@@ -56,20 +52,20 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public IReadOnlyList<string> LaidOutFields { get; init; } = [];
 
     /// <summary>
-    /// Its attachments that may be File variables, named as <see cref="Fields"/> are, in ordinal order of name, read only when a project tag
+    /// Its attachments that may be File variables, named as <see cref="Variables"/> are, in ordinal order of name, read only when a project tag
     /// names the entry: each one's content as base64 only for a release, and otherwise, or over <see cref="EntryAttachment.MaximumSize"/>, its size alone.
     /// </summary>
     public IReadOnlyList<EnvAttachment> Files { get; init; } = [];
 
-    /// <summary>Its fields <see cref="KnownPlainFields.FillsIn"/> accepts with their values, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
-    public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
+    /// <summary>Its fields <see cref="KnownPlainFields.FillsIn"/> accepts, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
+    public IReadOnlyList<string> PlainFields { get; init; } = [];
 
     /// <summary>The names of <see cref="PlainFields"/> that are hidden, as a project's value is, so a run's output is scrubbed of them.</summary>
     internal IReadOnlySet<string> HiddenPlainFields { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>What a placeholder in one of its values may fill in from.</summary>
     /// <remarks>A placeholder never fills in a reference's source here: a run is decided by the items its variables name, so a value reaching another item through a placeholder is refused.</remarks>
-    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, FieldTypes, PlainFields, hidden: HiddenPlainFields, address: Address);
+    internal PlaceholderFields Placeholders => PlaceholderFields.Reading(Kind, Held, Variables, FieldNames, FieldTypes, PlainFields, references: null, HiddenPlainFields, Address);
 
     /// <summary>The DATABASE_URL text its fields stand for, when they do; read only when a project tag names the entry.</summary>
     internal DatabaseTemplate? Address { get; init; }
@@ -111,13 +107,13 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public bool IsTagged => ProjectTags.Any(tag => tag.Kind == ProjectTagKind.Member);
 
     /// <summary>Whether it sits in one of keypaste's own groups (<see cref="ReservedGroups"/>), which no project reads.</summary>
-    public bool IsInReservedGroup => ReservedGroups.IsReserved(Entry.GroupPath);
+    public bool IsInReservedGroup => ReservedGroups.IsReserved(Name.GroupPath);
 
-    /// <summary>Its fields that are variables of a project, as <see cref="EnvConvention.IsVariableField"/> reads them, in <see cref="Fields"/> order.</summary>
+    /// <summary>Its fields that are variables of a project, as <see cref="EnvConvention.IsVariableField"/> reads them, in <see cref="Variables"/> order.</summary>
     /// <param name="project">The project.</param>
     /// <returns>Each such field with its value.</returns>
-    public IEnumerable<KeyValuePair<string, string>> VariableFields(string project) =>
-        Fields.Where(field => EnvConvention.IsVariableField(field.Key, Name.Title));
+    public IEnumerable<KeyValuePair<string, HeldValue>> VariableFields(string project) =>
+        Variables.Where(field => EnvConvention.IsVariableField(field, Name.Title)).Select(field => KeyValuePair.Create(field, Held[field]));
 
     /// <summary>Its attachments that are File variables of a project, named as <see cref="VariableFields"/> are, in <see cref="Files"/> order.</summary>
     /// <param name="project">The project.</param>
@@ -129,7 +125,7 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <param name="now">What expiry is judged against.</param>
     /// <returns>Its expiry time, when that is at or before now.</returns>
     public DateTimeOffset? ExpiredAt(DateTimeOffset now) =>
-        Entry.Expires is { } expires && expires <= now ? expires : null;
+        Expires is { } expires && expires <= now ? expires : null;
 
     /// <summary>The other environments its own tags put it in, besides <paramref name="project"/>/<paramref name="environment"/>, in ordinal order.</summary>
     /// <param name="project">The project left out.</param>
@@ -151,8 +147,8 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
 /// <summary>One attachment of a project's item as project resolution reads it.</summary>
 /// <param name="Name">The attachment's name, which is its variable's.</param>
 /// <param name="Size">Its length in bytes.</param>
-/// <param name="Base64">Its content as base64; null when it is empty, over <see cref="EntryAttachment.MaximumSize"/>, or read for no release.</param>
-internal sealed record EnvAttachment(string Name, long Size, string? Base64)
+/// <param name="Base64">Its content as base64; empty when it is empty, over <see cref="EntryAttachment.MaximumSize"/>, or read for no release.</param>
+internal sealed record EnvAttachment(string Name, long Size, HeldValue Base64)
 {
     /// <summary>Its name only, so a log line or a debugger never shows its content.</summary>
     /// <returns>The name.</returns>

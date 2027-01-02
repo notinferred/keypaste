@@ -506,6 +506,20 @@ public sealed class KeePassPlaceholdersTests
         Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
     }
 
+    /// <summary>The fields a value reads are those its placeholders name at any depth, up to the one that refuses it, and for a database's address every part of the connection.</summary>
+    [Theory]
+    [InlineData("{S:A}-{URL}", "A Password URL")]
+    [InlineData("{S:A}{REF:P@T:x}{URL}", "A Password")]
+    [InlineData("{S:LOOP}{URL}", "LOOP")]
+    [InlineData("{S:GONE}{URL}", "GONE")]
+    [InlineData("\\{PASSWORD\\}", "")]
+    public void The_fields_a_value_reads_are_told_without_filling_it(string value, string expected)
+    {
+        var fields = Fields(new VaultEntry { Title = "Item", Password = "hunter2", Url = "https://x.example/" }, ("A", "a{PASSWORD}"), ("LOOP", "{S:LOOP}"));
+
+        Assert.Equal(expected, string.Join(' ', KeePassPlaceholders.Reads(HeldValue.Of(value), () => fields, field: null).Order(StringComparer.Ordinal)));
+    }
+
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
         PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name), new Dictionary<string, FieldType>(StringComparer.Ordinal));
 

@@ -20,8 +20,8 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } start && ValueOf(start.Entry, field) is { } value && FieldReferences.IsReference(value)
-            ? Follow(start.Entry, field, value)
+        return Locate(name) is { } start && ValueOf(start.Entry, field) is { } value && value.IsReference()
+            ? Follow(start.Entry, field, value.Text())
             : null;
     }
 
@@ -33,9 +33,9 @@ internal sealed partial class KeePassInterop
 
         foreach (var held in entry.Strings)
         {
-            if (held.Value.Length > 0 && Uncached(held.Value) is var value && FieldReferences.IsReference(value) && Requested(held.Key) is { } field)
+            if (Requested(held.Key) is { } field && Held(held.Value) is var value && value.IsReference())
             {
-                followed[held.Key] = Follow(entry, field, value, draft);
+                followed[held.Key] = Follow(entry, field, value.Text(), draft);
             }
         }
 
@@ -89,19 +89,18 @@ internal sealed partial class KeePassInterop
                 return FollowedReference.Refused(ReferenceProblem.Loop, "is a reference that leads back to itself", steps);
             }
 
-            if (!FieldReferences.IsReference(held))
+            if (!held.IsReference())
             {
                 var groupPath = PathOf(source.Group)!;
-                var read = Read(source.Entry, groupPath);
                 var type = target.Field switch
                 {
                     "title" => FieldType.Text,
-                    _ when CredentialFields.IsStandard(target.Field) => FieldTypes.OfRequest(target.Field, read.Kind, null, isProtected: false),
-                    _ => TypesOf(source.Entry, groupPath).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
+                    _ when CredentialFields.IsStandard(target.Field) => FieldTypes.OfRequest(target.Field, KindOf(source.Entry), null, isProtected: false),
+                    _ => TypesOf(source.Entry, groupPath, [.. ShownFieldsOf(source.Entry, source.Entry, ProjectValuesOf(source.Entry)).Where(shown => shown.Name == target.Field)]).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
                 };
 
                 return FollowedReference.To(
-                    new EntryName(groupPath, read.Title) { Uuid = read.Uuid },
+                    NameOf(source),
                     target.Field,
                     held,
                     type,
@@ -109,20 +108,17 @@ internal sealed partial class KeePassInterop
                     steps);
             }
 
-            value = held;
+            value = held.Text();
         }
 
         return FollowedReference.Refused(ReferenceProblem.TooLong, $"is a reference that passes through more than {FieldReferences.MaximumDepth} references", steps);
     }
 
-    private EntryName NameOf((PwGroup Group, PwEntry Entry) found)
-    {
-        var groupPath = PathOf(found.Group)!;
-        return new EntryName(groupPath, Read(found.Entry, groupPath).Title) { Uuid = found.Entry.Uuid.ToHexString() };
-    }
+    private EntryName NameOf((PwGroup Group, PwEntry Entry) found) =>
+        new(PathOf(found.Group)!, ReadField(found.Entry, PwDefs.TitleField)) { Uuid = found.Entry.Uuid.ToHexString() };
 
     /// <summary>A field's value as a request names it; empty for a standard field the entry does not hold, null for a custom field it does not hold.</summary>
-    private static string? ValueOf(PwEntry entry, string field)
+    private static HeldValue? ValueOf(PwEntry entry, string field)
     {
         var stored = field switch
         {
@@ -136,8 +132,8 @@ internal sealed partial class KeePassInterop
         };
 
         return stored is null ? null
-            : entry.Strings.Get(stored) is { } value ? Uncached(value)
-            : PwDefs.IsStandardField(stored) ? string.Empty
+            : entry.Strings.Get(stored) is { } value ? Held(value)
+            : PwDefs.IsStandardField(stored) ? HeldValue.Empty
             : null;
     }
 
