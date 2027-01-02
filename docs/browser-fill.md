@@ -1,10 +1,10 @@
 # Browser fill
 
-Browser extension 1.1.0 fills logins from the desktop app in Chrome, Edge, Brave, Firefox and LibreWolf. You ask for each fill. keypaste records the page's origin before it releases anything.
+keypaste's browser extension fills logins from the desktop app in Chrome, Edge, Brave, Firefox and LibreWolf. You ask for each fill. keypaste records the page's origin before it releases anything.
 
 ## 1. Install the extension
 
-Install the desktop app first. Get extension 1.1.0 from the Chrome Web Store, Microsoft Edge Add-ons or Firefox Add-ons via [keypaste.com/download](https://keypaste.com/download/). keypaste answers only its own extension.
+Install the desktop app first. Get the extension from the Chrome Web Store, Microsoft Edge Add-ons or Firefox Add-ons via [keypaste.com/download](https://keypaste.com/download/). keypaste answers only its own extension.
 
 The app sets the browser up by itself: at start and every 30 seconds, wherever the extension is installed and no manifest answers it, it writes the manifest that lets the browser start keypaste. It never replaces another program's manifest, and never sets up a browser you turned off. When another program takes keypaste's place in a browser keypaste set up, the app says so once.
 

@@ -2,9 +2,9 @@
 
 Your vault is an encrypted file on your computer. Here's what can leave it.
 
-- **An AI agent** can find names. If you or your rules allow **Read**, it gets the value in the conversation, where it can reach the AI provider.
+- **An AI agent** can find names. If you or your rules allow **Read values**, it gets the value in the conversation, where it can reach the AI provider.
 - **A paired browser** can list matching titles and usernames together. A fill gives it at most one password. The page can read what gets filled.
-- **A command** can use a whole environment of keys. **Use** gives them to the command, which can copy or send them anywhere, even if keypaste filters its output and [asks about commands that look like they would](policy.md#running-commands).
+- **A command** can use a whole environment of keys. Once allowed, it gets them and can copy or send them anywhere, even if keypaste filters its output and [asks about commands that look like they would](policy.md#running-commands).
 
 **Locking stops new reads.** It can't stop a running command, erase a copy or cancel a key. Replace an exposed key at the service that issued it.
 
@@ -14,7 +14,7 @@ By default, agents can find items in your projects. A search can reveal titles, 
 
 Connect a tool in each vault it needs. One keypaste [doesn't recognize](policy.md#a-tool-keypaste-doesnt-recognize) is told no names and asks for each use. Every tool gets the same refusal for what you deny, what is **Never**, what is hidden and what doesn't exist, though a wait can show that a card is up.
 
-- **Use** asks until you set otherwise, and **Read** starts off ([Access](policy.md#access)). A reference must pass checks at both ends.
+- Each use asks until you set otherwise, and **Read values** starts off ([Access](policy.md#access)). A reference must pass checks at both ends.
 - A request for a one-time code normally returns the current code. Reading its setup key, a private key or a passkey starts at **Never**. Only a rule covering that kind of value can allow it.
 - A linked set needs approval of the whole list. The default limit is four values, also the maximum for tools keypaste doesn't recognize. Others can request up to six if you raise the limit.
 - A timeout releases nothing on that call. A question can stay in **Waiting for you** for up to an hour from the first request. A late yes can answer the next identical request or complete a save.

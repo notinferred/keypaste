@@ -11,7 +11,7 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 
 ## Projects
 
-- [Use your vault's env in a project](../replace-dotenv.md): move a project's `.env` into the vault and run your app from references.
+- [Use your vault's env in a project](../replace-dotenv.md): move a project's `.env` into the vault, and write the `.env` your app loads.
 - [Run in CI](../run-in-ci.md): give a CI job a project's variables, with a vault password.
 
 ## Agents

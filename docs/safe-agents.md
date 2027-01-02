@@ -136,7 +136,7 @@ Process, socket and MCP server confinement: undocumented. If your team sandboxes
 
 Everything outside the sandbox still runs as you ([THREATS](../THREATS.md)):
 
-- Anything that reaches the app through a bridge gets what you allowed ([agents' settings](policy.md#limits), T-14).
+- A program that speaks through your tool gets what the tool gets. So does any program using its name, once you set **Any program using this name** to **Gets what you set** ([agents' settings](policy.md#limits), T-14).
 - A command run through keypaste's `run` tool receives the values, and the agent often wrote it (T-35).
 - An agent's settings bind only the bridge that names them (T-36).
 - A process outside the sandbox can read memory, files and keystrokes and reach keypaste's pipe (T-10, T-18).

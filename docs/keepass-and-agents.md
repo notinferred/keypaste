@@ -16,7 +16,7 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 ## What changes
 
-**Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in the keypaste app. An agent can bring up the unlock screen. You must press Unlock before typing.
+**Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in the keypaste app. An agent can bring up the unlock card, which takes your master password once nothing has been typed for a second.
 
 **A search can identify accounts.** Results can include titles, groups, field names, project and environment tags, site origins and usernames readable without asking.
 

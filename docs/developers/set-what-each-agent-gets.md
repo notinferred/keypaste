@@ -20,6 +20,8 @@ On **Scope**, leave **Projects** on. Press **All** beside it to choose only some
 1. On **Access**, open the project.
 2. Press **dev** and choose **Without asking**. The menu says what that covers. Press the row again to choose when it ends.
 
+On Linux, start Claude Code before this step. What you allow there [ends when it quits](../policy.md#which-program-a-setting-is-for).
+
 Each use is in the [audit log](../audit-log.md). A key linked to another item still asks until that item is on **Without asking** as well.
 
 ## 4. Refuse one item
@@ -27,7 +29,7 @@ Each use is in the [audit log](../audit-log.md). A key linked to another item st
 1. Choose **Add an item**, find it and tick it.
 2. Set the answer to **Never** and press **Add**.
 
-Commands that need it are refused, and nothing asks you.
+A command that names it is refused. One that takes the whole environment runs without it. Neither asks you about that key.
 
 ## 5. Check what happened
 
@@ -35,7 +37,7 @@ The agent's page lists what it did **Today**, and **Security › Activity log** 
 
 ## 6. Take it back
 
-Open the row's menu and choose **Remove**, or **Follow All agents** on an agent's own list. The row then goes by the [wider answer](../policy.md#which-setting-decides), which might be **Without asking**. Choose **Asks** instead to be asked there. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
+Open the row's menu and choose **Remove**, or **Follow All agents** on an agent's own list. The row then goes by the [wider answer](../policy.md#which-setting-decides), which might be **Without asking**. Choose **Asks** instead to be asked there. To end everything an agent gets without asking, and show it no names, choose **Disconnect…** on its page, or use the command below. It can still ask for something it names itself. What you set to **Never** stays refused.
 
 ```sh
 keypaste agents rm claude-code

@@ -12,7 +12,7 @@ A request waits for your answer in keypaste's own window, which opens with nothi
 
 New in 1.0.1: opening with nothing focused.
 
-In 1.1.0 the app shows one card at a time. It takes up to twelve requests, three from each source. Each card gets 45 seconds from when it first appears. You can answer an agent later in [Waiting for you](approvals.md).
+The app shows one card at a time, for 45 seconds from when it first appears. At most [twelve requests](approvals.md#the-prompt) wait, and a repeat joins the one waiting. You can change these limits in Settings › General › Requests from agents. You can answer an agent later in [Waiting for you](approvals.md).
 
 **Limits →** A sanitized reason can still persuade, and a tool can bring three unwanted cards before its requests only wait: [T-2](../THREATS.md#t-2), [T-11](../THREATS.md#t-11), [T-14](../THREATS.md#t-14), [T-43](../THREATS.md#t-43), [T-57](../THREATS.md#t-57), [T-73](../THREATS.md#t-73).
 
@@ -22,7 +22,7 @@ Set rules for all agents or for one. You can apply them to the whole vault, a pr
 
 In 1.1.0 these [settings](policy.md) replace rules by category and the usernames switch.
 
-**Limits →** an Allow serves whatever speaks through [the program it is for](policy.md#which-program-a-setting-is-for): [T-3](../THREATS.md#t-3), [T-12](../THREATS.md#t-12), [T-13](../THREATS.md#t-13), [T-15](../THREATS.md#t-15), [T-36](../THREATS.md#t-36), [T-41](../THREATS.md#t-41), [T-63](../THREATS.md#t-63).
+**Limits →** **Without asking** serves whatever speaks through [the program it is for](policy.md#which-program-a-setting-is-for): [T-3](../THREATS.md#t-3), [T-12](../THREATS.md#t-12), [T-13](../THREATS.md#t-13), [T-15](../THREATS.md#t-15), [T-36](../THREATS.md#t-36), [T-41](../THREATS.md#t-41), [T-63](../THREATS.md#t-63).
 
 ### What agents see
 
@@ -74,7 +74,7 @@ The app logs requests before giving agents or browsers item names or credentials
 
 ### Your master password stays in keypaste
 
-You type your master password only into keypaste or a command you ran. An agent can bring up the unlock screen, but its password field takes no input until you press Unlock.
+You type your master password only into keypaste or a command you ran. An agent can bring up the unlock card. Its password field takes no input until nothing has been typed for a second, or you click it. In keypaste's own window you press **Unlock** first.
 
 **Limits →** A program running as you can bring the unlock screen forward and put its own words on it: [T-7](../THREATS.md#t-7), [T-10](../THREATS.md#t-10), [T-81](../THREATS.md#t-81).
 
