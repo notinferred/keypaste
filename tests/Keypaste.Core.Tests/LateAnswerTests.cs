@@ -163,6 +163,85 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal("second-password", (await asked).Value);
     }
 
+    /// <summary>The person edits the item while the request waits: the repeat is still the same request, and their yes, given after the edit, is for the item as it is then.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task An_edit_while_a_request_waits_leaves_it_one_request_and_its_yes_collected(bool changesWhatTheCardSays, bool repeats)
+    {
+        await UnansweredAsync(() => AskAsync("deploy"));
+        var ends = Assert.Single(_gate.Open).Ends;
+
+        for (var edit = 1; edit <= 3; edit++)
+        {
+            Edit($"password-{edit}", changesWhatTheCardSays ? _clock.GetUtcNow().AddDays(edit) : null);
+
+            if (repeats)
+            {
+                Assert.Equal(AuditMethod.TimedOut, (await AskAsync("deploy", waits: false)).Method);
+            }
+        }
+
+        var open = Assert.Single(_gate.Open);
+        Assert.Equal((repeats ? 4 : 1, ends), (open.Attempts, open.Ends));
+        Assert.Equal(1, _person.Shown);
+
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal("password-3", (await AskAsync("deploy", waits: false)).Value);
+        Assert.Equal(2, _person.Shown);
+    }
+
+    /// <summary>A card that came up after the edit was about the item as it was then, so the call that waited for it gets its value and no second card.</summary>
+    [Fact]
+    public async Task An_edit_before_a_waiting_calls_card_comes_up_asks_once()
+    {
+        var other = OtherAsync("codex");
+        var first = await _person.NextAsync();
+        var asked = AskAsync("deploy");
+        await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the request never joined the line");
+        Edit("second-password");
+
+        first.TrySetResult(ApprovalAnswer.Denied);
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal("second-password", (await asked.WaitAsync(_patience, Token)).Value);
+        await other;
+        Assert.Equal(2, _person.Shown);
+    }
+
+    /// <summary>What the card up says changed, so the repeat's card takes its place, and the call that waited with the first has that one's answer.</summary>
+    [Fact]
+    public async Task An_edit_while_the_card_is_up_replaces_it_for_every_call()
+    {
+        var first = AskAsync("deploy");
+        var before = await _person.NextAsync();
+        Edit("second-password", _clock.GetUtcNow().AddDays(3));
+
+        var second = AskAsync("deploy");
+        var now = await _person.NextAsync();
+        now.TrySetResult(ApprovalAnswer.ApprovedOnce);
+
+        var replies = await Task.WhenAll(first, second).WaitAsync(_patience, Token);
+        Assert.Equal([null, "second-password"], replies.Select(reply => reply.Value).Order());
+        Assert.Contains(replies, reply => reply.Method == AuditMethod.Repeated);
+        Assert.True(before.Task.IsCompleted);
+        Assert.Equal(2, _person.Shown);
+    }
+
+    private void Edit(string password, DateTimeOffset? expires = null)
+    {
+        Assert.True(_vault.UpdateEntry(_github, new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = password }));
+
+        if (expires is { } at)
+        {
+            Assert.True(_vault.SetExpiry(_github, at));
+        }
+
+        _vault.Save();
+    }
+
     /// <summary>An agent can call itself something else with each request, which makes the request no other one; its line has the name it gave.</summary>
     [Theory]
     [InlineData(null)]

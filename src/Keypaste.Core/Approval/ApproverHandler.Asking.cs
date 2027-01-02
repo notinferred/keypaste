@@ -110,7 +110,7 @@ public sealed partial class ApproverHandler
         {
             IsRecognized = access.IsRecognized,
             Asker = access.Asker,
-            Versions = string.Join('\n', each.Select(key => key.Item is { } item && _source.ItemNamed(item) is { } held ? _source.Facts(held).Version : string.Empty)),
+            ReadVersions = () => string.Join('\n', each.Select(key => key.Item is { } item && _source.ItemNamed(item) is { } held ? _source.Facts(held).Version : string.Empty)),
         };
     }
 }

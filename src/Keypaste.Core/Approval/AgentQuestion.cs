@@ -7,6 +7,8 @@ namespace Keypaste.Core.Approval;
 /// <param name="Ask">The request, read from the vault.</param>
 public sealed record AgentQuestion(AgentAsk Ask)
 {
+    private readonly Func<string> _readVersions = () => string.Empty;
+
     /// <summary>Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</summary>
     public Func<string?>? OtherValue { get; init; }
 
@@ -31,17 +33,24 @@ public sealed record AgentQuestion(AgentAsk Ask)
     /// <summary>How it stands by the settings of now, which ends it once they answer it.</summary>
     internal Func<Standing> Standing { get; init; } = () => Approval.Standing.Asked;
 
-    /// <summary>What tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
-    internal string Versions { get; init; } = string.Empty;
+    /// <summary>Reads what tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
+    internal Func<string> ReadVersions
+    {
+        get => _readVersions;
+        init => (_readVersions, Versions) = (value, value());
+    }
+
+    /// <summary>What <see cref="ReadVersions"/> said as it was judged.</summary>
+    internal string Versions { get; private init; } = string.Empty;
 
     internal static IReadOnlyList<AccessStatement> SettingsOf(IEnumerable<DecidedRule> decisions) => [.. decisions.Select(each => each.Said).OfType<AccessStatement>().DistinctBy(each => each.Id, StringComparer.Ordinal)];
 
     /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, and a name keypaste can't check, which it can change with each request, don't count.</summary>
-    internal bool IsSame(AgentQuestion other) => string.Equals(Same, other.Same, StringComparison.Ordinal);
+    internal bool IsSame(AgentQuestion other) => string.Equals(Same, other.Same, StringComparison.Ordinal) && string.Equals(Versions, other.Versions, StringComparison.Ordinal);
 
-    /// <summary>What the person was shown that a yes is for, and which items it was about.</summary>
+    /// <summary>What the person was shown that a yes is for. It holds for the items as they were then (<see cref="Versions"/>).</summary>
     internal string Same => string.Join('\0', [
-        Ask.For.ToString(), IsRecognized ? Ask.Who.Name : null, Asker?.Window, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), string.Join(',', Ask.SwitchesOff), Versions,
+        Ask.For.ToString(), IsRecognized ? Ask.Who.Name : null, Asker?.Window, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), string.Join(',', Ask.SwitchesOff),
         .. Ask.Keys.SelectMany(key => new[]
         {
             key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.ProjectsNotOfWhere, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",

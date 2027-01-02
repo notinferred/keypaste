@@ -28,6 +28,7 @@ public sealed class OpenQuestion
         Reason = late.Asked;
         Use = use;
         Same = same;
+        Versions = question.Versions;
         Ask = ask;
         Until = until;
         LastAttempted = gate.Now;
@@ -96,6 +97,9 @@ public sealed class OpenQuestion
 
     internal string Same { get; }
 
+    /// <summary>Its items as they were when its last card came up, which is what a yes is for.</summary>
+    internal string Versions { get; set; }
+
     internal Func<CancellationToken, ValueTask<CardAnswer>> Ask { get; }
 
     internal CancellationToken Ended => _ended.Token;
@@ -114,13 +118,16 @@ public sealed class OpenQuestion
     /// <summary>Whether the person put its card back unanswered.</summary>
     internal bool IsPutBack { get; set; }
 
-    /// <summary>Whether its agent took it back or is gone, and no lock or reload ended it first.</summary>
+    /// <summary>Whether its agent took it back, asked anew in its place or is gone, and no lock or reload ended it first.</summary>
     internal bool IsWithdrawn { get; private set; }
 
     /// <summary>The one request an allow went to, or null while none has used it.</summary>
     internal LateAsk? TakenBy { get; set; }
 
     internal void Attempted(DateTimeOffset at) => (Attempts, LastAttempted) = (Attempts + 1, at);
+
+    /// <summary>Goes on for an earlier question of the same request whose items changed, as its next attempt.</summary>
+    internal void GoOnFor(OpenQuestion earlier) => (Attempts, HadCard) = (earlier.Attempts + 1, earlier.HadCard);
 
     internal bool HasExpired(TimeProvider clock) => Until.HasExpired(clock);
 

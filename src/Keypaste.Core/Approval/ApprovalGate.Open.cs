@@ -82,7 +82,7 @@ public sealed partial class ApprovalGate
                 return new(ApprovalAnswer.Cancelled);
             }
 
-            if (Entered(use, same, question, late, out var open, out var isNew) is { } answer)
+            if (Entered(use, same, question, late, out var open, out var isNew, out var outdated) is { } answer)
             {
                 // A no is told once; the pause it started answers what comes after.
                 if (answer.Answer == ApprovalAnswer.Denied)
@@ -91,6 +91,12 @@ public sealed partial class ApprovalGate
                 }
 
                 return answer;
+            }
+
+            if (outdated is not null)
+            {
+                outdated.Withdraw();
+                Drop(outdated);
             }
 
             late.Asking(open!);
@@ -127,19 +133,26 @@ public sealed partial class ApprovalGate
             {
                 return said;
             }
+
+            // The allow is for the items as its card found them, so a request judged before they changed is judged again to take it.
+            if (question.ReadVersions() != question.Versions)
+            {
+                return new(ApprovalAnswer.SettingsChanged);
+            }
         }
     }
 
     // The one decision on a request, under one lock, so two that come at once never have two questions or the same allow.
-    private CardAnswer? Entered(string use, string same, AgentQuestion question, LateAsk late, out OpenQuestion? open, out bool isNew)
+    private CardAnswer? Entered(string use, string same, AgentQuestion question, LateAsk late, out OpenQuestion? open, out bool isNew, out OpenQuestion? outdated)
     {
-        (open, isNew) = (null, false);
+        (open, isNew, outdated) = (null, false, null);
 
         lock (_openLock)
         {
-            var before = late.Finishes ? [] : _open.Where(each => !each.Finishes && each.Window == late.Window && each.Same == same && !each.HasExpired(_clock) && !each.Ended.IsCancellationRequested).ToList();
+            var asked = late.Finishes ? [] : _open.Where(each => !each.Finishes && each.Window == late.Window && each.Request == late.Request && !each.HasExpired(_clock) && !each.Ended.IsCancellationRequested).ToList();
+            var before = asked.Where(each => each.Same == same).ToList();
 
-            if (before.Find(each => AnswerOf(each) == ApprovalAnswer.ApprovedOnce && each.Reason == late.Asked && !ReferenceEquals(each.TakenBy, late)) is { } allowed)
+            if (before.Find(each => AnswerOf(each) == ApprovalAnswer.ApprovedOnce && each.Reason == late.Asked && each.Versions == question.Versions && !ReferenceEquals(each.TakenBy, late)) is { } allowed)
             {
                 if (allowed.TakenBy is not null)
                 {
@@ -172,28 +185,39 @@ public sealed partial class ApprovalGate
                 return new(ApprovalAnswer.Cooldown);
             }
 
+            // What its card says has changed, so this one asks in its place.
+            outdated = asked.Find(each => each.Use == use && each.Same != same && !each.Answered.Task.IsCompleted);
+
             // Its hour runs from when it first arrived, through a second question and a setting that changed.
-            var until = late.Until ??= Deadline.Starting(_clock, Limits.KeptFor);
+            var until = late.Until ??= outdated?.Until ?? Deadline.Starting(_clock, Limits.KeptFor);
 
             if (_disposed || until.HasExpired(_clock))
             {
                 return new(_disposed ? ApprovalAnswer.Cancelled : ApprovalAnswer.TimedOut);
             }
 
-            if (!_turns.TryTakePlace(question.IsRecognized))
+            if (outdated?.TryLeavePlace() != true && !_turns.TryTakePlace(question.IsRecognized))
             {
+                outdated = null;
                 return new(ApprovalAnswer.Busy);
             }
 
             open = new OpenQuestion(this, question, late, use, same, token => AskedAsync(question, token), until)
             {
-                CardFor = Limits.Window,
+                CardFor = outdated?.CardFor ?? Limits.Window,
                 LastDenied = _history.LastDenied(use),
-                IsAskedForAgent = !_history.IsQuiet(use, AskHistory.CallerOf(question)),
+                IsAskedForAgent = outdated?.IsAskedForAgent != false && !_history.IsQuiet(use, AskHistory.CallerOf(question)),
 
                 // Counted before its card goes up, which says whether anything waits for the answer.
                 Calls = late.AgentWaits ? 1 : 0,
             };
+
+            if (outdated is not null)
+            {
+                open.GoOnFor(outdated);
+                outdated.Answered.TrySetResult(new(ApprovalAnswer.SettingsChanged));
+            }
+
             isNew = true;
             _open.Add(open);
             return null;
@@ -393,6 +417,7 @@ public sealed partial class ApprovalGate
             }
 
             question.HadCard |= !isByPerson;
+            question.Versions = question.Question.ReadVersions();
             var deadline = Deadline.Starting(_clock, question.CardFor);
             _asking = new Asking(question.Question, Edit: null, deadline, entry);
             var card = question.Card = new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && question.Calls == 0, followsCall: false, reopened: isByPerson ? question : null)

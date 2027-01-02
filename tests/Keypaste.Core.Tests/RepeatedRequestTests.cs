@@ -244,6 +244,22 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.Equal(3, _person.Shown);
     }
 
+    /// <summary>A repeat whose card would say something else takes the place of the card up, which then counts as one left, so changing it brings no more of them.</summary>
+    [Fact]
+    public async Task A_card_a_changed_repeat_replaces_counts_as_one_left()
+    {
+        for (var card = 1; card <= 3; card++)
+        {
+            await AskAsync("KEY", folder: $"folder-{card}");
+            await _person.NextAsync();
+        }
+
+        await AskAsync("KEY", folder: "folder-4");
+
+        await Eventually.HoldsAsync(() => _gate.Open.Count == 1 && _gate.InLine == 0, _patience, "the fourth never reached the list");
+        Assert.Equal((4, 3), (_gate.Open[0].Attempts, _person.Shown));
+    }
+
     /// <summary>A reload takes a card down by nobody's choice, so it isn't one the person left, even where it ends the call with it.</summary>
     [Fact]
     public async Task A_card_a_reload_ends_counts_for_nothing()
@@ -496,11 +512,11 @@ public sealed class RepeatedRequestTests : IDisposable
 
     private static string ItemOf(AgentQuestion question) => question.Ask.Keys[0].Title;
 
-    private async Task<ApprovalAnswer> AskAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy", bool waits = false, CancellationToken? token = null)
+    private async Task<ApprovalAnswer> AskAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy", bool waits = false, CancellationToken? token = null, string folder = "")
     {
         LateAsk.Current = new LateAsk(window, finishes: false, $"read {item}", reason) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window), AgentWaits = waits };
         var question = CardAnswers.Question(new EntryName("env/dev", item), agent: tool);
-        return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason } }, token ?? Token)).Answer;
+        return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
     }
 
     private async Task DenyAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true)
