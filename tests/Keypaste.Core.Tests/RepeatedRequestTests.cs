@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -210,6 +211,68 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.True(await HasCardAsync("F"));
     }
 
+    /// <summary>A card its agent takes back or leaves behind before the person answered counts as one left, so asking anew brings no more of them.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task A_card_its_agent_withdraws_counts_as_one_left(bool isRecognized, bool disconnects)
+    {
+        for (var card = 0; card < 3; card++)
+        {
+            using var call = new CancellationTokenSource();
+            var asked = AskAsync("KEY", isRecognized: isRecognized, waits: true, token: call.Token);
+            await _person.NextAsync();
+            _clock.Advance(ApprovalLimits.Default.Window - TimeSpan.FromSeconds(1));
+
+            if (disconnects)
+            {
+                _gate.EndOpen("one");
+            }
+            else
+            {
+                await call.CancelAsync();
+            }
+
+            Assert.Equal(ApprovalAnswer.Cancelled, await asked.WaitAsync(_patience, Token));
+            await AnsweredAsync();
+        }
+
+        Assert.False(await HasCardAsync("KEY", isRecognized: isRecognized));
+        Assert.False(await HasCardAsync("OTHER", isRecognized: isRecognized));
+        Assert.Equal(3, _person.Shown);
+    }
+
+    /// <summary>A reload takes a card down by nobody's choice, so it isn't one the person left, even where it ends the call with it.</summary>
+    [Fact]
+    public async Task A_card_a_reload_ends_counts_for_nothing()
+    {
+        for (var card = 0; card < 4; card++)
+        {
+            using var reload = new CancellationTokenSource();
+            Task<ApprovalAnswer> asked;
+
+            using (ExecutionContext.SuppressFlow())
+            {
+                asked = Task.Run(
+                    () =>
+                    {
+                        Withdrawals.AddOwner(reload.Token);
+                        return AskAsync("KEY", waits: true, token: reload.Token);
+                    },
+                    Token);
+            }
+
+            await _person.NextAsync();
+            await reload.CancelAsync();
+            Assert.Equal(ApprovalAnswer.Cancelled, await asked.WaitAsync(_patience, Token));
+            await AnsweredAsync();
+        }
+
+        Assert.Equal(4, _person.Shown);
+    }
+
     /// <summary>The first of three cards counts for ten minutes and no longer.</summary>
     [Theory]
     [InlineData(-1, false)]
@@ -415,11 +478,11 @@ public sealed class RepeatedRequestTests : IDisposable
 
     private static string ItemOf(AgentQuestion question) => question.Ask.Keys[0].Title;
 
-    private async Task<ApprovalAnswer> AskAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy", bool waits = false)
+    private async Task<ApprovalAnswer> AskAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy", bool waits = false, CancellationToken? token = null)
     {
         LateAsk.Current = new LateAsk(window, finishes: false, $"read {item}", reason) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window), AgentWaits = waits };
         var question = CardAnswers.Question(new EntryName("env/dev", item), agent: tool);
-        return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason } }, Token)).Answer;
+        return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason } }, token ?? Token)).Answer;
     }
 
     private async Task DenyAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true)

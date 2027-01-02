@@ -114,6 +114,9 @@ public sealed class OpenQuestion
     /// <summary>Whether the person put its card back unanswered.</summary>
     internal bool IsPutBack { get; set; }
 
+    /// <summary>Whether its agent took it back or is gone, and no lock or reload ended it first.</summary>
+    internal bool IsWithdrawn { get; private set; }
+
     /// <summary>The one request an allow went to, or null while none has used it.</summary>
     internal LateAsk? TakenBy { get; set; }
 
@@ -156,6 +159,14 @@ public sealed class OpenQuestion
     internal void TakeCardDown() => Volatile.Read(ref _card)?.Cancel();
 
     internal void Closed() => Volatile.Write(ref _isShowing, 0);
+
+    /// <summary>Ends it for its agent.</summary>
+    internal void Withdraw()
+    {
+        // A lock or a reload ends an agent's calls too, which is nobody's choice.
+        IsWithdrawn = !_owners.Any(token => token.IsCancellationRequested);
+        End();
+    }
 
     internal void End()
     {

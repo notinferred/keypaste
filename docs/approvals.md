@@ -96,7 +96,7 @@ Refusing a run refuses the same one for a minute. The desktop app starts no prog
 
 ## When you say no
 
-The agent is told not to retry, in [the same words](mcp.md#the-tools) as for anything it can't have. The same request is then refused for a minute, unless you change a setting to let it through. After a second Deny it waits in [Waiting for you](desktop.md) without a card. An answer you give within the hour counts for the same request ([the tools](mcp.md#when-the-agent-doesnt-wait)). After three cards denied or unanswered within ten minutes, an agent's next requests wait there too. A card for something you denied before says when. You choose these limits in Settings › General › Requests from agents.
+The agent is told not to retry, in [the same words](mcp.md#the-tools) as for anything it can't have. The same request is then refused for a minute, unless you change a setting to let it through. After a second Deny it waits in [Waiting for you](desktop.md) without a card. An answer you give within the hour counts for the same request ([the tools](mcp.md#when-the-agent-doesnt-wait)). After three cards denied, unanswered or taken back by the agent within ten minutes, its next requests wait there too. A card for something you denied before says when. You choose these limits in Settings › General › Requests from agents.
 
 To stop an agent that keeps asking, set what it asks for to Never on its page in Agents. For one keypaste doesn't recognize, choose Never in its card's Details.
 

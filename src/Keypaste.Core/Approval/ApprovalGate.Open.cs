@@ -245,7 +245,7 @@ public sealed partial class ApprovalGate
             // Every agent's call that waited gave up, so its card goes and nothing is kept.
             if (isAbandoned)
             {
-                open.End();
+                open.Withdraw();
             }
         }
 
@@ -345,7 +345,7 @@ public sealed partial class ApprovalGate
             gone = [.. _open.Where(question => question.Window == window && question.TakenBy is null)];
         }
 
-        gone.ForEach(question => question.End());
+        gone.ForEach(question => question.Withdraw());
     }
 
     private void EndAllOpen()
@@ -406,7 +406,7 @@ public sealed partial class ApprovalGate
             // Only what a person said ends it; a card that failed or ran out leaves it as it was, but an agent's call is told a failure at once.
             if (!answer.Answer.IsAPersons())
             {
-                if (!isByPerson && (answer.Answer == ApprovalAnswer.TimedOut || question.IsPutBack))
+                if (!isByPerson && (answer.Answer == ApprovalAnswer.TimedOut || question.IsPutBack || question.IsWithdrawn))
                 {
                     _history.CardRefused(caller);
                 }
