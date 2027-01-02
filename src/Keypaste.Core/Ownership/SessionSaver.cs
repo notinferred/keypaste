@@ -101,35 +101,54 @@ public sealed partial class SessionSaver
         }
 
         var scene = new EditScene(_clock.GetUtcNow());
-        SaveCheck check;
+        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
+        SaveCheck check = new();
+        string? unsavable = null;
 
         try
         {
             check = ValueSaves.Check(vault, request, scene);
+            unsavable = check.Refusal is { } refusal ? SessionEditor.Said(refusal) : null;
         }
         catch (VaultException failure)
         {
-            return Unsavable(failure.Message);
+            unsavable = failure.Message;
         }
 
-        if (check.Refusal is { } refusal)
+        if (check.IsOfTheRequest && unsavable is not null)
         {
-            return check.IsOfTheRequest ? Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal)) : Unsavable(SessionEditor.Said(refusal));
+            return Refused(AuditMethod.InvalidRequest, unsavable);
         }
-
-        // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
-        SaveReply Unsavable(string why) => SeesPlace(vault, request, access) ? Refused(AuditMethod.InvalidRequest, why) : Unfound.Save(Unfound.Missing(why));
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
-        // where it could not see one, nor learn by asking that a place it cannot see exists.
+        // where it could not see one. A hidden one is asked about as one that isn't there, so asking doesn't tell them apart (T-4).
+        var isHidden = false;
+        AccessStatement? hiddenBy = null;
+
+        if (Unseen(vault, request, access, place) is { } unseen)
+        {
+            var refused = unseen.IsThere ? access.WhyRefused(request.Supplied ? AskedFor.Save : AskedFor.Add, unseen.Item, unseen.Tags, request.Named, place) : access.WhyUnseen(unseen.Item, unseen.Tags, request.Named, place);
+
+            if (refused is not null)
+            {
+                return Unfound.Save(refused);
+            }
+
+            isHidden = true;
+            hiddenBy = access.LeftOutBy(unseen.Item, unseen.Tags, request.Named);
+            check = new SaveCheck { Holder = NewPlace(vault, request), HolderTags = place?.Tags ?? [], Creates = true };
+        }
+        else if (unsavable is not null)
+        {
+            return Refused(AuditMethod.InvalidRequest, unsavable);
+        }
+
         if (check.Holder is not { } holder)
         {
             return Unfound.Save(Unfound.Missing("nothing in the vault holds that field"));
         }
 
-        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
-
-        if (!access.Permits(holder, check.HolderTags, request.Named, place))
+        if (!isHidden && !access.Permits(holder, check.HolderTags, request.Named, place))
         {
             return Unfound.Save(access.WhyUnseen(holder, check.HolderTags, request.Named, place));
         }
@@ -141,7 +160,7 @@ public sealed partial class SessionSaver
 
         // Whether it replaces a value is what the vault holds, whatever the agent says or leaves out.
         var asked = request.Supplied ? AskedFor.Save : AskedFor.Add;
-        var item = check.Creates ? holder with { Uuid = null } : holder;
+        var item = isHidden ? new EntryName(holder.GroupPath, Guid.NewGuid().ToString("N")) : check.Creates ? holder with { Uuid = null } : holder;
         var decided = decider.Decide(access, asked, item, RequestSubject.OfField(request.Named), place, check.Replaces);
 
         if (decided.IsOutOfSight)
@@ -156,11 +175,11 @@ public sealed partial class SessionSaver
 
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
-        var question = decider.Question(access, asked, [decider.KeysOf(access, item, request.Named, decided, place)[0]], new Requester(request.ClientName, request.ClientLabel, request.Reason));
-        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces ? null : offer?.Environment }, OtherValue = check.Replaces ? null : offer?.Read };
+        var question = decider.Question(access, asked, [decider.KeysOf(access, item, request.Named, decided, place)[0] with { Title = holder.Title }], new Requester(request.ClientName, request.ClientLabel, request.Reason));
+        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces || isHidden ? null : offer?.Environment, HiddenKeyExists = isHidden }, OtherValue = check.Replaces || isHidden ? null : offer?.Read, CanGoThrough = request.Supplied && !check.Replaces && !isHidden, Standing = decider.StandingOf(access, Stands), DecidedBy = isHidden && hiddenBy is not null ? [hiddenBy] : AgentQuestion.SettingsOf([decided]) };
 
-        var isAllowed = allowed is not null && allowed.Question.IsSame(question);
-        var isAsked = isAllowed || !request.Supplied || check.Replaces || decided.Rule != AccessRule.Allow;
+        var isAllowed = !isHidden && allowed is not null && allowed.Question.IsSame(question);
+        var isAsked = isAllowed || !request.Supplied || isHidden || check.Replaces || decided.Rule != AccessRule.Allow;
 
         EditResult? applied = null;
 
@@ -190,6 +209,11 @@ public sealed partial class SessionSaver
                 return said.Allows ? Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting)) : Withdrawn(lifetime);
             }
 
+            if (said.Answer == ApprovalAnswer.SettingsChanged)
+            {
+                return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
+            }
+
             if (said.Allows)
             {
                 // From the start again, by the rules and the vault as they are now.
@@ -199,6 +223,7 @@ public sealed partial class SessionSaver
 
             var why = said.Answer switch
             {
+                ApprovalAnswer.Denied when isHidden => "a person was asked about a key that exists and is hidden from this agent, and nothing was saved",
                 ApprovalAnswer.Denied => request.Supplied ? "a person did not save the value the agent supplied" : "a person did not save a value there",
                 ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys),
                 ApprovalAnswer.TimedOut => "nobody answered inside the window",
@@ -221,12 +246,9 @@ public sealed partial class SessionSaver
         var isOutdated = false;
         string? unsaved = null;
         var made = !isAsked ? new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDeciders.Of(decided) }
-            : request.Supplied ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, $"{decider.Kept(allowed!).Approved}, and the value the agent supplied is saved, marked as supplied by it; it was not sent back")
+            : request.Supplied ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, $"{allowed!.Approved}, and the value the agent supplied is saved, marked as supplied by it; it was not sent back")
             : new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it");
         made = made with { Where = where, Replaced = check.Replaces };
-
-        // An Always allow just kept can be what makes the program that asked the tool.
-        var knownAs = allowed is not null && decider.TryAccess(asker, request.Exposure, out var since, out _) ? since.KnownAs : access.KnownAs;
 
         var written = LoggedWrite.Run(
             _write,
@@ -235,13 +257,13 @@ public sealed partial class SessionSaver
             {
                 try
                 {
-                    // What is there by now is what the person was asked about, or it is asked about.
-                    if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene) || ValueSaves.Check(open, request, scene).Replaces != check.Replaces)
+                    // What is there by now is what the person was asked about, or it is asked about; what is set by now may refuse it.
+                    if (isOutdated = question.Standing().Stops is not null || ValueSaves.HasChangedSince(open, request, check, scene) || ValueSaves.Check(open, request, scene).Replaces != check.Replaces)
                     {
                         return false;
                     }
 
-                    applied = ValueSaves.Apply(open, request, check, value, scene, knownAs);
+                    applied = ValueSaves.Apply(open, request, check, value, scene, access.KnownAs);
 
                     if (applied.Refusal is { } refused)
                     {
@@ -250,7 +272,7 @@ public sealed partial class SessionSaver
                     }
 
                     // Unmarked, the value would be taken for the person's own, so it is not written at all (T-77).
-                    TypedMark mark = new(knownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+                    TypedMark mark = new(access.KnownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
 
                     if (request.Supplied)
                     {
@@ -308,24 +330,59 @@ public sealed partial class SessionSaver
 
         _narrate?.Invoke(request.Supplied ? $"saved {EntryNameSanitizer.Sanitize(request.Named).Text} from {client} at {made.Where}, marked as supplied by it" : $"saved {EntryNameSanitizer.Sanitize(request.Named).Text} at {where} for {client}; the agent was not given it");
         return Ended(made with { Recorded = true }, null);
+
+        // Only what asks for nothing but leave can go through: a value to type, one to replace or a key the agent can't see is always the person's.
+        Standing Stands(AgentAccess now)
+        {
+            var nowAt = request.ForProject ? now.Linked.PlaceNamed(request.Project, request.Environment) : null;
+
+            if (Unseen(vault, request, now, nowAt) is { } unseen)
+            {
+                return (unseen.IsThere ? now.WhyRefused(asked, unseen.Item, unseen.Tags, request.Named, nowAt) : now.WhyUnseen(unseen.Item, unseen.Tags, request.Named, nowAt)) is { } why ? Standing.Refused(why)
+                    : isHidden ? Standing.Asked
+                    : new(StandsAs.AskedOtherwise);
+            }
+
+            return isHidden ? new(StandsAs.AskedOtherwise)
+                : Standing.Of([decider.Decide(now, asked, item, RequestSubject.OfField(request.Named), nowAt, check.Replaces)], mayGoThrough: request.Supplied && !check.Replaces);
+        }
     }
 
-    /// <summary>Whether the agent can see every item a save at the request's place could concern: the ones holding the variable, or the item named.</summary>
-    private static bool SeesPlace(Vault vault, SaveRequest request, AgentAccess sight)
+    /// <summary>The first item a save at the request's place could concern that the agent can't see, and whether it is there: the ones holding the variable, or the item named.</summary>
+    private static (EntryName Item, IReadOnlyList<string> Tags, bool IsThere)? Unseen(Vault vault, SaveRequest request, AgentAccess sight, AskedPlace? place)
     {
-        List<EntryName> places = request.ForProject
-            ? [.. EnvResolution.SourcesOf(vault, request.Project, request.Environment).Where(source => string.Equals(source.Key, request.Key, StringComparison.OrdinalIgnoreCase)).Select(source => source.Entry)]
-            : [EntryName.Parse(request.Item)];
+        // A path several items share says no one item's tags, so only the path itself can put it within reach.
+        var shared = SessionValues.SharedNames(vault);
+
+        List<(EntryName Item, IReadOnlyList<string> Tags, bool IsThere)> places =
+        [
+            .. from item in request.ForProject
+                   ? EnvResolution.SourcesOf(vault, request.Project, request.Environment).Where(source => string.Equals(source.Key, request.Key, StringComparison.OrdinalIgnoreCase)).Select(source => source.Entry)
+                   : [EntryName.Parse(request.Item)]
+               let isShared = shared.Contains(item)
+               let tags = isShared ? [] : vault.Tags(item)
+               where isShared || tags is not null
+               select (item, tags ?? [], true),
+        ];
 
         if (places.Count == 0)
         {
-            places.Add(new EnvStore(vault).NewItemFor(request.Project, request.Key));
+            places.Add((NewPlace(vault, request), place?.Tags ?? [], false));
         }
 
-        // A path several items share says no one item's tags, so only the path itself can put it within reach.
-        var shared = SessionValues.SharedNames(vault);
-        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named, request.ForProject ? sight.Linked.PlaceNamed(request.Project, request.Environment) : null));
+        foreach (var each in places)
+        {
+            if (!sight.Permits(each.Item, each.Tags, request.Named, place))
+            {
+                return each;
+            }
+        }
+
+        return null;
     }
+
+    private static EntryName NewPlace(Vault vault, SaveRequest request) =>
+        request.ForProject ? new EnvStore(vault).NewItemFor(request.Project, request.Key) : EntryName.Parse(request.Item);
 
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>
         lifetime.IsLive

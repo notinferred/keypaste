@@ -22,7 +22,7 @@
         </ctl:OpeningButton>
       </ctl:MadeWhenShown>
       <ctl:MadeWhenShown Grid.Column="3" IsVisible="{Binding HasSwitch}">
-        <ctl:HeldSwitch Name="Switch" Held="{Binding IsOn}" Command="{Binding AskToTurnCommand}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding About}" />
+        <ctl:HeldSwitch Name="Switch" Held="{Binding IsOn}" Command="{Binding AskToTurnCommand}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Help}" />
       </ctl:MadeWhenShown>
       <ctl:MadeWhenShown Grid.Column="3" IsVisible="{Binding CanRemove}">
         <Button Name="TakeOut" Classes="icon ghost sm" Command="{Binding TakeOutCommand}" ToolTip.Tip="{Binding Name, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveValue}}">

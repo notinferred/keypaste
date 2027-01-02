@@ -13,6 +13,15 @@
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>
 
+  <!-- What decides a request the person came from: a tint and a line, inside the row's own edges. -->
+  <Style Selector="Border.may-mark">
+    <Setter Property="Margin" Value="{StaticResource KpAccessMarkInset}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="Background" Value="{DynamicResource KpMarkTint}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+  </Style>
+
   <!-- A table that can hold every project or item of a vault. The rows just out of view are made too, so Tab always finds the next. -->
   <Style Selector="ItemsControl.long-table">
     <Setter Property="ItemsPanel">
@@ -72,6 +81,17 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessAnswerGap}" />
   </Style>
+  <!-- In a menu, a choice and what it does, over each other. -->
+  <Style Selector="StackPanel.may-answer.of-choice">
+    <Setter Property="Spacing" Value="{StaticResource KpMenuAnswerGap}" />
+  </Style>
+  <Style Selector="StackPanel.may-answer.of-choice > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpMenuAnswerLine}" />
+  </Style>
+  <Style Selector="StackPanel.may-answer.of-choice > TextBlock.may-under">
+    <Setter Property="LineHeight" Value="{StaticResource KpMenuUnderLine}" />
+    <Setter Property="Margin" Value="{StaticResource KpMenuUnderMargin}" />
+  </Style>
   <Style Selector="StackPanel.signs">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessSignGap}" />
@@ -123,6 +143,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.may-name > Run.muted">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
   </Style>
   <Style Selector="TextBlock.may-value">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />

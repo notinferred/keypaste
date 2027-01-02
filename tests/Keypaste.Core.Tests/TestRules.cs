@@ -46,13 +46,15 @@ internal static class TestRules
         },
     };
 
+    private static Who For(string? agent) => agent is null ? Who.AllAgents : Who.Agent(agent);
+
     /// <summary>The rules with one more sentence about what is seen.</summary>
     internal static AgentRules Seeing(this AgentRules rules, SightSentence sentence) =>
         rules with { Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, sentence] } };
 
     /// <summary>The rules with one more sentence, and values read where it is about reading them and nothing is said of that.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, RuledType? kind, AccessPlace? place = null, string? agent = null) =>
-        rules with { Sentences = rules.Sentences with { Reading = rules.Sentences.Reading.Count > 0 || !actions.HasFlag(AccessActions.Read) ? rules.Sentences.Reading : [new ReadingSentence("reading", Who.AllAgents, IsOn: true)], Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer) { Kept = answer == AccessRule.Allow && place is null or { Project: null, Names: null, Folder: null, Item: null, Pattern: null } ? Everything : null }] } };
+        rules with { Sentences = rules.Sentences with { Reading = rules.Sentences.Reading.Count > 0 || !actions.HasFlag(AccessActions.Read) ? rules.Sentences.Reading : [new ReadingSentence("reading", Who.AllAgents, IsOn: true)], Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), For(agent), actions, place ?? AccessPlace.Everywhere, kind, answer) { Kept = answer == AccessRule.Allow && place is null or { Project: null, Names: null, Folder: null, Item: null, Pattern: null } ? Everything : null }] } };
 
     /// <summary>What a wide yes is for where everything was found when it was given.</summary>
     internal static ScopeKept Everything { get; } = new([new AccessPlace { Stages = StageKind.Any }], Enum.GetValues<ItemKind>(), HasPrivateKeys: true);
@@ -62,10 +64,10 @@ internal static class TestRules
         rules.Saying(actions, answer, type is { } kind ? new RuledType(kind) : null, place, agent);
 
     /// <summary>The rules with one more sentence about a place in one open vault, by the ID that vault has in them.</summary>
-    internal static AgentRules SayingIn(this AgentRules rules, Vault vault, AccessActions actions, AccessRule answer, AccessPlace place, string? agent = null, FieldType? type = null)
+    internal static AgentRules SayingIn(this AgentRules rules, Vault vault, AccessActions actions, AccessRule answer, AccessPlace place, string? agent = null, FieldType? type = null, string? pick = null)
     {
         var linked = LinkedAccess.Read(vault, VaultIdentity.Of(Path.GetDirectoryName(vault.Path)!, vault.Path), rules.Sentences);
-        return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place with { Vault = linked.Vault }, type is { } kind ? new RuledType(kind) : null, answer)) };
+        return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), For(agent), actions, place with { Vault = linked.Vault }, type is { } kind ? new RuledType(kind) : null, answer) { Picks = pick is null ? [] : [pick] }) };
     }
 
     /// <summary>Keeps a change to a vault's rules in the home the vault is in, sealed as the app seals them.</summary>
@@ -93,7 +95,7 @@ internal static class TestRules
     /// <summary>The rules with reading one type's values answered so, everywhere; a never refuses using them too, and null takes the answer back.</summary>
     internal static AgentRules Saying(this AgentRules rules, FieldType type, AccessRule? answer, string? agent = null)
     {
-        var without = rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access.Where(said => said.IsDefault || said.Kind != new RuledType(type) || said.Who != Who.Asking(agent))] } };
+        var without = rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access.Where(said => said.IsDefault || said.Kind != new RuledType(type) || said.Who != For(agent))] } };
         return answer is { } said ? without.Saying(said == AccessRule.Block ? AccessActions.Read | AccessActions.Use | AccessActions.Make : AccessActions.Read, said, null, type, agent) : without;
     }
 

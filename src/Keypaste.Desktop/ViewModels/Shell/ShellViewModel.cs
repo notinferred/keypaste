@@ -166,7 +166,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
-            authority.AlwaysAllowNotKept += OnAlwaysAllowNotKept;
             authority.RulesChangeUnrecorded += OnRulesChangeUnrecorded;
             authority.PairingsChanged += OnSetUpChanged;
         }
@@ -1499,6 +1498,36 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         MoveTo(Destinations.Of(DestinationKind.AgentActivity));
         (Content as AgentsViewModel)?.OpenAgent(agent);
     });
+
+    /// <summary>
+    /// Shows the Agents of a vault, once the person has settled what they were typing; the vault's unlock form where it is locked, since a lock ends its
+    /// requests, and nothing where it isn't open any more.
+    /// </summary>
+    /// <param name="session">The vault, which comes into view.</param>
+    /// <param name="open">Opens what is wanted there.</param>
+    internal void OpenAgents(AppVaultSession session, Action<AgentsViewModel> open)
+    {
+        if (_disposed || Account.Vaults.FirstOrDefault(each => each.Session == session) is not { } vault)
+        {
+            return;
+        }
+
+        Leave(() =>
+        {
+            if (vault.IsLocked)
+            {
+                ShowLocked(session);
+                return;
+            }
+
+            ShowVaultScreenNow(vault, DestinationKind.AgentActivity);
+
+            if (Content is AgentsViewModel screen)
+            {
+                open(screen);
+            }
+        });
+    }
 
     /// <summary>One vault's Agents, since each vault keeps its own agents' rules; nothing where it locked meanwhile, which builds the screen again.</summary>
     private AgentsViewModel? AgentsScreen(AppVaultSession session)
@@ -2921,8 +2950,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ListSuggestions();
     });
 
-    private void OnAlwaysAllowNotKept(object? sender, string why) => Post(() => ShowToast($"Always allow wasn't kept, so keypaste asks you again next time: {why}.", ToastTone.Warning));
-
     /// <summary>Says the log failed for each change it missed, though the failure was told before or a later line ends it before the next look.</summary>
     private void OnRulesChangeUnrecorded(object? sender, EventArgs e)
     {
@@ -2944,7 +2971,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>The access strip at the window's foot: agents holding an Always allow until the vault locks.</summary>
+    /// <summary>The access strip at the window's foot: agents allowed something until the vault locks.</summary>
     internal AccessStripViewModel AccessStrip { get; }
 
     private Core.Agents.AgentRules? Rules => Authority is { } authority && authority.TryRules(out var rules, out _) ? rules : null;
@@ -3157,7 +3184,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
-            Authority.AlwaysAllowNotKept -= OnAlwaysAllowNotKept;
             Authority.RulesChangeUnrecorded -= OnRulesChangeUnrecorded;
             Authority.PairingsChanged -= OnSetUpChanged;
         }

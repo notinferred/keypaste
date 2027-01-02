@@ -22,7 +22,7 @@ public sealed class CardAnswerButtonTests
 {
     [Theory]
     [InlineData("Deny", "Deny", "KpDanger", ApprovalAnswer.Denied)]
-    [InlineData("AllowOnce", "Allow once", "KpOnAccent", ApprovalAnswer.ApprovedOnce)]
+    [InlineData("AllowOnce", "Allow", "KpOnAccent", ApprovalAnswer.ApprovedOnce)]
     public Task Each_answer_changes_under_the_pointer_and_gives_its_own_answer_on_release(string name, string words, string ink, ApprovalAnswer expected) =>
         HeadlessSession.On(() =>
         {

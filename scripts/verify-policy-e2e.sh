@@ -101,7 +101,7 @@ released() { jq -e --argjson id "$1" --arg v "$2" 'select(.id == $id) | .result.
 # A person's own no is an answer rather than an error, so a refusal is read by what it says of itself.
 refused() { jq -se --argjson id "$1" 'any(.[]; .id == $id and (.result.isError == true or .result._meta["keypaste/status"] == "denied"))' <"$2" >/dev/null; }
 
-# ============================================= A: an agent not connected in the vault gets nothing, and nobody is asked
+# ============================================= A: reading values is off for all agents, so one not connected gets nothing and nobody is asked
 OUT="$WORK/unconnected.json"
 ask 2 DEPLOY_KEY "$OUT"
 refused 2 "$OUT" || die "an agent not connected in the vault was not refused"

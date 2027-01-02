@@ -23,7 +23,7 @@ internal sealed class PromptedApp : IAsyncDisposable
     private readonly TempVault _fixture;
     private ApproverClient? _client;
 
-    private PromptedApp(TempVault fixture, string vault, Func<IApprovalChannel, IApprovalChannel>? around, FakeNotifications? notifications, Func<bool>? inFront, SharedPromptScreen? screen, bool keepsUnanswered)
+    private PromptedApp(TempVault fixture, string vault, Func<IApprovalChannel, IApprovalChannel>? around, FakeNotifications? notifications, Func<bool>? inFront, SharedPromptScreen? screen, bool keepsUnanswered, CardSettings? settings)
     {
         var notices = notifications is null ? null : new RequestNotices(notifications, Clock, inFront ?? (() => false));
 
@@ -39,7 +39,7 @@ internal sealed class PromptedApp : IAsyncDisposable
             null,
             () =>
             {
-                var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, notices: notices, screen: Screen);
+                var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, notices: notices, screen: Screen, settings: settings);
                 channel.Shown += (_, window) => Windows.Add(window);
                 return around is null ? channel : around(channel);
             },
@@ -86,7 +86,8 @@ internal sealed class PromptedApp : IAsyncDisposable
     /// <param name="seed">What else the vault holds, written before it is saved.</param>
     /// <param name="keepsUnanswered">Whether what nobody answers is listed, as the app does, rather than ending with its card.</param>
     /// <param name="screen">The prompt on screen another app's vault shows its prompts on, or null for one of this app's own.</param>
-    internal static async Task<PromptedApp> StartAsync(Func<IApprovalChannel, IApprovalChannel>? around = null, FakeNotifications? notifications = null, Func<bool>? inFront = null, Action<Core.Vault>? seed = null, SharedPromptScreen? screen = null, bool keepsUnanswered = false)
+    /// <param name="settings">What a card reaches beside its answers, or null for nothing.</param>
+    internal static async Task<PromptedApp> StartAsync(Func<IApprovalChannel, IApprovalChannel>? around = null, FakeNotifications? notifications = null, Func<bool>? inFront = null, Action<Core.Vault>? seed = null, SharedPromptScreen? screen = null, bool keepsUnanswered = false, CardSettings? settings = null)
     {
         var fixture = new TempVault();
         var vault = Path.Combine(fixture.Home, "agents.kdbx");
@@ -106,7 +107,7 @@ internal sealed class PromptedApp : IAsyncDisposable
             created.Save();
         }
 
-        var app = new PromptedApp(fixture, vault, around, notifications, inFront, screen, keepsUnanswered);
+        var app = new PromptedApp(fixture, vault, around, notifications, inFront, screen, keepsUnanswered, settings);
 
         using (var master = TempVault.Secret(TempVault.Password))
         {

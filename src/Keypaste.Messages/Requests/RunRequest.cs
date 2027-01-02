@@ -66,6 +66,9 @@ public sealed record RunRequest
     /// <summary>The agent's stated reason, verbatim and untrusted (THREATS.md T-2).</summary>
     public required string Reason { get; init; }
 
+    /// <summary>How many seconds its bridge lets the command run before it stops it, or null from a bridge that doesn't say.</summary>
+    public int? TimeoutSeconds { get; init; }
+
     /// <summary>The globs the bridge was configured with.</summary>
     public required IReadOnlyList<string> Exposure { get; init; }
 
@@ -114,6 +117,9 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
 
     /// <summary>Whether a whole-environment run went without variables that are not named here, since the program that asks is told no names.</summary>
     public bool LeavesOut { get; init; }
+
+    /// <summary>Whether the program that asks is told no names, so what it is told of the run names no variable.</summary>
+    public bool NamesNothing { get; init; }
 
     /// <summary>The variables released though the item holding them has expired.</summary>
     public IReadOnlyList<string> Expired { get; init; } = [];

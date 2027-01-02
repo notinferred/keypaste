@@ -19,6 +19,9 @@ internal abstract class AgentRequest
     /// <summary>The projects it names, which choose the vault it goes to.</summary>
     internal virtual IReadOnlyList<string> Projects => [];
 
+    /// <summary>Whether what it names may be new, so that no vault holds it yet.</summary>
+    internal virtual bool IsForNew => false;
+
     /// <summary>Asks the owner of the vault it went to.</summary>
     internal abstract ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken);
 

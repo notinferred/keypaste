@@ -213,7 +213,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         return refusal ?? (reply.Changed ? null : Sentence(reply.Reason));
     }
 
-    private static string Sentence(string said) => $"{char.ToUpperInvariant(said[0])}{said[1..]}";
+    internal static string Sentence(string said) => $"{char.ToUpperInvariant(said[0])}{said[1..]}";
 
     private LinkedAccess? Linked(AccessSentences sentences) => _authority.Session.Identity is { } identity ? Linked(sentences, identity) : null;
 

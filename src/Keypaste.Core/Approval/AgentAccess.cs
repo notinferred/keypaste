@@ -12,11 +12,9 @@ namespace Keypaste.Core.Approval;
 /// </summary>
 /// <remarks>
 /// <para>
-/// An agent has nothing of a vault nobody connected it in, whatever that vault's sentences say, not even names, and is told only
-/// that it isn't connected. One without a name sees what all agents see and none of it that its own setup line didn't show:
-/// nothing the person says can name it, so its line is the only thing that ever narrowed it alone. It is refused what all agents never get,
-/// and asks for what they get without asking. It runs no command, whatever all agents may, and
-/// is told no names.
+/// An agent nobody connected in the vault, and one without a name, are told no names and asked about for each use: they ask for what all
+/// agents see, get nothing of it without asking, and are refused what all agents, or the name one gives, never get. One without a name sees
+/// none of it that its own setup line didn't show: nothing the person says can name it, so its line is the only thing that ever narrowed it alone.
 /// </para>
 /// <para>
 /// Any program can give a connected agent's name, so a yes, its own or all agents', counts only for the program the person has in mind
@@ -42,25 +40,26 @@ public sealed class AgentAccess : IAgentSight
     /// <param name="asker">Who asks.</param>
     /// <param name="line">The patterns its setup line showed it, which hold only an agent without a name.</param>
     /// <param name="now">The moment.</param>
-    public AgentAccess(LinkedAccess linked, AgentRules rules, AskingAgent asker, IReadOnlyList<string> line, DateTimeOffset now)
+    /// <param name="asOf">Which of the owner's changes to what is set it was read after.</param>
+    public AgentAccess(LinkedAccess linked, AgentRules rules, AskingAgent asker, IReadOnlyList<string> line, DateTimeOffset now, int asOf = 0)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(asker);
         ArgumentNullException.ThrowIfNull(line);
 
-        (Asker, Rules, Who, Now) = (asker, rules, Who.Asking(asker.Label), now);
+        (Asker, Rules, Who, Now, Line, AsOf) = (asker, rules, Who.Asking(asker.Label), now, line, asOf);
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
         _known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
         IsConnected = Who.Name is null || _known is not null;
         _mayBeTheTool = asker.Maker.Check != MakerCheck.Differs && (Who.Name is not { } named || ToolMaker.CheckedHere(named) is not { } made || ToolMaker.Proven(asker.Maker) == made);
         HasItsYeses = _known is not null && asker.Maker.Check != MakerCheck.Differs && (_known.IsAnyProgram || (_known.IsConfirmed
             && (_known.Maker is { } maker ? ToolMaker.Proven(asker.Maker)?.Token == maker : _known.Run is not null && _known.Run == asker.Run)));
-        _heldTo = Who.Name is not null && asker.Maker.Check == MakerCheck.Differs ? [Who, Who.AllAgents] : [Who];
+        _heldTo = Who.Name is not null && (_known is null || asker.Maker.Check == MakerCheck.Differs) ? [Who, Who.AllAgents] : [Who];
         _withYeses = linked;
         Linked = HasItsYeses || Who.Name is null ? linked : ((IAccessReader)linked).Read(linked.Sentences.WithoutYeses());
-        IsRecognized = _mayBeTheTool || (_known is { IsAnyProgram: true } && asker.Maker.Check != MakerCheck.Differs);
-        Names = Who.Name is null || _known is { SawLess: true } || !IsRecognized ? new Nothing() : this;
+        IsRecognized = _known is not null && (_mayBeTheTool || (_known.IsAnyProgram && asker.Maker.Check != MakerCheck.Differs));
+        Names = !IsRecognized || _known!.SawLess ? new Nothing() : this;
     }
 
     /// <summary>What decides for a connected agent once it is known to be the person's tool, whatever program asks now.</summary>
@@ -74,6 +73,12 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>Who asks, as it was checked.</summary>
     internal AskingAgent Asker { get; }
 
+    /// <summary>The patterns its setup line showed it.</summary>
+    internal IReadOnlyList<string> Line { get; }
+
+    /// <summary>Which of the owner's changes to what is set it was read after.</summary>
+    internal int AsOf { get; }
+
     /// <summary>Whether what the person lets the agent and all agents do without asking counts for the program that asks.</summary>
     internal bool HasItsYeses { get; }
 
@@ -83,20 +88,14 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>The agent's ID in the rules, which another connection of it doesn't have.</summary>
     internal string? Connection => _known?.Connection;
 
-    /// <summary>Whether the program can be the tool it says, or the person lets any program use that name.</summary>
+    /// <summary>Whether it is connected in this vault and the program can be the tool it says, or the person lets any program use that name.</summary>
     internal bool IsRecognized { get; }
 
-    /// <summary>What it is told in place of names, and with every <see cref="UnnamedRefusal"/>, while nothing shows that it is the tool it says; empty for any other.</summary>
-    internal string WhyNotRecognized => IsRecognized ? string.Empty : NotRecognized(Who.Name!, Asker.Maker.Check);
+    /// <summary>What a connected agent is told in place of names while nothing shows that the program is the tool it says; empty for any other.</summary>
+    internal string WhyNotRecognized => IsRecognized || _known is not { Name: var name } ? string.Empty : NotRecognized(name, Asker.Maker.Check);
 
-    /// <summary>Whether it is told names; one that isn't reads <see cref="UnnamedRefusal"/> for whatever it names itself and doesn't get.</summary>
+    /// <summary>Whether it is told names; one that isn't reads <see cref="NothingGiven"/> for whatever it names itself and doesn't get.</summary>
     internal bool IsToldNames => Names == this;
-
-    /// <summary>Whether the person confirmed it without a maker, and another run of it than the one its yeses hold for asks.</summary>
-    internal bool IsForAnotherRun => _known is { IsForARun: true } && !HasItsYeses && Asker.Maker.Check != MakerCheck.Differs;
-
-    /// <summary>Whose Allows end when the run that asks does: none where they hold for a maker's program or any.</summary>
-    internal IReadOnlyList<Who> EndWithItsRun => _known is { IsForARun: true } known ? Rules.OwnersOf(known.Name) : [];
 
     /// <summary>The agent the program that asks is taken for, which an item it saved is marked as created by; null for one its yeses don't count for, since its name proves nothing.</summary>
     internal string? KnownAs => HasItsYeses ? Who.Name : null;
@@ -115,11 +114,11 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>How many values it may ask for in one request: never more than the default for an agent whose yeses don't count, nor while the rules the person set can't be followed.</summary>
     internal int MostTogether => Math.Min(_heldTo.Min(Linked.Sentences.MostTogether), !HasItsYeses || Rules.AsksUnlessBlocked ? SetRequestRules.DefaultFields : SetRequestRules.MaximumFields);
 
-    /// <summary>Whether the person connected it in this vault; an agent without a name counts as all agents do.</summary>
+    /// <summary>Whether the person connected it in this vault, without which a named agent searches and lists nothing; one without a name counts as connected.</summary>
     internal bool IsConnected { get; }
 
     /// <summary>
-    /// What it is told the names of: what it can see, or nothing for one without a name, for a program that isn't recognized as the tool it says, and while
+    /// What it is told the names of: what it can see, or nothing for one without a name or nobody connected, for a program that isn't recognized as the tool it says, and while
     /// the rules aren't used for one that saw less than a newly connected agent does by them. It can still ask for what it names itself.
     /// </summary>
     internal IAgentSight Names { get; }
@@ -150,6 +149,27 @@ public sealed class AgentAccess : IAgentSight
     internal bool Permits(EntryName name, IEnumerable<string> tags, string field, AskedPlace? place) =>
         Permits(name, tags, field) && (place is null || Linked.Named(name, tags).All(item => FindsThrough(item, RequestSubject.OfField(field), place.Stage)));
 
+    /// <summary>Why asking for an item it can't see is refused, for the person's log alone: one that isn't there would be refused too, or the person said Never to this one. Null where it is asked about as one that isn't there is.</summary>
+    /// <param name="asked">What it asks to do.</param>
+    /// <param name="name">The item, which is there.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="place">The environment it was asked for in, or null when none was named.</param>
+    internal LoggedAs? WhyRefused(AskedFor asked, EntryName name, IReadOnlyList<string> tags, RequestSubject field, AskedPlace? place)
+    {
+        var items = Linked.Named(name, tags);
+        MappedItem added = new(string.Empty, null, place?.Tags ?? [], Linked.FoldersNamed(name.GroupPath));
+
+        if (items.Any(item => IsNever(item, field, item.KindOf(field))) || !Permits([added], name, added.Tags, field.Name) || (place is not null && !FindsThrough(added, field, place.Stage)))
+        {
+            return WhyUnseen(name, tags, field, place);
+        }
+
+        return items.Select(item => DecideUnseen(asked, new AskedKey(field.Name, name.Title, item.Id, field, item.KindOf(field)), place)).FirstOrDefault(decided => decided.Rule == AccessRule.Block) is { Rule: AccessRule.Block } never
+            ? new LoggedAs(AuditMethod.Blocked, ApproverHandler.Blocked(never)) { Decided = AuditDeciders.Of(never), Entries = [EntryName.Shown(name)], Items = [.. items.Select(item => item.Id)] }
+            : null;
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<string> Shown(EntryName name, IReadOnlyList<string> tags)
     {
@@ -173,11 +193,11 @@ public sealed class AgentAccess : IAgentSight
     // Whether each other field of an entry reached whole may be named is told by Permits.
     private ExposureReach Reach(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags) =>
         Permits(items, name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
-        : IsConnected && items.Any(item => item.Subjects.Concat(_named).Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.SomeFields
+        : items.Any(item => item.Subjects.Concat(_named).Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.SomeFields
         : ExposureReach.None;
 
     private bool Permits(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags, string field) =>
-        IsConnected && IsInLimit(name, tags, field) && IsShown(items, RequestSubject.OfField(field));
+        IsInLimit(name, tags, field) && IsShown(items, RequestSubject.OfField(field));
 
     // keypaste's own records are no items, whatever a sentence covers.
     private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>
@@ -239,6 +259,16 @@ public sealed class AgentAccess : IAgentSight
         }
     }
 
+    /// <summary>The setting that keeps an item's field out of its sight, or null where none does.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    internal AccessStatement? LeftOutBy(EntryName name, IReadOnlyList<string> tags, RequestSubject field)
+    {
+        var by = Linked.Named(name, tags).Select(item => LeftOut(item, field, item.KindOf(field))).FirstOrDefault(left => left is not null)?.By;
+        return Linked.Sentence(by) ?? _withYeses.Sentence(by);
+    }
+
     /// <summary>Whether a field it could find is hidden since the person set using it to Never.</summary>
     /// <param name="name">The item.</param>
     /// <param name="tags">Its own tags.</param>
@@ -247,7 +277,7 @@ public sealed class AgentAccess : IAgentSight
     {
         var items = Linked.Named(name, tags);
         var subject = RequestSubject.OfField(field);
-        return IsConnected && IsInLimit(name, tags, field) && items.All(item => IsInScope(item, subject, item.KindOf(subject))) && !IsShown(items, subject);
+        return IsInLimit(name, tags, field) && items.All(item => IsInScope(item, subject, item.KindOf(subject))) && !IsShown(items, subject);
     }
 
     private string ScopeOf(Who who) => Linked.HasOwnScope(who) ? "this agent's own Scope" : "the Scope of all agents";
@@ -267,11 +297,17 @@ public sealed class AgentAccess : IAgentSight
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
         // By the kind of value it turns out to be, which a listing can't know of one that fills in or follows another.
-        if (key.Item is { } item && IsConnected && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (place is null || FindsThrough(held, key.Field, place.Stage)) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
+        if (key.Item is { } item && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (place is null || FindsThrough(held, key.Field, place.Stage)) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
         {
             return new DecidedRule(AccessRule.Block, RuleLevel.Default, key.Kind, key.Kind.Release) { Asked = key.Field, IsOutOfSight = true };
         }
 
+        return DecideUnseen(asked, key, place, hasValue);
+    }
+
+    /// <summary>How the sentences decide one key whether the agent sees it or not.</summary>
+    private DecidedRule DecideUnseen(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
+    {
         var decision = Decide((access, who) => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(access, Now));
         var said = Linked.Sentence(decision.By);
 
@@ -289,11 +325,6 @@ public sealed class AgentAccess : IAgentSight
     /// <returns>The decision.</returns>
     internal AccessDecision Decide(Func<LinkedAccess, Who, AccessDecision> decide)
     {
-        if (!IsConnected)
-        {
-            return new AccessDecision(AccessRule.Block, null);
-        }
-
         var decision = In(Linked);
 
         if (Linked != _withYeses && In(_withYeses) is var set && DecidedRule.Strictness(set.Answer) > DecidedRule.Strictness(decision.Answer))

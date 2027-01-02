@@ -46,7 +46,7 @@ public static class SettingWords
             _ => "Scope",
         };
 
-        return $"set {row} to {Answer(PlacedSentence.AnswerOf(said))} for {(said.Who.Kind == AskerKind.AllAgents ? "all agents" : "this agent")}, for {(decided.FilledIn is { } filled && said.Place.Field == filled ? $"{filled.Name}, which this value fills in" : About(said.Place, decided.Asked))}";
+        return $"set {row} to {Answer(PlacedSentence.AnswerOf(said))} for {(said.Who.Kind switch { AskerKind.AllAgents => "all agents", AskerKind.Unnamed => "every tool with no name", _ => "this agent" })}, for {(decided.FilledIn is { } filled && said.Place.Field == filled ? $"{filled.Name}, which this value fills in" : About(said.Place, decided.Asked))}";
     }
 
     // Rows that say one thing of several actions, such as Use, are named once.
@@ -144,6 +144,15 @@ public static class SettingWords
         OutsideKind.Cards => "Cards",
         OutsideKind.PrivateKeys => PrivateKeys,
         _ => "Other items",
+    };
+
+    /// <summary>A switch of an agent's Scope.</summary>
+    internal static string Scope(ScopeKind kind) => kind switch
+    {
+        ScopeKind.Everything => "Everything",
+        ScopeKind.Projects => "Projects",
+        ScopeKind.ReadValues => "Read values",
+        _ => Outside(OutsideKinds.OfSwitch(kind)!.Value),
     };
 
     /// <summary>When a sentence ends, after "Until".</summary>

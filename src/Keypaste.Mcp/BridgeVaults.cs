@@ -39,7 +39,7 @@ internal sealed record VaultAnswer(VaultRoute Route, EntryNameListing Listing)
 /// <param name="Method">How a refusal is recorded.</param>
 /// <param name="Reason">keypaste's sentence for the log.</param>
 /// <param name="Refusal">What the agent is told.</param>
-internal readonly record struct Routing(VaultRoute? Route, AuditMethod Method = AuditMethod.InvalidRequest, string Reason = "", string Refusal = "");
+internal readonly record struct Routing(VaultRoute? Route, AuditMethod Method = AuditMethod.InvalidRequest, string Reason = "", string? Refusal = null);
 
 /// <summary>
 /// The vaults a bridge serves, each through its own owner's pipe, and which one a request goes to.
@@ -239,11 +239,13 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <param name="vault">The vault the agent named, or null.</param>
     /// <param name="entries">Each item the request names, by handle or path.</param>
     /// <param name="projects">Each project the request names.</param>
+    /// <param name="isForNew">Whether it may name something no vault holds yet, which only its vault's name places.</param>
     /// <param name="cancellationToken">Cancelled when the call is no longer wanted.</param>
     internal async ValueTask<Routing> RouteAsync(
         string? vault,
         IReadOnlyList<string> entries,
         IReadOnlyList<string> projects,
+        bool isForNew,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrEmpty(vault))
@@ -295,9 +297,9 @@ internal sealed class BridgeVaults : IAsyncDisposable
             return new Routing(unread[0]);
         }
 
-        return unread.Count > 1
-            ? Ambiguous(unread)
-            : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see", ToolText.InNoVault);
+        return unread.Count > 1 ? Ambiguous(unread)
+            : isForNew ? Ambiguous(Routes)
+            : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see");
     }
 
     /// <summary>Tells each vault's app that this bridge is loaded, now and again as the app opens or unlocks, until the client goes.</summary>
@@ -331,7 +333,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
         }
     }
 
-    /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole, and whether any was read and left names out.</summary>
+    /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole, and whether any is open and left names out, as one the agent isn't connected in does.</summary>
     private async Task<(List<VaultRoute> Unread, bool IsAnyShort)> LookAsync(CancellationToken cancellationToken)
     {
         var listings = await EachAsync(Routes, (_, names) => names.ListAsync(cancellationToken, locates: true), cancellationToken, waits: false).ConfigureAwait(false);
@@ -346,7 +348,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 
         return (
             [.. listings.Where(each => each.Listing is not { Availability: VaultAvailability.Available, Complete: true }).Select(each => each.Route)],
-            listings.Any(each => each.Listing is { Availability: VaultAvailability.Available, Complete: false }));
+            listings.Any(each => each.Listing is { Availability: VaultAvailability.Available, Complete: false } or { Availability: VaultAvailability.NotConnected }));
     }
 
     /// <summary>The routes every key was seen in.</summary>

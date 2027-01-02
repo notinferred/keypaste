@@ -56,13 +56,13 @@ No master password goes into a tool's configuration. In the desktop app, Agents 
 
 ## 4. Open the vault in the app
 
-Open the keypaste app and unlock the vault. In Agents, choose your AI tool and press Connect, since a vault shows a tool nothing until then. The app answers agents; with it closed, a request opens it, if the command came with it, and waits up to 45 seconds for you to unlock the vault.
+Open the keypaste app and unlock the vault. In Agents, choose your AI tool and press Connect, since a vault shows a tool nothing until then. On its **Scope**, turn on **Read values**, which starts off, so it can ask for the value itself. The app answers agents; with it closed, a request opens it, if the command came with it, and waits up to 45 seconds for you to unlock the vault.
 
 ## 5. Ask, and answer
 
-Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you whether to show your AI tool this value, naming it as `STRIPE_KEY` from `demo` dev, with Deny, Allow once and Always allow.
+Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you whether to show your AI tool this value, naming it as `STRIPE_KEY` from `demo` dev.
 
-Press Allow once to allow this one request.
+Press Allow. It is for this time only.
 
 ## 6. Read the log
 

@@ -407,6 +407,26 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal(_stripe, (await client.RequestAsync(Credential(), Token))?.Value);
     }
 
+    /// <summary>1.1.2's bridge prints the name of every variable it gives a command, so a tool keypaste doesn't recognize gets no whole environment through it, and still the keys it names.</summary>
+    [Theory]
+    [InlineData("a-new-tool", true)]
+    [InlineData(null, true)]
+    [InlineData(_agent, false)]
+    public async Task ABridgeThatPrintsEachName_IsGivenNoWholeEnvironmentForAToolThatIsToldNone(string? label, bool isRefused)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await ConnectAsync(owner);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code", null, label), HidesNames = false }, Token))?.Attached);
+
+        var whole = await client.ReleaseRunAsync(Run() with { ClientLabel = label }, Token);
+
+        Assert.Equal(isRefused, whole!.Method == AuditMethod.InvalidRequest);
+        Assert.Equal(isRefused, whole.Reason.Contains("ask the person to restart this tool", StringComparison.Ordinal));
+        Assert.Equal((isRefused ? 0 : 1, isRefused), (_fixture.Channel.Asked, whole.Set.Variables.Count == 0));
+        Assert.Equal(EnvOutcome.Resolved, (await client.ReleaseRunAsync(Run() with { ClientLabel = label, Keys = ["DATABASE_URL"] }, Token))!.Set.Outcome);
+    }
+
     private SetRequest LinkedSet(string session = "session-one") => new()
     {
         Items = [new("env/dev/STRIPE_KEY", "password"), new("personal/bank", "username"), new("personal/bank", "password")],

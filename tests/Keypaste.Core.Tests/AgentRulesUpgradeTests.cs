@@ -939,6 +939,17 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         return read with { Sentences = read.Sentences with { Access = [.. read.Sentences.Access.Select(said => said with { Kept = null })] } };
     }
 
+    /// <summary>What the 1.1.2 release left off because nobody touched it, or never said anything of, is asked about once after the upgrade.</summary>
+    [Fact]
+    public void A_switch_nobody_touched_is_still_unanswered_after_the_upgrade()
+    {
+        WriteEarlier(AgentRules.Defaults with { Agents = [new KnownAgent("claude-code")], Sentences = AccessSentences.Defaults });
+        Assert.True(Upgrade(out _));
+
+        var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _path), Read().Sentences);
+        Assert.Equal([ScopeKind.Logins, ScopeKind.Notes, ScopeKind.Cards, ScopeKind.Others, ScopeKind.PrivateKeys, ScopeKind.ReadValues], linked.OffUnanswered(Who.Agent("claude-code")));
+    }
+
     private void WriteEarlier(AgentRules original)
     {
         var home = RulesFile.HomeId();

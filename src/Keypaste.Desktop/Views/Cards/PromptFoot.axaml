@@ -23,7 +23,6 @@
                     IsVisible="{Binding OffersDetails}" />
       <Button Name="Dismiss" Classes="link claim-dismiss" Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsExpired}" />
       <TextBlock Name="ExpiredDetail" Classes="claim-foot-line" Text="{Binding ExpiredDetail}" IsVisible="{Binding IsExpired}" />
-      <TextBlock Name="AskedAgo" Classes="claim-foot-line" Text="{Binding AskedAgo}" IsVisible="{Binding HasAskedAgo}" />
     </DockPanel>
   </StackPanel>
 

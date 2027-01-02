@@ -9,12 +9,18 @@ namespace Keypaste.Desktop.Session;
 /// </summary>
 internal sealed class UnansweredRequests
 {
+    // A card that is put back closes at once, so one that takes longer isn't coming.
+    private static readonly TimeSpan _takesToGo = TimeSpan.FromSeconds(5);
+
     private readonly Lock _gate = new();
     private readonly List<Served> _served = [];
     private readonly HashSet<OpenQuestion> _up = [];
 
     /// <summary>Raised when <see cref="All"/> may have changed, on whichever thread changed it.</summary>
     internal event EventHandler? Changed;
+
+    /// <summary>Raised when a request ends without the person's answer, as <see cref="ApprovalGate.QuestionEnded"/>.</summary>
+    internal event EventHandler<QuestionEndedEventArgs>? Ended;
 
     /// <summary>Brings the card on screen forward, or null for none.</summary>
     internal Action? BringForward { get; init; }
@@ -81,6 +87,55 @@ internal sealed class UnansweredRequests
         }
     }
 
+    /// <summary>Takes down the card up for a question and answers nothing, so it is listed here.</summary>
+    /// <param name="question">The question the card shows.</param>
+    /// <param name="clock">Tells how long the card takes to go.</param>
+    /// <returns>The request as it is listed, or null where nothing more can wait or it ended first.</returns>
+    internal async Task<UnansweredRequest?> PutBackAsync(AgentQuestion question, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        List<ApprovalGate> gates;
+
+        lock (_gate)
+        {
+            gates = [.. _served.Select(each => each.Gate)];
+        }
+
+        TaskCompletionSource listed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Changed += OnListed;
+
+        try
+        {
+            if (!gates.Exists(gate => gate.PutBack(question)))
+            {
+                return null;
+            }
+
+            OnListed(null, EventArgs.Empty);
+            await listed.Task.WaitAsync(_takesToGo, clock).ConfigureAwait(false);
+            return Find(question);
+        }
+        catch (TimeoutException)
+        {
+            return Find(question);
+        }
+        finally
+        {
+            Changed -= OnListed;
+        }
+
+        void OnListed(object? sender, EventArgs e)
+        {
+            if (Find(question) is { IsUp: false })
+            {
+                listed.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>The request a question is listed as, or null where it isn't.</summary>
+    internal UnansweredRequest? Find(AgentQuestion question) => All.FirstOrDefault(request => ReferenceEquals(request.Question.Question, question));
+
     /// <summary>Lists what an unlock's gate leaves unanswered, which from now on it keeps.</summary>
     /// <param name="gate">The unlock's gate.</param>
     /// <param name="lifetime">The unlock.</param>
@@ -93,6 +148,7 @@ internal sealed class UnansweredRequests
         }
 
         gate.OpenChanged += OnOpenChanged;
+        gate.QuestionEnded += OnQuestionEnded;
         gate.KeepsUnanswered = true;
     }
 
@@ -102,6 +158,7 @@ internal sealed class UnansweredRequests
     {
         gate.KeepsUnanswered = false;
         gate.OpenChanged -= OnOpenChanged;
+        gate.QuestionEnded -= OnQuestionEnded;
 
         lock (_gate)
         {
@@ -112,6 +169,8 @@ internal sealed class UnansweredRequests
     }
 
     private void OnOpenChanged(object? sender, EventArgs e) => Changed?.Invoke(this, e);
+
+    private void OnQuestionEnded(object? sender, QuestionEndedEventArgs e) => Ended?.Invoke(this, e);
 
     private sealed record Served(ApprovalGate Gate, SessionLifetime Lifetime, Func<string?> Vault);
 }

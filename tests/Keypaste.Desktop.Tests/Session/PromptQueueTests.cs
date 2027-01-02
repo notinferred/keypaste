@@ -317,7 +317,7 @@ public sealed class PromptQueueTests
         internal static Line Start() => new();
 
         internal async Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code", CancellationToken? calls = null) =>
-            (await Kept(_gate.AskAsync([$"{entry}|password"], _on.Question(_on.Migrate()), calls ?? Token, asker).AsTask())).Answer;
+            (await Kept(_gate.AskAsync([$"{entry}|password"], new AgentQuestion(_on.Migrate()), calls ?? Token, asker).AsTask())).Answer;
 
         /// <summary>Asks for a terminal's change, whose card stays up once its time ran out.</summary>
         internal Task<ApprovalAnswer> AskEdit(CancellationToken? vault = null) =>
@@ -336,7 +336,7 @@ public sealed class PromptQueueTests
             // As the app asks for an agent, which is what lets a begun card outlast its time.
             _gate.KeepsUnanswered = true;
             LateAsk.Current = new LateAsk("one", finishes: false, kind, "deploy") { Call = Deadline.Starting(Clock, ApprovalLimits.Default.Window) };
-            var asked = _gate.AskAsync([kind], _on.Question(_on.AddWebhook()), vault, "agent\0claude-code").AsTask();
+            var asked = _gate.AskAsync([kind], new AgentQuestion(_on.AddWebhook()), vault, "agent\0claude-code").AsTask();
             LateAsk.Current = null;
             return Kept(asked);
         }

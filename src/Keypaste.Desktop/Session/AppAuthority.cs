@@ -178,13 +178,6 @@ internal sealed class AppAuthority : IDisposable
         remove => _host.RulesChanged -= value;
     }
 
-    /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
-    internal event EventHandler<string>? AlwaysAllowNotKept
-    {
-        add => _host.AlwaysAllowNotKept += value;
-        remove => _host.AlwaysAllowNotKept -= value;
-    }
-
     /// <inheritdoc cref="SessionHost.RulesChangeUnrecorded"/>
     internal event EventHandler? RulesChangeUnrecorded
     {
@@ -201,6 +194,12 @@ internal sealed class AppAuthority : IDisposable
 
     /// <inheritdoc cref="SessionHost.LetAnyProgram"/>
     internal RulesChangeReply LetAnyProgram(string agent, bool isAny) => _host.LetAnyProgram(agent, isAny);
+
+    /// <inheritdoc cref="SessionHost.NeverLet"/>
+    internal RulesChangeReply NeverLet(string agent) => _host.NeverLet(agent);
+
+    /// <inheritdoc cref="SessionHost.NeverLetUnnamed"/>
+    internal RulesChangeReply NeverLetUnnamed() => _host.NeverLetUnnamed();
 
     /// <inheritdoc cref="SessionHost.StandingOf"/>
     internal Core.Agents.AgentStanding? StandingOf(string agent) => _host.StandingOf(agent);

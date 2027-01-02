@@ -258,7 +258,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
 
         var reply = await RunAsync("shopfront", "production");
 
-        Assert.Equal((AuditMethod.Prompt, 1), (reply.Method, _person.Asked));
+        Assert.Equal((NothingGiven.Method, 1), (reply.Method, _person.Asked));
     }
 
     /// <summary>Each answer that is set is a row's, so the person can take it back.</summary>
@@ -367,7 +367,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         Saved();
         PressProject(Who.AllAgents, "shopfront", AccessRule.Allow);
         Keep(Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = Current.Vault, Item = _vault.EntryUuid(item), Field = "MAIL_KEY" }, null, AccessRule.Ask)));
-        Assert.Equal(AuditMethod.Prompt, (await RunAsync("shopfront", "dev", "MAIL_KEY")).Method);
+        Assert.Equal(NothingGiven.Method, (await RunAsync("shopfront", "dev", "MAIL_KEY")).Method);
         var asked = _person.Asked;
         Foreign("mail", entry =>
         {
@@ -421,6 +421,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         _vault.AddAttachment(_northwind, "scan.txt", new MemoryStream([1, 2]), out _);
         Saved();
         Turn(Who.AllAgents, ScopeKind.Everything, true);
+        Turn(Who.AllAgents, ScopeKind.ReadValues, false);
         _person.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await ReadAsync(EntryHandle.For(_northwind with { Uuid = _vault.EntryUuid(_northwind) }), field, file);
@@ -462,7 +463,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
     {
         Turn(Who.AllAgents, ScopeKind.Logins, true);
         Turn(Who.AllAgents, ScopeKind.ReadValues, true);
-        _person.Answer = ApprovalAnswer.AlwaysAllowed;
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
         _person.WhileAsking = () =>
         {
             switch (change)
@@ -516,21 +517,6 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         await RunAsync("shopfront", "dev");
 
         Assert.Equal(1, _person.Asked);
-    }
-
-    [Fact]
-    public async Task A_project_ticked_while_the_card_is_up_is_outside_its_yes()
-    {
-        Tick(_claude, "shopfront");
-        _person.Answer = ApprovalAnswer.AlwaysAllowed;
-        _person.Keep = yes => yes with { Size = YesSize.Projects };
-        _person.WhileAsking = () => Tick(_claude, "shopfront", "billing");
-
-        Assert.Equal(EnvOutcome.Resolved, (await RunAsync("shopfront", "dev")).Set.Outcome);
-        _person.WhileAsking = null;
-        _person.Answer = ApprovalAnswer.ApprovedOnce;
-        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
-        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
     }
 
     [Theory]
@@ -828,19 +814,6 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
 
         Assert.Equal(method, (await RunAsync("shopfront", "dev")).Method);
         Assert.Null(tree.Top()[0].Said);
-    }
-
-    [Fact]
-    public async Task A_card_cannot_replace_an_ask_written_to_its_row_after_it_opened()
-    {
-        _person.Answer = ApprovalAnswer.AlwaysAllowed;
-        _person.Keep = yes => yes with { Size = YesSize.Projects };
-        _person.WhileAsking = () => Press(_claude, AccessNodeKind.Projects, AccessRule.Ask);
-        await RunAsync("shopfront", "dev");
-        _person.WhileAsking = null;
-        _person.Answer = ApprovalAnswer.ApprovedOnce;
-
-        Assert.Equal(AuditMethod.Prompt, (await RunAsync("shopfront", "dev")).Method);
     }
 
     // ---- Helpers

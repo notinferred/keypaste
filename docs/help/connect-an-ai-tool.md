@@ -25,13 +25,13 @@ To choose what the tool may use without asking, or never, choose it in **Agents*
 
 1. Leave keypaste running with your vault unlocked, and ask your AI tool to do something that needs a key.
 2. keypaste shows which tool is asking, for which item, and the reason the tool gave.
-3. Click **Deny** to give nothing, **Allow once** for this one time, or **Always allow** to choose what the tool may use without asking and until when.
+3. Click **Deny** to give nothing or **Allow** for this time only. **Configure access** opens the setting for what it asks, where you can choose **Without asking** or **Never**.
 
-**Always allow** lasts until keypaste locks unless you choose another end, and you can remove it sooner on the tool's page in **Agents**. **Security › Activity log** shows [decisions and refusals](../audit-log.md#limits-of-the-log) without the released values.
+**Security › Activity log** shows [decisions and refusals](../audit-log.md#limits-of-the-log) without the released values.
 
-A key linked to another item asks every time, even after you allow its project. To end that, set the linked item to **Without asking** in **Agents** too.
+A key linked to another item asks every time, even after you set its project to **Without asking**. To end that, set the linked item to **Without asking** in **Agents** too.
 
-![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request-dark.png)
+![keypaste asking whether to give Claude Code a key, with Deny, Allow and Configure access](images/agent-request-dark.png)
 
 ## If it doesn't work
 

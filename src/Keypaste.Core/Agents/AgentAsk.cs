@@ -37,6 +37,9 @@ public enum AskedFor
 
     /// <summary>Take that mark off, by the same rules.</summary>
     ClearForUpdate = 10,
+
+    /// <summary>Nothing by itself: what it asked for needs switches of its Scope that are off, which are in <see cref="AgentAsk.SwitchesOff"/>. It is about no key, and no answer to it allows anything.</summary>
+    SwitchOn = 11,
 }
 
 /// <summary>One key a request is about.</summary>
@@ -79,7 +82,7 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 }
 
 /// <summary>
-/// One request an agent makes. What its card says (<see cref="AskWords"/>), the sentences an Always allow writes (<see cref="AgentYes"/>)
+/// One request an agent makes. What its card says (<see cref="AskWords"/>)
 /// and the line in Activity are all made from it, so none can say what the others don't.
 /// </summary>
 /// <param name="Who">Who asks: one agent, or all agents for one without a name of its own.</param>
@@ -103,14 +106,17 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>Who made the program that asks.</summary>
     public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
 
-    /// <summary>Whose Allows end when the run that asks does, since nobody can check who made it; none for any other.</summary>
-    public IReadOnlyList<Who> EndWithItsRun { get; init; } = [];
-
     /// <summary>The command.</summary>
     public string What { get; init; } = string.Empty;
 
+    /// <summary>What the command's parts appear to do with the values it is given, each marked as it stands in <see cref="What"/>; null for what runs no command.</summary>
+    public CommandExposure? Exposure { get; init; }
+
     /// <summary>The folder a command runs in, as the person reads it, such as <c>~/code/shopfront</c>.</summary>
     public string Folder { get; init; } = string.Empty;
+
+    /// <summary>How long a command may run before the agent's bridge stops it, or null when the bridge didn't say.</summary>
+    public TimeSpan? TimeLimit { get; init; }
 
     /// <summary>The day an item is to be marked as expired on, or null for now.</summary>
     public DateOnly? Expires { get; init; }
@@ -130,6 +136,15 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// </summary>
     public bool? KeyHasValue { get; init; }
 
+    /// <summary>Whether the key it asks to make exists and is hidden from this agent, which is never told. No answer allows it, so the person can only say no or change what the agent sees.</summary>
+    public bool HiddenKeyExists { get; init; }
+
+    /// <summary>
+    /// For <see cref="AskedFor.SwitchOn"/>, each switch that is off and would have to be on, and that nobody has answered about; empty otherwise. They are
+    /// the same whatever the vault holds, so neither the person nor the agent learns from them that something matched.
+    /// </summary>
+    public IReadOnlyList<ScopeKind> SwitchesOff { get; init; } = [];
+
     /// <summary>For a save, what a yes does to a database's address, which is written from the field.</summary>
     public AddressChange Address { get; init; }
 
@@ -138,16 +153,6 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
 
     /// <summary>How many days before its expiry a key is said to expire soon, as Settings reminds of it; with 0 only one that has expired is.</summary>
     public int ExpiryReminderDays { get; init; } = Settings.AppSettings.DefaultExpiryReminderDays;
-
-    /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
-    public AccessActions Lasting => For switch
-    {
-        AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
-        AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
-        AskedFor.PickToRead => AccessActions.Read,
-        AskedFor.Save when !IsOverAKey => AccessActions.Save,
-        _ => AccessActions.None,
-    };
 
     /// <summary>The one thing it asks to do, as the sentences are asked about it.</summary>
     public AccessActions Doing => For switch
@@ -159,7 +164,8 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         AskedFor.DeleteForever => AccessActions.DeleteForever,
         AskedFor.Read or AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when IsOverAKey => AccessActions.Replace,
-        _ => Lasting,
+        AskedFor.Save => AccessActions.Save,
+        _ => AccessActions.None,
     };
 
     /// <summary>This request once the person picked one of its keys.</summary>

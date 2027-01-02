@@ -68,7 +68,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
 
         var reply = await RequestAsync(merged, rules);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(2, _channel.Asked);
     }
 

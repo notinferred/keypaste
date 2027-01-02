@@ -21,12 +21,16 @@ internal sealed class Release(SessionLifetime lifetime, CancellationToken waitin
     private const int _over = 2;
 
     private Action? _given;
-    private Func<string, ReleaseStop>? _stopped;
+    private Func<string, ReleaseStop>? _withdrawn;
+    private Func<LoggedAs, string, ReleaseStop>? _refused;
     private int _step = _unsent;
     private bool _endsSent;
 
     /// <summary>The unlock the request came through and its wait, when the value may be another open vault's: both must stand.</summary>
     internal (SessionLifetime Lifetime, CancellationToken Waiting)? Through { get; init; }
+
+    /// <summary>What refuses the value by the settings of now, or null where nothing does.</summary>
+    internal Func<LoggedAs?>? Stops { get; set; }
 
     /// <summary>What its bridge names it by, which says nothing of the value.</summary>
     internal string Id { get; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
@@ -52,11 +56,16 @@ internal sealed class Release(SessionLifetime lifetime, CancellationToken waitin
         var caller = PipeCaller.Current;
 
         (_given, _endsSent) = (given, endsSent);
-        _stopped = before =>
+        _withdrawn = before =>
         {
             var (method, reason) = StoppedBefore(before);
-            return new ReleaseStop(method, reason, recorder.Recorded(unsent(method, reason) with { Request = asked, Caller = caller }));
+            return new ReleaseStop(method, reason, Write(unsent(method, reason)));
         };
+
+        // The agent is told what it is told of any refusal; the log says why.
+        _refused = (why, before) => new ReleaseStop(NothingGiven.Method, NothingGiven.Reason, Write(unsent(why.Method, $"{why.Reason}, set before {before}") with { Decided = why.Decided }));
+
+        bool Write(AuditRecord line) => recorder.Recorded(line with { Request = asked, Caller = caller });
     }
 
     /// <summary>What withdrew it, once it no longer stands, in the words its refusal and its line carry.</summary>
@@ -74,7 +83,7 @@ internal sealed class Release(SessionLifetime lifetime, CancellationToken waitin
 
     private ReleaseStop? Step(int from, int to, string before)
     {
-        if (_stopped is not { } stopped)
+        if (_withdrawn is not { } withdrawn || _refused is not { } refused)
         {
             throw new InvalidOperationException("a value is recorded before it is sent");
         }
@@ -86,7 +95,12 @@ internal sealed class Release(SessionLifetime lifetime, CancellationToken waitin
 
         if (!Stands)
         {
-            return stopped(before);
+            return withdrawn(before);
+        }
+
+        if (Stops?.Invoke() is { } why)
+        {
+            return refused(why, before);
         }
 
         Volatile.Write(ref _step, to);

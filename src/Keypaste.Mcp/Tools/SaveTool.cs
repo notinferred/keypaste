@@ -49,6 +49,8 @@ internal sealed class SaveTool(ServerOptions options, BridgeVaults vaults, Audit
 
         internal override IReadOnlyList<string> Projects => asked.ForProject ? [asked.Project] : [];
 
+        internal override bool IsForNew => true;
+
         internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
         {
             var (reply, outcome, refusal) = await route.Connection.SaveAsync(asked, cancellationToken).ConfigureAwait(false);

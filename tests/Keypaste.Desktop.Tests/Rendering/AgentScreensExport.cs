@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Navigation;
@@ -44,11 +45,16 @@ public sealed class AgentScreensExport
     [Fact]
     public Task The_request_cards_are_drawn_to_files() => Draws(() =>
     {
-        Cards("AA4-cards-use", on => [("Development", on.Card(on.Migrate())), ("Then, after Always allow", Step(on.Card(on.Migrate()))), ("Production", on.Card(on.Deploy()))]);
-        Cards(
-            "AA4-cards-always-allow-use",
-            on => [("Choosing what it covers", Step(on.Card(on.Migrate()))), ("This key only", Step(on.Card(on.Migrate()), 0)), ("Everything it can see", Step(on.Card(on.Migrate()), 4))],
-            menuOf: 0);
+        Cards("request", on => [("It uses a key", on.Card(on.MigrateNews())), ("Details", Detailed(on.Card(on.MigrateNews()))), ("An older keypaste", Detailed(on.Card(on.MigrateNews() with { TimeLimit = null })))]);
+        Cards("request-not-recognized", on => [("Not connected", on.Card(on.MigrateByGemini())), ("No name", on.Card(on.MigrateByNobody())), ("Not signed by its maker", on.Card(on.MigrateNews() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") }))]);
+        Cards("request-never", on => [("When it asks", Detailed(on.Card(on.MigrateByGemini()))), ("Never", Detailed(on.Card(on.MigrateByGemini())))], opens: [1]);
+        Cards("request-never-no-name", on => [("Never, for no name", Detailed(on.Card(on.MigrateByNobody())))], opens: [0]);
+        Cards("request-gives-away", on => [("Shows a secret", on.Card(on.Shows())), ("Sends a secret", on.Card(on.Sends())), ("Can’t tell", on.Card(on.CantTell()))]);
+        Cards("request-long", on => [("As it opens", on.Card(on.LongAll())), ("Never cut where it shows a secret", on.Card(on.Shows(isLong: true)))]);
+        Cards("request-save", on => [("It saves a key", on.Card(on.SaveNews())), ("It replaces a key", on.Card(on.SaveOverNews())), ("It can’t see the key", on.Card(on.SaveOverHidden()))]);
+        Cards("request-switched-off", on => [("Logins are off", on.Card(on.SwitchedOff(ScopeKind.Logins))), ("Read values is off", on.Card(on.SwitchedOff(ScopeKind.ReadValues))), ("Everything outside projects is off", on.Card(on.SwitchedOff(ScopeKind.Logins, ScopeKind.Notes, ScopeKind.Cards, ScopeKind.Others, ScopeKind.PrivateKeys)))]);
+        Cards("request-two-projects-card", on => [("Two projects", on.Card(on.CopyOrders()))]);
+        Cards("AA4-cards-use", on => [("Development", on.Card(on.Migrate())), ("Production", on.Card(on.Deploy()))]);
         Cards("who-made-it", on => [("Signed by its maker", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") })), ("Another program using the name", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") })), ("Nobody can check it", on.Card(on.Migrate()))]);
         Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign()))]);
         Cards("AA4-cards-other", on => [("A key that isn’t saved", Typed(on.Card(on.AddWebhook()))), ("Something outside its projects", on.Card(on.Pick()))]);
@@ -57,7 +63,7 @@ public sealed class AgentScreensExport
         Cards("AA7-add-and-change-cards", on => [("A key a service issues", Typed(on.Card(on.AddStripe())))]);
         Cards("AA7-add-and-change-cards-saving", on => [("You type it", Typed(on.Card(on.AddCron()))), ("The agent sends it", on.Card(on.Save()))]);
         Cards("AA7-add-and-change-cards-more", on => [("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
-        Cards("more", on => [("A key that has a value", on.Card(on.SaveOver())), ("Long names", Step(on.Card(on.LongNames()))), ("Long names, the whole project", Step(on.Card(on.LongNames()), 2))]);
+        Cards("more", on => [("A key that has a value", on.Card(on.SaveOver())), ("Long names", on.Card(on.LongNames()))]);
         Cards("M9-M10-cards", on => [("Move to Trash", on.Card(on.Trash())), ("Replace", on.Card(on.SaveOver())), ("Delete forever", on.Card(on.DeleteForever()))]);
         Cards("M12-cards", on => [("Use a file", on.Card(on.UseFile())), ("Two projects", on.Card(on.Digest())), ("Mark as expired", on.Card(on.Expire()))]);
         Cards("M14-card-details", on => [("Changes how programs start", on.Card(on.Build())), ("Details", Detailed(on.Card(on.Build()))), ("One key found twice", on.Card(on.PickOne()))]);
@@ -65,26 +71,26 @@ public sealed class AgentScreensExport
         Cards("M16-more-cards-most", on => [("Four values", on.Card(on.ReadSeveral(4))), ("As many as can be allowed at once", on.Card(on.ReadSeveral(6)))]);
         Cards("long-values", on => [("40 characters", on.Card(on.ReadLong(6, 40))), ("50 characters", on.Card(on.ReadLong(6, 50))), ("60 characters", on.Card(on.ReadLong(6, 60)))]);
         InterfaceZoom.Set(200);
+        Cards("request-200", on => [("It uses a key", on.Card(on.MigrateNews()))]);
+        Cards("request-gives-away-200", on => [("Shows a secret", on.Card(on.Shows()))]);
         Cards("long-values-200", on => [("Six ordinary names", on.Card(on.ReadSeveral(6)))], height: 1450);
         Cards("long-values-200-long", on => [("60 characters", on.Card(on.ReadLong(6, 60, 60)))], height: 1450);
         InterfaceZoom.Set(100);
         Cards("long-values-places", on => [("Alike in their first 80", on.Card(on.ReadLong(6, 81))), ("A 60-character project", on.Card(on.ReadLong(6, 20, 60))), ("Two values", on.Card(on.ReadLong(2, 40)))]);
         Cards("long-values-reason", on => [("A long reason", on.Card(on.ReadLong(6, 50) with { Reason = string.Join(' ', Enumerable.Repeat("Apply migration 0042 before the launch.", 9)) }))]);
-        Cards("M16-more-cards-projects", on => [("Two environments", on.Card(on.DigestBoth())), ("Three projects", on.Card(on.Report())), ("Always allow for two", Step(on.Card(on.Digest())))]);
-        Cards("M16-more-cards-long", on => [("Two long names", on.Card(on.DigestLong())), ("Always allow", Step(on.Card(on.DigestLong()))), ("One long name", Step(on.Card(on.LongNames())))], menuOf: 2);
-        Cards("exact-uses", on => [("Another name", on.Card(on.BuildAs())), ("Always allow", Step(on.Card(on.BuildAs()), 0)), ("Outside a project", on.Card(on.Charge()))]);
+        Cards("M16-more-cards-projects", on => [("Two environments", on.Card(on.DigestBoth())), ("Three projects", on.Card(on.Report()))]);
+        Cards("M16-more-cards-long", on => [("Two long names", on.Card(on.DigestLong())), ("One long name", on.Card(on.LongNames()))]);
+        Cards("exact-uses", on => [("Another name", on.Card(on.BuildAs())), ("Outside a project", on.Card(on.Charge()))]);
         Cards("exact-places", on => [("Two places", on.Card(on.ReadApart())), ("In two environments", on.Card(on.TrashShared(2))), ("In four", on.Card(on.TrashShared(4)))]);
         Cards("exact-picks", on => [("Rows alike", on.Card(on.PickAlike())), ("Two values of one item", on.Card(on.PickFields()))]);
         Cards("exact-rows", on => [("Too long for the row", on.Card(on.PickLong("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Clients of the agency"))), ("One title, one folder", on.Card(on.PickSame()))]);
-        Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
+        Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick())))]);
     });
 
-    /// <summary>The cards of a program whose yes can't be kept, and of one that is told no names and asks for an item it names itself.</summary>
+    /// <summary>The cards of a program with a long name, and of one that is told no names and asks for an item it names itself.</summary>
     [Fact]
-    public Task The_cards_of_a_program_the_settings_are_not_for_are_drawn_to_files() => Draws(() =>
+    public Task The_cards_of_a_program_by_its_name_are_drawn_to_files() => Draws(() =>
     {
-        Cards("no-always-allow", on => [("Another run holds its settings", on.Card(on.Migrate(), notKeptFor: AllowHolds.SeveralConnected)), ("Nothing says which program", on.Card(on.ReadSite(), notKeptFor: AllowHolds.NotConnected)), ("A long name", on.Card(on.Migrate() with { Agent = ToolQuestionSample.LongName.Name, Tool = null }, notKeptFor: AllowHolds.SeveralConnected))]);
-        Cards("always-allow-until-quits", on => [("A tool nobody can check", UntilItQuits(on.Card(on.MigrateByHelper()))), ("A long name", UntilItQuits(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))), ("The ends to pick from", Step(on.Card(on.MigrateByHelper())))], menuOf: 2, menuRow: 2);
         Cards("long-name-head", on => [("A long name", on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name))), ("In a line", InLine(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))), ("In a line, signed", InLine(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name) with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") })))]);
 
         try
@@ -92,7 +98,6 @@ public sealed class AgentScreensExport
             InterfaceZoom.Set(200);
             Cards("long-name-head-200", on => [("A long name", on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))]);
             Cards("long-name-head-in-line-200", on => [("In a line", InLine(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name))))]);
-            Cards("always-allow-until-quits-200", on => [("A long name", UntilItQuits(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name))))]);
         }
         finally
         {
@@ -100,13 +105,7 @@ public sealed class AgentScreensExport
         }
 
         Cards("name-in-details", on => [("Details", Detailed(on.Card(on.MigrateByHelper(ToolQuestionSample.LongName.Name)))), ("A name it gave itself", Detailed(on.Card(Unnamed(on.Trash(), ToolQuestionSample.LongName.Name))))]);
-        Cards("told-no-names", on => [("No name", on.Card(Unnamed(on.ReadSite(), string.Empty))), ("A name it gave itself", on.Card(Unnamed(on.Trash(), "Claude Code"))), ("Not recognized", on.Card(on.ReadSite(), notKeptFor: AllowHolds.ForItsMaker))]);
-
-        static AgentCardViewModel UntilItQuits(AgentCardViewModel card)
-        {
-            Step(card).Rows[^1].Choices[^1].Command.Execute(null);
-            return card;
-        }
+        Cards("told-no-names", on => [("No name", on.Card(Unnamed(on.ReadSite(), string.Empty))), ("A name it gave itself", on.Card(Unnamed(on.Trash(), "Claude Code"))), ("Not recognized", on.Card(on.ReadSite()))]);
 
         static AgentCardViewModel InLine(AgentCardViewModel card)
         {
@@ -363,11 +362,6 @@ public sealed class AgentScreensExport
 
         Access("access", Claude(), on => on.Open("keypaste-services"));
         Access("scope-turned-on-later", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow).Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
-        Access("configure-access", Claude(), on =>
-        {
-            on.Open("keypaste-services");
-            on.OpenMenu("keypaste-services dev");
-        });
         Access("one-project", Claude().Answer(_claude, AccessNodeKind.Project, AccessRule.Allow), on => on.Open("keypaste-services"));
         Access("all-projects", Claude().WithDeeds().Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Answer(_claude, AccessNodeKind.Projects, AccessRule.Allow), _ => { });
         Access("everything", Claude(), on => on.OpenMenu("Everything"));
@@ -463,7 +457,103 @@ public sealed class AgentScreensExport
         Screen("same-vault", MovedAway(), _ => { });
         Screen("refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
         Screen("refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
+        Screen("set-to-never", Nevers(), on => on.OpenRefused("Gemini CLI"));
+        Screen("set-to-never-menu", Nevers(), on =>
+        {
+            on.OpenRefused("Gemini CLI");
+            on.OpenMenuOf(on.Screen.Refused!.WhenItAsks[0]);
+        });
+        Screen("set-to-never-menu-stays", Nevers().Answer(Who.AllAgents, AccessNodeKind.Projects, AccessRule.Block), on =>
+        {
+            on.OpenRefused("Gemini CLI");
+            on.OpenMenuOf(on.Screen.Refused!.WhenItAsks[0]);
+        });
+        Screen("set-to-never-long", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"));
+        Screen("set-to-never-no-name", Nevers(), on => on.OpenRefused("Tools with no name"));
+        Screen("set-to-never-smallest", Nevers(), _ => { }, width: 720, height: 520);
+        Screen("set-to-never-smallest-page", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"), width: 720, height: 520);
+        Screen("set-to-never-no-agent", Nevers(new AgentsSample(_others)), _ => { });
+        Screen("set-to-never-no-agent-page", Nevers(new AgentsSample(_others)), on => on.OpenRefused("Gemini CLI"));
+
+        try
+        {
+            InterfaceZoom.Set(200);
+            Screen("set-to-never-200", Nevers(), _ => { });
+            Screen("set-to-never-200-page", Nevers(), on => on.OpenRefused("Gemini CLI"));
+            Screen("set-to-never-200-smallest", Nevers(), on => on.OpenRefused("customer-notifications-gateway-helper"), width: 720, height: 520);
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
         Screen("not-loaded", new AgentsSample(_others).WithClaude(AgentPresence.NotLoaded), _ => { });
+    });
+
+    /// <summary>An agent's page with the request that waits over it, then each way it can end.</summary>
+    [Fact]
+    public Task A_request_over_an_agents_page_is_drawn_to_files() => Draws(() =>
+    {
+        try
+        {
+            Request("configure-access", on => on.OpenMenu("keypaste-services dev"));
+            Request("request-went-through", _ => { }, AccessRule.Allow, RequestEnd.WentThrough);
+            Request("request-goes-through-later", _ => { }, AccessRule.Allow, RequestEnd.GoesThroughWhenAskedAgain);
+            Request("request-refused", _ => { }, AccessRule.Block, RequestEnd.Refused);
+            Request("request-ran-out", _ => { }, end: RequestEnd.RanOut);
+            Request("request-two-projects", _ => { }, isForTwo: true);
+            Request("request-switched-off-page", _ => { }, off: ScopeKind.ReadValues);
+            Request("request-switched-off-page-many", _ => { }, off: [ScopeKind.Logins, ScopeKind.Notes, ScopeKind.Cards, ScopeKind.Others, ScopeKind.PrivateKeys]);
+            Request("configure-access-smallest", on => on.OpenMenu("keypaste-services dev"), width: 720, height: 520);
+            InterfaceZoom.Set(200);
+            Request("configure-access-200", _ => { });
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
+        void Request(string name, Action<DrawnScreen> arrange, AccessRule? picked = null, RequestEnd? end = null, bool isForTwo = false, int width = 1280, int height = 800, params ScopeKind[] off)
+        {
+            AgentsSample sample = Signed(new AgentsSample("shopfront").WithClaude());
+            Screen(
+                name,
+                sample,
+                on =>
+                {
+                    AgentQuestion question = new(Asked(sample, isForTwo, off)) { IsRecognized = true };
+                    RequestNoticeViewModel notice = new(question, AgentsSample.Now.AddMinutes(58), sample.Clock, () => { }, run => run());
+                    on.Screen.OpenSettings(question, notice);
+
+                    if (picked is { } answer)
+                    {
+                        sample.Keep(_claude, "dev", answer);
+                    }
+
+                    if (end is { } how)
+                    {
+                        notice.End(how);
+                        on.CloseMenus();
+                    }
+
+                    WindowInput.Drain();
+                    arrange(on);
+                },
+                width,
+                height);
+        }
+
+        static AgentAsk Asked(AgentsSample on, bool isForTwo, ScopeKind[] off)
+        {
+            if (off.Length > 0)
+            {
+                return new(_claude, "Claude Code", AskedFor.SwitchOn, []) { Tool = AgentsSample.Claude, SwitchesOff = off, At = AgentsSample.Now };
+            }
+
+            var place = on.Access.Place(AgentsSample.Services, "dev");
+            AskedKey[] keys = isForTwo ? [on.Database with { In = place }, on.Access.Key("shopfront", "dev", "MAIL_TOKEN") with { In = on.Access.Place("shopfront", "dev") }] : [on.Database];
+            return new(_claude, "Claude Code", AskedFor.Command, keys) { Tool = AgentsSample.Claude, What = "npm run migrate", In = isForTwo ? null : place, At = AgentsSample.Now };
+        }
     });
 
     private const string _longProject = "customer-notifications-gateway-integration-europe-west";
@@ -560,26 +650,15 @@ public sealed class AgentScreensExport
         return on;
     }
 
+    private static AgentsSample Nevers(AgentsSample? to = null) =>
+        (to ?? Claude()).Refusing(Who.Agent("gemini-cli"), Who.Agent("customer-notifications-gateway-helper"), Who.Unnamed);
+
     // Reading, with keys the person marked not secret.
     private static AgentsSample Marked()
     {
         var on = Claude().Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true));
         on.KeysNotSecret = 2;
         return on;
-    }
-
-    private static AgentCardViewModel Step(AgentCardViewModel card, int? size = null)
-    {
-        Assert.True(card.OffersChoosing, "the card has no second step to draw");
-        card.IsInFront = true;
-        card.ChooseCommand.Execute(null);
-
-        if (size is { } chosen)
-        {
-            card.Rows[0].Choices[chosen].Command.Execute(null);
-        }
-
-        return card;
     }
 
     private static AgentCardViewModel Typed(AgentCardViewModel card)
@@ -645,7 +724,7 @@ public sealed class AgentScreensExport
     }
 
     // Each card's own window stands where the drawing places the card, over a frame of the drawing's size.
-    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null, int height = 800, int menuRow = 0)
+    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int height = 800, int[]? opens = null)
     {
         using AgentCardSample on = new();
         Windows(
@@ -657,12 +736,12 @@ public sealed class AgentScreensExport
                     return (each.Caption, (PromptWindow)new AgentCardWindow(each.Card));
                 }),
             ],
-            menuOf,
             height,
-            menuRow);
+            opens);
     }
 
-    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int? menuOf = null, int height = 800, int menuRow = 0)
+    // With the menus of the cards that are to show one over their windows.
+    private void Windows(string name, IReadOnlyList<(string Caption, PromptWindow Window)> cards, int height = 800, int[]? opens = null)
     {
         Canvas captions = new();
         Window desk = new() { Width = 1280, Height = height, Background = new SolidColorBrush(Color.Parse("#0e0e12")), Content = captions, WindowDecorations = WindowDecorations.None };
@@ -686,16 +765,11 @@ public sealed class AgentScreensExport
                 window.Position = new PixelPoint((int)((_columns[index] - window.ShadowBand.Left) * _scale), (int)((79 - window.ShadowBand.Top) * _scale));
                 WindowInput.Drain();
 
-                if (menuOf == index)
+                if (opens?.Contains(index) == true)
                 {
-                    var button = window.GetVisualDescendants().OfType<Button>().Where(row => row.Classes.Contains("may-row") && row.IsEffectivelyVisible).ElementAt(menuRow);
-                    var (_, menu) = Menus.Open(button);
+                    AgentCardTests.LeaveRoomForMenus(window);
+                    windows.Add(Menus.Open(window.GetVisualDescendants().OfType<SettingRowView>().Single().GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting")).Drawn);
                     Menus.WaitOutTheEntrance();
-
-                    if (menu != window)
-                    {
-                        windows.Add(menu);
-                    }
                 }
             }
 
@@ -723,6 +797,8 @@ public sealed class AgentScreensExport
 
         internal List<TopLevel> Popups { get; } = [];
 
+        internal void OpenRefused(string name) => Screen.Open(Screen.Rows.OfType<RefusedTool>().Single(row => row.Name == name));
+
         internal ConnectAgentViewModel Connect()
         {
             Screen.StartConnectCommand.Execute(null);
@@ -738,7 +814,7 @@ public sealed class AgentScreensExport
         internal void ScrollTo(double top)
         {
             WindowInput.Drain();
-            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!.Offset = new Vector(0, top);
+            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First().Offset = new Vector(0, top);
         }
 
         internal void ScrollSheetToEnd(string tool)
@@ -752,6 +828,17 @@ public sealed class AgentScreensExport
         {
             var access = Screen.Page!.Access;
             return access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).Concat(access.Own).Single(row => row.FullName == name);
+        }
+
+        internal void CloseMenus()
+        {
+            WindowInput.Drain();
+
+            foreach (var button in app.Window.GetVisualDescendants().OfType<Button>().Where(each => each.Flyout is MenuFlyout { IsOpen: true }))
+            {
+                button.Flyout!.Hide();
+                Menus.WaitOutTheExit((MenuFlyout)button.Flyout);
+            }
         }
 
         internal void Open(string name) => Row(name).TurnCommand.Execute(null);
@@ -773,6 +860,12 @@ public sealed class AgentScreensExport
                 WindowInput.Drain();
             }
 
+            OpenMenuOf(row);
+        }
+
+        internal void OpenMenuOf(AgentSettingRow row)
+        {
+            WindowInput.Drain();
             app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).BringIntoView();
             WindowInput.Drain();
             var button = app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting");

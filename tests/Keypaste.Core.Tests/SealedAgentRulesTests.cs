@@ -155,7 +155,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var second = await RequestAsync();
         var written = await RequestAsync("cursor");
 
-        Assert.Equal((AuditMethod.Blocked, AuditMethod.Blocked, AuditMethod.NotConnected), (first.Method, second.Method, written.Method));
+        Assert.Equal((NothingGiven.Method, NothingGiven.Method, NothingGiven.Method), (first.Method, second.Method, written.Method));
         Assert.Equal((null, null), (first.Value, written.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
@@ -164,11 +164,11 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
-    /// Under an older copy of the vault, the agents connected since still ask, every never holds and no answer allows. A card's Always allow
-    /// gives that request its value, isn't kept, and says why.
+    /// Under an older copy of the vault, the agents connected since still ask, every never holds and nothing goes without asking. A yes
+    /// on a card gives that request its value.
     /// </summary>
     [Fact]
-    public async Task An_older_copy_of_the_vault_asks_every_time_and_keeps_no_Always_allow()
+    public async Task An_older_copy_of_the_vault_asks_every_time()
     {
         Assert.True(_rules.TryChange(rules => rules, out var problem), problem);
         var olderPath = Path.Combine(_directory, "older.kdbx");
@@ -178,7 +178,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         using var older = ClaimedVault.Open(olderPath, EnvStoreTests.MasterPassword);
         var rules = Sealer(_file, older);
         var handler = new ApproverHandler(new VaultCredentialSource(() => older, _clock), new VaultEntryNameLister(() => older), _gate, new ReadingRules(rules));
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var first = await handler.RequestAsync(Request(), "conn-1", Token);
         var second = await handler.RequestAsync(Request(), "conn-1", Token);
@@ -187,8 +187,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal((_password, _password), (first.Value, second.Value));
         Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, AuditMethod.InvalidRequest), (first.Method, second.Method, never.Method));
         Assert.Equal(2, _channel.Asked);
-        Assert.Contains($"could not keep Always allow: {SealedAgentRules.NewerText}", first.Reason, StringComparison.Ordinal);
-        Assert.NotNull(rules.Ignored);
+        Assert.Equal(SealedAgentRules.NewerText, rules.Ignored);
         Assert.Equal(written, File.ReadAllText(_file.Path));
     }
 
@@ -244,22 +243,6 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(counted, _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value);
     }
 
-    /// <summary>An Always allow confirmed on a prompt is sealed like any change, so the next request is released unasked.</summary>
-    [Fact]
-    public async Task An_always_answered_on_a_prompt_is_sealed_and_holds()
-    {
-        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules), out var problem), problem);
-        Assert.Null(_lifetime.RulesWrite.KeptAccessId(_file.VaultKey));
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        var first = await RequestAsync();
-        var second = await RequestAsync();
-
-        Assert.Equal((AuditMethod.Prompt, AuditMethod.Allowed), (first.Method, second.Method));
-        Assert.Equal(1, _channel.Asked);
-        Assert.Null(_rules.Ignored);
-    }
-
     /// <summary>A file this owner sealed, put back after a later sealed change, is ignored: the seal covers the vault's count of changes.</summary>
     [Fact]
     public async Task An_older_sealed_file_put_back_is_ignored_and_the_agent_reads_nothing()
@@ -271,7 +254,8 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditMethod.Blocked, null), (reply.Method, reply.Value));
+        Assert.Equal((NothingGiven.Method, null), (reply.Method, reply.Value));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         AsksAsNewlyConnected(_rules, _agent);
     }
@@ -307,7 +291,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.True(AgentConnections.In(_directory).TryDisconnect(_agent, out problem), problem);
 
-        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(NothingGiven.Method, (await RequestAsync()).Method);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -320,8 +304,9 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
         File.Delete(_file.Path);
         Record(record);
+        _vault.Save();
 
-        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(NothingGiven.Method, (await RequestAsync()).Method);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -359,7 +344,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditMethod.NotConnected, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
+        Assert.Equal((NothingGiven.Method, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
     }
 
     /// <summary>
@@ -400,10 +385,10 @@ public sealed class SealedAgentRulesTests : IDisposable
         var field = await _authority.RequestAsync(Request() with { Field = "RECOVERY" }, connection, Token);
 
         Assert.Equal((isLess, isLess, !isLess), (listed.Names.Count == 0, found.Found.Count == 0, listed.Complete));
-        Assert.Equal((isLess ? AuditMethod.OutOfScope : AuditMethod.Blocked, null, 0), (asked.Method, asked.Value, _channel.Asked));
+        Assert.Equal((NothingGiven.Method, null, 0), (asked.Method, asked.Value, _channel.Asked));
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (unseen.Decision, unseen.Method));
         Assert.Equal((unseen.Decision, unseen.Method, unseen.Value), (missing.Decision, missing.Method, missing.Value));
-        Assert.Equal((isLess, asked.Reason), (UnnamedRefusal.Is(field.Reason), field.Reason));
+        Assert.Equal((NothingGiven.Reason, NothingGiven.Reason), (asked.Reason, field.Reason));
     }
 
     /// <summary>What was hidden from all agents was hidden from one without a name too, so it is told no names either while the rules aren't used.</summary>
@@ -623,7 +608,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.NotConnected, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -637,7 +622,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.NotConnected, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -864,7 +849,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain(read.Sentences.Access, said => said.Answer == AccessRule.Allow);
         Assert.True(File.Exists(shared.Path));
         Assert.False(File.Exists(_file.Path));
-        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(NothingGiven.Method, (await RequestAsync()).Method);
     }
 
     /// <summary>A remembered fill changed in a file keypaste 1.0.0 sealed breaks the seal, so nothing it allows holds and it is left as it is.</summary>
@@ -958,7 +943,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(SessionServer.RewroteEarlierFormReason, line.GetProperty("reason").GetString());
         _channel.Theirs = ToolAnswer.Yes;
         var reply = await RequestAsync();
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
     }
 
     /// <summary>A file keypaste 1.0.0 sealed whose run was turned on by hand breaks the seal, so the defaults hold and the file is left as it is.</summary>

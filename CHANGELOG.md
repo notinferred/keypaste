@@ -6,7 +6,12 @@
 - **What a tool does without asking is for that tool,** not for any program with its name. keypaste asks once about each tool you had connected. Where it can't check who made one, what you allow ends when it quits, unless you let any program use its name. [Which program a setting is for](docs/policy.md#which-program-a-setting-is-for).
 - **Scope and Access.** A tool's page now says what it can find, and what happens when it uses something. Outside your projects a tool has to search. Reading values into the conversation is off for every tool until you turn it on. [How they work](docs/policy.md#scope).
 - **Never on a field** now also holds where another field includes it, such as a database address with its password.
-- **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
+- **Deny or Allow.** Allow is for this time only. Always allow is gone: what you chose with it works until it ends, and you change it in Agents.
+- **Configure access** on a card opens the [setting that decides the request](docs/approvals.md#configure-access), while it waits.
+- **Tools keypaste doesn't recognize** see no names and ask for each use, now also to run a command. [Connect or refuse them](docs/policy.md#a-tool-keypaste-doesnt-recognize) from the card.
+- **Commands that could reveal a secret** ask with [that part marked](docs/policy.md#running-commands). A command's card also says how long it may run.
+- **Something off in Scope** asks once when a connected tool tries it.
+- **One refusal.** A tool can't tell what you denied or hid from what you don't have.
 - **The password generator** is smaller. A long password or passphrase takes two lines, and the length slider is easier to set. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
 - **Large vaults.** The list after you unlock, opening an item or a project, and saving are faster in a vault with thousands of items. Saving no longer freezes the window for seconds in very large projects.

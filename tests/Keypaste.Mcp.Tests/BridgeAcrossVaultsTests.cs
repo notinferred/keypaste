@@ -217,8 +217,8 @@ public sealed class BridgeAcrossVaultsTests
 
         var result = await CallAsync(client, ToolText.AskToolName, Request(_aws));
 
-        Assert.True(result.IsError);
-        Assert.Equal(ToolText.InNoVault, TextOf(result));
+        Assert.False(result.IsError);
+        Assert.Equal(NothingGiven.Reason, TextOf(result));
         Assert.Empty(personal.Received);
         Assert.Empty(acme.Received);
     }

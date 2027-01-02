@@ -14,16 +14,16 @@ internal static class Unfound
     internal static LoggedAs Missing(string why) => new(AuditMethod.OutOfScope, why);
 
     internal static CredentialReply Credential(LoggedAs log) =>
-        new() { Decision = AuditDecision.Denied, Method = AuditMethod.OutOfScope, Reason = ApproverHandler.NothingFound, Logged = log };
+        new() { Decision = AuditDecision.Denied, Method = NothingGiven.Method, Reason = NothingGiven.Reason, Logged = log };
 
     internal static SetReply Set(LoggedAs log) =>
-        new() { Decision = AuditDecision.Denied, Method = AuditMethod.OutOfScope, Reason = ApproverHandler.NothingFound, Logged = log };
+        new() { Decision = AuditDecision.Denied, Method = NothingGiven.Method, Reason = NothingGiven.Reason, Logged = log };
 
-    internal static SaveReply Save(LoggedAs log) => new(AuditDecision.Denied, AuditMethod.OutOfScope, ApproverHandler.NothingFound) { Logged = log };
+    internal static SaveReply Save(LoggedAs log) => new(AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason) { Logged = log };
 
-    internal static ValueReply Value(LoggedAs log) => new(AuditDecision.Denied, AuditMethod.OutOfScope, ApproverHandler.NothingFound) { Logged = log };
+    internal static ValueReply Value(LoggedAs log) => new(AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason) { Logged = log };
 
-    internal static ItemChangeReply ItemChange(LoggedAs log) => new(AuditDecision.Denied, AuditMethod.OutOfScope, ApproverHandler.NothingFound) { Logged = log };
+    internal static ItemChangeReply ItemChange(LoggedAs log) => new(AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason) { Logged = log };
 
     /// <summary>A run refused, which names no variable or item of the set.</summary>
     internal static RunReply Run(RunRequest request, LoggedAs log) =>
@@ -32,8 +32,8 @@ internal static class Unfound
                 request.Project ?? EnvReferenceResolution.MixedProject,
                 EnvOutcome.Declined,
                 profile: request.Project is null ? EnvReferenceResolution.MixedProfile : request.Profile),
-            AuditMethod.OutOfScope,
-            ApproverHandler.NothingFound)
+            NothingGiven.Method,
+            NothingGiven.Reason)
         {
             Logged = log,
         };

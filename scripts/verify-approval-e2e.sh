@@ -139,8 +139,8 @@ OUT="$WORK/deny-stdout.txt"
 ERR="$WORK/deny-stderr.txt"
 ask 3 "$OUT" "$ERR"
 
-jq -e 'select(.id == 3) | .result.content[0].text | startswith("The person denied this request")' <"$OUT" >/dev/null \
-  || die "a refused request does not say that the person denied it"
+jq -e 'select(.id == 3) | .result.content[0].text | startswith("Nothing was given. Don'"'"'t ask again")' <"$OUT" >/dev/null \
+  || die "a refused request does not say that nothing was given"
 
 grep -q "$SECRET" "$OUT" && die "a refused request returned the credential"
 
@@ -222,7 +222,7 @@ OUT="$WORK/denied-run-stdout.txt"
 ERR="$WORK/denied-run-stderr.txt"
 ask_run 10 OPENAI_API_KEY 'kp:///api/OpenAI#OPENAI_API_KEY' "$OUT" "$ERR"
 
-jq -e 'select(.id == 10) | .result.content[0].text | startswith("The person denied this request")' <"$OUT" >/dev/null || die "a denied run does not say that the person denied it"
+jq -e 'select(.id == 10) | .result.content[0].text | startswith("Nothing was given. Don'"'"'t ask again")' <"$OUT" >/dev/null || die "a denied run does not say that nothing was given"
 [ ! -e "$WORK/project/received.txt" ] || die "a denied run started its command"
 grep -Eq '^agent-card client=.* says=To run .*with OpenAI OPENAI_API_KEY( as OPENAI_API_KEY)? from api ' "$HOLD_OUT" \
   || die "the run's prompt did not name the entry and its custom field"

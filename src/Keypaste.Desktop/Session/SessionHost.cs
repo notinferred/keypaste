@@ -129,11 +129,8 @@ internal sealed class SessionHost : IDisposable
     /// <summary>Raised, on whichever thread made it, once a browser's pairing is made or removed for this computer.</summary>
     internal event EventHandler? PairingsChanged;
 
-    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    /// <summary>Raised, on the thread that changed them, after the rules changed.</summary>
     internal event EventHandler? RulesChanged;
-
-    /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
-    internal event EventHandler<string>? AlwaysAllowNotKept;
 
     /// <summary>Raised, on the thread that made it, when a change to the rules holds and its line could not be written.</summary>
     internal event EventHandler? RulesChangeUnrecorded;
@@ -327,6 +324,35 @@ internal sealed class SessionHost : IDisposable
         }
 
         return hosted?.LetAnyProgram(agent, isAny) ?? new RulesChangeReply(false, _notAnswering);
+    }
+
+    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, recorded as keypaste app.</summary>
+    /// <param name="agent">The name.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    internal RulesChangeReply NeverLet(string agent)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.NeverLet(agent) ?? new RulesChangeReply(false, _notAnswering);
+    }
+
+    /// <summary>Sets everything in this vault to Never for every tool with no name, recorded as keypaste app.</summary>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    internal RulesChangeReply NeverLetUnnamed()
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.NeverLetUnnamed() ?? new RulesChangeReply(false, _notAnswering);
     }
 
     /// <inheritdoc cref="Core.Ownership.SessionAuthority.StandingOf"/>
@@ -526,7 +552,7 @@ internal sealed class SessionHost : IDisposable
             return;
         }
 
-        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => RulesChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, why => AlwaysAllowNotKept?.Invoke(this, why), () => RulesChangeUnrecorded?.Invoke(this, EventArgs.Empty));
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => RulesChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, () => RulesChangeUnrecorded?.Invoke(this, EventArgs.Empty));
         _hosted = hosted;
 
         // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -690,6 +716,10 @@ internal sealed class SessionHost : IDisposable
 
         internal RulesChangeReply LetAnyProgram(string agent, bool isAny) => _server.Authority.LetAnyProgram(agent, isAny, Surface);
 
+        internal RulesChangeReply NeverLet(string agent) => _server.Authority.NeverLet(agent, Surface);
+
+        internal RulesChangeReply NeverLetUnnamed() => _server.Authority.NeverLetUnnamed(Surface);
+
         internal Core.Agents.AgentStanding? StandingOf(string agent) => AnswersAgents ? _server.Authority.StandingOf(agent) : null;
 
         internal string? MovedFrom => _server.Authority.MovedFrom;
@@ -726,7 +756,6 @@ internal sealed class SessionHost : IDisposable
             Action? rulesChanged = null,
             UnansweredRequests? unanswered = null,
             Action<SaveEnd>? saveEnded = null,
-            Action<string>? alwaysAllowNotKept = null,
             Action? rulesChangeUnrecorded = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
@@ -782,11 +811,6 @@ internal sealed class SessionHost : IDisposable
                 if (rulesChanged is not null)
                 {
                     server.Authority.RulesChanged += (_, _) => rulesChanged();
-                }
-
-                if (alwaysAllowNotKept is not null)
-                {
-                    server.Authority.AlwaysAllowNotKept += (_, why) => alwaysAllowNotKept(why);
                 }
 
                 if (rulesChangeUnrecorded is not null)

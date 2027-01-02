@@ -111,7 +111,8 @@ public sealed class ValueSaveRequestTests : IDisposable
 
         var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
 
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal(0, _channel.Asked);
         Assert.Equal("old-password", Reopened(vault => vault.Find(_github)!.Password));
     }
@@ -144,7 +145,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         var cancelled = await SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"] });
         var again = await SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"] });
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (cancelled.Decision, cancelled.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (cancelled.Decision, cancelled.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
         Assert.Equal(1, _channel.Asked);
         Assert.Equal("old-token", Reopened(vault => vault.ReadField(_github, "API_TOKEN")));

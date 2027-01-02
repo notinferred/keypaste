@@ -11,7 +11,8 @@
     <ctl:ListDetail x:Name="Split"
                     ListWidth="{x:Static shell:WindowChrome.ListWidth}"
                     DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
-                    ShowsDetail="{Binding ShowsDetail}">
+                    ShowsDetail="{Binding ShowsDetail}"
+                    ctl:Announcer.Says="{Binding Said}">
 
       <!-- The agents connected. Names are what agents say about themselves or their connections were given: display only (T-3, T-36). -->
       <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
@@ -39,14 +40,15 @@
               </StackPanel>
             </Button>
           </Border>
-          <Panel>
-            <ctl:EmptyState Name="NoAgents" Classes="raised" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding IsEmpty}">
+          <Grid Classes="agent-rows" RowDefinitions="Auto,*">
+            <ctl:EmptyState Name="NoAgents" Classes.raised="{Binding !HasRefused}" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding IsEmpty}">
               <Button Name="ConnectFromEmpty" Classes="link" Content="{x:Static res:Strings.ConnectAnAITool}" Command="{Binding StartConnectCommand}" />
             </ctl:EmptyState>
-            <ListBox Name="AgentRows" Classes="line-rows" AutomationProperties.Name="{x:Static res:Strings.Agents}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}"
-                     ItemsSource="{Binding Agents}" SelectedItem="{Binding Chosen}">
-              <ListBox.ItemTemplate>
+            <ListBox Grid.Row="1" Name="AgentRows" Classes="line-rows" AutomationProperties.Name="{x:Static res:Strings.Agents}"
+                     ctl:ListRow.HeadingType="{x:Type x:String}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding Rows.Count}"
+                     ItemsSource="{Binding Rows}" SelectedItem="{Binding Chosen}">
+              <ListBox.DataTemplates>
                 <DataTemplate x:DataType="vm:AgentListRow">
                   <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Spoken}">
                     <ctl:KpIcon Classes="row-kind" Icon="cpu" Mark="{Binding Mark}" />
@@ -57,9 +59,23 @@
                     <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding State}" />
                   </Grid>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="section-heading" Text="{Binding}" />
+                </DataTemplate>
+                <!-- What the person set to Never and nothing is connected by, so the answer can be taken back. -->
+                <DataTemplate x:DataType="vm:RefusedTool">
+                  <Grid Classes="list-row refused" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Spoken}">
+                    <ctl:KpIcon Classes="row-kind danger" Icon="bot" Mark="{Binding Mark}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="2" Classes="may-answer">
+                      <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" />
+                      <TextBlock Classes="row-state beside-name" Text="{Binding Never}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.DataTemplates>
             </ListBox>
-          </Panel>
+          </Grid>
         </DockPanel>
       </Border>
 
@@ -83,9 +99,10 @@
             </ctl:Note>
           </StackPanel>
         </Border>
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasPage}">
-          <agents:AgentPageView DataContext="{Binding Page}" />
-        </ScrollViewer>
+        <agents:AgentPageView DataContext="{Binding Page}" IsVisible="{Binding $parent[agents:AgentsView].((vm:AgentsViewModel)DataContext).HasPage}" />
+        <ctl:MadeWhenShown IsVisible="{Binding Refused, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <agents:RefusedToolView DataContext="{Binding Refused}" />
+        </ctl:MadeWhenShown>
       </DockPanel>
     </ctl:ListDetail>
 

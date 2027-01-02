@@ -286,7 +286,7 @@ public sealed class ClosingTheMainWindowTests
 
             LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = true, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
             using AgentCardSample on = new();
-            var asked = gate.AskAsync(["KEY|password"], on.Question(on.Migrate()), TestContext.Current.CancellationToken, "agent\0claude-code").AsTask();
+            var asked = gate.AskAsync(["KEY|password"], new AgentQuestion(on.Migrate()), TestContext.Current.CancellationToken, "agent\0claude-code").AsTask();
             LateAsk.Current = null;
             await Until(() => icon.ToolTipText == "keypaste, 1 request waiting");
 

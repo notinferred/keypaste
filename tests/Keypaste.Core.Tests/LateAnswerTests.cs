@@ -100,13 +100,12 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("again"))).Method);
     }
 
-    /// <summary>A yes is for the value the card was about, so one put there since is asked about.</summary>
-    /// <summary>A yes given once the item left what the agent finds, was set to Never, or values stopped being read gives nothing, and the reply for the first two is the one for what isn't there.</summary>
+    /// <summary>A yes given once the item left what the agent finds, was set to Never, or values stopped being read gives nothing, and the reply is the one for what isn't there. Only what the agent can find is asked about.</summary>
     [Theory]
-    [InlineData("off", AuditMethod.OutOfScope)]
-    [InlineData("never", AuditMethod.OutOfScope)]
-    [InlineData("not read", AuditMethod.Blocked)]
-    public async Task A_late_yes_gives_nothing_that_was_turned_off_since(string since, AuditMethod method)
+    [InlineData("off", "out-of-scope")]
+    [InlineData("never", "blocked")]
+    [InlineData("not read", "blocked")]
+    public async Task A_late_yes_gives_nothing_that_was_turned_off_since(string since, string method)
     {
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("deploy"))).Method);
         await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
@@ -117,13 +116,21 @@ public sealed class LateAnswerTests : IDisposable
             "never" => _rules.Rules.Saying(AccessActions.Read | AccessActions.Use, AccessRule.Block),
             _ => _rules.Rules with { Sentences = _rules.Rules.Sentences with { Reading = [] } },
         };
-        var refused = await AskAsync("deploy");
+        var asked = AskAsync("deploy");
 
-        Assert.Equal((AuditDecision.Denied, method, null), (refused.Decision, refused.Method, refused.Value));
-        Assert.Equal(method == AuditMethod.OutOfScope, refused.Reason == ApproverHandler.NothingFound);
+        if (since != "never")
+        {
+            (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
+        }
+
+        var refused = await asked.WaitAsync(_patience, Token);
+
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (refused.Decision, refused.Method, refused.Value));
+        Assert.Equal((NothingGiven.Reason, method), (refused.Reason, _log.LastMethod));
         Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");
     }
 
+    /// <summary>A yes is for the value the card was about, so one put there since is asked about.</summary>
     [Fact]
     public async Task A_late_yes_is_not_for_a_value_put_there_since()
     {
@@ -278,7 +285,7 @@ public sealed class LateAnswerTests : IDisposable
         await AnsweredLaterAsync(ApprovalAnswer.Denied);
         var cards = _person.Shown;
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), await DecidedAsync(AskAsync("deploy")));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), await DecidedAsync(AskAsync("deploy")));
         Assert.Equal(cards, _person.Shown);
     }
 
@@ -313,7 +320,7 @@ public sealed class LateAnswerTests : IDisposable
         card.TrySetResult(allowed ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied);
         var collected = await EventuallyAsync(() => AskAsync("deploy", waits: false), reply => reply.Method != AuditMethod.TimedOut);
 
-        Assert.Equal((allowed ? AuditDecision.Granted : AuditDecision.Denied, AuditMethod.Prompt, allowed ? "first-password" : null), (collected.Decision, collected.Method, collected.Value));
+        Assert.Equal((allowed ? AuditDecision.Granted : AuditDecision.Denied, allowed ? AuditMethod.Prompt : NothingGiven.Method, allowed ? "first-password" : null), (collected.Decision, collected.Method, collected.Value));
         Assert.Equal(1, _person.Shown);
 
         if (allowed)
@@ -446,19 +453,6 @@ public sealed class LateAnswerTests : IDisposable
         Assert.DoesNotContain(ApprovalAnswers.StoppedWaiting, reason, StringComparison.Ordinal);
         Assert.Equal("vault-locked", Assert.Single(_log.Lines()).GetProperty("method").GetString());
         Assert.DoesNotContain(ApprovalAnswers.StoppedWaiting, _log.Text(), StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("read")]
-    [InlineData("value")]
-    [InlineData("save")]
-    [InlineData("change")]
-    [InlineData("run")]
-    public async Task An_agent_that_isnt_connected_is_told_that_and_nothing_of_what_it_names(string request)
-    {
-        _rules.Rules = AgentRules.Defaults;
-        Assert.Equal((AuditMethod.NotConnected, "this agent isn't connected in this vault"), await AnsweredAsync(request));
-        Assert.Equal(0, _person.Shown);
     }
 
     [Theory]
@@ -749,7 +743,7 @@ public sealed class LateAnswerTests : IDisposable
         await UnansweredAsync(() => SaveAsync());
         var refused = SaveAsync(_supplied);
         (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
-        Assert.Equal(AuditMethod.Prompt, (await refused).Method);
+        Assert.Equal(NothingGiven.Method, (await refused).Method);
         Assert.Equal(AuditMethod.Cooldown, (await SaveAsync("another")).Method);
 
         var again = SaveAsync();
@@ -968,7 +962,7 @@ public sealed class LateAnswerTests : IDisposable
         await AnsweredLaterAsync(ApprovalAnswer.Denied);
 
         var told = await EventuallyAsync(() => SaveAsync(waits: false), reply => reply.Method != AuditMethod.TimedOut);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (told.Decision, told.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (told.Decision, told.Method));
         Assert.Empty(_ends);
     }
 
@@ -1167,7 +1161,7 @@ public sealed class LateAnswerTests : IDisposable
             Interlocked.Increment(ref _shown);
             _cards.Enqueue(card);
             _raised.Release();
-            return CardAnswers.To(question, await card.Task, typed: _typed);
+            return CardAnswers.To(await card.Task, typed: _typed);
         }
     }
 }

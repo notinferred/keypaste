@@ -94,6 +94,15 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         }
     }
 
+    /// <summary>Goes on to connecting a tool keypaste doesn't know, by the name it gives, which the person can change.</summary>
+    /// <param name="name">The name.</param>
+    internal void StartNamed(string name)
+    {
+        Tiles[^1].IsTaken = true;
+        Continue();
+        Name = name;
+    }
+
     /// <summary>The tools, and one for any other.</summary>
     internal IReadOnlyList<ChoiceTile> Tiles { get; }
 

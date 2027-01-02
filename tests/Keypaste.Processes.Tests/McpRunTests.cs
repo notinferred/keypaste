@@ -20,7 +20,7 @@ public sealed class McpRunTests
     private const string _secret = _core + "\"q'x\\y$z\né%40end";
 
     [Fact]
-    public void A_run_is_refused_until_the_agent_is_connected_in_the_vault_and_then_each_is_asked_and_scrubbed()
+    public void Each_run_is_asked_about_and_scrubbed_before_and_after_its_agent_is_connected()
     {
         using var workspace = new Workspace();
         var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
@@ -39,12 +39,12 @@ public sealed class McpRunTests
 
         using (var bridge = Bridge(workspace, pipe))
         {
-            Assert.True(McpBridge.IsError(bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{earlyMarker}\""]))));
+            Assert.Contains("Nothing was given.", Answered(app, bridge, Run(project, ["sh", "-c", $"printf ran > \"{earlyMarker}\""]), "deny", 1).ToString(), StringComparison.Ordinal);
             Assert.Equal(0, bridge.Close());
         }
 
-        Assert.False(File.Exists(earlyMarker), "a run started before its agent was connected in the vault");
-        Assert.Equal(0, Prompts(app));
+        Assert.False(File.Exists(earlyMarker), "a denied run started before its agent was connected in the vault");
+        Assert.Equal(1, Prompts(app));
 
         app.ConnectHere();
 
@@ -53,20 +53,20 @@ public sealed class McpRunTests
         using (var bridge = Bridge(workspace, pipe))
         {
             string[] prints = ["sh", "-c", "printf %s \"$DEPLOY_KEY\"; printf %s \"$DEPLOY_KEY\" >&2; exit 3"];
-            printed = Result(Answered(app, bridge, Run(project, prints), "once", 1), workspace, app);
-            again = Result(Answered(app, bridge, Run(project, prints), "once", 2), workspace, app);
-            spliced = Result(Answered(app, bridge, Run(project, ["sh", "-c", "v=${DATABASE_URL#pre-}; v=${v%-post}; printf %s \"$v\"; printf %s \"$v\" >&2"], keys: ["DATABASE_URL"]), "once", 3), workspace, app);
-            denied = Answered(app, bridge, Run(project, ["sh", "-c", $"printf ran > \"{deniedMarker}\""]), "deny", 4);
+            printed = Result(Answered(app, bridge, Run(project, prints), "once", 2), workspace, app);
+            again = Result(Answered(app, bridge, Run(project, prints), "once", 3), workspace, app);
+            spliced = Result(Answered(app, bridge, Run(project, ["sh", "-c", "v=${DATABASE_URL#pre-}; v=${v%-post}; printf %s \"$v\"; printf %s \"$v\" >&2"], keys: ["DATABASE_URL"]), "once", 4), workspace, app);
+            denied = Answered(app, bridge, Run(project, ["sh", "-c", $"printf ran > \"{deniedMarker}\""]), "deny", 5);
             Assert.DoesNotContain(_core, string.Join('\n', bridge.Process.Output.Concat(bridge.Process.Error)), StringComparison.Ordinal);
             Assert.Equal(0, bridge.Close());
         }
 
         Assert.Equal((3, "[keypaste:DEPLOY_KEY]", "[keypaste:DEPLOY_KEY]"), (printed.Exit, printed.Stdout, printed.Stderr));
         Assert.Equal(3, again.Exit);
-        Assert.Equal(4, Prompts(app));
+        Assert.Equal(5, Prompts(app));
         Assert.Equal(["DATABASE_URL"], spliced.Used);
         Assert.Equal(("[keypaste:DATABASE_URL]", "[keypaste:DATABASE_URL]"), (spliced.Stdout, spliced.Stderr));
-        Assert.Contains("denied this request", denied.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Nothing was given.", denied.ToString(), StringComparison.Ordinal);
         Assert.False(File.Exists(deniedMarker), "the denied run started its command");
 
         Assert.DoesNotContain(_core, Workspace.Text(workspace.BridgeLog), StringComparison.Ordinal);
@@ -92,9 +92,9 @@ public sealed class McpRunTests
         Assert.Equal(("denied", "prompt"), (lines[5].GetProperty("decision").GetString(), lines[5].GetProperty("method").GetString()));
     }
 
-    /// <summary>A bridge without a name starts no command and asks nobody; its tool is told that the person connects it in keypaste.</summary>
+    /// <summary>A tool without a name is asked about for each command, and starts none the person denies.</summary>
     [Fact]
-    public void A_tool_without_a_name_runs_no_command_and_is_told_to_be_connected()
+    public void A_tool_without_a_name_is_asked_about_for_each_command()
     {
         using var workspace = new Workspace();
         var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
@@ -109,17 +109,16 @@ public sealed class McpRunTests
 
         using (var bridge = McpBridge.Start(workspace, exposure: null, label: null, vault: null, "--approver", pipe))
         {
-            var refused = bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{marker}\""]));
+            var denied = Answered(app, bridge, Run(project, ["sh", "-c", $"printf ran > \"{marker}\""]), "deny", 1);
 
-            Assert.True(McpBridge.IsError(refused));
-            Assert.Contains("Ask the person to connect it in keypaste, under Agents.", McpBridge.Text(refused), StringComparison.Ordinal);
+            Assert.Contains("Nothing was given.", denied.ToString(), StringComparison.Ordinal);
             Assert.Equal(0, bridge.Close());
         }
 
-        Assert.False(File.Exists(marker), "a tool without a name started a command");
-        Assert.Equal(0, Prompts(app));
+        Assert.False(File.Exists(marker), "a denied command of a tool without a name started");
+        Assert.Equal(1, Prompts(app));
         var logged = Assert.Single(Workspace.Lines(workspace.OwnerLog), line => line.GetProperty("tool").GetString() == "run");
-        Assert.Equal(("denied", "run-off"), (logged.GetProperty("decision").GetString(), logged.GetProperty("method").GetString()));
+        Assert.Equal(("denied", "prompt"), (logged.GetProperty("decision").GetString(), logged.GetProperty("method").GetString()));
     }
 
     internal static void EnvSet(Workspace workspace, string assignment, params string[] options)

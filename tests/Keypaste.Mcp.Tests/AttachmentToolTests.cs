@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -81,7 +82,7 @@ public sealed class AttachmentToolTests : IAsyncLifetime
 
         var result = await Ask(client, "deploy.p12");
 
-        Assert.Equal(ToolText.DeniedByHuman, Answers.TextOf(result));
+        Assert.Equal(NothingGiven.Reason, Answers.TextOf(result));
         Assert.DoesNotContain(Convert.ToBase64String(_certificate)[..64], harness.Transcript, StringComparison.Ordinal);
     }
 

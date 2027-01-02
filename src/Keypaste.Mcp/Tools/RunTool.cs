@@ -57,7 +57,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             arguments.Texts("keys"),
             references,
             arguments.Text("reason") ?? string.Empty,
-            arguments.Number("timeout") ?? arguments.Number("timeout_seconds") ?? RunRequestRules.DefaultTimeoutSeconds);
+            arguments.Number("timeout") ?? arguments.Number("timeout_seconds"));
 
         return new RunAsk(this, asker, run, unreadable);
     }
@@ -67,6 +67,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
         private readonly RunTool _tool;
         private readonly Asker _asker;
         private readonly RunArguments _run;
+        private readonly int _limit;
         private readonly Dictionary<string, string?> _inherited = [];
         private readonly string _directory = string.Empty;
         private readonly string? _program;
@@ -74,9 +75,10 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
         internal RunAsk(RunTool tool, Asker asker, RunArguments run, CredentialRequestProblem? unreadable)
         {
-            (_tool, _asker, _run) = (tool, asker, run);
+            _limit = run.TimeoutSeconds ?? RunRequestRules.DefaultTimeoutSeconds;
+            (_tool, _asker, _run) = (tool, asker, run with { TimeoutSeconds = _limit });
 
-            if ((unreadable ?? RunRequestRules.Check(run)) is { } problem)
+            if ((unreadable ?? RunRequestRules.Check(_run)) is { } problem)
             {
                 Problem = problem;
                 return;
@@ -156,6 +158,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                     Keys = _run.Keys,
                     References = located.References,
                     Reason = _run.Reason,
+                    TimeoutSeconds = _limit,
                     Exposure = _asker.Exposure,
                     ClientName = _asker.Client.Name,
                     ClientVersion = _asker.Client.Version,
@@ -192,7 +195,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             if (reply.Set.Outcome != EnvOutcome.Resolved)
             {
-                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope && !UnnamedRefusal.Is(reply.Reason) ? await VaultNames.MissingAsync(route, [.. Keys], cancellationToken).ConfigureAwait(false) : null };
+                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope && _asker.Options.ClientLabel is not null ? await VaultNames.MissingAsync(route, [.. Keys], cancellationToken).ConfigureAwait(false) : null };
             }
 
             if (exchange.HandOver is not { } handOver)
@@ -269,7 +272,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 result = await CapturedLaunch.RunAsync(
                     start,
                     CaptureLimits.Default,
-                    TimeSpan.FromSeconds(_run.TimeoutSeconds),
+                    TimeSpan.FromSeconds(_limit),
                     cancellationToken).ConfigureAwait(false);
 
                 if (served.Failure is { } failure)
@@ -285,7 +288,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             var scrubber = OutputScrubber.For(set.ScrubbedFromOutput);
 
-            return Told(ToolResults.Ran(released, result.ExitCode, _run.TimeoutSeconds, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr)));
+            return Told(ToolResults.Ran(released, result.ExitCode, _limit, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr)));
         }
     }
 }

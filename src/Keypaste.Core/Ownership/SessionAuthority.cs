@@ -128,23 +128,17 @@ public sealed partial class SessionAuthority : IApproverHandler
         Line = new WaitingToUnlock(_clock);
         _inner.Connected = RunsOf;
         _inner.ToolAnswered += OnToolAnswered;
+        _inner.SwitchesKeptOff += OnSwitchesKeptOff;
     }
 
     /// <summary>What made the programs that asked in this process, and the runs agents are allowed things in.</summary>
     internal AgentRuns Runs { get; init; } = AgentRuns.OfThisProcess;
 
-    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    /// <summary>Raised, on the thread that changed them, after the rules changed.</summary>
     public event EventHandler? RulesChanged
     {
         add => _inner.RulesChanged += value;
         remove => _inner.RulesChanged -= value;
-    }
-
-    /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
-    public event EventHandler<string>? AlwaysAllowNotKept
-    {
-        add => _inner.AlwaysAllowNotKept += value;
-        remove => _inner.AlwaysAllowNotKept -= value;
     }
 
     /// <summary>Raised, on the thread that made it, when a change to the rules holds and its line could not be written.</summary>
@@ -258,6 +252,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             Browser = browser,
             HandsOver = request.HandsOver,
             HandsOverAll = request.HandsOverAll,
+            HidesNames = request.HidesNames,
         };
 
         // The relay attaches again before each of the extension's requests, so the same build on the same connection and unlock
@@ -374,6 +369,9 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Ended);
+
+        // What a search raises ends with the connection it came on.
+        LateAsk.Current = Late(connectionId, finishes: false, string.Empty, string.Empty, waits: false);
         static FindReply Refused(AuditMethod method, string reason) => new(false, [], reason, true) { Refusal = method };
 
         ValueTask<FindReply> Judge() => Decided(token => _inner.FindAsync(request, asker, token), lifetime, Refused, lifetime.Ended, withdrawn.Token);
@@ -404,7 +402,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return await RequestThroughAsync(request, connectionId, (asker, token) => _inner.RequestAsync(request, asker, token), waits: true, cancellationToken).ConfigureAwait(false);
+        return await RequestThroughAsync(request, connectionId, (asker, token) => ReadAsync(request, asker, token), waits: true, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -479,6 +477,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
             }
 
+            release.Stops = reply.Stops;
             return reply.Decision == AuditDecision.Granted ? reply with { Release = release, HandOver = release.Id } : reply;
         }
 
@@ -526,8 +525,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused {delivered.Entry} for {client}: {_unrecordedNarration}");
         }
 
-        return answered.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
-            ? CredentialRefused(UnnamedRefusal.Method, unnamed) with { Session = answered.Session, Recorded = answered.Recorded }
+        return answered.Decision == AuditDecision.Denied && ToldInstead(asker, request.Exposure, answered.Method) is { } told
+            ? CredentialRefused(NothingGiven.Method, told) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
 
@@ -576,7 +575,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             var release = new Release(lifetime, waiting);
 
             var judged = await Decided(
-                token => _inner.RequestSetAsync(request, asker, token),
+                token => PastSwitchesAsync(
+                    new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)) { ReadsValues = SetRequest.Check(request.Items, request.Reason) is null },
+                    () => _inner.RequestSetAsync(request, asker, token),
+                    reply => Lacked(request.Items.Any(item => IsOutsideProjects(item.Entry)), reply.Method, reply.Logged),
+                    (method, reason) => SetRefused(method, reason, []),
+                    token),
                 lifetime,
                 (method, reason) => SetRefused(method, reason, []),
                 waiting,
@@ -589,6 +593,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 judged = SetRefused(method, reason, judged.Entries) with { Items = judged.Items };
             }
 
+            release.Stops = judged.Stops;
             return judged.Decision == AuditDecision.Granted ? judged with { Release = release, HandOver = release.Id } : judged;
         }
 
@@ -634,8 +639,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Too many values is said of the request alone, whatever the vault holds.
-        return answered.Decision == AuditDecision.Denied && request.Items.Count <= SetRequestRules.DefaultFields && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
-            ? SetRefused(UnnamedRefusal.Method, unnamed, []) with { Session = answered.Session, Recorded = answered.Recorded }
+        return answered.Decision == AuditDecision.Denied && ToldInstead(asker, request.Exposure, answered.Method, isOfTheRequest: request.Items.Count > SetRequestRules.DefaultFields) is { } told
+            ? SetRefused(NothingGiven.Method, told, []) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
 
@@ -715,6 +720,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
     /// <summary>What a change to all agents' rules is recorded as being about, as the app records it.</summary>
     public const string EveryAgent = "every agent";
+
+    /// <summary>What a change for every tool with no name is recorded as being about.</summary>
+    public const string EveryUnnamed = "every tool with no name";
 
     /// <summary>Asks the person to allow a terminal's change to the rules that gives agents more, as a terminal's edit is asked; null once they allowed it, else why not.</summary>
     private async ValueTask<(AuditMethod Method, string Reason)?> ConfirmAsync(TerminalEditPrompt prompt, SessionLifetime lifetime, CancellationToken cancellationToken)
@@ -802,6 +810,28 @@ public sealed partial class SessionAuthority : IApproverHandler
             AuditMethod.RulesChanged,
             out _,
             isAny ? RequestRecords.IsAnyProgram : RequestRecords.IsNotAnyProgram);
+    }
+
+    /// <summary>Sets everything in this vault to Never for a name a program gives, connected or not, for the person at this owner, and records it. It answers no request.</summary>
+    /// <param name="agent">The name.</param>
+    /// <param name="surface">Where the person said so.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    public RulesChangeReply NeverLet(string agent, string surface)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(surface);
+
+        return Changed(agent, (out string problem) => _inner.TryNeverLet(Who.Agent(agent), out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out _);
+    }
+
+    /// <summary>Sets everything in this vault to Never for every tool with no name, for the person at this owner, and records it. It answers no request, and no agent with a name is held by it.</summary>
+    /// <param name="surface">Where the person said so.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    public RulesChangeReply NeverLetUnnamed(string surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        return Changed(EveryUnnamed, (out string problem) => _inner.TryNeverLet(Who.Unnamed, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out _);
     }
 
     /// <summary>Settles for the person whether this vault moved here or is a copy, and records it.</summary>
@@ -1006,8 +1036,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
-        return finished.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, finished.Method) is { } unnamed
-            ? Refused(UnnamedRefusal.Method, unnamed) with { Session = finished.Session, Recorded = finished.Recorded }
+        return finished.Decision == AuditDecision.Denied && ToldInstead(asker, request.Exposure, finished.Method) is { } told
+            ? Refused(NothingGiven.Method, told) with { Session = finished.Session, Recorded = finished.Recorded }
             : finished;
 
         async ValueTask<SaveReply> DecidedAsync(CancellationToken stopped)
@@ -1019,7 +1049,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => _saver.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    token => PastSwitchesAsync(
+                        new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                        () => _saver.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                        reply => Lacked(!request.ForProject, reply.Method, reply.Logged),
+                        Refused,
+                        token),
                     lifetime,
                     Refused,
                     waiting,
@@ -1085,8 +1120,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Reply = Refused(AuditMethod.TimedOut, reason).Reply with { Session = lifetime.Id } }, seen),
             cancellationToken).ConfigureAwait(false);
 
-        return finished.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, finished.Method) is { } unnamed
-            ? Refused(UnnamedRefusal.Method, unnamed).Reply with { Session = finished.Session, Recorded = finished.Recorded }
+        return finished.Decision == AuditDecision.Denied && ToldInstead(asker, request.Exposure, finished.Method) is { } told
+            ? Refused(NothingGiven.Method, told).Reply with { Session = finished.Session, Recorded = finished.Recorded }
             : finished;
 
         async ValueTask<ItemChangeReply> DecidedAsync(CancellationToken stopped)
@@ -1098,7 +1133,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => _changer.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    token => PastSwitchesAsync(
+                        new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                        () => _changer.DecideAsync(request, asker, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                        decided => Lacked(IsOutsideProjects(request.Entry), decided.Reply.Method, decided.Reply.Logged),
+                        Refused,
+                        token),
                     lifetime,
                     Refused,
                     waiting,
@@ -1214,7 +1254,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             request.Keys,
             request.References,
             request.Reason,
-            RunRequestRules.DefaultTimeoutSeconds);
+            request.TimeoutSeconds);
 
         var seen = request.Reason;
 
@@ -1247,7 +1287,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Before anybody is asked, as for one value.
-        if (!AsksAgain(connectionId, alone: false))
+        if (!AsksAgain(connectionId, alone: false) || NamesKeysTo(asker, request, connectionId))
         {
             return Answer(RunRefused(request, EnvOutcome.Invalid, AuditMethod.InvalidRequest, OlderSides.BridgeToRestart));
         }
@@ -1269,7 +1309,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 () => Decided(
                     async token =>
                     {
-                        var run = await DecideRunAsync(request, asked, asker, admitted, token).ConfigureAwait(false);
+                        var run = await PastSwitchesAsync(
+                            new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
+                            () => DecideRunAsync(request, asked, asker, admitted, token),
+                            reply => Lacked(request.References?.Any(reference => reference.Parsed is EntryReference) == true, reply.Method, reply.Logged),
+                            Unanswered,
+                            token).ConfigureAwait(false);
                         EndPicks(run.Method);
                         return run;
                     },
@@ -1304,15 +1349,26 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused a run for {client}: {_unrecordedNarration}");
         }
 
-        if (answered is { Set.Outcome: EnvOutcome.Resolved, LeftOut.Count: > 0 } && !IsToldNames(asker, request.Exposure))
+        if (answered.Set.Outcome == EnvOutcome.Resolved && !IsToldNames(asker, request.Exposure))
         {
-            return answered with { LeftOut = [], LeavesOut = true, Reason = answered.Reason.Replace(Without(answered.LeftOut), _withoutHidden, StringComparison.Ordinal) };
+            return answered with
+            {
+                NamesNothing = true,
+                Expired = [],
+                LeftOut = [],
+                LeavesOut = answered.LeavesOut || answered.LeftOut.Count > 0,
+                Reason = answered.LeftOut.Count > 0 ? answered.Reason.Replace(Without(answered.LeftOut), _withoutHidden, StringComparison.Ordinal) : answered.Reason,
+            };
         }
 
-        return answered.Set.Outcome != EnvOutcome.Resolved && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
-            ? RunRefused(request, EnvOutcome.Declined, UnnamedRefusal.Method, unnamed) with { Session = answered.Session, Recorded = answered.Recorded }
+        return answered.Set.Outcome != EnvOutcome.Resolved && ToldInstead(asker, request.Exposure, answered.Method) is { } told
+            ? RunRefused(request, EnvOutcome.Declined, NothingGiven.Method, told) with { Session = answered.Session, Recorded = answered.Recorded }
             : answered;
     }
+
+    // A variable's name goes with its value, so a bridge that prints each is given none that the tool didn't name itself.
+    private bool NamesKeysTo(AskingAgent asker, RunRequest request, string connectionId) =>
+        request is { Project: not null, Keys: null } && !(_attached.TryGetValue(connectionId, out var bridge) && bridge.HidesNames) && !IsToldNames(asker, request.Exposure);
 
     private async ValueTask<RunReply> DecideRunAsync(
         RunRequest request,
@@ -1335,13 +1391,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         if ((RunRequestRules.Check(arguments) ?? RunRequestRules.CheckProgram(request.Program, request.Command)) is { } problem)
         {
             return Refuse(EnvOutcome.Invalid, AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
-        }
-
-        // Before anything is resolved, so an agent that never runs a command learns nothing of the vault from one.
-        if (asker.Name is null)
-        {
-            environments.Narrate?.Invoke("refused a run: the agent has no name of its own");
-            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "an agent without a name of its own runs no command, whatever all agents may do");
         }
 
         var (allowed, unread) = await _inner.AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
@@ -1398,6 +1447,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         DecidedRule? allowedBy = null;
 
         PersonsYes? yes = null;
+        Func<Standing> standing = () => Standing.Asked;
+        var isDecidedAgain = false;
         string? typedLine = null;
 
         // A whole environment goes without the variables agents may not use, which the agent and the person are told by name; a variable
@@ -1471,7 +1522,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
             // A variable whose value is a reference is decided as itself and as its source, which the agent must see too, and its line names both fields.
             List<(EntryName Name, string Field, DecidedRule Decided)> decisions = [];
+            List<DecidedRule> deciding = [];
             List<AskedKey> keys = [];
+            var exposure = CommandExposure.Judge(request.Command, preview.Keys);
 
             foreach (var (index, (name, field)) in entries.Index())
             {
@@ -1480,7 +1533,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 // A File variable is an attachment, which no reference names.
                 if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
-                    var decidedFile = _inner.Decide(access, AskedFor.Command, name, file, at);
+                    var decidedFile = DecidedFor(name, field, null, at);
                     decisions.Add((name, field, decidedFile));
                     keys.AddRange(_inner.KeysOf(access, name, file, decidedFile, at, preview.Keys[index]));
                     continue;
@@ -1501,7 +1554,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                var decided = source is null ? _inner.DecideVariable(access, name, field, at) : _inner.DecideReference(access, AskedFor.Command, name, field, source, at);
+                var decided = DecidedFor(name, field, source, at);
                 decisions.Add((name, source is null ? field : $"{field} → {source.Shown}", decided));
                 keys.AddRange(_inner.KeysOf(access, name, field, decided, at, preview.Keys[index]));
                 keys.AddRange(source is null ? [] : _inner.KeysOf(access, source, decided));
@@ -1539,7 +1592,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             ];
 
             var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
-            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory) } };
+            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Exposure = exposure, Folder = HomeFolder.Shorten(request.Directory), TimeLimit = request.TimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))), DecidedBy = AgentQuestion.SettingsOf(deciding), IsReadingOff = deciding.Exists(each => each.IsReadingOff) };
+            standing = question.Standing;
 
             if (yes is not null && yes.Question.IsSame(question))
             {
@@ -1548,7 +1602,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             yes = null;
 
-            // One refused a moment ago stays refused, whatever the rules allow since.
+            // Another run refused a moment ago holds this one back, whatever is allowed since.
             if (decisions.TrueForAll(each => each.Decided.Rule == AccessRule.Allow) && !cooldownKeys.Any(environments.Gate.IsInCooldown))
             {
                 allowedBy = decisions[0].Decided;
@@ -1565,6 +1619,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 throw new OperationCanceledException(withdrawn);
             }
 
+            isDecidedAgain = answer == ApprovalAnswer.SettingsChanged;
+
             if (!said.Allows)
             {
                 return false;
@@ -1572,6 +1628,47 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             yes = new PersonsYes(question, said);
             return null;
+
+            DecidedRule DecidedFor(EntryName name, string field, ReferenceSource? source, AskedPlace? at)
+            {
+                var holding = _inner.DecideInCommand(access, exposure, name, field, source, at);
+                deciding.AddRange(holding);
+                return holding[0];
+            }
+
+            // A whole environment goes on without a variable it can't use any more, which is another question.
+            Standing Stands(AgentAccess now, AskedPlace? at)
+            {
+                List<DecidedRule> decided = [];
+
+                foreach (var (index, (name, field)) in entries.Index())
+                {
+                    var subject = RequestSubject.Parse(field);
+                    var there = request.References is null ? at : AskedIn(preview.Keys[index]);
+
+                    if (!now.Permits(name, _inner.Tags(name), subject.Name, there))
+                    {
+                        return Standing.Refused(now.WhyUnseen(name, _inner.Tags(name), RequestSubject.OfField(subject.Name), there));
+                    }
+
+                    ReferenceSource? source = null;
+
+                    if (!subject.IsAttachment)
+                    {
+                        _inner.Follow(name, field, out source, out _);
+                    }
+
+                    if (source is not null && !_inner.Reaches(now, source))
+                    {
+                        return Standing.Refused(_inner.WhyUnreached(now, name, field, source));
+                    }
+
+                    decided.Add(_inner.DecideInCommand(now, exposure, name, field, source, there)[0]);
+                }
+
+                var standing = Standing.Of(decided);
+                return standing.As == StandsAs.Refused && request.Keys is null && request.References is null && decided.Exists(each => each.Rule != AccessRule.Block) ? standing with { As = StandsAs.AskedOtherwise } : standing;
+            }
         }
 
         var picks = PicksOf(admitted);
@@ -1635,7 +1732,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             _inner.Follow(variable.HeldBy, variable.Field, out var source, out var broken);
 
             return broken is null && IsKeptBack(source is null
-                ? _inner.DecideVariable(access, variable.HeldBy, variable.Field, place)
+                ? _inner.DecideVariable(access, AskedFor.Command, variable.HeldBy, variable.Field, place)
                 : _inner.DecideReference(access, AskedFor.Command, variable.HeldBy, variable.Field, source, place));
         }
 
@@ -1650,7 +1747,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             while (true)
             {
-                release = new Release(admitted, admitted.Waiting);
+                release = new Release(admitted, admitted.Waiting) { Stops = () => standing().Stops };
                 var set = document is not null
                     ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
                     : await resolver.ResolveAsync(request.Project!, request.Profile, wanted, Confirm, cancellationToken).ConfigureAwait(false);
@@ -1688,10 +1785,15 @@ public sealed partial class SessionAuthority : IApproverHandler
                 environments,
                 cancellationToken).ConfigureAwait(false) is { } pickRefused)
             {
+                if (pickRefused.Answer == ApprovalAnswer.SettingsChanged)
+                {
+                    return await DecideRunAsync(request, arguments, asker, admitted, cancellationToken).ConfigureAwait(false);
+                }
+
                 return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
             }
 
-            // An Always allow given while picking decides the run too.
+            // The rules can have changed while the person picked.
             if (!_inner.TryAccess(asker, request.Exposure, out var now, out var gone))
             {
                 return Refuse(EnvOutcome.Declined, gone.Method, gone.Reason);
@@ -1701,10 +1803,14 @@ public sealed partial class SessionAuthority : IApproverHandler
             resolved = await ResolveAsync().ConfigureAwait(false);
         }
 
+        if (isDecidedAgain)
+        {
+            return await DecideRunAsync(request, arguments, asker, admitted, cancellationToken).ConfigureAwait(false);
+        }
+
         if (resolved.Outcome == EnvOutcome.Resolved)
         {
             var how = allowedBy is { } by ? $"run without asking: the person {SettingWords.Decided(by)}"
-                : yes is { Answer.Answer: ApprovalAnswer.AlwaysAllowed } ? _inner.Kept(yes).Approved
                 : "a person approved this one run";
             var method = allowedBy is null ? AuditMethod.Prompt : AuditMethod.Allowed;
             IReadOnlyList<string> told = [.. leftOut.Except(untold, StringComparer.Ordinal)];
@@ -2435,12 +2541,20 @@ public sealed partial class SessionAuthority : IApproverHandler
         return true;
     }
 
-    /// <summary>What a refused program that is told no names reads in place of why, which depends on what the vault holds or on the person; null where it reads why.</summary>
-    private string? UnnamedReason(AskingAgent asker, IReadOnlyList<string> exposure, AuditMethod method) =>
-        method is AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.NotConnected or AuditMethod.RunOff or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled ? null
-        : !_inner.TryAccess(asker, exposure, out var access, out _) ? UnnamedRefusal.Reason
-        : access.IsToldNames ? null
-        : UnnamedRefusal.ReasonFor(access.WhyNotRecognized);
+    /// <summary>
+    /// What a refused program reads in place of why: the one refusal wherever why depends on what the vault holds or on the person's no. One that is told no names
+    /// reads it while nobody has answered too, since a question to the person says that the name is right. Null where it reads why.
+    /// </summary>
+    private string? ToldInstead(AskingAgent asker, IReadOnlyList<string> exposure, AuditMethod method, bool isOfTheRequest = false)
+    {
+        if (method is AuditMethod.VaultLocked or AuditMethod.VaultChanged or AuditMethod.NoSession or AuditMethod.Failed or AuditMethod.Undeliverable or AuditMethod.Cancelled
+            || (isOfTheRequest && method == AuditMethod.InvalidRequest))
+        {
+            return null;
+        }
+
+        return NothingGiven.Covers(method) || !IsToldNames(asker, exposure) ? NothingGiven.Reason : null;
+    }
 
     private bool IsToldNames(AskingAgent asker, IReadOnlyList<string> exposure) =>
         _inner.TryAccess(asker, exposure, out var access, out _) && access.IsToldNames;
@@ -2537,6 +2651,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>Whether its bridge asks that about a set and a run too.</summary>
         internal bool HandsOverAll { get; init; }
+
+        /// <summary>Whether its bridge names no variable of a run to a tool that is told no names.</summary>
+        internal bool HidesNames { get; init; }
 
         /// <summary>The pairing the last check or pairing on a browser's connection proved, or null.</summary>
         internal string? Pairing

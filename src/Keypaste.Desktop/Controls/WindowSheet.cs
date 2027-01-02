@@ -92,6 +92,9 @@ internal sealed class WindowSheet : Control
         set => SetValue(TakesKeyboardProperty, value);
     }
 
+    /// <summary>Finds what takes the keyboard as the sheet closes where the control that had it before is gone, as when what the sheet did replaced its page; null to leave it with none.</summary>
+    internal Func<Control?>? Instead { get; set; }
+
     /// <summary>
     /// The sheet's buttons, whose first that can takes the keyboard when the control holding it goes or turns off, or the sheet's first
     /// control once the buttons are gone; null to leave it with none.
@@ -358,7 +361,14 @@ internal sealed class WindowSheet : Control
         {
             Return(before, _how, _selected);
         }
+        else if (!IsOpen && _before is { } gone && (!gone.IsEffectivelyVisible || TopLevel.GetTopLevel(gone) is null) && IsKeyboardOnNothing(scrim))
+        {
+            Instead?.Invoke()?.Focus(_how);
+        }
     }
+
+    private static bool IsKeyboardOnNothing(Border scrim) =>
+        TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true };
 
     private static (int Start, int End, int Caret) SelectionOf(Control? control) =>
         control is TextBox box ? (box.SelectionStart, box.SelectionEnd, box.CaretIndex) : default;

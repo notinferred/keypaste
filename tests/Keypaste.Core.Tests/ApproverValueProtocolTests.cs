@@ -197,8 +197,8 @@ public sealed class ApproverValueProtocolTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
         var again = await AskAsync("acme", "dev", "STRIPE_KEY");
 
-        Assert.Equal((AuditDecision.Denied, ValueOutcome.None, AuditMethod.Prompt), (denied.Decision, denied.Outcome, denied.Method));
-        Assert.Equal(AuditMethod.Prompt, again.Method);
+        Assert.All([denied, again], reply => Assert.Equal((AuditDecision.Denied, ValueOutcome.None, NothingGiven.Method), (reply.Decision, reply.Outcome, reply.Method)));
+        Assert.Equal("prompt", _log.LastMethod);
         Assert.Equal(2, _channel.Questions.Count);
     }
 
@@ -215,7 +215,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
             var reply = await AskAsync("acme", "dev", second % 2 == 0 ? "STRIPE_KEY" : "OTHER_KEY");
 
             Assert.Equal(AuditDecision.Denied, reply.Decision);
-            Assert.True(reply.Method is AuditMethod.Prompt or AuditMethod.Cooldown, reply.Reason);
+            Assert.True(reply.Method == NothingGiven.Method || reply.Method == AuditMethod.Cooldown, reply.Reason);
         }
 
         Assert.InRange(_channel.Questions.Count, 2, waits + 1);
@@ -232,7 +232,8 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Empty(_channel.Questions);
     }
 

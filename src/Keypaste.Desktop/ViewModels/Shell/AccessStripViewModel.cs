@@ -4,7 +4,7 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Shell;
 
 /// <summary>
-/// The access strip at the window's foot (DESIGN DX-028): which agents hold an Always allow that lasts until the vault locks, with
+/// The access strip at the window's foot (DESIGN DX-028): which agents may do something unasked until the vault locks, with
 /// Review, and End for one agent's.
 /// </summary>
 /// <remarks>
@@ -20,7 +20,7 @@ internal sealed partial class AccessStripViewModel : ObservableObject
     private string? _agent;
 
     /// <param name="held">The agents allowed something until the vault locks; none while it is locked.</param>
-    /// <param name="savedRules">How many Always allows one agent has saved as rules.</param>
+    /// <param name="savedRules">How many allows one agent has saved as rules.</param>
     /// <param name="end">Ends one agent's answers held until the vault locks.</param>
     /// <param name="review">Opens Agents on one agent, or on the list when given null.</param>
     internal AccessStripViewModel(Func<IReadOnlyList<string>> held, Func<string, int> savedRules, Action<string> end, Action<string?> review)

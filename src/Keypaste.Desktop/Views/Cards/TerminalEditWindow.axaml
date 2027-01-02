@@ -20,7 +20,7 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A terminal's edit to the held vault, asked every time: no Always allow. The item as the headline, on three lines at most, the
+  <!-- A terminal's edit to the held vault, asked every time. The item as the headline, on three lines at most, the
        command as a fact, and what changes, never a value, in a box that grows to six lines, then scrolls and says there is more
        (THREATS.md T-2, T-43). The box ends with the item's whole name when the headline is cut; a line says any program could have sent it. Return presses the allow once armed, never Delete for good; Escape denies. -->
 

@@ -220,6 +220,7 @@ internal sealed class AttachRequestFrame(AttachRequest request)
 
     public bool? HandsOver => request.HandsOver ? true : null;
     public bool? HandsOverAll => request.HandsOverAll ? true : null;
+    public bool? HidesNames => request.HidesNames ? true : null;
 }
 
 internal sealed class AttachReplyFrame(AttachReply reply)
@@ -401,6 +402,7 @@ internal sealed class RunRequestFrame(RunRequest request)
     public IReadOnlyList<string>? Keys => request.Keys;
     public IEnumerable<ReferenceRow>? References => request.References?.Select(reference => new ReferenceRow(reference));
     public string Reason => request.Reason;
+    public int? TimeoutSeconds => request.TimeoutSeconds;
     public IReadOnlyList<string> Exposure => request.Exposure;
     public string? ClientName => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
@@ -426,6 +428,7 @@ internal sealed class RunReplyFrame(RunReply reply)
     public IReadOnlyList<string> Entries => reply.Entries;
     public IReadOnlyList<string>? LeftOut => reply.LeftOut.Count > 0 ? reply.LeftOut : null;
     public bool? LeavesOut => reply.LeavesOut ? true : null;
+    public bool? NamesNothing => reply.NamesNothing ? true : null;
     public IReadOnlyList<string>? Expired => reply.Expired.Count > 0 ? reply.Expired : null;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;

@@ -85,7 +85,7 @@ public sealed class ApproverFrameBytesTests
             new HandOverReply(false, AuditMethod.VaultLocked, "the vault was locked before the agent was given this", true))),
 
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
-            new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
+            new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"], HidesNames = false })),
         new("AttachRequestFrame.bridge", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault)
             {
@@ -93,6 +93,7 @@ public sealed class ApproverFrameBytesTests
                 Bridge = "0123456789abcdef",
                 Asker = new InputPeer(40, 1798659025281821, null),
                 Waited = TimeSpan.FromMilliseconds(1500),
+                HidesNames = false,
             })),
         new("AttachRequestFrame.bridgeWithoutAsker", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault)
@@ -100,9 +101,12 @@ public sealed class ApproverFrameBytesTests
                 Client = new AttachClient("client", "1.0", "terminal-1"),
                 Bridge = "0123456789abcdef",
                 Waited = TimeSpan.FromMilliseconds(1500),
+                HidesNames = false,
             })),
         new("AttachRequestFrame.browser", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
-            new AttachRequest(_vault) { Browser = "browser@keypaste.com" })),
+            new AttachRequest(_vault) { Browser = "browser@keypaste.com", HidesNames = false })),
+        new("AttachRequestFrame.hidesNames", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
+            new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") })),
         new("AttachReplyFrame", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
             AttachReply.To(_session) with
             {
@@ -333,6 +337,17 @@ public sealed class ApproverFrameBytesTests
                 Exposure = ["Work/**"],
                 Waits = false,
             })),
+        new("RunRequestFrame.timeout", typeof(RunRequestFrame), () => ApproverProtocol.Encode(
+            new RunRequest
+            {
+                Program = "npm",
+                Command = ["npm", "test"],
+                Directory = "/home/dev/api",
+                Project = "api",
+                Reason = "run the tests",
+                TimeoutSeconds = 300,
+                Exposure = ["Work/**"],
+            })),
         new("RunReplyFrame.released", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(
                 EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev", fills: [new EnvVariable("CONFIG", "key=sk_test_fake")]),
@@ -352,6 +367,8 @@ public sealed class ApproverFrameBytesTests
             })),
         new("RunReplyFrame.leavesOut", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev"), AuditMethod.Prompt, "approved") { LeavesOut = true })),
+        new("RunReplyFrame.namesNothing", typeof(RunReplyFrame), () => Sent.Frame(
+            new RunReply(EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev"), AuditMethod.Prompt, "approved") { NamesNothing = true })),
         new("RunReplyFrame.refused", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), AuditMethod.Failed, "'api/dev' cannot be used")
             {

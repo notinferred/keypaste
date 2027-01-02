@@ -12,8 +12,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// The clash rule end to end (F.154, S-0001j): a variable two items in a stage hold with equal values runs silently; with different
-/// values an agent's run waits on the person's pick on a card. Allow once settles that run alone, and Always allow the agent's later runs
-/// for as long as the allow holds; a pick made in Projects settles every run; a denial writes nothing and starts nothing.
+/// values an agent's run waits on the person's pick on a card. It settles that run alone, and an allow an earlier version kept with a pick the agent's later runs
+/// for as long as it holds; a pick made in Projects settles every run; a denial writes nothing and starts nothing.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ClashRuleTests : IDisposable
@@ -91,7 +91,7 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(_other, Assert.Single(first.Set.Variables).Value);
         Assert.Equal(_other, Assert.Single(second.Set.Variables).Value);
         Assert.Equal(2, _channel.PickersAsked);
-        Assert.True(_channel.Questions[0].CanKeep);
+        Assert.All(_channel.Questions.Where(question => question.Ask.IsPick), question => Assert.False(question.CanGoThrough));
         var shown = _channel.Questions.First(question => question.Ask.IsPick).Ask;
         Assert.Equal((AskedFor.Pick, "acme", "dev", 2), (shown.For, shown.In!.Project, shown.In.Environment, shown.Keys.Count));
         Assert.All(shown.Keys, key => Assert.Equal("STRIPE_KEY", key.Name));
@@ -107,32 +107,34 @@ public sealed class ClashRuleTests : IDisposable
         Assert.DoesNotContain(_mine, _log.Text(), StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// Always allow keeps the pick, whichever size the yes has: the agent's later runs take that item without a card until the allow is
-    /// taken back or another item gives the variable too.
-    /// </summary>
-    [Theory]
-    [InlineData(YesSize.Key)]
-    [InlineData(YesSize.Environment)]
-    public async Task Always_allow_on_a_pick_settles_later_runs_until_it_is_taken_back(YesSize size)
+    /// <summary>An allow an earlier version kept with a pick settles the agent's runs without a card until it is taken back or another item gives the variable too.</summary>
+    [Fact]
+    public async Task A_kept_pick_settles_runs_until_it_is_taken_back()
     {
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        _channel.Keep = yes => yes with { Size = size };
         _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
+        await RunAsync();
+        var asked = _channel.Questions.Count;
+        List<AskedKey> keys = [.. _channel.Questions[0].Ask.Keys];
+        var payments = keys.Single(key => key.Title == "Payments");
+        var where = payments.In!;
+        _rules.Rules = _rules.Rules.SayingIn(
+            _vault,
+            AccessActions.Use,
+            AccessRule.Allow,
+            new AccessPlace { Project = where.ProjectId, Stage = where.EnvironmentId, Names = new ProjectNames(where.Project, where.Environment) },
+            "claude-code",
+            pick: AccessSentence.PickOf(KpReferences.For(where.Project, where.Environment, "STRIPE_KEY"), keys.Select(key => key.Item!), $"{payments.Item}#{payments.Field.Name}"));
 
-        var first = await RunAsync();
-        var second = await RunAsync();
+        var settled = await RunAsync();
 
-        Assert.Equal((_other, _other), (Assert.Single(first.Set.Variables).Value, Assert.Single(second.Set.Variables).Value));
-        Assert.Equal((AuditMethod.Allowed, 1), (second.Method, _channel.Questions.Count));
+        Assert.Equal((AuditMethod.Allowed, asked), (settled.Method, _channel.Questions.Count));
+        Assert.Equal(_other, Assert.Single(settled.Set.Variables).Value);
         var kept = Assert.Single(_rules.Rules.Sentences.Access, said => said.Picks.Count > 0);
-        Assert.Equal((AccessRule.Allow, Who.Agent("claude-code")), (kept.Answer, kept.Who));
 
         _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "Third" });
         Assert.True(_vault.SetFields(new EntryName("work", "Third"), [new FieldWrite("STRIPE_KEY", "SENTINEL-CLASH-THIRD")]));
         Assert.True(_vault.AddTag(new EntryName("work", "Third"), "env:acme:dev"));
         _vault.Save();
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
         await RunAsync();
         Assert.Equal(2, _channel.PickersAsked);
 

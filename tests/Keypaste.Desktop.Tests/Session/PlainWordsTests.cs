@@ -454,7 +454,7 @@ public sealed partial class PlainWordsTests
             ("an agent's move to Trash", on.Trash()),
         })
         {
-            yield return (name, new AgentCardWindow(new AgentCardViewModel(ask, on.Access, on.Clock)));
+            yield return (name, new AgentCardWindow(new AgentCardViewModel(AgentCardSample.Question(ask), on.Clock)));
         }
 #pragma warning restore CA2000
 

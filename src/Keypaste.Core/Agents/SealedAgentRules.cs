@@ -51,11 +51,6 @@ namespace Keypaste.Core.Agents;
 /// does not hold, what every other file this vault sealed at its count or later blocks still holds.
 /// </para>
 /// <para>
-/// How long a new Always allow lasts is no rule in the file but a record of this home's own in the vault, beside its count, so only the
-/// owner holding the vault unlocked changes it, a file any program writes says nothing about it, and keypaste 1.0.0, which reads only the
-/// records it knows by title, leaves it as it is.
-/// </para>
-/// <para>
 /// Each vault keeps its own file, so two vaults open at once never seal over each other's rules. The one
 /// <c>agents.toml</c> a home kept before stays as it is. A vault whose key sealed it, and which has no file of its own yet, starts anew from
 /// what it blocks, whichever copy of the vault is opened first; nothing it allows goes to any.

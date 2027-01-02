@@ -38,9 +38,6 @@ internal sealed class AccessVault : IAccessReader, IDisposable
     /// <summary>Keeps sentences, as saving them will.</summary>
     internal void Keep(AccessSentences sentences) => Current = Read(Read(sentences).Sentences);
 
-    /// <summary>Keeps what a yes comes to.</summary>
-    internal void Keep(YesTerms terms) => Current = terms.Read(this);
-
     /// <summary>Adds a key to an environment, on an item of its own titled as it is, and gives the project and the environment their IDs.</summary>
     internal AskedKey Key(string project, string environment, string name)
     {

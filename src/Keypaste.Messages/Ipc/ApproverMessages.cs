@@ -141,6 +141,9 @@ public sealed record AttachRequest(string Vault)
 
     /// <summary>Whether it asks again before every value, a set's and a run's too; 1.1.1 asked only about a value given alone, so it is given no set and no run.</summary>
     public bool HandsOverAll { get; init; } = true;
+
+    /// <summary>Whether it names no variable of a run to a tool that is told no names (<see cref="Requests.RunReply.NamesNothing"/>); an older one prints each, so it is given no whole environment for such a tool.</summary>
+    public bool HidesNames { get; init; } = true;
 }
 
 /// <summary>The session a connection is now attached to, or why it is not attached.</summary>

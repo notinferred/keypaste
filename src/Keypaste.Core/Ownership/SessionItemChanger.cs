@@ -148,6 +148,7 @@ public sealed class SessionItemChanger
         }
 
         var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, ItemChangeKind.ClearNeedsUpdate => AskedFor.ClearForUpdate, _ => AskedFor.MarkForUpdate };
+        var standing = decider.StandingOf(access, Stands);
         var decided = decider.DecideItem(access, what, name with { Uuid = item.Uuid });
 
         // A change to the whole item is a change to what of it the agent can't find.
@@ -172,7 +173,7 @@ public sealed class SessionItemChanger
             says = $"{ItemChangeRules.Says(change, EntryName.Shown(item))} for {client}";
             var keys = decider.KeysOf(access, item, SaveRequestRules.Password, new RuledType(FieldType.Secret), isNotSecret: false);
             var question = decider.Question(access, what, [keys[0]], new Requester(request.ClientName, request.ClientLabel, request.Reason));
-            question = question with { Ask = question.Ask with { Expires = change.Expires } };
+            question = question with { Ask = question.Ask with { Expires = change.Expires }, Standing = standing, DecidedBy = AgentQuestion.SettingsOf([decided]) };
 
             if (allowed is not null && allowed.Question.IsSame(question))
             {
@@ -191,6 +192,11 @@ public sealed class SessionItemChanger
                 if (!lifetime.IsLive || waiting.IsCancellationRequested)
                 {
                     return Withdrawn(lifetime, where, item.Uuid);
+                }
+
+                if (said.Answer == ApprovalAnswer.SettingsChanged)
+                {
+                    return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken).ConfigureAwait(false);
                 }
 
                 if (said.Allows)
@@ -248,6 +254,12 @@ public sealed class SessionItemChanger
             }
         }
 
+        // Judged on the item as it was named, by what decides now.
+        Standing Stands(AgentAccess now) =>
+            now.Reach(name, vault.Tags(name) ?? []) is ExposureReach.None or ExposureReach.ProjectFields or ExposureReach.SomeFields
+                ? Standing.Refused(now.WhyUnseen(name, vault.Tags(name) ?? [], SaveRequestRules.Password))
+                : Standing.Of([decider.DecideItem(now, what, name with { Uuid = item.Uuid })]);
+
         Decided Commit()
         {
             if (cancellationToken.IsCancellationRequested || !lifetime.TryCommitAfter(waiting))
@@ -256,12 +268,18 @@ public sealed class SessionItemChanger
             }
 
             string? late = null;
+            LoggedAs? stopped = null;
             var written = LoggedWrite.Run(
                 _write,
                 lifetime,
-                open => (late = ItemChanges.Apply(open, change, access.KnownAs, check, _clock.GetUtcNow(), zone)) is null,
+                open => (stopped = standing().Stops) is null && (late = ItemChanges.Apply(open, change, access.KnownAs, check, _clock.GetUtcNow(), zone)) is null,
                 () => record(made));
             var allowed = made.By is null && asks ? "a person allowed the change" : "the change was checked";
+
+            if (stopped is not null)
+            {
+                return new(Unfound.ItemChange(stopped));
+            }
 
             if (written.Late)
             {

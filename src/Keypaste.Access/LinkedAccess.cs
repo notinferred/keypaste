@@ -543,6 +543,24 @@ public sealed class LinkedAccess : IAccessReader
         return (said.Count > 0 && said.TrueForAll(sentence => sentence.IsOn), said.OrderBy(sentence => sentence.IsOn).ThenBy(sentence => sentence.Id, StringComparer.Ordinal).FirstOrDefault()?.Id);
     }
 
+    /// <summary>Each switch of an agent's Scope that is off though nobody said so of it, for the agent or for all agents where it goes by theirs.</summary>
+    /// <param name="who">The agent.</param>
+    /// <returns>The switches, in the order they are shown, apart from the projects, which are chosen one by one.</returns>
+    public IReadOnlyList<ScopeKind> OffUnanswered(Who who)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+
+        var seen = SeenChoice.Of(this, who);
+        return
+        [
+            .. OutsideKinds.All.Where(kind => !seen.Outside.Contains(kind) && !seen.KeptOff.Contains(kind)).Select(OutsideKinds.SwitchOf),
+            .. Reads(who) is { IsOn: false, By: null } ? [ScopeKind.ReadValues] : (IEnumerable<ScopeKind>)[],
+        ];
+    }
+
+    /// <summary>Whether a switch of an agent's Scope other than the projects' is off.</summary>
+    internal bool IsOff(Who who, ScopeKind kind) => OutsideKinds.OfSwitch(kind) is { } outside ? !SeenChoice.Of(this, who).Outside.Contains(outside) : !Reads(who).IsOn;
+
     /// <summary>Whether an agent has a scope of its own, which takes the place of all agents' whole. Whether it reads values is no part of it.</summary>
     /// <param name="who">The agent.</param>
     /// <returns>Whether it does.</returns>
@@ -576,7 +594,7 @@ public sealed class LinkedAccess : IAccessReader
 
     // A wall the person put up hides what it names and says nothing of the rest.
     private static bool IsScopeOf(PlacedSentence placed, Who who) =>
-        who.Kind == AskerKind.Agent && placed is { IsElsewhere: false, Sentence: SightSentence { IsDefault: false, Sight: not Sight.Never } } && placed.Sentence.Who == who;
+        who.Kind == AskerKind.Agent && placed is { IsElsewhere: false, Sentence: SightSentence { IsDefault: false, Sight: not Sight.Never, IsKeptOff: false } } && placed.Sentence.Who == who;
 
     /// <summary>Each item in the stage asked for, or in every stage it is in when none was named or it isn't in that one.</summary>
     /// <param name="items">The items.</param>
@@ -608,9 +626,14 @@ public sealed class LinkedAccess : IAccessReader
         }
     }
 
-    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) => request.Action == AccessActions.Read && Reads(request.Who) is { IsOn: false, By: var off }
-        ? new AccessDecision(AccessRule.Block, off) { IsReadingOff = true }
-        : Strictest(Steps(request).SelectMany(step => step.JudgedIn.Select(judged => DecideIn(new Case(step, step.Kind, judged, now)) with { FilledIn = ReferenceEquals(step, request) ? null : step.Field })));
+    // A Never is said before that reading is off, which a command may still ask past.
+    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now)
+    {
+        var decided = Strictest(Steps(request).SelectMany(step => step.JudgedIn.Select(judged => DecideIn(new Case(step, step.Kind, judged, now)) with { FilledIn = ReferenceEquals(step, request) ? null : step.Field })));
+        return request.Action == AccessActions.Read && decided is not { Answer: AccessRule.Block, By: not null } && Reads(request.Who) is { IsOn: false, By: var off }
+            ? new AccessDecision(AccessRule.Block, off) { IsReadingOff = true }
+            : decided;
+    }
 
     // A value that fills in others of its item gives those too, so it is decided for each as if that were asked for.
     private IEnumerable<AccessRequest> Steps(AccessRequest request) =>
@@ -687,7 +710,25 @@ public sealed class LinkedAccess : IAccessReader
         asked = asked with { Kind = new RuledType(FieldType.Text) };
         var who = asked.Request.Who;
         var scope = HasOwnScope(who) ? [.. seen.Where(placed => IsScopeOf(placed, who) || placed.Answer == AccessRule.Block)] : seen;
+        scope = WithoutKeptOff(scope, asked);
         return UnlessLost(scope, Weighed(scope, asked, AccessActions.None) ?? new AccessDecision(AccessRule.Ask, null), asked, AccessActions.None, YesesOn(scope, asked, AccessActions.None));
+    }
+
+    // A switch the agent's own answer keeps off takes only what that switch of all agents shows, never what they picked.
+    private static IReadOnlyList<PlacedSentence> WithoutKeptOff(IReadOnlyList<PlacedSentence> scope, Case asked)
+    {
+        if (!scope.Any(IsKeptOff))
+        {
+            return scope;
+        }
+
+        var isOff = asked.In is null && scope.Any(placed => IsKeptOff(placed) && placed is { IsElsewhere: false, Sentence.Who.Kind: AskerKind.Agent } && placed.Sentence.Who == asked.Request.Who && placed.Place.Outside == asked.Outside);
+        return [.. scope.Where(placed => !IsKeptOff(placed) && !(isOff && IsOfTheSwitch(placed)))];
+
+        static bool IsKeptOff(PlacedSentence placed) => placed.Sentence is SightSentence { IsKeptOff: true };
+
+        bool IsOfTheSwitch(PlacedSentence placed) => placed is { Answer: AccessRule.Allow, Sentence.Who.Kind: AskerKind.AllAgents, Place.Folder: null }
+            && (placed.Place.Outside == asked.Outside || !placed.Place.IsPartOfAVault);
     }
 
     private AccessDecision DecideIn(Case asked)

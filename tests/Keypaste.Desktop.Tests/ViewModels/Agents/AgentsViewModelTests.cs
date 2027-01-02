@@ -593,7 +593,7 @@ public sealed class AgentsViewModelTests
         screen.OpenAgent("codex");
         Assert.Equal((hasOverride ? 2 : 1, "own-question"), (screen.Page.Access.Own.Count, screen.Page.Access.Own[^1].Words.Key));
         Assert.Equal("The rest follows All agents", screen.Page.Access.RestWords);
-        Assert.Equal(hasOverride ? 1 : 0, screen.Chosen!.Overrides);
+        Assert.Equal(hasOverride ? 1 : 0, Assert.IsType<AgentListRow>(screen.Chosen).Overrides);
     }
 
     [Theory]
@@ -664,6 +664,191 @@ public sealed class AgentsViewModelTests
         Assert.True(screen.Connect!.ChoosesTool);
     }
 
+    [Theory]
+    [InlineData("dev", "keypaste-services dev")]
+    [InlineData("gone", null)]
+    public void The_row_that_decides_a_request_is_opened_and_marked(string environment, string? marked)
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var screen = Screen(on);
+        screen.Tabs.Chosen = AgentTab.Scope;
+        var place = Use(on, "dev");
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [environment == "dev" ? place : place with { Place = place.Place with { Project = "gone", Stage = "gone" } }] });
+        Assert.Equal(AgentTab.Access, screen.Tabs.Chosen);
+        Assert.Equal(marked is null ? [] : [marked], Marked(screen));
+        Assert.Equal(Marked(screen), screen.Page!.Access.TakeReached().Select(row => row.FullName));
+        Assert.Empty(screen.Page.Access.Reached);
+    }
+
+    /// <summary>An item nothing is said of goes by its environment, and a vault-wide row never stands in for one place.</summary>
+    [Fact]
+    public void What_has_no_row_of_its_own_marks_the_nearest_row_over_it()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        var northwind = on.Northwind();
+        on.Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.Everything, isOn: true));
+        using var screen = Screen(on);
+        var dev = Use(on, "dev");
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude)
+        {
+            Access = [dev with { Place = dev.Place with { Item = on.Database.Item } }, new AccessSetting(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Item = northwind.Item })],
+        });
+        Assert.Equal(2, Marked(screen).Count);
+        Assert.Equal("keypaste-services dev", Marked(screen)[0]);
+        Assert.DoesNotContain(screen.Page!.Access.Everything, row => row.IsMarked);
+    }
+
+    [Fact]
+    public void Two_projects_rows_are_both_marked_until_the_page_marks_nothing()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, "dev", "shopfront"), Use(on, "dev")] });
+        Assert.Equal(["keypaste-services dev", "shopfront dev"], Marked(screen));
+        Assert.All(screen.Page!.Access.Projects.Where(row => row.IsMarked), row => Assert.Equal(Strings.DecidesTheRequest, row.Help));
+        Choose(screen.Page.Access.Projects.First(row => row.IsMarked), "Never");
+        Assert.Equal(2, Marked(screen).Count);
+        screen.Page.Access.Unmark();
+        Assert.Empty(Marked(screen));
+    }
+
+    /// <summary>A private key is given only by naming it, so its own row decides and never that of the items it is among.</summary>
+    [Theory]
+    [InlineData(AccessActions.Use, "Private keys and passkeys")]
+    [InlineData(AccessActions.Save, "Save keys it was given")]
+    public void Each_kind_of_request_marks_its_own_row(AccessActions actions, string name)
+    {
+        using var on = new AgentsSample().WithClaude();
+        on.Holding(ItemKind.SshKey, string.Empty, "Deploy key").Scope(Who.Agent(AgentsSample.Claude), page => page.Turn(ScopeKind.Everything, isOn: true));
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude)
+        {
+            Access = [new AccessSetting(actions, new AccessPlace { Vault = on.Current.Vault, Item = on.Contents.Items[^1].Id }) { Kind = new RuledType(FieldType.PrivateKey) }],
+        });
+        var marked = Assert.Single(screen.Page!.Access.Also, row => row.IsMarked);
+        Assert.Equal(name, marked.FullName);
+        Assert.Single(screen.Page.Access.Reached);
+    }
+
+    /// <summary>The tool's own page opens even where its answer comes from all agents, whose settings no request's page changes.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void With_several_agents_the_row_is_on_the_tools_own_page(bool hasOwn)
+    {
+        using var on = new AgentsSample().WithThree();
+
+        if (hasOwn)
+        {
+            on.Keep(Who.Agent("codex"), "dev", AccessRule.Block);
+        }
+
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings("codex") { Access = [Use(on, "dev")] });
+        Assert.Equal(("codex", false), (screen.Page?.Agent?.Name, screen.ShowsAll));
+        var row = Assert.Single(screen.Page!.Access.Own);
+        Assert.Equal(("keypaste-services dev", true), (row.FullName, row.IsMarked));
+        Assert.Equal(hasOwn ? "Never" : "Asks", row.Value);
+        Assert.Equal(hasOwn ? string.Empty : Strings.FollowsAllAgents, row.Except);
+        Assert.Same(row, Assert.Single(screen.Page.Access.TakeReached()));
+
+        screen.Page.DismissRequestCommand.Execute(null);
+        Assert.Equal(hasOwn, screen.Page.Access.HasOwn);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_is_picked_for_a_request_is_set_for_its_tool_alone(bool isAmongSeveral)
+    {
+        using var on = isAmongSeveral ? new AgentsSample().WithThree() : new AgentsSample().WithClaude();
+        using var screen = Screen(on);
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, "dev")] });
+        var all = on.Current.Sentences.Access.Where(said => said.Who == Who.AllAgents).ToList();
+        var rows = screen.Page!.Access;
+        Choose(rows.Own.Concat(rows.Projects).Single(row => row.IsMarked), "Never");
+        Assert.Equal(all, on.Current.Sentences.Access.Where(said => said.Who == Who.AllAgents));
+        Assert.Equal(AccessRule.Block, Assert.Single(on.Current.Sentences.Access, said => said.Who == Who.Agent(AgentsSample.Claude)).Answer);
+        Assert.Single(rows.Own.Concat(rows.Projects), row => row.IsMarked);
+    }
+
+    /// <summary>Where the page has no row, it opens with nothing marked; an agent that isn't there changes nothing.</summary>
+    [Fact]
+    public void A_row_that_is_nowhere_opens_the_agents_page_unmarked()
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        AccessSetting gone = new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = "gone" });
+        screen.OpenSettings(new DecidingSettings("codex") { Access = [gone] });
+        Assert.Equal(("codex", false), (screen.Page?.Agent?.Name, screen.ShowsAll));
+        Assert.Empty(screen.Page!.Access.Reached);
+
+        var page = screen.Page;
+        screen.OpenSettings(new DecidingSettings("nobody") { Access = [Use(on, "dev")] });
+        Assert.Same(page, screen.Page);
+        Assert.Empty(Marked(screen));
+    }
+
+    [Fact]
+    public void A_sheet_closes_for_the_settings_and_leaving_the_page_forgets_the_mark()
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        screen.StartConnectCommand.Execute(null);
+        screen.OpenSettings(new DecidingSettings("codex") { Access = [Use(on, "dev")] });
+        Assert.Null(screen.Sheet);
+        Assert.Single(screen.Page!.Access.Own);
+        screen.OpenAgent("cursor");
+        screen.OpenAgent("codex");
+        Assert.Empty(screen.Page.Access.Own);
+    }
+
+    [Fact]
+    public void What_hides_a_project_is_marked_in_its_list()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var screen = Screen(on);
+        var project = on.Access.Place(AgentsSample.Services, "dev").ProjectId;
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, project)] });
+        Assert.Equal(AgentTab.Scope, screen.Tabs.Chosen);
+        var row = Assert.IsType<SeenRow>(Assert.Single(screen.Page!.Scope.TakeReached()));
+        Assert.Equal((true, project), (row.IsMarked, row.Id));
+        Assert.EndsWith(Strings.DecidesTheRequest, row.Status, StringComparison.Ordinal);
+        Assert.True(screen.Page.Scope.Kinds[0].IsOpen);
+        Assert.False(screen.Page.Scope.Kinds[0].IsMarked);
+
+        screen.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, "gone")] });
+        Assert.Same(screen.Page.Scope.Kinds[0], Assert.Single(screen.Page.Scope.TakeReached()));
+        Assert.True(screen.Page.Scope.Kinds[0].IsMarked);
+        Assert.False(row.IsMarked);
+    }
+
+    /// <summary>The switches an agent shares with all show on its own page for a request, and turning one is for it alone.</summary>
+    [Theory]
+    [InlineData(ScopeKind.Notes)]
+    [InlineData(ScopeKind.ReadValues)]
+    public void Scope_an_agent_shares_with_all_is_switched_for_it_alone(ScopeKind kind)
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        var before = new AgentScopePage(on, Who.AllAgents, on.Contents).Switches;
+        screen.OpenSettings(new DecidingSettings("codex") { Scope = [new ScopeSetting(kind)] });
+        Assert.Equal(("codex", false), (screen.Page?.Agent?.Name, screen.ShowsAll));
+        var scope = screen.Page!.Scope;
+        Assert.Equal((kind != ScopeKind.ReadValues, kind == ScopeKind.ReadValues), (scope.ShowsRows, scope.ShowsReading));
+        var row = Assert.IsType<ScopeRow>(Assert.Single(scope.TakeReached()));
+        Assert.True(row.IsMarked);
+        var wasOn = row.IsOn;
+        row.Turn!();
+        Assert.NotEqual(wasOn, row.IsOn);
+        Assert.Equal(before, new AgentScopePage(on, Who.AllAgents, on.Contents).Switches);
+
+        scope.FollowAllCommand.Execute(null);
+        scope.FollowAllReadingCommand.Execute(null);
+        screen.Page.DismissRequestCommand.Execute(null);
+        Assert.False(scope.ShowsRows || scope.ShowsReading);
+    }
+
     [Fact]
     public void Names_from_agents_and_the_vault_are_shown_as_names_only()
     {
@@ -699,6 +884,132 @@ public sealed class AgentsViewModelTests
         Assert.Null(screen.Page);
     }
 
+    /// <summary>A Never set on a card for what has no page is under the agents, with the way back, and one for a connected tool is on its page alone.</summary>
+    [Fact]
+    public void What_is_refused_and_has_no_page_is_listed_under_the_agents()
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var screen = Screen(on);
+        Assert.Equal(["Claude Code, In session"], Listed(screen));
+
+        on.Refusing(Who.Agent(AgentsSample.Claude), Who.Agent("gemini-cli"), Who.Unnamed, Who.Agent("a-new-tool"));
+        Assert.Equal(["Claude Code, In session", "Set to Never", "a-new-tool, Never", "Gemini CLI, Never", "Tools with no name, Never"], Listed(screen));
+        Assert.Equal("1", screen.Count);
+        Assert.Equal("Claude Code", screen.Page!.Title);
+
+        on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
+        Assert.Equal(["a-new-tool, Never", "Tools with no name, Never"], Listed(screen)[^2..]);
+        on.Drop("gemini-cli");
+        on.Drop(AgentsSample.Claude);
+        Assert.Equal(["Set to Never", "a-new-tool, Never", "Claude Code, Never", "Gemini CLI, Never", "Tools with no name, Never"], Listed(screen));
+        Assert.True(screen.IsEmpty);
+    }
+
+    [Fact]
+    public void A_refused_tools_page_says_what_it_is_and_connects_it()
+    {
+        var name = "customer-notifications-gateway-" + new string('x', AgentNames.MaximumLength - 31);
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"), Who.Agent(name), Who.Unnamed);
+        using var screen = Screen(on);
+        Open(screen, "Gemini CLI");
+        Assert.Null(screen.Page);
+        Assert.Equal("gemini", screen.Refused!.Mark);
+        Assert.Equal("Not connected. Any program can use this name", screen.Refused.About);
+        Assert.Equal("When it asks: Never, Refuses everything using this name", Assert.Single(screen.Refused.WhenItAsks).Spoken);
+        Assert.Equal(["Asks", "Never"], screen.Refused.WhenItAsks[0].Choices.Select(choice => choice.Label));
+        screen.Refused.ConnectCommand.Execute(null);
+        Assert.Contains("Gemini CLI", screen.Connect!.Title, StringComparison.Ordinal);
+        screen.Show(null);
+
+        Open(screen, name);
+        screen.Refused.ConnectCommand.Execute(null);
+        Assert.Equal(name, screen.Connect!.Name);
+        screen.Show(null);
+
+        Open(screen, "Tools with no name");
+        Assert.Equal("Not connected. Any program can ask without a name", screen.Refused.About);
+        Assert.Equal("When it asks: Never, Refuses every tool that gives no name", screen.Refused.WhenItAsks[0].Spoken);
+        screen.Refused.ConnectCommand.Execute(null);
+        Assert.NotEmpty(screen.Connect!.Tiles);
+
+        screen.OpenAgent(AgentsSample.Claude);
+        Assert.Null(screen.Refused);
+        Assert.Equal("Claude Code", screen.Page!.Title);
+    }
+
+    /// <summary>The row below takes its place, or else the one above, and an agent's own Never stays.</summary>
+    [Fact]
+    public void Asks_takes_a_refused_tool_off_the_list_and_chooses_its_neighbor()
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent(AgentsSample.Claude), Who.Agent("gemini-cli"), Who.Agent("a-new-tool"), Who.Unnamed);
+        using var screen = Screen(on);
+        Open(screen, "Gemini CLI");
+        Asks(screen);
+        Assert.Equal("Tools with no name", screen.Refused!.Name);
+        Assert.Equal("Gemini CLI: Asks", screen.Said);
+        Assert.False(screen.ShowsDetail);
+        Asks(screen);
+        Assert.Equal("a-new-tool", screen.Refused.Name);
+        Asks(screen);
+        Assert.Equal(["Claude Code, In session"], Listed(screen));
+        Assert.Same(screen.Agents[0], screen.Chosen);
+        Assert.Equal("Claude Code", screen.Page!.Title);
+        Assert.Equal(AgentsSample.Claude, Assert.Single(on.Current.Sentences.Access, said => said is { IsDefault: false, Answer: AccessRule.Block }).Who.Name);
+
+        static void Asks(AgentsViewModel screen) => Choose(screen.Refused!.WhenItAsks[0], "Asks");
+    }
+
+    /// <summary>Asks holds where all agents get Never for everything, and says so where a narrower Never of theirs still refuses.</summary>
+    [Theory]
+    [InlineData("gemini-cli", "Gemini CLI", false)]
+    [InlineData("gemini-cli", "Gemini CLI", true)]
+    [InlineData(null, "Tools with no name", false)]
+    [InlineData(null, "Tools with no name", true)]
+    public void Asks_tells_what_all_agents_Never_leaves_of_it(string? tool, string name, bool isNarrowerToo)
+    {
+        const string Stays = "It asks each time. What you set to Never stays.";
+        var who = tool is null ? Who.Unnamed : Who.Agent(tool);
+        using var on = new AgentsSample().WithClaude().Refusing(who);
+        using var screen = Screen(on);
+        Open(screen, name);
+        Assert.Equal("It asks you each time", Under());
+
+        on.Answer(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Block);
+
+        if (isNarrowerToo)
+        {
+            on.Answer(Who.AllAgents, AccessNodeKind.Projects, AccessRule.Block);
+        }
+
+        Assert.Equal(isNarrowerToo ? Stays : "It asks you each time", Under());
+        Choose(screen.Refused!.WhenItAsks[0], "Asks");
+        Assert.Equal($"{name}: Asks{(isNarrowerToo ? $". {Stays}" : string.Empty)}", screen.Said);
+        Assert.False(screen.HasRefused);
+        Assert.Equal(isNarrowerToo ? AccessRule.Block : AccessRule.Ask, Decided(who));
+        Assert.Equal(AccessRule.Block, Decided(Who.Agent("another-tool")));
+
+        string Under() => screen.Refused!.WhenItAsks[0].Choices[0].Under;
+
+        AccessRule Decided(Who asks) =>
+            new AgentAsk(asks, name, AskedFor.Command, [on.Database]) { In = on.Access.Place(AgentsSample.Services, "dev"), What = "npm run migrate" }.Decide(on.Current, AgentsSample.Now).Answer;
+    }
+
+    [Fact]
+    public void A_refused_tool_that_is_connected_keeps_its_page_in_view()
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"), Who.Unnamed);
+        using var screen = Screen(on);
+        Open(screen, "Gemini CLI");
+        on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
+        Assert.Equal("gemini-cli", screen.Page?.Agent?.Name);
+        Assert.True(screen.ShowsDetail);
+        Assert.Null(screen.Refused);
+    }
+
+    private static List<string> Listed(AgentsViewModel screen) => [.. screen.Rows.Select(row => (row as IAgentsRow)?.Spoken ?? (string)row)];
+
+    private static void Open(AgentsViewModel screen, string refused) => screen.Open(screen.Rows.OfType<RefusedTool>().Single(row => row.Name == refused));
+
     private static ConnectAgentViewModel Opened(AgentsViewModel screen, string tool)
     {
         screen.StartConnectCommand.Execute(null);
@@ -712,6 +1023,18 @@ public sealed class AgentsViewModelTests
         AgentsViewModel screen = new(on, on, null, on.Clock, () => on.Asked.Add("log"));
         screen.Tabs.Chosen = AgentTab.Access;
         return screen;
+    }
+
+    private static AccessSetting Use(AgentsSample on, string environment, string project = AgentsSample.Services)
+    {
+        var place = on.Access.Place(project, environment);
+        return new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId });
+    }
+
+    private static List<string> Marked(AgentsViewModel screen)
+    {
+        var access = screen.Page!.Access;
+        return [.. access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).Concat(access.Rest).Concat(access.Own).Where(row => row.IsMarked).Select(row => row.FullName)];
     }
 
     private static void Choose(AgentSettingRow row, string label) => row.Choices.Single(choice => choice.Label == label).Command!.Execute(null);

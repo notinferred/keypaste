@@ -144,7 +144,7 @@ public sealed class AgentPartsExport
 
     private static void Scroll(AgentPartsSample on, double to)
     {
-        var scroll = on.App.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!;
+        var scroll = on.App.Window.GetVisualDescendants().OfType<AgentPageView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First();
         scroll.Offset = new Avalonia.Vector(0, Math.Min(to, scroll.Extent.Height));
         RenderedShell.Drain();
     }

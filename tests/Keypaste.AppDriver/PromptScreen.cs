@@ -78,7 +78,7 @@ internal sealed class PromptScreen : IDisposable
     }
 
     /// <summary>
-    /// Answers the prompt on screen: <c>once</c>, <c>always</c> (Always allow, then what it starts with),
+    /// Answers the prompt on screen: <c>once</c>,
     /// <c>allow</c> (a change's confirmation, or a fill's Fill), <c>yes</c> or <c>no</c> (whether a tool is still the person's), <c>deny</c> or <c>close</c>.
     /// </summary>
     internal Task AnswerAsync(string answer) =>
@@ -91,11 +91,6 @@ internal sealed class PromptScreen : IDisposable
                 {
                     case "once" or "allow":
                         await AllowAsync(window, answer == "once" ? "AllowOnce" : "Allow").ConfigureAwait(true);
-                        break;
-
-                    case "always":
-                        await AllowAsync(window, "Always").ConfigureAwait(true);
-                        await AllowAsync(window, "Keep").ConfigureAwait(true);
                         break;
 
                     case "yes" or "no":
@@ -183,7 +178,7 @@ internal sealed class PromptScreen : IDisposable
 
                 press();
                 Dispatcher.UIThread.RunJobs();
-                var focus = new[] { "Deny", "AllowOnce", "Always", "Allow" }.FirstOrDefault(name => window.FindControl<Button>(name)?.IsFocused == true)
+                var focus = new[] { "Deny", "AllowOnce", "Allow" }.FirstOrDefault(name => window.FindControl<Button>(name)?.IsFocused == true)
                     ?? (window.FocusManager?.GetFocusedElement() is null or Window ? "none" : "elsewhere");
                 return $"prompt raised armed={(prompt.IsArmed ? "true" : "false")} focus={focus}";
             });
@@ -197,7 +192,7 @@ internal sealed class PromptScreen : IDisposable
         {
             AgentCardWindow =>
                 $"agent-card client={((window.DataContext as AgentCardViewModel)?.RequesterAgent)} question={Text(window, "Question")} " +
-                $"says={Line(window, "FirstLine")}; {Line(window, "SecondLine")} always={window.FindControl<Button>("Always")?.IsEffectivelyVisible == true} " +
+                $"says={Line(window, "FirstLine")}; {Line(window, "SecondLine")} " +
                 $"maker={(window.DataContext as AgentCardViewModel)?.Maker} reason={Line(window, "ReasonText")}",
             ToolQuestionWindow =>
                 $"tool-question title={Text(window, "Question")} about={Text(window, "About")} yes={Text(window, "YesWords")}",

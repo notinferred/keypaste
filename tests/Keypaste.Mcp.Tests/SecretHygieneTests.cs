@@ -6,6 +6,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Totp;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -339,7 +340,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
             var second = await client.CallToolAsync(ToolText.AskToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
 
             Assert.False(first.IsError);
-            Assert.Equal(ToolText.DeniedByHuman, TextOf(second));
+            Assert.Equal(NothingGiven.Reason, TextOf(second));
             Assert.Equal(2, _human.Asked);
             Assert.Equal(["granted", "denied"], _log!.Lines().Select(line => line.GetProperty("decision").GetString()));
 
@@ -565,14 +566,14 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
-            Assert.True(byPath.IsError);
-            Assert.True(byHandle.IsError);
+            Assert.Equal(NothingGiven.Reason, TextOf(byPath));
+            Assert.Equal(NothingGiven.Reason, TextOf(byHandle));
 
             AssertNowhere(harness, SentinelOutOfScope, TextOf(byPath) + TextOf(byHandle), "out of scope");
 
-            // Nobody was even asked. A refusal that had prompted first would still have put an
-            // entry name the user never exposed in front of them.
-            Assert.Equal(0, _human.Asked);
+            // Only whether its Scope stays as it is was asked, which a yes opens nothing of. It names no
+            // entry, since the user never exposed this one.
+            AssertOnlyItsScopeWasAskedAbout();
         }
     }
 
@@ -656,14 +657,14 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
-            Assert.True(byPath.IsError);
-            Assert.True(byHandle.IsError);
+            Assert.Equal(NothingGiven.Reason, TextOf(byPath));
+            Assert.Equal(NothingGiven.Reason, TextOf(byHandle));
 
             AssertNowhere(harness, SentinelOutOfScope, TextOf(byPath) + TextOf(byHandle), "out of scope, Automatic");
 
-            // Not even asked about: what the agent can see is checked first, and a mode is never a
-            // reason to put an unexposed entry name in front of somebody.
-            Assert.Equal(0, _human.Asked);
+            // What the agent can see is checked first, and a mode is never a reason to put an unexposed
+            // entry name in front of somebody.
+            AssertOnlyItsScopeWasAskedAbout();
         }
     }
 
@@ -748,13 +749,20 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 cancellationToken: Token);
 
             Assert.Equal(!answer.Releases() && answer is not (ApprovalAnswer.Denied or ApprovalAnswer.TimedOut), run.IsError);
-            Assert.True(outside.IsError);
+            Assert.Equal(answer == ApprovalAnswer.TimedOut ? ToolText.TimedOut : NothingGiven.Reason, TextOf(outside));
 
             foreach (var sentinel in _everySentinel)
             {
                 AssertNowhere(harness, sentinel, TextOf(run) + TextOf(outside), $"run answered {answer}");
             }
         }
+    }
+
+    private void AssertOnlyItsScopeWasAskedAbout()
+    {
+        Assert.Equal((1, AskedFor.SwitchOn), (_human.Asked, _human.LastAsk!.For));
+        Assert.Empty(_human.LastAsk.Keys);
+        Assert.DoesNotContain("bank", _human.LastAsk.ToString(), StringComparison.Ordinal);
     }
 
     private static EntryExposure Everything()
@@ -771,9 +779,12 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         internal int Asked { get; private set; }
 
+        internal AgentAsk? LastAsk { get; private set; }
+
         public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Asked++;
+            LastAsk = question.Ask;
 
             return Throw
                 ? throw new InvalidOperationException("the approval channel is not available")

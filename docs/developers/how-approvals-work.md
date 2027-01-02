@@ -23,16 +23,11 @@ The card names the agent, says what it asks for as a question, and shows the rea
 | Answer | What it does |
 |---|---|
 | Deny | Sends nothing. The same field is then refused for a minute without asking. |
-| Allow once | Sends this one value and keeps nothing. |
-| Always allow | Opens a second step that shows what the yes covers and until when: until keypaste locks, unless you choose another end. You can remove it on the agent's page in Agents. |
+| Allow | Allows this request, this time only. |
+
+[Configure access](../approvals.md#configure-access) opens the setting that decides the request.
 
 After 45 seconds the call gets nothing. Some requests stay in **Waiting for you** for up to an hour from the first request. A late approval can answer the next identical request or complete a save.
-
-Some cards offer no Always allow:
-
-- replacing a value, and expiring, trashing or deleting an item
-- a value you type for a key keypaste doesn't hold
-- several values at once
 
 ## The record
 

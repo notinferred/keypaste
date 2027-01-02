@@ -45,6 +45,26 @@ public sealed class UnansweredRequestsTests
         Assert.Equal(("in “Stripe”", "in “Stripe” in first shop"), (Notice(null), Notice("first shop")));
     }
 
+    [Theory]
+    [InlineData("Read values", ScopeKind.ReadValues)]
+    [InlineData("Use logins and notes", ScopeKind.Logins, ScopeKind.Notes)]
+    public void A_question_about_switches_says_what_they_let_the_tool_do(string line, params ScopeKind[] off)
+    {
+        AgentAsk ask = new(Who.Agent("claude-code"), "claude-code", AskedFor.SwitchOn, []) { SwitchesOff = off };
+        Assert.Equal((line, string.Empty), (Word.Join(WaitingWords.Asks(ask)), WaitingWords.Afterwards(ask, "Claude Code", agentAsksAgain: true)));
+    }
+
+    /// <summary>A card with no allow promises nothing for one.</summary>
+    [Theory]
+    [InlineData(AskedFor.Save, false)]
+    [InlineData(AskedFor.Save, true)]
+    [InlineData(AskedFor.Add, true)]
+    public void A_hidden_key_follows_no_allow(AskedFor asked, bool agentAsksAgain)
+    {
+        AgentAsk ask = new(Who.Agent("claude-code"), "claude-code", asked, []) { HiddenKeyExists = true };
+        Assert.Empty(WaitingWords.Afterwards(ask, "Claude Code", agentAsksAgain));
+    }
+
     [Fact]
     public Task An_unanswered_card_steps_aside_into_the_list_and_its_line_opens_it_again() => HeadlessSession.On(async () =>
     {
@@ -75,8 +95,7 @@ public sealed class UnansweredRequestsTests
         Assert.Equal("Asked 12 minutes ago", card.AskedAgo);
         Assert.Equal($"Given when {card.Agent} asks again", card.Afterwards);
         Assert.EndsWith($"Asked 12 minutes ago. Given when {card.Agent} asks again.", card.Opening, StringComparison.Ordinal);
-        Assert.True(Named<TextBlock>(again, "AskedAgo").IsEffectivelyVisible);
-        Assert.True(Named<TextBlock>(again, "AfterwardsText").IsEffectivelyVisible);
+        Assert.True(Named<TextBlock>(again, "NobodyWaitsText").IsEffectivelyVisible);
 
         await app.ArmAsync();
         Click(again, "AllowOnce");
@@ -270,13 +289,13 @@ public sealed class UnansweredRequestsTests
 
         LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
         using AgentCardSample on = new();
-        var asked = gate.AskAsync(["KEY|password"], on.Question(on.Migrate()), Token, "agent\0claude-code").AsTask();
+        var asked = gate.AskAsync(["KEY|password"], new AgentQuestion(on.Migrate()), Token, "agent\0claude-code").AsTask();
         LateAsk.Current = null;
         await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 
         var card = (PromptViewModel)shown[0].DataContext!;
         Assert.Equal(waits ? string.Empty : $"Runs when {card.Agent} asks again", card.Afterwards);
-        Assert.False(card.HasAskedAgo);
+        Assert.Equal(!waits, card.HasNobodyWaiting);
         Click(shown[0], "Deny");
         Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, (await asked.WaitAsync(_wait, Token)).Answer);
         await PromptedApp.WithdrawnAsync(shown[0]);
@@ -317,24 +336,6 @@ public sealed class UnansweredRequestsTests
         Click(card, "AllowOnce");
         await PromptedApp.UntilAsync(() => !app.Ends.IsEmpty);
         Assert.True(Assert.Single(app.Ends).Saved);
-    });
-
-    [Fact]
-    public Task The_second_step_of_Always_allow_stays_past_the_time_an_answer_has() => HeadlessSession.On(async () =>
-    {
-        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
-        var asked = app.AskRun();
-        var card = await app.PromptAsync();
-        await app.ArmAsync();
-        Click(card, "Always");
-        Assert.True(((AgentCardViewModel)card.DataContext!).IsChoosing);
-        Assert.False(((AgentCardViewModel)card.DataContext!).HasTimer);
-
-        app.Clock.Advance(ApprovalLimits.Default.Window);
-        Assert.Equal(AuditMethod.TimedOut, (await asked.WaitAsync(_wait, Token))!.Method);
-        WindowInput.Drain();
-
-        Assert.True(card.IsVisible, "the card closed while the person chose what it covers");
     });
 
     /// <summary>A card nobody has touched makes room for the next request; one the person has begun to answer doesn't.</summary>

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -83,7 +84,7 @@ public sealed class AgentActivityTests
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
         using var bridge = McpBridge.Start(workspace, label: _label);
-        Assert.True(McpBridge.IsError(bridge.Reply(bridge.Send("ask", Request("password")))));
+        GivesNothing(bridge.Reply(bridge.Send("ask", Request("password"))));
 
         app.ConnectHere(_label);
         var asked = bridge.Send("ask", Request("password"));
@@ -94,7 +95,7 @@ public sealed class AgentActivityTests
         app.Send($"answer {_label} Read values into the conversation=Never");
         Assert.Equal("answered ", app.WaitFor("^answered "));
         Assert.Contains("[[seal]]", File.ReadAllText(Directory.GetFiles(Path.Combine(workspace.Home, "agents"), "*.toml").Single()), StringComparison.Ordinal);
-        Assert.True(McpBridge.IsError(bridge.Reply(bridge.Send("ask", Request("password")))));
+        GivesNothing(bridge.Reply(bridge.Send("ask", Request("password"))));
         Assert.Single(app.Driver.Output, line => line.StartsWith("agent-card client=", StringComparison.Ordinal));
     }
 
@@ -116,6 +117,12 @@ public sealed class AgentActivityTests
         var workspace = new Workspace();
         workspace.Add(_entry, _secret);
         return workspace;
+    }
+
+    private static void GivesNothing(JsonElement reply)
+    {
+        Assert.Contains("Nothing was given.", reply.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(_secret, reply.ToString(), StringComparison.Ordinal);
     }
 
     private static JsonObject Request(string field) => new() { ["ids"] = new JsonArray($"{_entry}#{field}"), ["reason"] = "ci activity probe" };

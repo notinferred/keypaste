@@ -78,6 +78,9 @@ public sealed class AskingAgentTests : IDisposable
 
         /// <summary>A program that gives no name.</summary>
         NoName,
+
+        /// <summary>A program under a name nobody connected in the vault.</summary>
+        NotConnected,
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -126,7 +129,8 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.NotTheirs, "list none; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.Differs, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.AnyButDiffers, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
-    [InlineData(Asker.NoName, "list none; find none; read Prompt; value Prompt; set Prompt; run RunOff; save Prompt; change Prompt; never Prompt")]
+    [InlineData(Asker.NoName, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Prompt")]
+    [InlineData(Asker.NotConnected, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     public async Task Each_way_in_goes_by_who_asks(Asker asker, string expected)
     {
         Assert.SkipWhen(asker == Asker.UnknownMaker && ToolMaker.CheckedHere(_agent) is null, "no maker can be checked here");
@@ -137,11 +141,18 @@ public sealed class AskingAgentTests : IDisposable
         var listed = await _server.Authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
         got.Add($"list {(listed.Names.Any(entry => entry.Name.Title == "GitHub") ? "names" : "none")}");
         var found = await _server.Authority.FindAsync(new FindRequest(["**"], "GitHub", null, null, null) { ClientLabel = agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
-        Assert.All([listed.Reason, found.Reason], reason => Assert.Equal(asker is Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker ? NotRecognized : string.Empty, reason));
+        Assert.All([listed.Reason, found.Reason], reason => Assert.Equal(asker is Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker ? NotRecognized : asker == Asker.NotConnected ? "this agent isn't connected in this vault" : string.Empty, reason));
         got.Add($"find {(found.Found.Count > 0 ? "names" : "none")}{(found.Found.Any(item => item.Entry.Username is not null) ? ", value" : string.Empty)}");
         Assert.Equal(0, Cards);
 
-        got.Add($"read {Method((await ReadOnAsync(on, "work/GitHub", agent)).Method)}");
+        var read = await ReadOnAsync(on, "work/GitHub", agent);
+
+        if (_channel.Questions.LastOrDefault() is { } asked)
+        {
+            Assert.Equal(asker is not (Asker.Differs or Asker.AnyButDiffers or Asker.UnknownMaker or Asker.NoName or Asker.NotConnected), asked.IsRecognized);
+        }
+
+        got.Add($"read {Method(read.Method)}");
         got.Add($"value {Method((await ValueAsync(on, agent)).Method)}");
         got.Add($"set {Method((await SetAsync(on, agent, new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password"))).Method)}");
         got.Add($"run {Method((await RunAsync(on, agent)).Method)}");
@@ -161,12 +172,68 @@ public sealed class AskingAgentTests : IDisposable
         }
     }
 
-    /// <summary>A program that isn't recognized as the tool it says reads in every refusal what the search tells it, in the same words whatever refused it.</summary>
+    /// <summary>A name nobody connected can be set to Never as any other, which refuses it unasked, outlives the unlock and ends when the person takes it back.</summary>
+    [Fact]
+    public async Task A_name_nobody_connected_can_be_set_to_never()
+    {
+        Set(rules => TestRules.Connected(rules));
+        const string stranger = "a-new-tool";
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, null, agent: stranger)).Decision);
+
+        Assert.True(_server.Authority.NeverLet(stranger, "keypaste app").Changed);
+        var said = Assert.Single(Read().Sentences.Access, sentence => sentence.Who == Who.Agent(stranger));
+        Assert.Equal((AccessRule.Block, AgentAccessTree.Every, null), (said.Answer, said.Actions, said.End));
+        Assert.DoesNotContain(Read().Agents, known => known.Name == stranger);
+
+        Unlock();
+        var asked = Cards;
+        Assert.Equal((NothingGiven.Method, asked), ((await ReadAsync(_run, null, agent: stranger)).Method, Cards));
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, _anthropic)).Decision);
+
+        asked = Cards;
+        Set(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access.Where(sentence => sentence.Id != said.Id)] } });
+        Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: stranger)).Decision, Cards));
+    }
+
+    /// <summary>Every tool with no name can be set to Never by itself: it refuses those unasked and no tool with a name, outlives the unlock, is listed as its own, and ends when the person takes it back.</summary>
+    [Fact]
+    public async Task Every_tool_with_no_name_can_be_set_to_never()
+    {
+        Set(rules => TestRules.Connected(rules));
+        const string stranger = "a-new-tool";
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, null, agent: null)).Decision);
+
+        Assert.True(_server.Authority.NeverLetUnnamed("keypaste app").Changed);
+        var said = Assert.Single(Read().Sentences.Access, sentence => sentence.Who == Who.Unnamed);
+        Assert.Equal((AccessRule.Block, AgentAccessTree.Every, null), (said.Answer, said.Actions, said.End));
+        Assert.Contains(SessionAuthority.EveryUnnamed, _log.Text(), StringComparison.Ordinal);
+
+        Unlock();
+        var asked = Cards;
+        Assert.Equal((NothingGiven.Method, asked), ((await ReadAsync(_run, null, agent: null)).Method, Cards));
+        Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: stranger)).Decision, Cards));
+        Assert.Equal(AuditDecision.Granted, (await ReadAsync(_run, _anthropic)).Decision);
+
+        Set(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access.Where(sentence => sentence.Id != said.Id)] } });
+        asked = Cards;
+        Assert.Equal((AuditDecision.Granted, asked + 1), ((await ReadAsync(_run, null, agent: null)).Decision, Cards));
+
+        Assert.True(_server.Authority.NeverLet(stranger, "keypaste app").Changed);
+        Set(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence("all", Who.AllAgents, AgentAccessTree.Every, AccessPlace.Everywhere, null, AccessRule.Block)] } });
+        asked = Cards;
+        Assert.Equal((NothingGiven.Method, asked), ((await ReadAsync(_run, null, agent: null)).Method, Cards));
+    }
+
+    /// <summary>A program keypaste doesn't recognize, whatever the reason, reads the one refusal whatever refused it, a rest after a no included.</summary>
     [Theory]
+    [InlineData(Asker.NoName)]
+    [InlineData(Asker.NotConnected)]
     [InlineData(Asker.UnknownMaker)]
     [InlineData(Asker.Differs)]
     [InlineData(Asker.AnyButDiffers)]
-    public async Task Every_refusal_says_what_an_unrecognized_program_can_do(Asker asker)
+    public async Task Every_refusal_reads_the_same_to_a_program_that_is_not_recognized(Asker asker)
     {
         Assert.SkipWhen(asker == Asker.UnknownMaker && ToolMaker.CheckedHere(_agent) is null, "no maker can be checked here");
         var (run, signer, agent) = Prepare(asker);
@@ -185,7 +252,7 @@ public sealed class AskingAgentTests : IDisposable
             (await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Reason,
         ];
 
-        Assert.All(reasons, reason => Assert.Equal($"{UnnamedRefusal.Reason} {NotRecognized}", reason));
+        Assert.All(reasons, reason => Assert.Equal(NothingGiven.Reason, reason));
     }
 
     /// <summary>A tool that also runs on Node.js isn't told to restart, which changes nothing for it, but to be let through by its name, unless another maker signed the program, for which that changes nothing either.</summary>
@@ -195,7 +262,7 @@ public sealed class AskingAgentTests : IDisposable
     public void A_tool_that_also_runs_on_Node_is_not_told_to_restart(MakerCheck check, string advice) =>
         Assert.Equal($"keypaste can't tell that this program is the tool it says it is, so it shows it no names.{advice}", AgentAccess.NotRecognized("cursor", check));
 
-    /// <summary>The program of a tool that also runs on Node.js reads that advice from the search and from a refusal alike, and is told names once it is followed.</summary>
+    /// <summary>The program of a tool that also runs on Node.js reads that advice from the search alone, and is told names once it is followed.</summary>
     [Fact]
     public async Task A_tool_on_Node_is_recognized_once_any_program_can_use_its_name()
     {
@@ -206,7 +273,7 @@ public sealed class AskingAgentTests : IDisposable
 
         var advice = AgentAccess.NotRecognized("cursor", MakerCheck.Unknown);
         Assert.Equal(advice, (await ListAsync()).Reason);
-        Assert.Equal($"{UnnamedRefusal.Reason} {advice}", (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
+        Assert.Equal(NothingGiven.Reason, (await ReadOnAsync(on, "work/GitHub", "cursor")).Reason);
 
         Set(rules => rules.LettingAnyProgram("cursor", isAny: true));
         Assert.Equal((string.Empty, true), ((await ListAsync()).Reason, (await ListAsync()).Names.Count > 0));
@@ -225,6 +292,7 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.ItsRun, false)]
     [InlineData(Asker.AnyProgram, false)]
     [InlineData(Asker.NoName, true)]
+    [InlineData(Asker.NotConnected, true)]
     public async Task A_program_that_is_not_the_tool_asks_to_tag_an_item(Asker asker, bool asks)
     {
         var (run, signer, agent) = Prepare(asker);
@@ -260,6 +328,7 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.Differs)]
     [InlineData(Asker.UnknownMaker)]
     [InlineData(Asker.NoName)]
+    [InlineData(Asker.NotConnected)]
     public async Task A_delayed_answer_is_for_the_program_that_asked(Asker asker)
     {
         var (run, signer, agent) = Prepare(asker, allows: false);
@@ -371,7 +440,8 @@ public sealed class AskingAgentTests : IDisposable
 
         var first = await ReadAsync(_run, _anthropic);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, "the person said this isn't their tool", 0), (first.Decision, first.Method, first.Reason, Cards));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason, 0), (first.Decision, first.Method, first.Reason, Cards));
+        Assert.Equal("the person said this isn't their tool", _log.LastReason);
         var rules = Read();
         Assert.Equal(AgentConfirmation.No, Assert.Single(rules.Agents).Confirmed);
         Assert.Contains("\nconfirmed = \"no\"\n", File.ReadAllText(RulesPath), StringComparison.Ordinal);
@@ -483,7 +553,7 @@ public sealed class AskingAgentTests : IDisposable
         _channel.WhileAsking = () => Assert.True(SpinWait.SpinUntil(() => tool.IsCompleted, TimeSpan.FromSeconds(10)));
         _channel.Release();
 
-        Assert.Equal(((AuditDecision.Denied, AuditMethod.Prompt), (AuditDecision.Granted, AuditMethod.Prompt)), (((await tool).Decision, (await tool).Method), ((await stranger).Decision, (await stranger).Method)));
+        Assert.Equal(((AuditDecision.Denied, NothingGiven.Method), (AuditDecision.Granted, AuditMethod.Prompt)), (((await tool).Decision, (await tool).Method), ((await stranger).Decision, (await stranger).Method)));
         Assert.Equal((1, 1), (Cards, _channel.ToolQuestions.Count));
     }
 
@@ -547,7 +617,7 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal((AuditMethod.OutOfScope, AuditMethod.OutOfScope), (read.Method, run.Method));
         Assert.DoesNotContain("Old", read.Reason + run.Reason + read.Entry, StringComparison.Ordinal);
-        Assert.Equal((false, isTheTool), (run.Entries.Count > 0, read.Reason == Keypaste.Core.Approval.ApproverHandler.NothingFound));
+        Assert.Equal((false, NothingGiven.Reason), (run.Entries.Count > 0, read.Reason));
         Assert.Equal(2, _log.Lines().Count(line => line.GetProperty("reason").GetString()!.Contains(" is a reference to work/Old › password, which this agent can't reach: the Scope of all agents leaves this out", StringComparison.Ordinal)));
     }
 
@@ -597,7 +667,7 @@ public sealed class AskingAgentTests : IDisposable
         }
 
         Assert.StartsWith(
-            ToolMaker.CheckedHere(agent) is null ? "this requester already has as many requests waiting" : UnnamedRefusal.Reason,
+            ToolMaker.CheckedHere(agent) is null ? "this requester already has as many requests waiting" : NothingGiven.Reason,
             (await await Task.WhenAny(asked)).Reason,
             StringComparison.Ordinal);
         Assert.Equal("busy", LoggedMethod());
@@ -608,7 +678,7 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(WaitingToUnlock.MostPerRequester + 1, (await Task.WhenAll(asked)).Count(reply => reply.Method == AuditMethod.VaultLocked));
     }
 
-    /// <summary>While a run that holds a tool's Allows goes on, connected or not, no Allow is offered or set for another one, since it would end those.</summary>
+    /// <summary>While a run that holds a tool's Allows goes on, connected or not, no Allow is set for another one, since it would end those.</summary>
     [Fact]
     public async Task No_Allow_is_kept_for_another_run_while_the_one_that_holds_them_goes_on()
     {
@@ -619,15 +689,13 @@ public sealed class AskingAgentTests : IDisposable
 
         var other = await AttachAsync(_otherRun, null, _agent);
         Assert.Equal(AuditMethod.Prompt, (await ReadOnAsync(other, "work/GitHub", _agent)).Method);
-        Assert.Equal((false, AllowHolds.SeveralConnected), (_channel.Questions[^1].CanKeep, _channel.Questions[^1].NotKeptFor));
         var standing = _server.Authority.StandingOf(_agent)!;
         Assert.Equal((AllowHolds.SeveralConnected, 1, _run.Pid), (standing.Allows, standing.Connected, standing.Run));
         Assert.Contains("several runs", _server.Authority.ChangeRules(_agent, rules => rules.Saying(AccessActions.Read, AccessRule.Allow, agent: _agent), "keypaste app", out _).Reason, StringComparison.Ordinal);
         Assert.Contains(Read().Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
 
         _ended.Add(_run);
-        Assert.Equal(AuditMethod.Prompt, (await ReadOnAsync(other, "work/Old", _agent)).Method);
-        Assert.Equal((true, null), (_channel.Questions[^1].CanKeep, _channel.Questions[^1].NotKeptFor));
+        Assert.Equal(AllowHolds.ForThisRun, _server.Authority.StandingOf(_agent)!.Allows);
     }
 
     /// <summary>A request that doesn't wait is told at once, and the question it raised goes on without it.</summary>
@@ -786,81 +854,22 @@ public sealed class AskingAgentTests : IDisposable
         }
     }
 
-    /// <summary>A card's Always allow is offered where it would hold, and is then for the run that asked.</summary>
-    [Fact]
-    public async Task Always_allow_on_a_card_is_for_the_run_that_asked()
-    {
-        Set(rules => Shown(rules with { Agents = [new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes }] }));
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        var first = await ReadAsync(_run, null);
-        Assert.True(_channel.Questions[^1].CanKeep);
-        Assert.Equal((AuditDecision.Granted, _run), (first.Decision, Read().Agents[0].Run));
-        Assert.Equal((AuditMethod.Allowed, 1), ((await ReadAsync(_run, null)).Method, Cards));
-
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        Assert.Equal(AuditMethod.Prompt, (await ReadAsync(_otherRun, null)).Method);
-        Assert.False(_channel.Questions[^1].CanKeep);
-        Assert.Equal(AuditMethod.Prompt, (await ReadAsync(_run, "ANOTHERTEAM")).Method);
-        Assert.False(_channel.Questions[^1].CanKeep);
-        Assert.Equal(_run, Read().Agents[0].Run);
-    }
-
-    /// <summary>The log says when an Always allow for a tool nobody can check really ends: with its run, unless it ends sooner or is all agents' beside another agent.</summary>
-    [Theory]
-    [InlineData(true, false, false, ApproverHandler.KeptUntilItQuits, "Gemini CLI quits", false)]
-    [InlineData(true, true, false, ApproverHandler.KeptUntilItQuits, "Gemini CLI quits", false)]
-    [InlineData(false, false, false, ApproverHandler.KeptUntilItQuits, "Gemini CLI quits", false)]
-    [InlineData(false, true, false, ApproverHandler.KeptForLater, "I remove it", true)]
-    [InlineData(true, false, true, ApproverHandler.KeptUntilLocked, "keypaste locks", false)]
-    public async Task Always_allow_is_logged_with_the_end_it_has(bool isAlone, bool forAll, bool untilLocked, string kept, string until, bool outlastsTheRun)
-    {
-        KnownAgent tool = new(_uncheckable) { Confirmed = AgentConfirmation.Yes };
-        Set(rules => Shown(rules with { Agents = isAlone ? [tool] : [tool, new KnownAgent("my-tool") { Confirmed = AgentConfirmation.Yes }] }));
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        _channel.Keep = yes => yes with { ForAllAgents = forAll, Until = untilLocked ? AccessEnd.AtLock : null };
-
-        var reply = await ReadOnAsync(await AttachAsync(_run, null, _uncheckable), "work/GitHub", _uncheckable);
-
-        Assert.Equal(AuditDecision.Granted, reply.Decision);
-        var said = _log.Lines()[^1].GetProperty("reason").GetString()!;
-        Assert.StartsWith(kept, said, StringComparison.Ordinal);
-        Assert.Contains($"; until {until} [", said, StringComparison.Ordinal);
-
-        _ended.Add(_run);
-        Assert.Equal(outlastsTheRun, Read().Sentences.Access.Any(sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault && sentence.Actions.HasFlag(AccessActions.Read)));
-    }
-
     /// <summary>
-    /// What all agents were given until a tool quits ends as it quits, whether it was said on a card or in the app and whoever is connected or
-    /// disconnected, or allowed something else, meanwhile; until then every tool has it.
+    /// What all agents were given until a tool quits ends as it quits, whoever is connected or disconnected, or allowed something else, meanwhile; until then every tool has it.
     /// </summary>
     [Theory]
-    [InlineData("nothing else", true)]
-    [InlineData("nothing else", false)]
-    [InlineData("another is connected", true)]
-    [InlineData("another is connected", false)]
-    [InlineData("another is connected and disconnected", true)]
-    [InlineData("it is disconnected", true)]
-    [InlineData("another is connected and it is allowed something", true)]
-    [InlineData("another is connected and keypaste starts again", true)]
-    public async Task What_all_agents_have_until_a_tool_quits_ends_then(string meanwhile, bool onACard)
+    [InlineData("nothing else")]
+    [InlineData("another is connected")]
+    [InlineData("another is connected and disconnected")]
+    [InlineData("it is disconnected")]
+    [InlineData("another is connected and it is allowed something")]
+    [InlineData("another is connected and keypaste starts again")]
+    public async Task What_all_agents_have_until_a_tool_quits_ends_then(string meanwhile)
     {
         Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }] }));
         var tool = await AttachAsync(_run, null, _uncheckable);
 
-        if (onACard)
-        {
-            _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-            _channel.Keep = yes => yes with { ForAllAgents = true, Until = null };
-            await ReadOnAsync(tool, "work/GitHub", _uncheckable);
-            Assert.Contains("until Gemini CLI quits", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
-            _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        }
-        else
-        {
-            Assert.True(_server.Authority.ChangeRules(_uncheckable, rules => rules.Saying(AccessActions.Read, AccessRule.Allow), "keypaste app", out var said).Changed, said);
-        }
+        Assert.True(_server.Authority.ChangeRules(_uncheckable, rules => rules.Saying(AccessActions.Read, AccessRule.Allow), "keypaste app", out var said).Changed, said);
 
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(tool, "work/GitHub", _uncheckable)).Method);
 
@@ -905,17 +914,17 @@ public sealed class AskingAgentTests : IDisposable
         Assert.DoesNotContain(written.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && sentence.Actions.HasFlag(AccessActions.Read));
     }
 
-    /// <summary>What all agents were asked for longer is only set aside by a yes until a tool quits, whose page and all agents' say when that is, and holds again after.</summary>
+    /// <summary>What all agents were asked for longer is only set aside by an allow until a tool quits, whose page and all agents' say when that is, and holds again after.</summary>
     [Fact]
     public async Task An_ask_set_aside_until_a_tool_quits_holds_again_then()
     {
         AccessPlace github = new() { Item = _vault.EntryUuid(new EntryName("work", "GitHub")), Field = RequestSubject.OfField("password") };
         Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }] }).SayingIn(_vault, AccessActions.Read, AccessRule.Ask, github));
         var asks = Read().Sentences.Access.Single(sentence => !sentence.IsDefault);
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        _channel.Keep = yes => yes with { ForAllAgents = true, Until = null };
         var tool = await AttachAsync(_run, null, _uncheckable);
-        await ReadOnAsync(tool, "work/GitHub", _uncheckable);
+        var linked = LinkedAccess.Read(_vault, Identity, Read().Sentences);
+        AccessSentence untilItQuits = new(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, github with { Vault = linked.Vault }, null, AccessRule.Allow) { EndsWithRunOf = _uncheckable };
+        Assert.True(_server.Authority.ChangeRules(_uncheckable, rules => rules with { Sentences = linked.With(untilItQuits) }, "keypaste app", out var said).Changed, said);
 
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(tool, "work/GitHub", _uncheckable)).Method);
         Set(rules => TestRules.Connecting(rules, "my-tool"));
@@ -946,57 +955,6 @@ public sealed class AskingAgentTests : IDisposable
         Assert.DoesNotContain(Read().Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && sentence.Actions.HasFlag(AccessActions.Save));
     }
 
-    /// <summary>What changes while a card is up doesn't change the end it said: another tool connected leaves it, and where it can't be kept nothing is.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_yes_is_kept_with_the_end_its_card_said(bool forAnyProgram)
-    {
-        Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }] }));
-        (_channel.Answer, _channel.Hold) = (ApprovalAnswer.AlwaysAllowed, true);
-        _channel.Keep = yes => yes with { ForAllAgents = true, Until = null };
-        List<string> notKept = [];
-        _server.Authority.AlwaysAllowNotKept += (_, why) => notKept.Add(why);
-        var asked = ReadOnAsync(await AttachAsync(_run, null, _uncheckable), "work/GitHub", _uncheckable).AsTask();
-        await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
-
-        Set(rules => forAnyProgram ? rules.LettingAnyProgram(_uncheckable, isAny: true) : TestRules.Connecting(rules, "my-tool"));
-        _channel.Release();
-        Assert.Equal(AuditDecision.Granted, (await asked).Decision);
-
-        Assert.Equal(forAnyProgram ? 1 : 0, notKept.Count);
-        Assert.Equal(!forAnyProgram, IsKept());
-        _ended.Add(_run);
-        Assert.False(IsKept());
-
-        bool IsKept() => Read().Sentences.Access.Any(sentence => sentence is { Answer: AccessRule.Allow, IsDefault: false });
-    }
-
-    /// <summary>An Always allow answered on a run's card once another run was allowed something meanwhile is not kept, since it would end what that one has.</summary>
-    [Fact]
-    public async Task Always_allow_answered_late_leaves_what_another_run_was_allowed()
-    {
-        Set(rules => Shown(rules with { Agents = [new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes }] }));
-        (_channel.Answer, _channel.Hold) = (ApprovalAnswer.AlwaysAllowed, true);
-        List<string> notKept = [];
-        _server.Authority.AlwaysAllowNotKept += (_, why) => notKept.Add(why);
-        var late = await AttachAsync(_otherRun, null, _agent);
-        var asked = ReadOnAsync(late, "work/GitHub", _agent).AsTask();
-        await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
-        Assert.True(_channel.Questions[^1].CanKeep);
-
-        _server.Authority.Disconnected(late.Connection);
-        await AttachAsync(_run, null, _agent);
-        AllowInTheApp(AccessActions.Save);
-        var held = Read();
-        _channel.Release();
-        await asked;
-
-        Assert.Equal(_run, held.Agents[0].Run);
-        Assert.Equal(held, Read());
-        Assert.Single(notKept);
-    }
-
     /// <summary>
     /// While the file that says which tools are connected can't be read, none is, and nothing set meanwhile takes away what they had: with the
     /// file back each has its permissions, names and number of values, one nobody can check for the run that goes on. A tool disconnected stays so.
@@ -1023,7 +981,7 @@ public sealed class AskingAgentTests : IDisposable
             File.WriteAllText(ConnectionsPath, left);
         }
 
-        Assert.Equal((AuditMethod.NotConnected, 0), ((await ReadAsync(_run, _anthropic)).Method, Cards));
+        Assert.Equal((NothingGiven.Method, 0), ((await ReadAsync(_run, _anthropic)).Method, Cards));
         Assert.True(_server.Authority.ChangeRules("*", rules => rules.Saying(AccessActions.DeleteForever, AccessRule.Block), "keypaste app", out var said).Changed, said);
         Assert.Empty(Read().Agents);
 
@@ -1200,21 +1158,17 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(AuditDecision.Granted, (await ChangeAsync(tool, _agent, "work/Mine", ItemChangeRules.Delete)).Decision);
     }
 
-    /// <summary>The first item a tool nobody can check saves on a card whose Always allow is what ties its run is marked as created by it, so it can delete it for good.</summary>
-    [Theory]
-    [InlineData(ApprovalAnswer.AlwaysAllowed, _uncheckable)]
-    [InlineData(ApprovalAnswer.ApprovedOnce, null)]
-    public async Task An_item_saved_on_the_card_that_ties_a_run_is_the_tools(ApprovalAnswer answer, string? creator)
+    /// <summary>A yes on a card ties no run, so an item a tool nobody can check saves with it isn't marked as created by it, which can't delete it for good.</summary>
+    [Fact]
+    public async Task An_item_saved_on_a_card_by_a_run_that_holds_nothing_is_not_the_tools()
     {
         Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }] }));
         var on = await AttachAsync(_run, null, _uncheckable);
-        _channel.Answer = answer;
 
         Assert.Equal(AuditDecision.Granted, (await SaveAsync(on, _uncheckable, "work/Mine", "password")).Decision);
 
-        Assert.Equal(creator, _vault.AgentThatCreated(new EntryName("work", "Mine")));
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        Assert.Equal(creator is null ? AuditDecision.Denied : AuditDecision.Granted, (await ChangeAsync(on, _uncheckable, "work/Mine", ItemChangeRules.Delete)).Decision);
+        Assert.Null(_vault.AgentThatCreated(new EntryName("work", "Mine")));
+        Assert.Equal(AuditDecision.Denied, (await ChangeAsync(on, _uncheckable, "work/Mine", ItemChangeRules.Delete)).Decision);
     }
 
     /// <summary>A change that finds the settings are no longer what it was chosen for gives them back as they were: nothing is saved or counted, and the log has it as refused.</summary>
@@ -1363,6 +1317,12 @@ public sealed class AskingAgentTests : IDisposable
             _ => agent with { Run = _run },
         };
         Set(allows ? Settings(agent) : rules => Shown(rules with { Agents = [agent] }));
+
+        if (asker == Asker.NotConnected)
+        {
+            Set(rules => rules with { Agents = [] });
+        }
+
         return (asker == Asker.AnotherRun ? _otherRun : _run, asker switch { Asker.ItsMakers => _anthropic, Asker.Differs or Asker.AnyButDiffers => "ANOTHERTEAM", _ => null }, asker == Asker.NoName ? null : agent.Name);
     }
 
@@ -1437,7 +1397,7 @@ public sealed class AskingAgentTests : IDisposable
         return new Attached(connection, attached.Session!);
     }
 
-    private async ValueTask<CredentialReply> ReadAsync(InputPeer run, string? signer, CallerSignature? signature = null, string agent = _agent) =>
+    private async ValueTask<CredentialReply> ReadAsync(InputPeer run, string? signer, CallerSignature? signature = null, string? agent = _agent) =>
         await ReadOnAsync(await AttachAsync(run, signer, agent, signature: signature), "work/GitHub", agent);
 
     private ValueTask<CredentialReply> ReadOnAsync(Attached on, string entry, string? agent, bool waits = true, string field = "password") => _server.Authority.RequestAsync(

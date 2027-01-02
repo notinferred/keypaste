@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Keypaste.Access;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -9,8 +10,9 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>
-/// The Agents screen: the agents connected, the page of the one chosen or of all of them, and the sheets that connect a tool and change
-/// what is set. With one agent, its page holds every setting; with more, All agents does, and each agent's page only its own.
+/// The Agents screen: the agents connected and under them what is set to Never with nothing connected by it, the page of the one
+/// chosen or of all agents, and the sheets that connect a tool and change what is set. With one agent, its page holds every setting; with
+/// more, All agents does, and each agent's page only its own.
 /// </summary>
 internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwner, IDisposable
 {
@@ -36,8 +38,14 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <summary>The requests nobody answered in time, over the agents, or null where none are kept.</summary>
     internal WaitingForYouViewModel? WaitingForYou { get; init; }
 
+    /// <summary>The list: the agents, then the heading and the rows of what is set to Never with nothing connected by it.</summary>
+    internal ObservableCollection<object> Rows { get; } = [];
+
     /// <summary>The agents connected.</summary>
-    internal ObservableCollection<AgentListRow> Agents { get; } = [];
+    internal IReadOnlyList<AgentListRow> Agents => [.. Rows.OfType<AgentListRow>()];
+
+    /// <summary>Whether anything is set to Never with nothing connected by it.</summary>
+    internal bool HasRefused => Rows.Any(row => row is RefusedTool);
 
     /// <summary>How many there are.</summary>
     internal string Count => UseText.Count(Agents.Count);
@@ -48,14 +56,25 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <summary>Whether the list offers All agents: beside more than one, and where the only one that asks has no name to list it by.</summary>
     internal bool OffersAll => Agents.Count > 1 || (Agents.Count == 0 && _access.HasUnnamed);
 
-    /// <summary>The agent chosen, or null while All agents or nothing is.</summary>
+    /// <summary>The row chosen, or null while All agents or nothing is.</summary>
     [ObservableProperty]
-    internal partial AgentListRow? Chosen { get; set; }
+    [NotifyPropertyChangedFor(nameof(Refused))]
+    internal partial IAgentsRow? Chosen { get; set; }
+
+    /// <summary>What is set to Never and has its page shown, or null while an agent's or none is.</summary>
+    internal RefusedTool? Refused => Chosen as RefusedTool;
+
+    /// <summary>The row of what was set to Never is about to go while its page shows, so the keyboard goes where the choice does.</summary>
+    internal event Action? RefusedGoes;
+
+    /// <summary>What a change came to whose row is gone, for a screen reader.</summary>
+    [ObservableProperty]
+    internal partial string Said { get; private set; } = string.Empty;
 
     /// <summary>The two pages each agent has and the one in view, which stays as the person moves between agents.</summary>
     internal AgentTabsViewModel Tabs { get; } = new();
 
-    /// <summary>The page shown, or null while no agent is connected.</summary>
+    /// <summary>The page shown of an agent or of all of them, or null while there is none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPage), nameof(ShowsAll))]
     internal partial AgentPageViewModel? Page { get; private set; }
@@ -187,9 +206,9 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <inheritdoc/>
     public void ShowLog() => _showLog();
 
-    /// <summary>Opens an agent's page, also when it is chosen already and a narrow window shows the list.</summary>
+    /// <summary>Opens a row's page, also when it is chosen already and a narrow window shows the list.</summary>
     /// <param name="row">Its row.</param>
-    internal void Open(AgentListRow row)
+    internal void Open(IAgentsRow row)
     {
         Chosen = row;
         ShowsDetail = true;
@@ -199,11 +218,95 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <param name="name">The name its requests carry; one that isn't listed opens nothing.</param>
     internal void OpenAgent(string name)
     {
-        if (Agents.FirstOrDefault(row => string.Equals(row.Agent.Name, name, StringComparison.Ordinal)) is { } row)
+        if (RowOf(name) is { } row)
         {
             Open(row);
         }
     }
+
+    /// <summary>
+    /// Opens the page of the agent that asks at the settings that decide its request, which are changed there for that agent alone. For a tool that has no page
+    /// it opens what hides a key from all agents, or else the sheet that connects the tool.
+    /// </summary>
+    /// <param name="question">The request, as the person is asked about it.</param>
+    /// <param name="request">What the page shows of it, or null where it waits nowhere.</param>
+    internal void OpenSettings(AgentQuestion question, RequestNoticeViewModel? request)
+    {
+        var row = RowOf(question.Ask);
+
+        if (row is null && !question.Ask.HiddenKeyExists)
+        {
+            request?.Dispose();
+            ConnectToolOf(question.Ask);
+            return;
+        }
+
+        OpenSettings(DecidingSettings.Of(row?.Agent.Name, question, _access.Current, _access.Contents, _clock.GetLocalNow()), request);
+    }
+
+    /// <summary>Opens an agent's page at settings and marks their rows. Where no row is for them it opens with nothing marked, and an agent that isn't listed opens nothing.</summary>
+    /// <param name="settings">The settings.</param>
+    /// <param name="request">The request they decide, for the page to show, or null for none.</param>
+    internal void OpenSettings(DecidingSettings settings, RequestNoticeViewModel? request = null)
+    {
+        var row = settings.Agent is { } name ? RowOf(name) : null;
+
+        if (row is null && settings.Agent is not null)
+        {
+            return;
+        }
+
+        Show(null);
+        Tabs.Chosen = settings.Tab;
+
+        if (row is null)
+        {
+            ShowAll();
+        }
+        else
+        {
+            Open(row);
+        }
+
+        Page!.Reach(settings);
+        Page.Show(request);
+    }
+
+    /// <summary>Opens the sheet that connects the tool a request is from: again where it is connected and something else asks by its name, and the choice of tools for one without a name.</summary>
+    /// <param name="ask">The request.</param>
+    internal void ConnectToolOf(AgentAsk ask)
+    {
+        if (RowOf(ask) is { Agent: { } agent })
+        {
+            if (agent.Standing is { Confirmed: AgentConfirmation.No })
+            {
+                ConnectAgain(agent);
+            }
+            else
+            {
+                Repair(agent);
+            }
+
+            return;
+        }
+
+        ConnectNamed(ask.Who.Name is { } given && AgentNames.IsNamed(given) ? given : null);
+    }
+
+    private void ConnectNamed(string? name)
+    {
+        var tool = _tools.Tools.FirstOrDefault(each => string.Equals(each.Id, name, StringComparison.Ordinal));
+        OpenConnect(tool?.Id);
+
+        if (tool is null && name is not null)
+        {
+            Connect!.StartNamed(name);
+        }
+    }
+
+    private AgentListRow? RowOf(AgentAsk ask) => ask.Who.Name is { } name ? RowOf(name) : null;
+
+    private AgentListRow? RowOf(string name) => Agents.FirstOrDefault(row => string.Equals(row.Agent.Name, name, StringComparison.Ordinal));
 
     /// <summary>Goes back to the list in a narrow window.</summary>
     [RelayCommand]
@@ -228,11 +331,25 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     partial void OnPageChanged(AgentPageViewModel? oldValue, AgentPageViewModel? newValue) => oldValue?.Leave();
 
-    partial void OnChosenChanged(AgentListRow? value)
+    partial void OnChosenChanged(IAgentsRow? value)
     {
-        if (value is not null)
+        if (value is AgentListRow row)
         {
-            OpenPage(value.Agent);
+            OpenPage(row.Agent);
+        }
+        else if (value is RefusedTool)
+        {
+            Page = null;
+        }
+    }
+
+    private async Task AskAgainAsync(RefusedTool tool)
+    {
+        Said = string.Empty;
+
+        if (await SaveAsync(tool.AskingAgain) is null)
+        {
+            Said = tool.SaidAsking;
         }
     }
 
@@ -257,47 +374,96 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         // One whose bridge gave no usable name can have no settings of its own, so it follows All agents and has no page.
         List<ConnectedAgent> known = [.. _access.Agents.Where(agent => AgentNames.IsNamed(agent.Name))];
 
-        for (var index = Agents.Count - 1; index >= 0; index--)
+        var (agents, refused) = (Agents, Rows.OfType<RefusedTool>().ToList());
+        List<object> next = [.. known.Select(agent => agents.FirstOrDefault(row => row.Agent.Name == agent.Name) ?? new AgentListRow(agent))];
+
+        foreach (var row in next.Cast<AgentListRow>())
         {
-            if (!known.Any(agent => agent.Name == Agents[index].Agent.Name))
-            {
-                Agents.RemoveAt(index);
-            }
+            row.Agent = known.First(agent => agent.Name == row.Agent.Name);
+            row.Overrides = known.Count < 2 ? 0 : new AgentAccessTree(_access, Who.Agent(row.Agent.Name), _access.Contents, _clock.GetLocalNow()).OwnCount;
         }
 
-        foreach (var (index, agent) in known.Index())
+        List<RefusedTool> never =
+        [
+            .. RefusedTool.Among(_access.Current, known.Select(agent => agent.Name).ToHashSet(StringComparer.Ordinal))
+                .Select(who => refused.Find(row => row.Who == who) ?? new RefusedTool(who, _access.Current, AskAgainAsync, ConnectNamed))
+                .OrderBy(row => row.Who == Who.Unnamed)
+                .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase),
+        ];
+
+        never.ForEach(row => row.Refresh(_access.Current));
+
+        if (never.Count > 0)
         {
-            if (index >= Agents.Count || Agents[index].Agent.Name != agent.Name)
-            {
-                var row = Agents.Skip(index).FirstOrDefault(each => each.Agent.Name == agent.Name);
-
-                if (row is null)
-                {
-                    Agents.Insert(index, new AgentListRow(agent));
-                }
-                else
-                {
-                    Agents.Move(Agents.IndexOf(row), index);
-                }
-            }
-
-            Agents[index].Agent = agent;
-            Agents[index].Overrides = known.Count < 2 ? 0 : new AgentAccessTree(_access, Who.Agent(agent.Name), _access.Contents, _clock.GetLocalNow()).OwnCount;
+            next.Add(Strings.SetToNever);
+            next.AddRange(never);
         }
 
+        ShowRows(next);
         ShowRight();
         TellProblem();
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasRefused)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsEmpty)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(OffersAll)));
     }
 
-    // The page shown stays while its agent does; the only agent's page is chosen by itself, and All agents beside several.
+    // Each row that stays is the same row, so the choice and the keyboard stay on it. Where the one chosen goes, its tool's page as an agent is next, or the row that takes its place, or the one before it.
+    private void ShowRows(List<object> next)
+    {
+        var gone = Refused is { } chosen && !next.Contains(chosen) ? chosen : null;
+        var at = gone is null ? -1 : Rows.IndexOf(gone);
+
+        if (gone is not null)
+        {
+            RefusedGoes?.Invoke();
+        }
+
+        for (var index = Rows.Count - 1; index >= 0; index--)
+        {
+            if (!next.Contains(Rows[index]))
+            {
+                Rows.RemoveAt(index);
+            }
+        }
+
+        foreach (var (index, row) in next.Index())
+        {
+            var from = Rows.IndexOf(row);
+
+            if (from < 0)
+            {
+                Rows.Insert(index, row);
+            }
+            else if (from != index)
+            {
+                Rows.Move(from, index);
+            }
+        }
+
+        if (gone is not null)
+        {
+            // Connected, it is still what the person looks at; any other page would take its place unasked in a narrow window.
+            var connected = gone.Who.Name is { } name ? RowOf(name) : null;
+            ShowsDetail &= connected is not null;
+            Chosen = connected ?? Rows.Skip(at).Concat(Rows.Take(at).Reverse()).OfType<IAgentsRow>().FirstOrDefault();
+        }
+    }
+
+    // The page shown stays while its agent does, and All agents while a request it was opened for does; else the only agent's page is chosen by itself, and All agents beside several.
     private void ShowRight()
     {
         var shown = Page?.Agent is { } agent ? Agents.FirstOrDefault(row => row.Agent.Name == agent.Name) : null;
 
-        if (IsEmpty)
+        if (Page is { IsAll: true, HasRequest: true } deciding)
+        {
+            deciding.Refresh(null);
+        }
+        else if (Refused is not null)
+        {
+            return;
+        }
+        else if (IsEmpty)
         {
             (Chosen, Page) = (null, null);
         }

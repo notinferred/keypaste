@@ -67,7 +67,7 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await _owner.SaveAsync(Sent(), label: null);
 
-        Assert.Equal((AuditDecision.Denied, UnnamedRefusal.Reason), (reply.Decision, reply.Reason));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Reason), (reply.Decision, reply.Reason));
         Assert.Equal("prompt", _owner.Log.Lines()[^1].GetProperty("method").GetString());
         Assert.Single(_owner.Channel.Questions);
         Assert.Null(Kept());
@@ -80,8 +80,8 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await _owner.SaveAsync(Sent());
 
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
-        Assert.Contains("set Save keys it was given to Never for all agents", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(NothingGiven.Method, reply.Method);
+        Assert.Contains("set Save keys it was given to Never for all agents", _owner.Log.LastReason, StringComparison.Ordinal);
         Assert.Empty(_owner.Channel.Questions);
     }
 
@@ -93,7 +93,7 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await _owner.SaveAsync(Sent());
 
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(NothingGiven.Method, reply.Method);
         Assert.Empty(_owner.Channel.Questions);
         Assert.Equal(_held, Kept());
     }
@@ -112,7 +112,7 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await _owner.SaveAsync(new SaveRequest { Item = item, Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
 
-        Assert.Equal(expected, reply.Method);
+        Assert.Equal(expected == AuditMethod.Blocked ? NothingGiven.Method : expected, reply.Method);
     }
 
     /// <summary>Two folders beside each other can have one name: a new item goes into the first, so what is said of that one decides.</summary>
@@ -130,7 +130,7 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await owner.SaveAsync(new SaveRequest { Item = "work/new", Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
 
-        Assert.Equal(expected, reply.Method);
+        Assert.Equal(expected == AuditMethod.Blocked ? NothingGiven.Method : expected, reply.Method);
         Assert.True(expected == AuditMethod.Blocked || FolderOf("new") == first);
     }
 
@@ -147,7 +147,7 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await _owner.SaveAsync(new SaveRequest { Item = item, Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
 
-        Assert.Equal(expected, reply.Method);
+        Assert.Equal(expected == AuditMethod.Blocked ? NothingGiven.Method : expected, reply.Method);
     }
 
     /// <summary>
@@ -186,7 +186,7 @@ public sealed class SavedUnaskedTests : IDisposable
         Assert.Equal(held, _owner.Vault.Fields(name)!.Any(kept => kept.Name == field));
 
         _owner.Rules.Rules = _owner.Rules.Rules.Saying(AccessActions.Replace, AccessRule.Block);
-        Assert.Equal(AuditMethod.Blocked, (await _owner.SaveAsync(request)).Method);
+        Assert.Equal(NothingGiven.Method, (await _owner.SaveAsync(request)).Method);
     }
 
     /// <summary>
@@ -218,7 +218,7 @@ public sealed class SavedUnaskedTests : IDisposable
         Assert.EndsWith(says, Words(Assert.Single(_owner.Channel.Questions).Ask), StringComparison.Ordinal);
         Assert.Equal(fields.Count, _owner.Vault.Fields(new EntryName("work", "orders"))!.Count);
         _owner.Rules.Rules = _owner.Rules.Rules.Saying(AccessActions.Replace, AccessRule.Block);
-        Assert.Equal(AuditMethod.Blocked, (await _owner.SaveAsync(request)).Method);
+        Assert.Equal(NothingGiven.Method, (await _owner.SaveAsync(request)).Method);
     }
 
     /// <summary>A kept address is written from no field, so one beside it is saved as any other is.</summary>

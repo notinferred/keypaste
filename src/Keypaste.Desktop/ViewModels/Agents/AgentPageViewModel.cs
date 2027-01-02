@@ -21,6 +21,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private readonly IAgentTools _tools;
     private readonly TimeProvider _clock;
     private readonly IAgentPageOwner _owner;
+    private bool _isForAgentAlone;
+
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools, for what loads keypaste and the question a tool asks by itself.</param>
     /// <param name="clock">Tells the time.</param>
@@ -98,11 +100,77 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         Access.LookForQuestion(agent);
     }
 
+    /// <summary>The request the person came to its settings from, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRequest))]
+    internal partial RequestNoticeViewModel? Request { get; private set; }
+
+    /// <summary>Whether the person came from a request.</summary>
+    internal bool HasRequest => Request is not null;
+
+    /// <summary>Shows the request the person came from, in place of one before it.</summary>
+    /// <param name="request">The request, or null where they came from none.</param>
+    internal void Show(RequestNoticeViewModel? request)
+    {
+        Drop();
+        Request = request;
+        Access.Request = request;
+
+        if (request is not null)
+        {
+            request.Withdrawn += OnWithdrawn;
+            request.Allow = Agent is { } agent ? new AllowTerms(agent.Standing, agent.Title) : AllowTerms.OfAllAgents;
+            request.MarkedRows = Tabs.ShowsAccess ? Access.Reached.Count : Scope.Reached.Count;
+            request.Follow();
+            request.PropertyChanged += OnRequestChanged;
+        }
+    }
+
+    /// <summary>Puts the notice away with the marks it explains.</summary>
+    [RelayCommand]
+    private void DismissRequest()
+    {
+        Show(null);
+        _isForAgentAlone = false;
+        Access.Unmark();
+        Scope.Unmark();
+        FillShown();
+    }
+
+    private void Drop()
+    {
+        Request?.Withdrawn -= OnWithdrawn;
+        Request?.PropertyChanged -= OnRequestChanged;
+        Request?.Dispose();
+    }
+
+    private void OnWithdrawn(object? sender, EventArgs e) => DismissRequest();
+
+    // A menu read while it waited says what each answer would do to it.
+    private void OnRequestChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName) && Request is { HasEnded: true })
+        {
+            FillShown();
+        }
+    }
+
+    /// <summary>Marks the rows of settings and has the view bring the person to them. Its page for them is in view, and from then on it changes this agent alone, also where it is the only one.</summary>
+    /// <param name="settings">The settings.</param>
+    /// <returns>Whether any of them has a row here.</returns>
+    internal bool Reach(DecidingSettings settings)
+    {
+        _isForAgentAlone = true;
+        FillShown();
+        return settings.Scope.Count > 0 ? Scope.Reach(settings.Scope) : Access.Reach(settings.Access);
+    }
+
     /// <summary>Ends it, so a look still under way shows nothing.</summary>
     internal void Leave()
     {
         Tabs.PropertyChanged -= OnTabChanged;
         Access.Leave();
+        Drop();
     }
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
@@ -119,7 +187,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         var isBesideAll = Agent is not null && _access.Agents.Count > 1;
 
         // The only agent's page holds what all agents follow, unless settings of its own are left from when it wasn't.
-        var who = Agent is { } agent && (isBesideAll || HasOwn(agent)) ? Who.Agent(agent.Name) : Who.AllAgents;
+        var who = Agent is { } agent && (isBesideAll || _isForAgentAlone || HasOwn(agent)) ? Who.Agent(agent.Name) : Who.AllAgents;
 
         if (Tabs.ShowsAccess)
         {

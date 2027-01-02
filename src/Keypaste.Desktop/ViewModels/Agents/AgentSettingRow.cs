@@ -17,11 +17,14 @@ internal sealed partial class AgentSettingRow : ObservableObject
 
     /// <summary>What it says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Value), nameof(Signs), nameof(HasSigns), nameof(Until), nameof(HasUntil), nameof(Except), nameof(HasExcept), nameof(CanPress), nameof(Choices), nameof(HasMenu), nameof(Spoken), nameof(IsOpen), nameof(IsPart), nameof(Icon), nameof(Level), nameof(Turns), nameof(NamesItself), nameof(FullName), nameof(MenuName), nameof(ShowsParts))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Beside), nameof(Value), nameof(Signs), nameof(HasSigns), nameof(Until), nameof(HasUntil), nameof(Except), nameof(HasExcept), nameof(CanPress), nameof(Choices), nameof(HasMenu), nameof(Spoken), nameof(IsOpen), nameof(IsPart), nameof(Icon), nameof(Level), nameof(Turns), nameof(NamesItself), nameof(FullName), nameof(MenuName), nameof(ShowsParts), nameof(IsMarked), nameof(Help))]
     internal partial AgentSettingWords Words { get; set; }
 
     /// <summary>What it is about.</summary>
     internal IReadOnlyList<Word> Name => Words.Name;
+
+    /// <summary>What its answer does, beside its name.</summary>
+    internal string Beside => Words.Beside;
 
     /// <summary>The icon before its name, or null for none.</summary>
     internal string? Icon => Words.Icon;
@@ -62,6 +65,12 @@ internal sealed partial class AgentSettingRow : ObservableObject
     /// <summary>Whether it is a part of the row above it.</summary>
     internal bool IsPart => Words.IsPart;
 
+    /// <summary>Whether it is marked as what decides a request.</summary>
+    internal bool IsMarked => Words.IsMarked;
+
+    /// <summary>What a screen reader adds to a marked row, whose mark is only drawn.</summary>
+    internal string? Help => IsMarked ? Strings.DecidesTheRequest : null;
+
     /// <summary>Whether its parts or the rows inside it show under it.</summary>
     internal bool IsOpen => Words.ShowsParts == true;
 
@@ -91,7 +100,7 @@ internal sealed partial class AgentSettingRow : ObservableObject
     {
         get
         {
-            var words = $"{FullName}: {Value}{(HasExcept ? $", {Except}" : string.Empty)}{(HasUntil ? $", {Until}" : string.Empty)}";
+            var words = $"{FullName}: {Value}{(Beside.Length > 0 ? $", {Beside}" : string.Empty)}{(HasExcept ? $", {Except}" : string.Empty)}{(HasUntil ? $", {Until}" : string.Empty)}";
             return Words.ShowsParts is { } show && !Turns ? UseText.WithParts(words, show) : words;
         }
     }

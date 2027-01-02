@@ -82,7 +82,7 @@ public sealed class VaultAgentsTests
         Assert.True(sheet.MoreTiles[0].IsTaken);
         Assert.Contains("asks each time until you allow it something while it is open", sheet.UncheckedWarning, StringComparison.Ordinal);
         await using var bridge = await app.ConnectAsync(tool);
-        Assert.Equal((AuditMethod.NotConnected, null), Said(await AskAsync(bridge)));
+        await AsksAsync(bridge);
 
         if (isTheSame)
         {
@@ -127,8 +127,6 @@ public sealed class VaultAgentsTests
         }
 
         Task<CredentialReply?> AskAsync(ApproverClient from) => from.RequestAsync(app.Credential() with { ClientLabel = tool }, Token).AsTask();
-
-        static (AuditMethod, string?) Said(CredentialReply? reply) => (reply!.Method, reply.Value?.ToString());
     });
 
     /// <summary>Without asking chosen for the run a page showed is kept for no other, though the page hasn't heard of the other yet; what refuses is for any.</summary>
@@ -176,7 +174,9 @@ public sealed class VaultAgentsTests
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
         Assert.Equal(Strings.WhatItWouldGetHasChanged, await agents.ConnectAsync(_codex, _ => null));
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
-        Assert.Equal(AuditMethod.NotConnected, (await bridge.RequestAsync(app.Credential() with { ClientLabel = _codex }, Token))!.Method);
+        var asked = bridge.RequestAsync(app.Credential() with { ClientLabel = _codex }, Token).AsTask();
+        Click(await app.PromptAsync(), "Deny");
+        Assert.Null((await asked)!.Value);
     });
 
     /// <summary>While the vault's settings can't be used a tool is connected to nothing, so there is nothing to choose.</summary>
@@ -368,7 +368,7 @@ public sealed class VaultAgentsTests
 
         Assert.Null(await agents.DisconnectAsync(_unchecked));
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == _unchecked);
-        Assert.Equal(AuditMethod.NotConnected, (await RunAsync()).Method);
+        Assert.Equal(AuditMethod.OutOfScope, (await RunAsync()).Method);
         Assert.Empty(app.Windows);
 
         async Task<RunReply> RunAsync() => (await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = _unchecked }, Token))!;
@@ -412,7 +412,7 @@ public sealed class VaultAgentsTests
         await using var bridge = await app.ConnectAsync(label);
         var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
 
-        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.OutOfScope : UnnamedRefusal.Method, reply!.Method);
+        Assert.Equal(ToolMaker.CheckedHere(label) is null ? AuditMethod.OutOfScope : NothingGiven.Method, reply!.Method);
         Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(app.Home), out var entries, out _, out var error), error);
         Assert.Equal((AuditTools.Run, "blocked"), (entries[^1].Tool, entries[^1].Method));
         Assert.Empty(reply.Set.Variables);

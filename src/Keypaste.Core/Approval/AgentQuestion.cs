@@ -3,32 +3,45 @@ using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Approval;
 
-/// <summary>An agent's request as the person is asked about it, with what its card needs to say what a yes would come to.</summary>
+/// <summary>An agent's request as the person is asked about it, with what its card needs beside it.</summary>
 /// <param name="Ask">The request, read from the vault.</param>
-/// <param name="Access">What decides, as it did when the request was read.</param>
-public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
+public sealed record AgentQuestion(AgentAsk Ask)
 {
-    /// <summary>Whether Always allow can be kept, which a vault opened to read only can't.</summary>
-    public bool CanKeep { get; init; } = true;
-
-    /// <summary>Why Always allow can't be kept for the run that asks, as the agent's page says it, or null where that isn't why.</summary>
-    public AllowHolds? NotKeptFor { get; init; }
-
     /// <summary>Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</summary>
     public Func<string?>? OtherValue { get; init; }
+
+    /// <summary>Whether the program is the tool the person connected here, or one they let use its name. Any other is asked about for each use, whatever is set.</summary>
+    public bool IsRecognized { get; init; }
+
+    /// <summary>
+    /// Each setting that decides it, as it is kept: whom it is for, what it is about and its place, so a screen can open that one. A default is
+    /// among them, marked as one (<see cref="AccessStatement.IsDefault"/>); empty where nothing set decides, as for what always asks.
+    /// </summary>
+    public IReadOnlyList<AccessStatement> DecidedBy { get; init; } = [];
+
+    /// <summary>Whether it asks since Read values is off for the tool, a switch that can be off with nothing set.</summary>
+    public bool IsReadingOff { get; init; }
+
+    /// <summary>Whether an Allow in the settings is enough to let it through; not for what is the person's each time: a value to type or replace, a key to pick, a key it can't see, or several values in one request.</summary>
+    public bool CanGoThrough { get; init; } = true;
 
     /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
     internal AskingAgent? Asker { get; init; }
 
+    /// <summary>How it stands by the settings of now, which ends it once they answer it.</summary>
+    internal Func<Standing> Standing { get; init; } = () => Approval.Standing.Asked;
+
     /// <summary>What tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
     internal string Versions { get; init; } = string.Empty;
+
+    internal static IReadOnlyList<AccessStatement> SettingsOf(IEnumerable<DecidedRule> decisions) => [.. decisions.Select(each => each.Said).OfType<AccessStatement>().DistinctBy(each => each.Id, StringComparer.Ordinal)];
 
     /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, and the name it gives itself, which it can change with each request, don't count.</summary>
     internal bool IsSame(AgentQuestion other) => string.Equals(Same, other.Same, StringComparison.Ordinal);
 
     /// <summary>What the person was shown that a yes is for, and which items it was about.</summary>
     internal string Same => string.Join('\0', [
-        Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Versions,
+        Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), string.Join(',', Ask.SwitchesOff), Versions,
         .. Ask.Keys.SelectMany(key => new[]
         {
             key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",
@@ -50,9 +63,6 @@ public sealed class CardAnswer(ApprovalAnswer answer)
     /// <summary>For a pick (<see cref="AgentAsk.IsPick"/>), the key they picked.</summary>
     public AskedKey? Picked { get; init; }
 
-    /// <summary>What Always allow keeps, as the card said it.</summary>
-    public YesTerms? Terms { get; init; }
-
     /// <summary>For <see cref="AskedFor.Add"/>, the value they typed.</summary>
     public string? Value
     {
@@ -60,7 +70,7 @@ public sealed class CardAnswer(ApprovalAnswer answer)
     }
 
     /// <summary>Whether they allowed it.</summary>
-    public bool Allows => Answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed;
+    public bool Allows => Answer == ApprovalAnswer.ApprovedOnce;
 
     /// <summary>Hands over the value they typed, once, so nothing holds it after.</summary>
     /// <returns>The value, or null when there is none or it was taken.</returns>
@@ -69,23 +79,31 @@ public sealed class CardAnswer(ApprovalAnswer answer)
     /// <summary>The answer as it counts for a question: one that lacks what the question asked for, or gives more than it offered, is a no.</summary>
     internal CardAnswer For(AgentQuestion question)
     {
-        if (!Allows)
-        {
-            return new CardAnswer(Answer);
-        }
+        var isAboutSwitches = question.Ask.SwitchesOff.Count > 0;
 
-        var ask = question.Ask;
-        var picked = ask.IsPick ? ask.Keys.FirstOrDefault(key => ReferenceEquals(key, Picked)) : null;
-        var value = TakeValue();
-
-        if ((ask.IsPick && picked is null) || (ask.For == AskedFor.Add && value is not { Length: > 0 }))
+        if (isAboutSwitches ? Allows : Answer == ApprovalAnswer.KeptOff)
         {
             return new CardAnswer(ApprovalAnswer.Denied);
         }
 
-        var answered = picked is null ? ask : ask.Picked(picked);
-        return Answer == ApprovalAnswer.AlwaysAllowed && !(question.CanKeep && Terms is { } terms && terms.Yes.Ask.For == answered.For && terms.Yes.Ask.Keys.SequenceEqual(answered.Keys))
+        if (!Allows)
+        {
+            // Only the gate knows of a changed setting, so a card that says so went wrong.
+            return new CardAnswer(Answer == ApprovalAnswer.SettingsChanged ? ApprovalAnswer.Failed : Answer);
+        }
+
+        var ask = question.Ask;
+
+        if (ask.HiddenKeyExists)
+        {
+            return new CardAnswer(ApprovalAnswer.Denied);
+        }
+
+        var picked = ask.IsPick ? ask.Keys.FirstOrDefault(key => ReferenceEquals(key, Picked)) : null;
+        var value = TakeValue();
+
+        return (ask.IsPick && picked is null) || (ask.For == AskedFor.Add && value is not { Length: > 0 })
             ? new CardAnswer(ApprovalAnswer.Denied)
-            : new CardAnswer(Answer) { Picked = picked, Value = ask.For == AskedFor.Add ? value : null, Terms = Answer == ApprovalAnswer.AlwaysAllowed ? Terms : null };
+            : new CardAnswer(Answer) { Picked = picked, Value = ask.For == AskedFor.Add ? value : null };
     }
 }

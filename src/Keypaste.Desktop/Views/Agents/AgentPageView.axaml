@@ -6,8 +6,8 @@
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Agents.AgentPageView"
              x:DataType="vm:AgentPageViewModel">
-  <StackPanel>
-    <Border Classes="place-header">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="place-header">
       <Grid Classes="place-head" ColumnDefinitions="Auto,*,Auto">
         <ctl:IconTile Classes="plain" Classes.tool="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" Icon="{Binding Icon}" Mark="{Binding Mark}" />
         <StackPanel Grid.Column="1" Classes="place-heading">
@@ -27,59 +27,66 @@
         </StackPanel>
       </Grid>
     </Border>
-    <Border Classes="place-page">
-      <StackPanel Classes="sections">
-        <ItemsControl Name="PageNotes" Classes="page-notes" ItemsSource="{Binding Notes}" IsVisible="{Binding Notes.Count}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:AgentPageNote">
-              <ctl:Note Classes="answered" ctl:Announcer.Says="{Binding Spoken}">
-                <StackPanel>
-                  <StackPanel Classes="note-words">
-                    <TextBlock Classes="note-title" Text="{Binding Title}" IsVisible="{Binding HasTitle}" />
-                    <ctl:WordsText Classes="note-text" Words="{Binding Words}" />
-                    <TextBlock Classes="note-text" Text="{Binding More}" IsVisible="{Binding HasMore}" />
-                  </StackPanel>
-                  <ItemsControl Classes="note-answers" ItemsSource="{Binding Answers}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:AgentSettingChoice">
-                        <Button Content="{Binding Label}" Command="{Binding Command}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </ctl:Note>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <ItemsControl Name="PageFacts" Classes="page-notes" ItemsSource="{Binding Facts}" IsVisible="{Binding Facts.Count}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:AgentPageFact">
-              <ctl:Note Classes.warn="{Binding IsWarning}">
-                <Grid Classes="note-row" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="small muted" Icon="{Binding Icon}" />
-                  <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Words}" ctl:Announcer.Says="{Binding Words}" />
-                </Grid>
-              </ctl:Note>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <ctl:Note Name="LoadNote" IsVisible="{Binding AwaitsLoad}">
-          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
-            <ctl:KpIcon Classes="small muted" Icon="info" />
-            <ctl:WordsText Grid.Column="1" Classes="note-text" Words="{Binding LoadWords}" />
-          </Grid>
-        </ctl:Note>
-
-        <agents:AgentTabsView DataContext="{Binding Tabs}" />
-        <ctl:MadeWhenShown IsVisible="{Binding Tabs.ShowsScope}">
-          <agents:AgentScopeView DataContext="{Binding Scope}" />
-        </ctl:MadeWhenShown>
-        <ctl:MadeWhenShown IsVisible="{Binding Tabs.ShowsAccess}">
-          <agents:AgentAccessView DataContext="{Binding Access}" />
-        </ctl:MadeWhenShown>
-      </StackPanel>
+    <Border DockPanel.Dock="Top" Classes="page-request" IsVisible="{Binding HasRequest}">
+      <ctl:MadeWhenShown IsVisible="{Binding HasRequest}">
+        <agents:RequestNoticeView />
+      </ctl:MadeWhenShown>
     </Border>
-  </StackPanel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Border Classes="place-page">
+        <StackPanel Classes="sections">
+          <ItemsControl Name="PageNotes" Classes="page-notes" ItemsSource="{Binding Notes}" IsVisible="{Binding Notes.Count}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AgentPageNote">
+                <ctl:Note Classes="answered" ctl:Announcer.Says="{Binding Spoken}">
+                  <StackPanel>
+                    <StackPanel Classes="note-words">
+                      <TextBlock Classes="note-title" Text="{Binding Title}" IsVisible="{Binding HasTitle}" />
+                      <ctl:WordsText Classes="note-text" Words="{Binding Words}" />
+                      <TextBlock Classes="note-text" Text="{Binding More}" IsVisible="{Binding HasMore}" />
+                    </StackPanel>
+                    <ItemsControl Classes="note-answers" ItemsSource="{Binding Answers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AgentSettingChoice">
+                          <Button Content="{Binding Label}" Command="{Binding Command}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </ctl:Note>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl Name="PageFacts" Classes="page-notes" ItemsSource="{Binding Facts}" IsVisible="{Binding Facts.Count}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AgentPageFact">
+                <ctl:Note Classes.warn="{Binding IsWarning}">
+                  <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                    <ctl:KpIcon Classes="small muted" Icon="{Binding Icon}" />
+                    <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding Words}" ctl:Announcer.Says="{Binding Words}" />
+                  </Grid>
+                </ctl:Note>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ctl:Note Name="LoadNote" IsVisible="{Binding AwaitsLoad}">
+            <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Classes="small muted" Icon="info" />
+              <ctl:WordsText Grid.Column="1" Classes="note-text" Words="{Binding LoadWords}" />
+            </Grid>
+          </ctl:Note>
+
+          <agents:AgentTabsView DataContext="{Binding Tabs}" />
+          <ctl:MadeWhenShown IsVisible="{Binding Tabs.ShowsScope}">
+            <agents:AgentScopeView DataContext="{Binding Scope}" />
+          </ctl:MadeWhenShown>
+          <ctl:MadeWhenShown IsVisible="{Binding Tabs.ShowsAccess}">
+            <agents:AgentAccessView DataContext="{Binding Access}" />
+          </ctl:MadeWhenShown>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

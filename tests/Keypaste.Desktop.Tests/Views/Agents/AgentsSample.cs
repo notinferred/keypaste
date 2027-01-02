@@ -370,6 +370,18 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         return this;
     }
 
+    /// <summary>Sets everything to Never for names nothing may be connected by, or for every tool with no name.</summary>
+    internal AgentsSample Refusing(params Who[] tools)
+    {
+        foreach (var who in tools)
+        {
+            Access.Keep(Current.With(new AccessSentence(AccessStatement.NewId(), who, AgentAccessTree.Every, new AccessPlace { Vault = Current.Vault }, null, AccessRule.Block)));
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return this;
+    }
+
     /// <summary>Takes an agent out.</summary>
     internal void Drop(string name)
     {

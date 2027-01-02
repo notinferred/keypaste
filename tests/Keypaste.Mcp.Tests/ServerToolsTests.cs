@@ -129,6 +129,23 @@ public sealed class ServerToolsTests
         Assert.Equal(expected.Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>No refusal says that a key isn't there, so the descriptions, which are the same for every vault, say that one can be asked for.</summary>
+    [Fact]
+    public async Task What_run_and_ask_say_of_themselves_tells_how_to_ask_for_a_key_that_is_not_there()
+    {
+        await using var harness = new McpHarness();
+        var client = await harness.StartAsync();
+
+        var described = (await ToolsAsync(client)).Where(tool => tool.Name is ToolText.RunToolName or ToolText.AskToolName).Select(tool => tool.Description).ToList();
+
+        Assert.Equal(2, described.Count);
+        Assert.All(described, said =>
+        {
+            Assert.Matches("missing (project )?key", said);
+        });
+        Assert.DoesNotContain("kp://", NothingGiven.Reason, StringComparison.Ordinal);
+    }
+
     /// <summary>Every conversation pays for the list before any tool is called, so it may not grow unnoticed.</summary>
     [Fact]
     public async Task The_whole_tool_list_costs_an_agent_little()
@@ -301,7 +318,7 @@ public sealed class ServerToolsTests
 
         Assert.NotEqual(true, result.IsError);
         Assert.Equal(
-            "The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.",
+            "Nothing was given. Don't ask again or look for another way unless the person tells you to. Go on without it, or ask them here.",
             TextOf(result));
     }
 
@@ -341,7 +358,7 @@ public sealed class ServerToolsTests
 
         Assert.False(saved.IsError, TextOf(saved));
         Assert.Equal("""{"status":"saved","where":"env/dev/stripe"}""", TextOf(saved));
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(refused));
+        Assert.Equal(NothingGiven.Reason, TextOf(refused));
         Assert.True(both.IsError);
         Assert.Equal(2, harness.Approver.SavesReceived.Count);
     }
@@ -366,7 +383,7 @@ public sealed class ServerToolsTests
 
         Assert.False(saved.IsError, TextOf(saved));
         Assert.Equal("""{"status":"saved","id":"kp://acme/dev/STRIPE_KEY"}""", TextOf(saved));
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(refused));
+        Assert.Equal(NothingGiven.Reason, TextOf(refused));
         Assert.True(empty.IsError);
         Assert.Equal(supplied, harness.Approver.SavesReceived.First().Value);
         Assert.Equal(2, harness.Approver.SavesReceived.Count);
@@ -403,7 +420,7 @@ public sealed class ServerToolsTests
 
         Assert.False(changed.IsError, TextOf(changed));
         Assert.All([changed, tagged, untagged], result => Assert.Equal("""{"status":"done"}""", TextOf(result)));
-        Assert.Equal(ToolText.DeniedByHuman, TextOf(denied));
+        Assert.Equal(NothingGiven.Reason, TextOf(denied));
         Assert.True(unrecorded.IsError);
         Assert.Contains("Nothing was given or changed", TextOf(unrecorded), StringComparison.Ordinal);
         Assert.True(malformed.IsError);

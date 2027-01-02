@@ -172,7 +172,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     private ILookup<string, ContentItem> Items => _items ??= contents.Items.ToLookup(item => item.Id, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Every action.</summary>
-    internal static AccessActions Every { get; } = Enum.GetValues<AccessActions>().Aggregate((all, one) => all | one);
+    public static AccessActions Every { get; } = Enum.GetValues<AccessActions>().Aggregate((all, one) => all | one);
 
     /// <summary>What adding and changing items is made of, in the order it is shown. Making and replacing secrets aren't here, since they always ask.</summary>
     public static IReadOnlyList<AccessActions> Changes { get; } = [AccessActions.Save, AccessActions.Edit, AccessActions.DeleteForever];

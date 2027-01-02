@@ -153,7 +153,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var allowed = await RequestAsync(entry, field);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (denied.Decision, denied.Method, denied.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (denied.Decision, denied.Method, denied.Value));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (allowed.Decision, allowed.Method));
         Assert.NotNull(allowed.Value);
         Assert.Equal(2, _channel.Asked);
@@ -187,7 +187,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         var reply = await RequestAsync(entry, field);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal([("denied", "blocked")], Lines());
     }
@@ -263,7 +263,8 @@ public sealed class FieldTypeRequestTests : IDisposable
         var blocked = await RequestAsync("work/every type", "BUNDLE");
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (asked.Decision, asked.Method));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (blocked.Decision, blocked.Method, blocked.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (blocked.Decision, blocked.Method, blocked.Value));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal(1, _channel.Asked);
     }
 
@@ -294,7 +295,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(2));
         var allowed = await RequestAsync("work/github", field);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (asked.Decision, asked.Method, asked.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (asked.Decision, asked.Method, asked.Value));
         Assert.Equal(RequestSubject.OfField(field), Assert.Single(_channel.LastAsk!.Keys).Field);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, value), (allowed.Decision, allowed.Method, allowed.Value));
         Assert.Equal(1, _channel.Asked);
@@ -364,9 +365,9 @@ public sealed class FieldTypeRequestTests : IDisposable
         var allowed = await RequestAsync("work/github", "username");
         var url = await RequestAsync("work/github", "url");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (asked.Decision, asked.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (asked.Decision, asked.Method));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, "octocat"), (allowed.Decision, allowed.Method, allowed.Value));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (url.Decision, url.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (url.Decision, url.Method));
         Assert.Equal(2, _channel.Asked);
     }
 
@@ -378,7 +379,8 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         var blocked = await RequestAsync("work/github", "url");
 
-        Assert.Equal((AuditMethod.Blocked, null), (blocked.Method, blocked.Value));
+        Assert.Equal((NothingGiven.Method, null), (blocked.Method, blocked.Value));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -504,7 +506,8 @@ public sealed class FieldTypeRequestTests : IDisposable
         var blocked = await RequestAttachmentAsync("work/github", _key);
 
         Assert.Equal((AuditMethod.Allowed, Convert.ToBase64String(_keyBytes)), (allowed.Method, allowed.Value));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (blocked.Decision, blocked.Method, blocked.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (blocked.Decision, blocked.Method, blocked.Value));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -515,7 +518,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         var reply = await RequestAttachmentAsync("work/github", "missing.pem");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, ApproverHandler.NothingFound), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, NothingGiven.Reason), (reply.Decision, reply.Method, reply.Reason));
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -627,7 +630,8 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         var reply = await RequestAsync("work/github", "password", authority: authority);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal("prompt", _log.LastMethod);
         Assert.Equal(1, _channel.Asked);
         Assert.Contains(record, reopened.ReadRecords(ReservedGroups.Agents, "acaf").Select(read => read.Value));
     }
@@ -681,7 +685,8 @@ public sealed class FieldTypeRequestTests : IDisposable
         var number = await RequestAsync("cards/Visa", "Number");
 
         Assert.Equal(("Visa", AuditMethod.Allowed), (brand.Value, brand.Method));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (number.Decision, number.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (number.Decision, number.Method));
+        Assert.Equal("prompt", _log.LastMethod);
         Assert.Equal(1, _channel.Asked);
     }
 

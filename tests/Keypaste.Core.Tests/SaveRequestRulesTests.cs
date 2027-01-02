@@ -53,19 +53,6 @@ public sealed class SaveRequestRulesTests : IDisposable
     }
 
     [Fact]
-    public async Task An_always_allow_saves_it_and_the_next_new_key_unasked()
-    {
-        _owner.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        var always = await _owner.SaveAsync(Request("work/stripe"));
-        var next = await _owner.SaveAsync(Request("work/mailgun"));
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (always.Decision, always.Method));
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (next.Decision, next.Method));
-        Assert.Single(_owner.Channel.Questions);
-    }
-
-    [Fact]
     public async Task A_denied_value_is_not_saved_and_the_same_place_is_held_back_without_a_second_prompt()
     {
         _owner.Channel.Answer = ApprovalAnswer.Denied;
@@ -73,7 +60,7 @@ public sealed class SaveRequestRulesTests : IDisposable
         var denied = await _owner.SaveAsync(Request("work/stripe"));
         var again = await _owner.SaveAsync(Request("work/stripe"));
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (denied.Decision, denied.Method));
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason), (denied.Decision, denied.Method, denied.Reason));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
         Assert.Matches("^the same request was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
         Assert.Single(_owner.Channel.Questions);

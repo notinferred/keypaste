@@ -163,8 +163,8 @@ grep -q 'open keypaste and unlock it' "$OUT" || die "the refusal does not say to
 grep -q '"decision":"denied"' "$AUDIT" || die "the refusal was not recorded as denied"
 grep -q "$SECRET" "$AUDIT" && die "the audit log contains the credential"
 
-grep -qF 'The person denied this request by clicking Deny in keypaste.' "$DOC" \
-  || die "$DOC does not show what the agent is told when a person says no"
+in_doc "Nothing was given. Don't ask again or look for another way unless the person tells you to. Go on without it, or ask them here." \
+  'what the agent is told when a person says no'
 
 # ------------------------------------------------------------------------------ E. the payoff table
 OUT="$WORK/log.txt"

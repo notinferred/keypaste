@@ -64,10 +64,10 @@
           <Button Name="No" Classes="answer" Content="No" Command="{Binding NoCommand}" />
           <Button Name="Yes" Classes="answer" Classes.primary="{Binding IsSigned}" Content="Yes" Command="{Binding AllowOnceCommand}" />
         </UniformGrid>
-        <DockPanel Classes="claim-footer agent-card-foot">
-          <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}" />
+        <ctl:FootLine Classes="agent-card-foot">
           <TextBlock Name="Later" Classes="claim-foot-line" Text="Close it to be asked again later" />
-        </DockPanel>
+          <ToggleButton Name="DetailsToggle" Classes="claim-foot-details agent-card-link" Content="Details" IsChecked="{Binding DetailsOpen}" />
+        </ctl:FootLine>
       </StackPanel>
     </Panel>
   </Border>

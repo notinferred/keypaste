@@ -56,7 +56,7 @@ claude mcp add --transport stdio --scope local keypaste \
 
 ## 3. Open the vault in the app
 
-Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. In Agents, choose Claude Code, which is set up but not connected in this vault, and press **Connect**. While the vault is unlocked, the app answers Claude's requests; a request to a locked vault waits up to 45 seconds for you to unlock it, and is then refused.
+Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. In Agents, choose Claude Code, which is set up but not connected in this vault, and press **Connect**. On its **Scope**, turn on **Read values**, which starts off. While the vault is unlocked, the app answers Claude's requests; a request to a locked vault waits up to 45 seconds for you to unlock it, and is then refused.
 
 <a id="008--ask-for-the-deploy"></a>
 
@@ -96,7 +96,7 @@ Claude calls `ask`, and the app puts a prompt in front of you. It asks "Show Cla
 
 ## 7. Approve
 
-Click **Allow once** to allow this request only. Deny, closing the prompt, or letting it time out is a no.
+Click **Allow**, which is for this time only. Deny, closing the prompt, or letting it time out is a no.
 
 Claude runs the deploy again with the key:
 
@@ -125,14 +125,14 @@ keypaste log --since 5m
 
 `exposure` is a listing, and `prompt` the request you approved. The value is never logged; item names and the agent's reason are. `keypaste log verify` checks the hash chain ([Approvals](audit-log.md#knowing-it-has-not-been-edited)).
 
-Ask again and it asks again: Allow once keeps nothing.
+Ask again and it asks again.
 
 ## If you say no
 
 Click **Deny**. Claude reads:
 
 ```
-The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.
+Nothing was given. Don't ask again or look for another way unless the person tells you to. Go on without it, or ask them here.
 ```
 
 For a minute, the same request is refused without asking you.

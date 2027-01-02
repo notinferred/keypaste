@@ -20,9 +20,9 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 **A search can identify accounts.** Results can include titles, groups, field names, project and environment tags, site origins and usernames readable without asking.
 
-**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Reading normally asks. Private keys, passkeys and code setup keys start at Never. A timeout releases nothing on that call, but you can still [answer some requests later](approvals.md).
+**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Reading is off until you turn it on, and then asks. Private keys, passkeys and code setup keys start at Never. A timeout releases nothing on that call, but you can still [answer some requests later](approvals.md).
 
-The app asks in a window of its own: it names the agent, the value it asks for and where that is kept, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
+The app asks in a window of its own: it names the agent, the value it asks for and where that is kept, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny or Allow.
 
 **The app logs decisions locally.** If it can't record one, it refuses the release. [Interrupted requests can leave gaps](audit-log.md#limits-of-the-log).
 

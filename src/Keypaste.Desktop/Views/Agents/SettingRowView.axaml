@@ -20,13 +20,13 @@
       </ctl:OpeningButton>
     </ctl:MadeWhenShown>
     <!-- One button for both: with a menu it opens it, and without one it does what the row does. -->
-    <Button Name="Setting" Classes="may-row" Classes.whole="{Binding NamesItself}" Classes.beside-opener="{Binding Turns}" Classes.open="{Binding ShowsParts}" Command="{Binding PressCommand}" IsHitTestVisible="{Binding CanPress}" Focusable="{Binding CanPress}" AutomationProperties.Name="{Binding Spoken}">
+    <Button Name="Setting" Classes="may-row" Classes.whole="{Binding NamesItself}" Classes.beside-opener="{Binding Turns}" Classes.open="{Binding ShowsParts}" Command="{Binding PressCommand}" IsHitTestVisible="{Binding CanPress}" Focusable="{Binding CanPress}" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Help}">
       <Grid ColumnDefinitions="*,Auto,Auto">
         <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding NamesItself}">
           <ctl:LevelRoom Classes="may-level" Level="{Binding Level}" />
           <ctl:KpIcon Grid.Column="1" Classes="may-icon" Icon="{Binding Icon}" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel Grid.Column="2" Classes="may-about">
-            <ctl:WordsText Classes="may-name" SetsNamesApart="True" Words="{Binding Name}" />
+            <ctl:WordsText Classes="may-name" SetsNamesApart="True" Words="{Binding Name}" Beside="{Binding Beside}" />
             <TextBlock Classes="may-small may-except" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
           </StackPanel>
         </Grid>

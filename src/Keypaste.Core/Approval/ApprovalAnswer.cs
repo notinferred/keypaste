@@ -7,7 +7,7 @@ namespace Keypaste.Core.Approval;
 /// </summary>
 /// <remarks>
 /// A refusal reason explains a denial to the agent and the log. Treat every unexpected answer as a denial (docs/security-model.md law 7).
-/// <see cref="ApprovalAnswers.Releases"/> accepts only <see cref="ApprovedOnce"/>. The credential path handles <see cref="AlwaysAllowed"/> only when offered.
+/// <see cref="ApprovalAnswers.Releases"/> accepts only <see cref="ApprovedOnce"/>.
 /// </remarks>
 public enum ApprovalAnswer
 {
@@ -41,9 +41,12 @@ public enum ApprovalAnswer
     /// <summary>A human allowed this one request and nothing after it.</summary>
     ApprovedOnce = 8,
 
-    /// <summary>A human allowed this request with Always allow: this agent gets this item's field, or the item they picked, without asking from now on.</summary>
-    AlwaysAllowed = 9,
-
     /// <summary>The person is being asked, and the agent chose not to wait for them: its next identical request collects what they say.</summary>
     AskedOnly = 10,
+
+    /// <summary>What agents may do changed in a way that settles the request or what it asks, so it is decided again from the start. It allows nothing.</summary>
+    SettingsChanged = 11,
+
+    /// <summary>For a question about switches that are off (<see cref="Agents.AgentAsk.SwitchesOff"/>), a human keeps them off, which is saved, so nobody is asked about them again until they are turned on. It allows nothing.</summary>
+    KeptOff = 12,
 }

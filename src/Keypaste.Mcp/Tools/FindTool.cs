@@ -82,7 +82,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
         if ((query.IsEmpty ? overview : vaults).Reached(vault, out var unserved) is not { } routes)
         {
-            return Refused(unserved.Method, unserved.Reason, unserved.Refusal, null);
+            return Refused(unserved.Method, unserved.Reason, unserved.Refusal ?? ToolText.Refusal(unserved.Method), null);
         }
 
         if (query.IsEmpty)

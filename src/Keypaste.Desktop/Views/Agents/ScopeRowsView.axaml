@@ -11,7 +11,12 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ScopeRow">
           <Border Classes="may-line scope">
-            <agents:ScopeRowView />
+            <Panel>
+              <ctl:MadeWhenShown IsVisible="{Binding IsMarked}">
+                <Border Classes="may-mark" />
+              </ctl:MadeWhenShown>
+              <agents:ScopeRowView />
+            </Panel>
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

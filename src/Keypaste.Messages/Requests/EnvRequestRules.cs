@@ -11,7 +11,7 @@ public static class EnvRequestRules
     /// <summary>The longest directory shown, and so the longest accepted.</summary>
     public const int MaximumDirectoryLength = 1024;
 
-    /// <summary>The command as one line, quoting an argument that is empty or holds a space or a quote.</summary>
+    /// <summary>The command as one line, quoting an argument that could read as something else without quotes (<see cref="CommandQuoting"/>).</summary>
     /// <param name="command">The command, one argument per item.</param>
     /// <returns>The line a prompt shows.</returns>
     public static string CommandLine(IReadOnlyList<string> command)
@@ -27,7 +27,7 @@ public static class EnvRequestRules
                 line.Append(' ');
             }
 
-            if (argument.Length > 0 && !argument.Any(c => char.IsWhiteSpace(c) || c == '"'))
+            if (!CommandQuoting.Needs(argument))
             {
                 line.Append(argument);
             }

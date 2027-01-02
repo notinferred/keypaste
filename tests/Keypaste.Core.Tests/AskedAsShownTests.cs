@@ -91,18 +91,14 @@ public sealed class AskedAsShownTests : IDisposable
         Assert.Equal((Who.Agent(_agent), 3), (ask.Who, ask.ExpiryReminderDays));
     }
 
-    /// <summary>A vault that can't be saved keeps no answer, so its card is told to offer this time's yes alone, and that yes still gives the value.</summary>
+    /// <summary>A yes needs nothing saved, so it gives the value from a vault that can't be.</summary>
     [Fact]
-    public async Task In_a_read_only_vault_a_yes_is_for_this_time_alone()
+    public async Task In_a_read_only_vault_a_yes_gives_the_value()
     {
         using (ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath))
         {
             Assert.Equal("SENTINEL-GITHUB", (await ReadAsync("work/github")).Value);
-            Assert.False(_channel.Questions[^1].CanKeep);
         }
-
-        await ReadAsync("work/github");
-        Assert.True(_channel.Questions[^1].CanKeep);
     }
 
     /// <summary>An item in several environments says so, above all where a change reaches all of them.</summary>
@@ -147,7 +143,7 @@ public sealed class AskedAsShownTests : IDisposable
 
         var method = request == "read" ? (await ReadAsync("work/github")).Method : (await ChangeAsync("work/github", ItemChangeRules.MoveToRecycleBin)).Method;
 
-        Assert.Equal(AuditMethod.Blocked, method);
+        Assert.Equal(NothingGiven.Method, method);
         Assert.Equal(1, _channel.Asked);
         Assert.NotNull(_vault.Find(_github));
         Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");

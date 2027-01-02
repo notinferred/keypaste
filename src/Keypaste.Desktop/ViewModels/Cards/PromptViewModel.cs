@@ -20,12 +20,10 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// another window lands on the prompt as it appears, and that keystroke is not an approval. A wait begun before the
 /// latest of those arms nothing. Denying needs no focus and no
 /// delay, but for a second on a card that takes the place of one that closed by itself, since that press was meant for the other.
+/// A card hidden behind another takes neither answer.
 /// </para>
 /// <para>
-/// Where a prompt offers a lasting answer, it is pressed under the same protections as one for this one time.
-/// </para>
-/// <para>
-/// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
+/// A claim card answers Return with its primary, the one-time answer, only once the prompt is armed, and Escape with Deny. A
 /// destructive primary takes no Return.
 /// </para>
 /// </remarks>
@@ -48,9 +46,8 @@ internal abstract partial class PromptViewModel : ObservableObject
     protected PromptViewModel(RequesterIdentity? requester)
     {
         Requester = requester;
-        AllowOnceCommand = new RelayCommand(() => Allow(ApprovalAnswer.ApprovedOnce), () => CanAllow && !IsAnswered);
+        AllowOnceCommand = new RelayCommand(Allow, () => CanAllow && !IsAnswered);
         DenyCommand = new RelayCommand(Deny, () => !IsAnswered);
-        AlwaysAllowCommand = new RelayCommand(() => Allow(ApprovalAnswer.AlwaysAllowed), () => CanAllow && OffersAlways && !IsAnswered);
         PreviousCommand = new RelayCommand(() => StepLine?.Invoke(-1), () => HasPlace);
         NextCommand = new RelayCommand(() => StepLine?.Invoke(1), () => HasPlace);
         DismissCommand = new RelayCommand(() => Dismiss?.Invoke(), () => IsExpired);
@@ -109,18 +106,12 @@ internal abstract partial class PromptViewModel : ObservableObject
     }
 
     /// <summary>Whether <paramref name="command"/> allows, so that a key reaches it only once the prompt is armed.</summary>
-    internal virtual bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
+    internal virtual bool IsAllow(ICommand? command) => command is not null && command == AllowOnceCommand;
 
     /// <summary>Allows this request and keeps nothing.</summary>
     internal RelayCommand AllowOnceCommand { get; }
 
     internal RelayCommand DenyCommand { get; }
-
-    /// <summary>Allows this request, and this agent always gets what it asks for from now on.</summary>
-    internal RelayCommand AlwaysAllowCommand { get; }
-
-    /// <summary>Whether the prompt offers Always allow.</summary>
-    internal virtual bool OffersAlways => false;
 
     /// <summary>How long until the prompt denies by itself, in words, which the time bar is named by.</summary>
     [ObservableProperty]
@@ -283,8 +274,11 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>What the card does by itself when its time runs out, which the time bar says before how long is left.</summary>
     protected virtual string AtTheEnd => "Denies";
 
-    /// <summary>What a window closed or withdrawn without an answer comes to, and Deny: a no, unless the prompt tells the two apart.</summary>
+    /// <summary>What a window closed or withdrawn without an answer comes to: a no, unless the prompt tells the two apart.</summary>
     protected virtual ApprovalAnswer WithoutAnAnswer => ApprovalAnswer.Denied;
+
+    /// <summary>What Deny comes to.</summary>
+    protected virtual ApprovalAnswer Refusal => WithoutAnAnswer;
 
     /// <summary>The window closed with no answer. Called on the UI thread.</summary>
     internal void Closed() => Decide(WithoutAnAnswer);
@@ -304,14 +298,17 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     private void Deny()
     {
-        if (_canDeny?.Invoke() != false)
+        if (IsShown?.Invoke() != false && _canDeny?.Invoke() != false)
         {
-            Decide(WithoutAnAnswer);
+            Decide(Refusal);
         }
     }
 
     /// <summary>The prompt could not be put in front of anybody. Safe from any thread.</summary>
     internal void Fail() => _answer.TrySetResult(ApprovalAnswer.Failed);
+
+    /// <summary>Whether the card's window shows, since one hidden behind another in the line still takes an automation's press; set by its window.</summary>
+    internal Func<bool>? IsShown { get; set; }
 
     /// <summary>Whether the card has been the window in front long enough for an allow to answer, asked by every allow at that moment; set by its window.</summary>
     internal Func<bool>? IsFrontNow { get; set; }
@@ -328,9 +325,15 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>
     /// Whether an allow pressed now may answer: only once the card has been in front a moment. Pressed sooner, as a screen reader's
     /// invoke is when its own focus move is what activated the card (THREATS.md T-11), it brings the card in front and answers nothing.
+    /// On a card that doesn't show it does nothing.
     /// </summary>
     protected bool InFrontToAllow()
     {
+        if (IsShown?.Invoke() == false)
+        {
+            return false;
+        }
+
         if (IsFrontNow?.Invoke() ?? IsInFront)
         {
             return true;
@@ -340,11 +343,11 @@ internal abstract partial class PromptViewModel : ObservableObject
         return false;
     }
 
-    private void Allow(ApprovalAnswer answer)
+    private void Allow()
     {
         if (InFrontToAllow())
         {
-            Decide(answer);
+            Decide(ApprovalAnswer.ApprovedOnce);
         }
     }
 
@@ -364,7 +367,6 @@ internal abstract partial class PromptViewModel : ObservableObject
     {
         AllowOnceCommand.NotifyCanExecuteChanged();
         DenyCommand.NotifyCanExecuteChanged();
-        AlwaysAllowCommand.NotifyCanExecuteChanged();
         DismissCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsArming));
         OnAllowsChanged();

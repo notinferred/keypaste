@@ -409,6 +409,9 @@ public sealed record AuditRecord
     /// <summary>Lowercase hex SHA-256 of the run's canonical argv, program first, or null.</summary>
     public string? CommandSha256 { get; init; }
 
+    /// <summary>How many seconds the bridge lets a run's command go on, or null on any other line and for a bridge that didn't say.</summary>
+    public int? TimeLimitSeconds { get; init; }
+
     /// <summary>On a checkpoint line, the HMAC-SHA256 its owner wrote over the chain up to it, as lowercase hex; otherwise null.</summary>
     public string? Checkpoint { get; init; }
 

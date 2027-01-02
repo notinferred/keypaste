@@ -44,6 +44,11 @@ internal sealed partial class SeenRow(string name, Action? toggle) : ObservableO
     [NotifyPropertyChangedFor(nameof(Status), nameof(IsFull))]
     internal partial bool IsIncluded { get; set; }
 
+    /// <summary>Whether it is marked as what decides a request.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
+    internal partial bool IsMarked { get; set; }
+
     /// <summary>Whether its box shows a tick, its own or that of the row over it.</summary>
     internal bool IsFull => IsOn || IsIncluded;
 
@@ -53,8 +58,10 @@ internal sealed partial class SeenRow(string name, Action? toggle) : ObservableO
     /// <summary>What a screen reader says for it.</summary>
     internal string Spoken => Count.Length > 0 ? $"{Name}, {Count}" : Name;
 
-    /// <summary>Its tick, as a screen reader says it.</summary>
-    internal string Status => (IsHeading, IsIncluded, IsOn) switch
+    /// <summary>Its tick, and its mark, which is only drawn, as a screen reader says them.</summary>
+    internal string Status => IsMarked ? $"{Tick}. {Strings.DecidesTheRequest}" : Tick;
+
+    private string Tick => (IsHeading, IsIncluded, IsOn) switch
     {
         (true, _, _) => string.Empty,
         (_, true, _) => Strings.TickedWithItsPlace,

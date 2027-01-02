@@ -57,7 +57,7 @@ namespace Keypaste.AppDriver;
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
 /// a headless display: <c>agent-card</c>, or <c>edit-prompt</c> for a terminal's change and <c>tool-question</c> for whether a tool is still the person's, prints what the window shows, <c>expired</c> after that name when a
-/// terminal's or a browser's stays up saying its time ran out, and <c>withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>yes</c>, <c>no</c>, <c>deny</c> and <c>close</c> click its buttons through
+/// terminal's or a browser's stays up saying its time ran out, and <c>withdrawn</c> when it comes down, and the lines <c>once</c>, <c>allow</c>, <c>yes</c>, <c>no</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
 /// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a card that takes a value and
 /// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.
@@ -107,7 +107,7 @@ internal static class Program
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
-        "             prompt: once, always, allow, yes, no, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a card that takes a value),\n" +
+        "             prompt: once, allow, yes, no, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a card that takes a value),\n" +
         "             frame <png> (the prompt as drawn); activity;\n" +
         "             tools, connect <tool>, connect-remove <agent>, confirm, connect-here <agent>;\n" +
         "             answers <agent>, answer <agent> <row>[=<answer>];\n" +
@@ -117,7 +117,7 @@ internal static class Program
         "       desk <vault>\n" +
         "            (the app's Agents screen, cards, waiting list and saved notices on a clock that moves only when told; per line of standard input:\n" +
         "             clock <seconds>, card, saved, agents, waiting, open <text of a row>, type <value>, pick <the option's number>,\n" +
-        "             once, always, keep, deny, connect <tool>, disconnect <agent>, lock, unlock; each answered by one JSON string)\n" +
+        "             once, deny, connect <tool>, disconnect <agent>, set <a row of the agent's Access page>=<answer>, lock, unlock; each answered by one JSON string)\n" +
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
@@ -1161,7 +1161,7 @@ internal sealed class Driver(string home)
                         .SaveFrameAsync(path).ConfigureAwait(true);
                     break;
 
-                case [("once" or "always" or "allow" or "yes" or "no" or "deny" or "close") and var answer]:
+                case [("once" or "allow" or "yes" or "no" or "deny" or "close") and var answer]:
                     await (screen ?? throw new DriverException("hold answers a prompt only with the app's own"))
                         .AnswerAsync(answer).ConfigureAwait(true);
                     break;

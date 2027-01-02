@@ -659,6 +659,7 @@ public static partial class ApproverProtocol
                 Waited = TimeSpan.FromSeconds(waited),
                 HandsOver = TrueOnly(root, "hands_over"),
                 HandsOverAll = TrueOnly(root, "hands_over_all"),
+                HidesNames = TrueOnly(root, "hides_names"),
             };
 
             return true;
@@ -1556,6 +1557,7 @@ public static partial class ApproverProtocol
                 || !TryReferences(root, out var references)
                 || !TryString(root, "reason", out var reason)
                 || reason.Length > CredentialRequestRules.MaximumReasonLength
+                || !TryOptionalInteger(root, "timeout_seconds", out var timeout)
                 || !TryStrings(root, "exposure", out var exposure)
                 || exposure.Count > MaximumExposureGlobs)
             {
@@ -1572,6 +1574,7 @@ public static partial class ApproverProtocol
                 Keys = keys,
                 References = references,
                 Reason = reason,
+                TimeoutSeconds = timeout,
                 Exposure = exposure,
                 ClientName = Optional(root, "client_name"),
                 ClientVersion = Optional(root, "client_version"),
@@ -1732,6 +1735,7 @@ public static partial class ApproverProtocol
                 Entries = entries,
                 LeftOut = leftOut,
                 LeavesOut = TrueOnly(root, "leaves_out"),
+                NamesNothing = TrueOnly(root, "names_nothing"),
                 Expired = expired,
                 HandOver = outcome == EnvOutcome.Resolved ? Optional(root, "release") : null,
                 Session = Optional(root, "session"),
@@ -1903,6 +1907,12 @@ public static partial class ApproverProtocol
         return root.TryGetProperty(name, out var element)
             && element.ValueKind == JsonValueKind.Number
             && element.TryGetInt32(out value);
+    }
+
+    private static bool TryOptionalInteger(JsonElement root, string name, out int? value)
+    {
+        value = TryInteger(root, name, out var number) ? number : null;
+        return value is not null || !root.TryGetProperty(name, out _);
     }
 
     /// <summary>Reads when an item expires, in seconds since 1970: absent for one that never does.</summary>

@@ -52,8 +52,8 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     /// <summary>Whether a change can be written: until the person says which vault this is, nothing is.</summary>
     public bool CanChange => reader.Current.MayBe.Count == 0;
 
-    /// <summary>Whether the agent has a scope of its own. All agents always do.</summary>
-    public bool IsOwn => who.Kind != AskerKind.Agent || reader.Current.HasOwnScope(who);
+    /// <summary>Whether the agent has a scope of its own, or keeps a switch off that all agents have on. All agents always do.</summary>
+    public bool IsOwn => who.Kind != AskerKind.Agent || IsOwnIn(reader.Current);
 
     /// <summary>Whether reading values is set for the agent alone. All agents' always is.</summary>
     public bool IsReadingOwn => who.Kind != AskerKind.Agent || reader.Current.HasOwnReading(who);
@@ -117,7 +117,7 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     {
         var projects = contents.Places.Select(place => place.ProjectId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var other = seen.Others.ToHashSet();
-        var by = IsOwn ? who : Who.AllAgents;
+        var by = reader.Current.HasOwnScope(who) ? who : Who.AllAgents;
         var shown = reader.Current.Sentences.Seen.Where(sentence => sentence is { IsDefault: false, HasEnded: false } && sentence.Who == by && (sentence.Place.Vault is null || sentence.Place.Vault == reader.Current.Vault))
             .SelectMany(sentence => sentence.Shown.Select((place, index) => (sentence.Id, Index: index, Place: place)));
         foreach (var (id, index, place) in shown.DistinctBy(each => each.Place))
@@ -129,18 +129,31 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
         }
     }
 
-    /// <summary>The sentences once a switch is on or off. What was turned off asks again once it is turned on.</summary>
+    /// <summary>The sentences once a switch is on or off. What was turned off asks again once it is turned on, and is an answer, so the person isn't asked about that switch.</summary>
     /// <param name="kind">The switch. Turning <see cref="ScopeKind.Everything"/> off leaves only what the person picked.</param>
     /// <param name="isOn">Whether it is on.</param>
     /// <returns>The change.</returns>
     public Func<LinkedAccess, AccessSentences> Turn(ScopeKind kind, bool isOn) => kind switch
     {
-        ScopeKind.ReadValues => access => Reading(access, who == Who.AllAgents && !isOn ? null : isOn),
-        ScopeKind.Everything => Changed(seen => isOn ? seen with { Kind = SeenKind.All, AllProjects = true, Projects = _none, Outside = OutsideKinds.All.ToHashSet() }
-            : seen with { Kind = SeenKind.Picked, AllProjects = false, Projects = _none, Outside = new HashSet<OutsideKind>() }),
+        ScopeKind.ReadValues => access => Reading(access, isOn),
+        ScopeKind.Everything => Changed(seen => isOn ? seen with { Kind = SeenKind.All, AllProjects = true, Projects = _none, Outside = OutsideKinds.All.ToHashSet(), KeptOff = new HashSet<OutsideKind>() }
+            : seen with { Kind = SeenKind.Picked, AllProjects = false, Projects = _none, Outside = new HashSet<OutsideKind>(), KeptOff = OutsideKinds.All.ToHashSet() }),
         ScopeKind.Projects => Choose(isOn ? null : []),
-        _ => Changed(seen => isOn == seen.Outside.Contains(OutsideKinds.OfSwitch(kind)!.Value) ? seen
-            : seen with { Kind = SeenKind.Picked, Outside = isOn ? seen.Outside.Append(OutsideKinds.OfSwitch(kind)!.Value).ToHashSet() : seen.Outside.Where(held => held != OutsideKinds.OfSwitch(kind)).ToHashSet() }),
+        _ => Changed(seen => Turned(seen, OutsideKinds.OfSwitch(kind)!.Value, isOn)),
+    };
+
+    /// <summary>The sentences once the person keeps switches off that are: it stays as it is, whether the agent has a scope of its own or not, and they aren't asked about them again until they turn one on.</summary>
+    /// <param name="kinds">The switches. One that is on by now stays on.</param>
+    /// <returns>The change.</returns>
+    internal Func<LinkedAccess, AccessSentences> KeepOff(IReadOnlyCollection<ScopeKind> kinds) => access =>
+    {
+        if (access.MayBe.Count > 0 || access.OffUnanswered(who).Intersect(kinds).ToList() is not { Count: > 0 } off)
+        {
+            return access.Sentences;
+        }
+
+        var kept = off.Contains(ScopeKind.ReadValues) ? Reading(access, false) : access.Sentences;
+        return kept with { Seen = [.. kept.Seen, .. SeenChoice.KeepingOff(access.Vault, who, off.Select(OutsideKinds.OfSwitch).OfType<OutsideKind>())] };
     };
 
     /// <summary>The sentences once it can find what is in some projects, or in all of them.</summary>
@@ -182,7 +195,7 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
 
     /// <summary>The sentences once the agent has no scope of its own and finds what all agents do. What went unasked for it alone and all agents don't find asks from then on.</summary>
     /// <returns>The change.</returns>
-    public Func<LinkedAccess, AccessSentences> FollowAll() => access => access.MayBe.Count > 0 || !access.HasOwnScope(who) ? access.Sentences
+    public Func<LinkedAccess, AccessSentences> FollowAll() => access => access.MayBe.Count > 0 || !IsOwnIn(access) ? access.Sentences
         : SeenChoice.Narrowing(reader.Read(SeenChoice.Without(access, who)), who);
 
     /// <summary>The sentences once reading values is no longer set for the agent alone and goes by all agents'. What it can find stays.</summary>
@@ -190,6 +203,16 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     public Func<LinkedAccess, AccessSentences> FollowAllReading() => access => access.HasOwnReading(who) ? Reading(access, null) : access.Sentences;
 
     private static readonly IReadOnlySet<string> _none = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    private bool IsOwnIn(LinkedAccess access) => who.Kind == AskerKind.Agent
+        && (access.HasOwnScope(who) || SeenChoice.Of(access, Who.AllAgents).Outside.Overlaps(SeenChoice.Of(access, who).KeptOff));
+
+    private static SeenChoice Turned(SeenChoice seen, OutsideKind kind, bool isOn) => seen with
+    {
+        Kind = isOn == seen.Outside.Contains(kind) ? seen.Kind : SeenKind.Picked,
+        Outside = isOn ? seen.Outside.Append(kind).ToHashSet() : seen.Outside.Where(held => held != kind).ToHashSet(),
+        KeptOff = isOn ? seen.KeptOff.Where(held => held != kind).ToHashSet() : seen.KeptOff.Append(kind).ToHashSet(),
+    };
 
     private SeenChoice Seen(LinkedAccess access) => SeenChoice.Of(access, who);
 
@@ -199,7 +222,7 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice?> change) => access =>
         access.MayBe.Count == 0 && change(Seen(access)) is { } after ? after.Keep(access, who, reader.Places, reader.Read) : access.Sentences;
 
-    // Null says nothing of it, which is off for all agents and all agents' setting for one.
+    // Null says nothing of it, which goes by all agents' setting for one.
     private AccessSentences Reading(LinkedAccess access, bool? isOn)
     {
         if (access.MayBe.Count > 0)

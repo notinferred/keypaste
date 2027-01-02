@@ -131,12 +131,20 @@ public sealed partial class ApproverHandler
         List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
 
         // Every value of a set is asked for each time, so its card offers nothing to keep.
-        var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { CanKeep = false };
+        var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason)) with
+        {
+            // No rule releases a set, so a setting can only refuse one.
+            Standing = StandingOf(sight, now => asked.FirstOrDefault(each => !CanFind(now, each.Entry, RequestSubject.OfField(each.Field))) is { Entry: { } gone } lost
+                ? Standing.Refused(now.WhyUnseen(gone, _source.Tags(gone), lost.Field))
+                : Standing.Of([.. asked.Select(each => Decide(now, AskedFor.Read, each.Entry, each.Field))], mayGoThrough: false)),
+            CanGoThrough = false,
+            DecidedBy = AgentQuestion.SettingsOf(decisions),
+        };
         var client = question.Ask.Agent;
 
         if (allowed is not null && allowed.Question.IsSame(question))
         {
-            return Withdrawn(shown[0], cancellationToken) is { } withdrawn ? ForSet(withdrawn, shown) : Released(asked, decisions, cooldownKeys, shown, client);
+            return Withdrawn(shown[0], cancellationToken) is { } withdrawn ? ForSet(withdrawn, shown) : Released(asked, decisions, cooldownKeys, shown, client) with { Stops = () => question.Standing().Stops };
         }
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
@@ -147,6 +155,11 @@ public sealed partial class ApproverHandler
         }
 
         var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
+
+        if (answer.Answer == ApprovalAnswer.SettingsChanged)
+        {
+            return await DecideSetAsync(request, asker, items, allowed: null, cancellationToken).ConfigureAwait(false);
+        }
 
         if (!answer.Allows)
         {
@@ -209,7 +222,7 @@ public sealed partial class ApproverHandler
             {
                 var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find links items";
                 _narrate?.Invoke($"refused a set: {reason}");
-                return SetRefused(AuditMethod.OutOfScope, reason, shown);
+                return SetRefused(AuditMethod.InvalidRequest, reason, shown);
             }
         }
 

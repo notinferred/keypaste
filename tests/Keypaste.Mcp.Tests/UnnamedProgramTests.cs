@@ -39,6 +39,9 @@ public sealed class UnnamedProgramTests : IDisposable
         /// <summary>One without a name.</summary>
         NoName,
 
+        /// <summary>One under a name nobody connected.</summary>
+        NotConnected,
+
         /// <summary>The one the person means, whatever program uses its name.</summary>
         Chosen,
     }
@@ -74,34 +77,25 @@ public sealed class UnnamedProgramTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = program == Program.NoName ? null : _label };
         var client = await harness.StartAsync("--expose", "**");
 
-        // An agent without a name runs nothing, whatever it names.
-        var expected = program == Program.NoName && way.StartsWith("run", StringComparison.Ordinal) ? ToolText.RunOff
-            : program == Program.NoName ? UnnamedRefusal.Reason
-            : $"{UnnamedRefusal.Reason} {AgentAccess.NotRecognized(_label, program == Program.NotProven ? Core.Clients.MakerCheck.Unknown : Core.Clients.MakerCheck.Differs)}";
         var asksAnyway = way is "ask a key" or "save";
 
         foreach (var place in new[] { "missing", "hidden", "never" })
         {
             var refused = await CallAsync(client, owner, way, place);
-            Assert.Equal((place, expected, true), (place, TextOf(refused), refused.IsError));
+            Assert.Equal((place, NothingGiven.Reason, false), (place, TextOf(refused), refused.IsError));
             Assert.True(asksAnyway || owner.Cards == 0, $"a card for {place}");
         }
 
         owner.Cards = 0;
-        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
-        Assert.Equal(expected == ToolText.RunOff ? 0 : 1, owner.Cards);
+        Assert.Equal(NothingGiven.Reason, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(1, owner.Cards);
 
-        if (expected == ToolText.RunOff)
-        {
-            return;
-        }
-
-        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(NothingGiven.Reason, TextOf(await CallAsync(client, owner, way, "shown")));
         Assert.Equal(1, owner.Cards);
 
         owner.Clock.Advance(TimeSpan.FromMinutes(2));
         owner.Answer = ApprovalAnswer.TimedOut;
-        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(NothingGiven.Reason, TextOf(await CallAsync(client, owner, way, "shown")));
         Assert.Equal(2, owner.Cards);
 
         owner.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -109,50 +103,65 @@ public sealed class UnnamedProgramTests : IDisposable
         var allowed = await CallAsync(client, owner, way, "shown");
         Assert.False(allowed.IsError, TextOf(allowed));
         Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
+        Assert.DoesNotContain("\"used\"", TextOf(allowed), StringComparison.Ordinal);
     }
 
-    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out and what is set to Never are one reply, and nobody is asked. The person's own log says which it was, in words the bridge never has.</summary>
+    /// <summary>To the person's own tool too, what isn't there, what its scope leaves out, what is set to Never and what the person denies are one reply, and only what they can answer asks. The person's own log says which it was, in words the bridge never has.</summary>
     [Theory]
     [MemberData(nameof(EachWayAChosenToolAsks))]
-    public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_and_missing(string way)
+    public async Task The_persons_own_tool_is_told_the_same_of_what_is_off_never_missing_and_denied(string way)
     {
         await using Owner owner = new(_directory, Program.Chosen, isTagged: way == "untag");
         await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = _label };
         var client = await harness.StartAsync("--expose", "**");
         List<(string Text, bool? IsError, int Cards)> replies = [];
         List<(string? Method, string Reason, string? By)> lines = [];
+        List<string?> metas = [];
 
         foreach (var place in new[] { "missing", "hidden", "never" })
         {
             (owner.Cards, owner.Answer) = (0, ApprovalAnswer.Denied);
             var reply = await CallAsync(client, owner, way, place);
-            var id = place == "missing" ? $"k2_{new string('0', EntryHandle.DigestLength)}" : EntryHandle.For(owner.NameOf(place));
-            replies.Add((TextOf(reply).Replace(id, "an id", StringComparison.Ordinal).Replace(place, "a place", StringComparison.Ordinal), reply.IsError, owner.Cards));
+            replies.Add((TextOf(reply), reply.IsError, owner.Cards));
             lines.Add(owner.LastLine());
+            metas.Add(reply.Meta?.ToJsonString());
             owner.Clock.Advance(TimeSpan.FromMinutes(10));
         }
 
-        Assert.Equal(("out-of-scope", "rule"), (lines[1].Method, lines[1].By));
-        Assert.Contains("this agent's own Scope leaves this out", lines[1].Reason, StringComparison.Ordinal);
+        // A key or field nothing has is one the person may add, so that is put to them, and a hidden one with it.
+        var asksAnyway = way is "ask a key" or "save";
+        Assert.Equal(asksAnyway ? ("prompt", "person") : ("out-of-scope", "rule"), (lines[1].Method, lines[1].By));
+        Assert.Contains(asksAnyway ? "exists and is hidden from this agent" : "this agent's own Scope leaves this out", lines[1].Reason, StringComparison.Ordinal);
         Assert.Equal(("blocked", "rule"), (lines[2].Method, lines[2].By));
         Assert.Contains("the person set ", lines[2].Reason, StringComparison.Ordinal);
         Assert.Contains(" to Never for this agent, for this item", lines[2].Reason, StringComparison.Ordinal);
 
-        if (way is not ("ask a key" or "save"))
+        if (!asksAnyway)
         {
             Assert.Equal((way == "ask through a link" ? "unfillable" : "out-of-scope", null), (lines[0].Method, lines[0].By));
             Assert.DoesNotContain("Scope", lines[0].Reason, StringComparison.Ordinal);
         }
 
-        Assert.All(lines.Skip(way is "ask a key" or "save" ? 1 : 0), line => Assert.DoesNotContain(line.Reason, harness.Transcript + harness.AuditText, StringComparison.Ordinal));
+        Assert.All(lines.Skip(asksAnyway ? 1 : 0), line => Assert.DoesNotContain(line.Reason, harness.Transcript + harness.AuditText, StringComparison.Ordinal));
         Assert.DoesNotContain("own Scope leaves", harness.Transcript + harness.AuditText, StringComparison.Ordinal);
         Assert.DoesNotContain("the person set ", harness.Transcript + harness.AuditText, StringComparison.Ordinal);
 
-        // A key or field nothing has is one the person may add, so only that is put to them.
-        Assert.Equal(way is "ask a key" or "save" ? replies[2] : replies[0], replies[1]);
-        Assert.Equal(replies[1], replies[2]);
-        Assert.Equal(0, replies[1].Cards);
+        Assert.Equal(replies[0], replies[1]);
+        Assert.Equal((NothingGiven.Reason, false), (replies[1].Text, replies[1].IsError));
+        Assert.Equal((replies[1].Text, replies[1].IsError, 0), replies[2]);
+        Assert.Equal(asksAnyway ? 1 : 0, replies[1].Cards);
         Assert.DoesNotContain(_secret, harness.Transcript, StringComparison.Ordinal);
+
+        // A tag goes unasked for the person's own tool, so there is nothing to deny.
+        if (way is not ("tag" or "untag"))
+        {
+            (owner.Cards, owner.Answer) = (0, ApprovalAnswer.Denied);
+            var denied = await CallAsync(client, owner, way, "shown");
+            Assert.Equal((replies[2].Text, replies[2].IsError, 1), (TextOf(denied), denied.IsError, owner.Cards));
+            Assert.Equal(metas[2], denied.Meta?.ToJsonString());
+            Assert.Equal("prompt", owner.LastLine().Method);
+            owner.Clock.Advance(TimeSpan.FromMinutes(10));
+        }
 
         owner.Answer = ApprovalAnswer.ApprovedOnce;
         var allowed = await CallAsync(client, owner, way, "shown");
@@ -304,7 +313,7 @@ public sealed class UnnamedProgramTests : IDisposable
             // Shown to the asker, and what is hidden or refused said of the items themselves.
             AgentRules RulesFor(Who asker)
             {
-                var held = AgentRules.Defaults with { Agents = [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic", IsAnyProgram = program == Program.Chosen }] };
+                var held = AgentRules.Defaults with { Agents = program == Program.NotConnected ? [] : [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic", IsAnyProgram = program == Program.Chosen }] };
                 held = held with { Sentences = LinkedAccess.Read(_vault, identity, held.Sentences).With(new AccessSentence("first", asker, AccessActions.Save, AccessPlace.Everywhere, null, AccessRule.Ask)) };
                 held = held.Seeing(new SightSentence("shown", asker, AccessPlace.Everywhere, Sight.Shown));
                 held = held with { Sentences = held.Sentences with { Reading = [new ReadingSentence("reading", asker, IsOn: true), new ReadingSentence("all-reading", Who.AllAgents, IsOn: true)] } };

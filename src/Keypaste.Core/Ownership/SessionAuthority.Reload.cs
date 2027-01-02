@@ -38,7 +38,7 @@ public sealed partial class SessionAuthority
     /// <param name="judge">Judges it from the start, reading the rules, the names and the vault as they are then.</param>
     /// <param name="cancellationToken">Cancelled when nobody waits for the answer.</param>
     /// <remarks>
-    /// Nothing read or decided before the reload is kept, so an Always allow releases nothing from the copy it replaced. A person who
+    /// Nothing read or decided before the reload is kept, so an allow releases nothing from the copy it replaced. A person who
     /// was asked was shown that copy, so a request that reached one is not judged twice. Every wait of one request shares one
     /// <see cref="WaitingToUnlock.Expiry"/>, so a file saved again and again holds nothing longer.
     /// </remarks>

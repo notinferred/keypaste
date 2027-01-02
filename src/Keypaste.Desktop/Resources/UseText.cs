@@ -575,6 +575,9 @@ internal static class UseText
     /// <summary>A reason Core words for a line of its own, as the sentence a screen says.</summary>
     internal static string AsSentence(string reason) => Capitalized(reason) + ".";
 
+    /// <summary>A sentence's words inside another one.</summary>
+    internal static string InsideSentence(string words) => words.Length == 0 ? words : char.ToLower(words[0], CultureInfo.CurrentCulture) + words[1..];
+
     /// <summary>Words that complete a sentence, standing as one of their own.</summary>
     internal static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 
@@ -1465,6 +1468,42 @@ internal static class UseText
 
     /// <summary>What the person said of a tool that isn't theirs.</summary>
     internal static string IsntYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.YouSaidThisIsntYourValue, tool);
+
+    /// <summary>An agent and what it wants to do, as "use your shopfront dev keys".</summary>
+    internal static string WantsTo(string agent, string act) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsTo, agent, act);
+
+    /// <summary>An agent that wants keys from two projects.</summary>
+    internal static string WantsKeysFromBoth(string agent, string project, string other) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsKeysFromBoth, agent, project, other);
+
+    /// <summary>An agent that wants one value in its conversation.</summary>
+    internal static string WantsToReadAValue(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToReadAValue, agent);
+
+    /// <summary>An agent that wants values in its conversation.</summary>
+    internal static string WantsToReadValues(string agent, int count) => count == 1 ? WantsToReadAValue(agent) : string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToReadValues, agent, Count(count));
+
+    /// <summary>An agent that wants a key the person is to pick.</summary>
+    internal static string WantsToUseAKey(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWantsToUseAKey, agent);
+
+    /// <summary>How much longer a request waits, as "Waits 58 minutes more".</summary>
+    internal static string WaitsMore(long minutes) => string.Format(CultureInfo.CurrentCulture, Strings.WaitsValueMore, Minutes(minutes));
+
+    /// <summary>A request allowed after its agent's call had ended.</summary>
+    internal static string GoesThroughWhenItAsksAgain(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.GoesThroughWhenValueAsksAgain, agent);
+
+    /// <summary>What a request let through means for those after it.</summary>
+    /// <param name="ends">When that ends, inside a sentence.</param>
+    internal static string LaterOnesGoThroughToo(string ends) => string.Format(CultureInfo.CurrentCulture, Strings.LaterOnesGoThroughTooValue, ends);
+
+    /// <summary>The same once the agent's call had ended.</summary>
+    /// <param name="ends">When that ends, inside a sentence.</param>
+    internal static string ItStoppedWaitingLaterOnesGoThroughToo(string ends) => string.Format(CultureInfo.CurrentCulture, Strings.ItStoppedWaitingLaterOnesGoThroughTooValue, ends);
+
+    /// <summary>The parts of a command drawn as giving a secret away, for a screen reader; nothing where none is.</summary>
+    internal static string Marked(IReadOnlyList<Word> words) => string.Join(", ", words.Where(word => word.Reveals).Select(word => word.Text)) is { Length: > 0 } parts
+        ? string.Format(CultureInfo.CurrentCulture, Strings.MarkedPartValue, parts) : string.Empty;
+
+    /// <summary>That an agent doesn't learn of a key it can't see.</summary>
+    internal static string IsntToldYouHaveIt(string agent) => Capitalized(string.Format(CultureInfo.CurrentCulture, Strings.ValueIsntToldYouHaveIt, agent));
 
     /// <summary>The title of the sheet that connects a tool the person said isn't theirs.</summary>
     internal static string ConnectToolAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectValueAgain, tool);

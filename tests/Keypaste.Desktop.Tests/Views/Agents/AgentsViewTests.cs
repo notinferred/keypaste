@@ -2,14 +2,19 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views.Agents;
 using Xunit;
 
@@ -63,6 +68,11 @@ public sealed class AgentsViewTests
             }),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
             ("add", screen => screen.Page!.Access.AddItemCommand.Execute(null)),
+            ("refused", screen =>
+            {
+                _ = screen.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Unnamed, AgentAccessTree.Every, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block)));
+                screen.Open(Assert.Single(screen.Rows.OfType<RefusedTool>()));
+            }),
         })
         {
             using var on = new AgentsSample("shopfront") { IsQuestionStopped = true }.WithClaude().WithDeeds();
@@ -443,6 +453,152 @@ public sealed class AgentsViewTests
         Assert.False(screen.ShowsDetail);
     });
 
+    /// <summary>The arrows go from the agents over the heading to what is set to Never, and Asks gives the keyboard to the row that takes its place.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(560)]
+    public Task What_is_set_to_Never_is_reached_and_taken_back_with_the_keys(int width) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"), Who.Unnamed);
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        RenderedShell.Drain();
+        var list = app.Named<ListBox>("AgentRows");
+        list.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.ArrowDown);
+        Assert.Equal("Gemini CLI", screen.Refused?.Name);
+        Assert.Same(list.ContainerFromIndex(2), Focused(app));
+        Press(app, PhysicalKey.Enter);
+
+        TakeBack("Gemini CLI");
+        Assert.Equal("Tools with no name", screen.Refused?.Name);
+        Assert.Same(list.ContainerFromItem(screen.Chosen!), Focused(app));
+        Press(app, PhysicalKey.Enter);
+
+        TakeBack("Tools with no name");
+        Assert.Same(screen.Agents[0], screen.Chosen);
+        Assert.Same(list.ContainerFromIndex(0), Focused(app));
+
+        void TakeBack(string name)
+        {
+            Assert.True(screen.ShowsDetail);
+            app.Named<Button>("Setting").Focus(NavigationMethod.Tab);
+            Press(app, PhysicalKey.Space);
+            Press(app, PhysicalKey.ArrowUp);
+            Press(app, PhysicalKey.Enter);
+            Menus.WaitOutTheEntrance();
+            RenderedShell.Drain();
+            Assert.Equal($"{name}: Asks", app.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
+        }
+    });
+
+    /// <summary>Its page becomes an agent's, so the keyboard goes to its row, or to the way back where the page stands in the list's place.</summary>
+    [Theory]
+    [InlineData(1280, true)]
+    [InlineData(560, true)]
+    [InlineData(1280, false)]
+    [InlineData(560, false)]
+    public Task A_refused_tool_that_connects_keeps_the_keyboard(int width, bool isBySheet) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude().Refusing(Who.Agent("gemini-cli"));
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        screen.Open(Assert.Single(screen.Rows.OfType<RefusedTool>()));
+        RenderedShell.Drain();
+        app.Named<Button>(isBySheet ? "ConnectRefused" : "Setting").Focus(NavigationMethod.Tab);
+
+        if (isBySheet)
+        {
+            Press(app, PhysicalKey.Enter);
+            Assert.NotNull(screen.Connect);
+        }
+
+        on.Set(new ConnectedAgent("gemini-cli", "gemini-cli", AgentPresence.Seen));
+        RenderedShell.Drain();
+        screen.Show(null);
+        RenderedShell.Drain();
+        Assert.Equal("gemini-cli", screen.Page?.Agent?.Name);
+        Assert.Same(width == 560 ? app.Named<Button>("BackToList") : app.Named<ListBox>("AgentRows").ContainerFromItem(screen.Chosen!), Focused(app));
+        Assert.Contains(":focus-visible", Focused(app).Classes);
+    });
+
+    [Fact]
+    public Task The_first_agent_connected_from_the_empty_list_has_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront");
+        using var app = Shown(on, out var screen);
+        app.Named<Button>("ConnectFromEmpty").Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.Enter);
+        Assert.NotNull(screen.Connect);
+        on.WithClaude();
+        on.Set(on.Agents[0]);
+        screen.Show(null);
+        RenderedShell.Drain();
+        Assert.Same(app.Named<ListBox>("AgentRows").ContainerFromIndex(0), Focused(app));
+    });
+
+    [Fact]
+    public Task The_last_Never_without_an_agent_gives_the_keyboard_to_Connect() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").Refusing(Who.Agent("gemini-cli"));
+        using var app = Shown(on, out var screen);
+        var connect = app.Named<Button>("ConnectFromEmpty");
+        var list = app.Named<ListBox>("AgentRows");
+        Assert.True(connect.IsEffectivelyVisible);
+        Assert.True(connect.TranslatePoint(new Point(0, connect.Bounds.Height), app.Window)!.Value.Y <= list.TranslatePoint(default, app.Window)!.Value.Y);
+        screen.Open(Assert.Single(screen.Rows.OfType<RefusedTool>()));
+        RenderedShell.Drain();
+        app.Named<Button>("Setting").Focus(NavigationMethod.Tab);
+        screen.Refused!.WhenItAsks[0].Choices[0].Command!.Execute(null);
+        RenderedShell.Drain();
+        Assert.False(list.IsVisible);
+        Assert.Same(connect, Focused(app));
+    });
+
+    /// <summary>A long name is cut before Never in the list and whole on its page, and what its row says wraps rather than being cut.</summary>
+    [Theory]
+    [InlineData(1280, 800, 100)]
+    [InlineData(720, 520, 100)]
+    [InlineData(1280, 800, 200)]
+    [InlineData(720, 520, 200)]
+    public Task A_long_refused_name_is_cut_in_the_list_and_whole_on_its_page(int width, int height, int zoom) => HeadlessSession.On(() =>
+    {
+        try
+        {
+            InterfaceZoom.Set(zoom);
+            var name = string.Concat(Enumerable.Repeat("gateway-", AgentNames.MaximumLength / 8));
+            using var on = new AgentsSample().WithClaude().Refusing(Who.Agent(name));
+            using var app = Shown(on, out var screen);
+            (app.Window.Width, app.Window.Height) = (width, height);
+            RenderedShell.Drain();
+            var list = app.Named<ListBox>("AgentRows");
+            var row = list.ContainerFromIndex(2)!;
+            var texts = row.GetVisualDescendants().OfType<TextBlock>().ToList();
+            var never = texts.Single(text => text.Text == "Never");
+            Assert.DoesNotContain(never.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.True(never.TranslatePoint(new Point(never.Bounds.Width, 0), row)!.Value.X <= row.Bounds.Width);
+
+            if (list.Bounds.Width < 400)
+            {
+                Assert.Contains(texts.Single(text => text.Text == name).TextLayout.TextLines, line => line.HasCollapsed);
+            }
+
+            screen.Open((IAgentsRow)list.Items[2]!);
+            RenderedShell.Drain();
+            var page = app.Window.GetVisualDescendants().OfType<RefusedToolView>().Single();
+
+            foreach (var text in page.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible))
+            {
+                Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed);
+                Assert.True(text.TranslatePoint(new Point(text.TextLayout.Width, 0), page)!.Value.X <= page.Bounds.Width, text.Text);
+            }
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
     [Theory]
     [InlineData(800, 100)]
     [InlineData(720, 100)]
@@ -545,6 +701,178 @@ public sealed class AgentsViewTests
         }
     });
 
+    /// <summary>One row's menu opens with the keyboard in it; of several rows, the first takes the keyboard and nothing opens.</summary>
+    [Theory]
+    [InlineData(1, 1100)]
+    [InlineData(2, 1100)]
+    [InlineData(1, 560)]
+    public Task Settings_opened_for_a_request_are_in_view_with_the_keyboard_there(int count, int width) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample([.. Enumerable.Range(1, 30).Select(number => $"made-up-{number:00}"), "shopfront", "zebra"]).WithClaude();
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        app.Window.Height = 600;
+        app.Show<EntriesViewModel>(DestinationKind.Entries);
+        RenderedShell.Drain();
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [.. new[] { "shopfront", "zebra" }.Take(count).Select(project => Use(on, project))] }));
+        RenderedShell.Drain();
+        screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
+        var button = ButtonOf(app, Row(screen, "shopfront dev"));
+        Assert.Equal(count == 1, button.Flyout!.IsOpen);
+        Assert.Equal(count == 1, Focused(app) is MenuItem);
+        var top = button.TranslatePoint(default, app.Window)!.Value.Y;
+        Assert.InRange(top, 0, app.Window.Height - button.Bounds.Height);
+
+        if (count == 1)
+        {
+            Press(app, PhysicalKey.Escape);
+        }
+
+        Assert.Same(button, Focused(app));
+        Assert.Equal(count, app.Window.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("may-mark") && border.IsEffectivelyVisible));
+        Assert.Equal("Decides the request", AutomationProperties.GetHelpText(button));
+    });
+
+    /// <summary>A card is another window, so the menu waits for keypaste's own to come forward, and for a person who went elsewhere meanwhile it stays closed.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_rows_menu_opens_only_once_the_window_is_in_front(bool hasMoved) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out var screen);
+        WindowInput.Deactivate(app.Window);
+
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, "shopfront")] }));
+        RenderedShell.Drain();
+
+        screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
+        var button = ButtonOf(app, Row(screen, "shopfront dev"));
+        Assert.Same(button, Focused(app));
+        Assert.False(button.Flyout!.IsOpen);
+
+        if (hasMoved)
+        {
+            ButtonOf(app, screen.Page!.Access.Everything[0]).Focus(NavigationMethod.Tab);
+        }
+
+        WindowInput.ActivateFromAnotherApp(app.Window);
+        RenderedShell.Drain();
+        Assert.Equal(!hasMoved, button.Flyout.IsOpen);
+    });
+
+    [Fact]
+    public Task A_row_opened_for_a_request_is_shown_whole() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out _);
+        app.Window.Height = 600;
+        RenderedShell.Drain();
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.ReadValues)] }));
+        RenderedShell.Drain();
+
+        var row = Assert.IsAssignableFrom<Control>(Focused(app)).FindAncestorOfType<ScopeRowView>()!;
+        var page = row.FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(page.Offset.Y > 0);
+        Assert.InRange(row.TranslatePoint(new Point(0, row.Bounds.Height), page)!.Value.Y, 0, page.Bounds.Height + 0.5);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Scope_opened_for_a_request_puts_the_keyboard_on_what_hides_it(bool isProject) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample([.. Enumerable.Range(1, 30).Select(number => $"made-up-{number:00}"), "zebra"]).WithClaude();
+        using var app = Shown(on, out var screen);
+        var project = isProject ? on.Access.Place("zebra", "dev").ProjectId : null;
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Scope = [new ScopeSetting(ScopeKind.Projects, project)] }));
+        RenderedShell.Drain();
+        screen = Assert.IsType<AgentsViewModel>(app.Shell.Content);
+        var focused = Focused(app);
+
+        if (isProject)
+        {
+            Assert.Equal(project, Assert.IsType<SeenRow>(Assert.IsType<ListBoxItem>(focused).DataContext).Id);
+        }
+        else
+        {
+            Assert.Same(screen.Page!.Scope.Kinds[0], Assert.IsType<HeldSwitch>(focused).DataContext);
+        }
+
+        Assert.InRange(focused.TranslatePoint(default, app.Window)!.Value.Y, 0, app.Window.Height - focused.Bounds.Height);
+        Assert.Single(app.Window.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("may-mark") && border.IsEffectivelyVisible);
+    });
+
+    /// <summary>The notice is said as it shows and as it ends, never as minutes pass, and a button that goes with the keyboard hands it on.</summary>
+    [Fact]
+    public Task A_request_over_the_page_is_said_twice_and_keeps_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var app = Shown(on, out var screen);
+        using var notice = Notice(on);
+        app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude) { Access = [Use(on, AgentsSample.Services), Use(on, AgentsSample.Services) with { Actions = AccessActions.Save }] }, notice));
+        RenderedShell.Drain();
+        Assert.StartsWith("Claude Code wants to use your keypaste-services dev keys", Live(), StringComparison.Ordinal);
+        var said = Live();
+        on.Clock.Advance(TimeSpan.FromMinutes(5));
+        RenderedShell.Drain();
+        Assert.Contains("53 minutes", app.Named<WordsText>("RequestAbout").Inlines!.Text, StringComparison.Ordinal);
+        Assert.Equal(said, Live());
+        Assert.Empty(ReachableControls.Problems(app.Window));
+
+        app.Named<Button>("BackToRequest").Focus(NavigationMethod.Tab);
+        Press(app, PhysicalKey.Enter);
+        Assert.Equal("back", Assert.Single(on.Asked));
+        notice.End(RequestEnd.Refused);
+        RenderedShell.Drain();
+        Assert.Equal("This request was refused. Nothing was given. Later ones are refused too", Live());
+        Assert.Equal("DismissRequest", Focused(app).Name);
+        Assert.Empty(ReachableControls.Problems(app.Window));
+        Press(app, PhysicalKey.Enter);
+        Assert.False(Assert.IsType<AgentsViewModel>(app.Shell.Content).Page!.HasRequest);
+        Assert.IsType<TabStripItem>(Focused(app));
+
+        string? Live() => app.Window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live")).Text;
+    });
+
+    [Theory]
+    [InlineData(560, 100)]
+    [InlineData(1100, 200)]
+    public Task A_request_over_the_page_wraps_beside_its_button(int width, int zoom) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var app = Shown(on, out _);
+        app.Window.Width = width;
+        using var notice = Notice(on);
+        InterfaceZoom.Set(zoom);
+
+        try
+        {
+            app.Shell.OpenAgents(app.Session, page => page.OpenSettings(new DecidingSettings(AgentsSample.Claude), notice));
+            RenderedShell.Drain();
+
+            foreach (var end in new RequestEnd?[] { null, RequestEnd.GoesThroughWhenAskedAgain })
+            {
+                if (end is { } how)
+                {
+                    notice.End(how);
+                    RenderedShell.Drain();
+                }
+
+                var button = app.Named<Button>(end is null ? "BackToRequest" : "DismissRequest");
+                var about = app.Named<WordsText>("RequestAbout");
+                var right = about.TranslatePoint(new Point(about.Bounds.Width, 0), app.Window)!.Value.X;
+                var left = button.TranslatePoint(default, app.Window)!.Value.X;
+                Assert.InRange(left, right, app.Window.Bounds.Width - button.Bounds.Width);
+                Assert.DoesNotContain(about.TextLayout.TextLines, line => line.HasCollapsed);
+            }
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
     private static List<RadioButton> ChoiceInView(RenderedShell app)
     {
         var choices = app.Named<ItemsControl>("MoreTiles");
@@ -567,6 +895,18 @@ public sealed class AgentsViewTests
     {
         var access = screen.Page!.Access;
         return access.Everything.Concat(access.Projects).Concat(access.Outside).Concat(access.Also).First(row => row.FullName == name);
+    }
+
+    private static AccessSetting Use(AgentsSample on, string project)
+    {
+        var place = on.Access.Place(project, "dev");
+        return new(AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId });
+    }
+
+    private static RequestNoticeViewModel Notice(AgentsSample on)
+    {
+        AgentAsk ask = new(Who.Agent(AgentsSample.Claude), "Claude Code", AskedFor.Command, [on.Database]) { Tool = AgentsSample.Claude, What = "npm run migrate", In = on.Access.Place(AgentsSample.Services, "dev"), At = AgentsSample.Now };
+        return new(new AgentQuestion(ask), AgentsSample.Now.AddMinutes(58), on.Clock, () => on.Asked.Add("back"), run => run());
     }
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)

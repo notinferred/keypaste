@@ -32,7 +32,7 @@ public sealed class SessionAuthorityTests
 
         Assert.False(McpBridge.IsError(listing));
         Assert.Contains("DEPLOY_KEY", listing.ToString(), StringComparison.Ordinal);
-        Assert.Contains("denied this request", denied.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Nothing was given.", denied.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_secret, string.Join('\n', bridge.Process.Output), StringComparison.Ordinal);
         Assert.Equal(0, bridge.Close());
 

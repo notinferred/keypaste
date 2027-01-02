@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -9,6 +10,17 @@ namespace Keypaste.Desktop.Controls;
 /// </summary>
 internal sealed class RowsInOrder : VirtualizingStackPanel
 {
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // The base can take every row down as it scrolls, apart from the one this names, and the keyboard goes with its row.
+        if (ItemsControl is { } table && Children.FirstOrDefault(row => row.IsKeyboardFocusWithin) is { } focused)
+        {
+            KeyboardNavigation.SetTabOnceActiveElement(table, focused);
+        }
+
+        return base.MeasureOverride(availableSize);
+    }
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         var arranged = base.ArrangeOverride(finalSize);

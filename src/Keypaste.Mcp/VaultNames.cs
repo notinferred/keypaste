@@ -24,7 +24,7 @@ internal static class VaultNames
         return entries is null ? ([], refusal) : (Near(key, entries), null);
     }
 
-    /// <summary>What to tell an agent whose command could not run for want of a key: the closest names, or that the person can type it; null when no key is at fault.</summary>
+    /// <summary>What to tell an agent whose command could not run for want of a key: the closest names, or that the person can type one it sees without a value; null for any other, which reads the one refusal.</summary>
     internal static async ValueTask<string?> MissingAsync(
         VaultRoute route, IReadOnlyList<EnvReference> keys, CancellationToken cancellationToken)
     {
@@ -35,7 +35,7 @@ internal static class VaultNames
 
         return keys.FirstOrDefault(key => Holders(key, entries).Count == 0) is not { } missing ? null
             : Near(missing, entries) is { Count: > 0 } near ? ToolText.Nearest(missing, near)
-            : ToolText.NoValueYet(missing);
+            : Shown(missing, entries) ? ToolText.NoValueYet(missing) : null;
     }
 
     /// <summary>The handle of the one item that holds each key, without a key the owner's names leave out, which it finds itself; or why the keys cannot be asked for together.</summary>
@@ -65,10 +65,11 @@ internal static class VaultNames
                 continue;
             }
 
-            return (handles, new Verdict(
-                AuditMethod.InvalidRequest,
-                $"{key.Project}/{key.Profile} has no single value for {key.Key}, so the set could not be asked for",
-                Near(key, entries) is { Count: > 0 } near ? ToolText.Nearest(key, near) : ToolText.AskAlone(key)));
+            var problem = $"{key.Project}/{key.Profile} has no single value for {key.Key}, so the set could not be asked for";
+
+            return (handles, Near(key, entries) is { Count: > 0 } near ? new Verdict(AuditMethod.InvalidRequest, problem, ToolText.Nearest(key, near))
+                : Shown(key, entries) ? new Verdict(AuditMethod.InvalidRequest, problem, ToolText.AskAlone(key))
+                : new Verdict(AuditMethod.OutOfScope, problem));
         }
 
         return (handles, null);
@@ -109,16 +110,19 @@ internal static class VaultNames
     private static List<ListedEntry> Holders(EnvReference key, IReadOnlyList<ListedEntry> entries) =>
         [.. entries.Where(entry => entry.Fields.Contains(key.Key, StringComparer.Ordinal) && Environments(entry, key.Project).Contains(key.Profile, StringComparer.Ordinal))];
 
+    /// <summary>Whether the agent sees the key, with a value or without one.</summary>
+    private static bool Shown(EnvReference key, IReadOnlyList<ListedEntry> entries) => KeysOf(key.Project, key.Profile, entries).Contains(key.Key, StringComparer.Ordinal);
+
+    private static List<string> KeysOf(string project, string environment, IReadOnlyList<ListedEntry> entries) =>
+        [.. entries.Where(entry => Environments(entry, project).Contains(environment, StringComparer.Ordinal)).SelectMany(entry => entry.Fields.Concat(entry.WithoutValue)).Where(IsKey)];
+
     private static IReadOnlyList<string> Near(EnvReference key, IReadOnlyList<ListedEntry> entries)
     {
-        List<string> KeysOf(string project) =>
-            [.. entries.Where(entry => Environments(entry, project).Contains(key.Profile, StringComparer.Ordinal)).SelectMany(entry => entry.Fields.Concat(entry.WithoutValue)).Where(IsKey)];
-
         List<string> projects = [.. entries.SelectMany(entry => ProjectTag.ProjectsOf(entry.Tags)).Distinct(StringComparer.Ordinal)];
 
         if (projects.Contains(key.Project, StringComparer.Ordinal))
         {
-            var keys = KeysOf(key.Project);
+            var keys = KeysOf(key.Project, key.Profile, entries);
 
             return keys.Contains(key.Key, StringComparer.Ordinal) ? [] : [.. NearNames.Of(key.Key, keys).Select(near => KpReferences.For(key.Project, key.Profile, near))];
         }
@@ -127,7 +131,7 @@ internal static class VaultNames
         return
         [
             .. NearNames.Of(key.Project, projects)
-                .SelectMany(project => NearNames.Of(key.Key, KeysOf(project)).Select(near => KpReferences.For(project, key.Profile, near)))
+                .SelectMany(project => NearNames.Of(key.Key, KeysOf(project, key.Profile, entries)).Select(near => KpReferences.For(project, key.Profile, near)))
                 .Take(NearNames.Maximum),
         ];
     }
@@ -136,6 +140,12 @@ internal static class VaultNames
     {
         var names = route.Names is ApproverEntryNameSource source ? source.Waiting() : route.Names;
         var listing = await names.ListAsync(cancellationToken, locates: true).ConfigureAwait(false);
+
+        // An agent nobody connected is told no names and can still ask for what it names.
+        if (listing.Availability == VaultAvailability.NotConnected)
+        {
+            return ([], false, null);
+        }
 
         if (listing.Availability != VaultAvailability.Available)
         {

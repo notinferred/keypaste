@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.Editing;
@@ -170,7 +169,8 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal((AuditMethod.Allowed, "eu-west-1"), (region.Method, region.Value));
         Assert.Equal(AuditMethod.Prompt, code.Method);
         Assert.Matches("^[0-9]{6}$", code.Value);
-        Assert.Equal((AuditMethod.Blocked, null), (signing.Method, signing.Value));
+        Assert.Equal((NothingGiven.Method, null), (signing.Method, signing.Value));
+        Assert.Equal("blocked", _log.LastMethod);
         Assert.Equal((AuditMethod.OutOfScope, null), (blocked.Method, blocked.Value));
         Assert.Equal(1, _channel.Asked);
         Assert.DoesNotContain(_setupKey, _log.Text(), StringComparison.Ordinal);
@@ -190,7 +190,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var reply = await RequestAsync("work/demo", field);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(ApproverHandler.NothingFound, reply.Reason);
+        Assert.Equal(NothingGiven.Reason, reply.Reason);
         Assert.Equal(0, _channel.Asked);
         var source = new VaultCredentialSource(() => _vault, _clock);
         Assert.True(source.TryFollow(_demo, field, out _, out var refusal, out _));
@@ -443,7 +443,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Contains("STRIPE_KEY → work/Stripe › Secret key secret: the value", reason, StringComparison.Ordinal);
         Assert.Contains("STRIPE_CODE → work/Stripe › GITHUB_2FA one-time code: current code only", reason, StringComparison.Ordinal);
         Assert.Equal([("STRIPE_KEY", "STRIPE_KEY"), ("Secret key", "Secret key"), ("STRIPE_CODE", "STRIPE_CODE"), ("GITHUB_2FA", "GITHUB_2FA")], _channel.LastAsk!.Keys.Select(key => (key.Name, key.Field.Name)));
-        Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", signing.Reason, StringComparison.Ordinal);
+        Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", _log.LastReason, StringComparison.Ordinal);
         Assert.Empty(signing.Set.Variables);
         Assert.Equal(1, _channel.Asked);
     }
@@ -469,7 +469,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
     /// <summary>
     /// What is said of an environment is no yes for an item outside it, so a run with a key that links to one asks each time, whichever of its
-    /// other keys it uses, and offers no Always allow. A run without that key doesn't ask, nor any once the linked field is said to need no question.
+    /// other keys it uses. A run without that key doesn't ask, nor any once the linked field is said to need no question.
     /// </summary>
     [Fact]
     public async Task A_yes_for_an_environment_still_asks_about_a_key_that_links_out_of_it()
@@ -486,7 +486,6 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         Assert.Equal((AuditMethod.Allowed, 0), (plain.Method, askedByPlain));
         Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, 2), (first.Method, second.Method, _channel.Asked));
-        Assert.Empty(AgentYes.Sizes(_channel.LastAsk!, _channel.Questions[^1].Access, _clock.GetUtcNow()));
 
         _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Use, AccessRule.Allow, new AccessPlace { Item = _vault.EntryUuid(_stripe)!.ToLowerInvariant(), Field = "Secret key" }, _agent);
 
@@ -504,7 +503,8 @@ public sealed class ReferenceReleaseTests : IDisposable
         var through = await RequestAsync("work/demo", "CHAIN");
         var beside = await RequestAsync("work/demo", "password");
 
-        Assert.Equal((AuditMethod.Blocked, null), (through.Method, through.Value));
+        Assert.Equal((NothingGiven.Method, null), (through.Method, through.Value));
+        Assert.Equal("blocked", _log.Lines()[^2].GetProperty("method").GetString());
         Assert.Equal((AuditMethod.Allowed, _password), (beside.Method, beside.Value));
         Assert.Equal(0, _channel.Asked);
     }
@@ -519,7 +519,6 @@ public sealed class ReferenceReleaseTests : IDisposable
         var again = await RequestAsync("work/demo", "CHAIN");
 
         Assert.Equal((_secretKey, _secretKey, 2), (first.Value, again.Value, _channel.Asked));
-        Assert.All(_channel.Questions, question => Assert.Empty(AgentYes.Sizes(question.Ask, question.Access, _clock.GetUtcNow())));
     }
 
     private async ValueTask<RunReply> RunAsync(IReadOnlyList<string> keys)

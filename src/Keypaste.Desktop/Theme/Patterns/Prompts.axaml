@@ -8,8 +8,7 @@
 
   <!-- The card every prompt is, one frame for every kind (DESIGN, approval card family): the head, "<who> wants to <verb>";
        a headline in the mono and a meta line; what keypaste checked, apart from the requester's words, boxed and marked not
-       verified; the answers in one row, Deny, then the one-time answer, then Always allow where it is offered; the line saying
-       what Always allow keeps; the timer; the footer. An agent's card has the agent ring and a lilac timer. -->
+       verified; the answers in one row, Deny, then the one-time answer; the timer; the footer. An agent's card has the agent ring and a lilac timer. -->
 
   <Style Selector="Border.claim">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />

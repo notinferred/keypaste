@@ -6,7 +6,6 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -269,57 +268,6 @@ public sealed class ShellStatusTests
         {
             await client.DisposeAsync();
         }
-    }
-
-    /// <summary>An Always allow chosen on a card that keypaste can't keep, as while it isn't using the vault's agent rules, is said in the app with why.</summary>
-    [Fact]
-    public async Task AnAlwaysAllowThatIsNotKept_IsSaidOnScreen()
-    {
-        using var fixture = new TempVault();
-
-        using (var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password))
-        {
-            Assert.True(vault.SetFields(new EntryName(string.Empty, "example"), [new FieldWrite("TOKEN", "made up")]));
-            Assert.True(vault.AddTag(new EntryName(string.Empty, "example"), "env:app"));
-            vault.Save();
-        }
-
-        fixture.Sees("cc");
-
-        // The rules are then sealed once more, and the vault goes back to before that.
-        var older = fixture.Path_ + ".older";
-        File.Copy(fixture.Path_, older);
-        fixture.Sees("cc");
-        File.Move(older, fixture.Path_, overwrite: true);
-        using var authority = Opened(fixture, new ManualClock(AppClock.Start), new AlwaysAllows());
-        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority);
-        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
-        await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
-        Assert.NotNull(client);
-        Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude", "1", "cc") }, Token))!.Attached);
-
-        var reply = await client.ReleaseRunAsync(
-            new RunRequest
-            {
-                Program = Path.Combine(fixture.Home, "deploy"),
-                Command = ["deploy"],
-                Directory = fixture.Home,
-                Project = "app",
-                Reason = "run the tests",
-                Exposure = ["**"],
-                ClientName = "claude",
-                ClientLabel = "cc",
-                Vault = fixture.Path_,
-                Session = serving.Session,
-            },
-            Token);
-
-        Assert.Equal(EnvOutcome.Resolved, reply?.Set.Outcome);
-        await Eventually.HoldsAsync(
-            () => shell.Toasts.Shown.Any(toast => toast.Message.Contains("Always allow wasn't kept", StringComparison.Ordinal)
-                && toast.Message.Contains(Core.Agents.SealedAgentRules.NewerText, StringComparison.Ordinal)),
-            TimeSpan.FromSeconds(10),
-            "nothing said it wasn't kept");
     }
 
     /// <summary>
@@ -1426,12 +1374,6 @@ public sealed class ShellStatusTests
             await Task.Delay(Timeout.Infinite, cancellationToken);
             return new CardAnswer(ApprovalAnswer.Denied);
         }
-    }
-
-    private sealed class AlwaysAllows : IApprovalChannel
-    {
-        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(AgentCardSample.AlwaysAllow(question));
     }
 
     private sealed class AllowsEdits : IApprovalChannel

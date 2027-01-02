@@ -158,7 +158,7 @@ public sealed class CardFrameTests
     });
 
     /// <summary>
-    /// An agent's card opens with nothing focused; the first Tab lands on Deny, then Allow once and Always allow, and Details, at the
+    /// An agent's card opens with nothing focused; the first Tab lands on Deny, then Allow once, and Details, at the
     /// footer's end, comes last; opening it shows the facts keypaste keeps behind it, and each stop says its name (A53).
     /// </summary>
     [Fact]
@@ -181,7 +181,7 @@ public sealed class CardFrameTests
             stops.Add(focused is null ? null : Avalonia.Automation.AutomationProperties.GetName(focused) is { Length: > 0 } name ? name : (focused as ContentControl)?.Content as string);
         }
 
-        Assert.Equal(["Deny", "Allow once", "Always allow", "Details"], stops);
+        Assert.Equal(["Deny", "Allow", "Configure access", "Details"], stops);
         Assert.False(window.FindControl<Control>("Details")!.IsEffectivelyVisible, "the facts behind Details showed before it opened");
         Tap(window, Avalonia.Input.PhysicalKey.Space);
         Assert.True(model.DetailsOpen);
@@ -260,6 +260,9 @@ public sealed class CardFrameTests
                 .Children.OfType<Button>().Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled).Select(button => button.Name).ToList();
             List<string?> expected = [.. answers];
 
+            expected.AddRange(window.GetVisualDescendants().OfType<FootLine>().SelectMany(foot => foot.GetVisualDescendants().OfType<Button>())
+                .Where(link => link is not Avalonia.Controls.Primitives.ToggleButton && link.IsEffectivelyVisible).Select(link => link.Name));
+
             if (model.OffersDetails)
             {
                 expected.Add("DetailsToggle");
@@ -268,7 +271,7 @@ public sealed class CardFrameTests
             Assert.True(model is AgentCardViewModel || model.OffersDetails == !_noDetails.Contains(name), $"{name}: {(model.OffersDetails ? "offers Details it has no facts for" : "lost its Details, so its facts can't be reached")}");
             var details = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Where(toggle => toggle.IsEffectivelyVisible && (toggle.Name == "DetailsToggle" || toggle.Content as string == "Details")).ToList();
             Assert.True(details.Count == (model.OffersDetails ? 1 : 0), $"{name}: {details.Count} Details shown");
-            Assert.All(details, toggle => Assert.True(toggle.Parent is DockPanel footer && footer.Classes.Contains("claim-footer"), $"{name}: Details is in the card's body, not its footer"));
+            Assert.All(details, toggle => Assert.True(toggle.Parent is FootLine || (toggle.Parent is DockPanel footer && footer.Classes.Contains("claim-footer")), $"{name}: Details is in the card's body, not its footer"));
             List<string?> stops = [];
 
             for (var stop = 0; stop < 12 && !stops.Contains(expected[^1]); stop++)

@@ -45,6 +45,9 @@ internal sealed record AgentSettingChoice(string Label, bool IsChosen, ICommand?
         ];
     }
 
+    /// <summary>The last line of a menu, under the words of its choices.</summary>
+    internal static AgentSettingChoice Ends(string words) => new(words, false, null) { Line = "ends" };
+
     /// <summary>The words of a sentence, with the names in them apart.</summary>
     internal IReadOnlyList<Word> Words { get; init; } = [];
 
