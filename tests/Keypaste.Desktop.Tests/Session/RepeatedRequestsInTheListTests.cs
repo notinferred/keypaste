@@ -20,7 +20,7 @@ using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
 namespace Keypaste.Desktop.Tests.Session;
 
-/// <summary>What the person sees of an agent that keeps asking: one line that counts, and one line for many.</summary>
+/// <summary>What the person sees of an agent that keeps asking: one line that counts, one line for many, and when they said no before.</summary>
 [Trait("Level", "UI")]
 public sealed class RepeatedRequestsInTheListTests
 {
@@ -64,6 +64,26 @@ public sealed class RepeatedRequestsInTheListTests
             ["just now", "1 min ago", "59 min ago", "1 hour ago", "3 hours ago"],
             new[] { 0, 1, 59, 60, 200 }.Select(minutes => WaitingWords.Age(at, at + TimeSpan.FromMinutes(minutes))));
     }
+
+    [Fact]
+    public Task A_card_after_a_deny_says_when_and_a_screen_reader_hears_it() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await DeniedAsync(app, app.Ask(), 1);
+        Assert.False(Line(app.Windows[0]).IsVisible);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        var asked = app.Ask();
+        var card = await app.PromptAsync(2);
+
+        Assert.True(Line(card).IsEffectivelyVisible);
+        Assert.Equal("You denied this 1 minute ago", card.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "DeniedBeforeText").Text);
+        Assert.Contains("You denied this 1 minute ago.", ((PromptViewModel)card.DataContext!).Opening, StringComparison.Ordinal);
+        Click(card, "Deny");
+        await asked.WaitAsync(_wait, Token);
+
+        static Control Line(Window window) => window.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Name == "DeniedBefore");
+    });
 
     [Fact]
     public Task A_busy_agents_requests_share_one_line_that_opens_to_each_by_keyboard() => HeadlessSession.On(async () =>

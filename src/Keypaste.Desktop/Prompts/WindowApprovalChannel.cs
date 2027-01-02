@@ -251,6 +251,11 @@ internal sealed class WindowApprovalChannel(
 
         request.Vault = vault?.Invoke();
 
+        if (outlook?.LastDenied is { } denied)
+        {
+            request.DeniedBefore(WaitingWords.Denied(denied, _clock.GetUtcNow()));
+        }
+
         if (outlook is { Question.Ask: { } asks } && (outlook.Reopened is not null || outlook.AgentAsksAgain))
         {
             request.NobodyWaits(
