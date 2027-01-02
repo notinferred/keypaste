@@ -320,7 +320,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
     private static bool SaysPlaces(AgentAsk ask) => ask is { Places.Count: > 0, IsMixed: false } && !ask.Keys.Any(key => key.Kind.NamedOnly);
 
-    private static bool IsOnePlace(AgentAsk ask) => ask.Keys.Select(key => (ask.PlaceOf(key), ask.PlaceOf(key) is null ? key.Where : string.Empty)).Distinct().Count() == 1;
+    private static bool IsOnePlace(AgentAsk ask) => ask.Keys.Select(key => (ask.PlaceOf(key), ask.PlaceOf(key) is null ? key.SaidToBeIn : string.Empty)).Distinct().Count() == 1;
 
     private static bool IsOneFile(AgentAsk ask) => ask.Keys is [{ Field.IsAttachment: true }];
 
@@ -480,7 +480,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         ? [new Word(ShownName.Of(at.Project, _projectLength), IsName: true), new Word($" {ShownName.Of(at.Environment, _environmentLength)}") { StaysWithName = true }]
         : Folder(key);
 
-    private static IReadOnlyList<Word> Folder(AskedKey key) => [key.Where.Length > 0 ? new Word(ShownName.Of(key.Where), IsName: true) : new Word("your vault")];
+    private static IReadOnlyList<Word> Folder(AskedKey key) => [key.SaidToBeIn.Length > 0 ? new Word(ShownName.Of(key.SaidToBeIn), IsName: true) : new Word("your vault")];
 
     private static IReadOnlyList<AskedPlace> AllPlaces(AgentAsk ask, AskedKey key) => [.. new[] { ask.PlaceOf(key) }.OfType<AskedPlace>().Concat(key.Elsewhere).Distinct()];
 
@@ -520,11 +520,11 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         _ => new(ShownName.Of(key.Field.Name), IsName: true),
     };
 
-    // Where a row says a key is: its environment, or its folder where another row says the same of an item elsewhere.
+    // Where a row says a key is: its environment, or its folder where another row says the same of an item elsewhere and the folder is no other project's.
     private static string PlaceText(AgentAsk ask, AskedKey key) =>
-        ask.PlaceOf(key) is { } at && !ask.Keys.Any(other => IsNamedAs(ask, other, key) && other.Where != key.Where) ? $"{at.Project} {at.Environment}" : FolderText(key);
+        ask.PlaceOf(key) is { } at && (key.ProjectsNotOfWhere is not null || !ask.Keys.Any(other => IsNamedAs(ask, other, key) && other.Where != key.Where)) ? $"{at.Project} {at.Environment}" : FolderText(key.SaidToBeIn);
 
-    private static string FolderText(AskedKey key) => key.Where.Length > 0 ? key.Where : "your vault";
+    private static string FolderText(string folder) => folder.Length > 0 ? folder : "your vault";
 
     // Whether two keys are of different items that one name and one environment would both say.
     private static bool IsNamedAs(AgentAsk ask, AskedKey key, AskedKey other) =>
@@ -614,7 +614,9 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         {
             var key = ask.Keys is [var only] ? only : null;
             facts.AddRange((key is null || ask.For == AskedFor.Read ? ask.Places : AllPlaces(ask, key)).Select(at => new AskFact("Project", At(at))));
-            Add("Kept in", key is null ? string.Empty : NeedsFolder(ask, key) ? FolderText(key) : ask.Places.Count == 0 ? key.Where : string.Empty, isName: key?.Where.Length > 0);
+            var needsFolder = key is not null && NeedsFolder(ask, key);
+            Add("Project", facts.Count == 0 ? key?.ProjectsNotOfWhere ?? string.Empty : string.Empty, isName: true);
+            Add("Kept in", key is null ? string.Empty : needsFolder ? FolderText(key.Where) : facts.Count == 0 ? key.Where : string.Empty, isName: key?.Where.Length > 0);
         }
 
         if (!isPick && ask.Keys is [var one])
@@ -635,10 +637,10 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
         static IReadOnlyList<Word> At(AskedPlace at) => [new Word(Line(at.Project), IsName: true), new Word($" {Line(at.Environment)}")];
 
-        static Word Kept(AskedKey key) => new(Line(FolderText(key)), IsName: key.Where.Length > 0);
+        static Word Kept(string folder) => new(Line(FolderText(folder)), IsName: folder.Length > 0);
 
         static IReadOnlyList<Word> Whole(AgentAsk ask, AskedKey key) =>
-            ask.PlaceOf(key) is not { } at ? [Kept(key)] : NeedsFolder(ask, key) ? [.. At(at), new Word(" · "), Kept(key)] : At(at);
+            ask.PlaceOf(key) is not { } at ? [Kept(key.SaidToBeIn)] : NeedsFolder(ask, key) ? [.. At(at), new Word(" · "), Kept(key.Where)] : At(at);
 
         // Two that are called the same in one folder differ only by when they were used.
         AskFact OfRow(AskedKey key)

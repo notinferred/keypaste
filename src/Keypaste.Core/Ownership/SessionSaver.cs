@@ -193,7 +193,7 @@ public sealed partial class SessionSaver
                 !lifetime.IsLive,
                 request.ForProject)
             {
-                Folder = !request.ForProject && question.Ask.Keys[0].HasNamesake ? EntryNameSanitizer.SanitizePath(holder.GroupPath).Text : null,
+                Folder = !request.ForProject && question.Ask.Keys[0].HasNamesake ? EntryNameSanitizer.SanitizePath(question.Ask.Keys[0].SaidToBeIn).Text : null,
                 HistoryDropped = problem is null && applied?.DoneIn(_unlockedFor(lifetime))?.HistoryDropped == true,
             });
             return reply with { IsTold = true };

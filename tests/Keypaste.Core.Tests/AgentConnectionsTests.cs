@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Xunit;
@@ -105,6 +106,40 @@ public sealed class AgentConnectionsTests : IDisposable
         Assert.Equal([_agent], Read(_personal).Agents.Select(agent => agent.Name));
     }
 
+    /// <summary>What all agents are given while the IDs lack one is given to those shown as connected, so that one isn't connected once its ID is back.</summary>
+    [Fact]
+    public void What_all_agents_are_given_never_reaches_one_that_was_missing_then()
+    {
+        Connect(_personal);
+        var whole = File.ReadAllText(ConnectionsPath);
+        LoseTheAgent();
+
+        Assert.Equal([_other], Read(_personal).Agents.Select(agent => agent.Name));
+        Change(_personal, rules => rules.Letting(FieldType.Certificate));
+        File.WriteAllText(ConnectionsPath, whole);
+
+        var held = Read(_personal);
+        Assert.Equal([_other], held.Agents.Select(agent => agent.Name));
+        Assert.DoesNotContain(held.Sentences.Access, said => said.Who.Name == _agent && said.Answer == AccessRule.Allow);
+        Assert.Contains(held.Sentences.Access, said => said.Who.Name == _agent && said.Answer == AccessRule.Block);
+    }
+
+    /// <summary>Any other change keeps what the missing one had, which holds again once its ID is back.</summary>
+    [Fact]
+    public void A_change_that_gives_all_agents_nothing_keeps_a_missing_ones_settings()
+    {
+        Connect(_personal);
+        var whole = File.ReadAllText(ConnectionsPath);
+        LoseTheAgent();
+
+        Change(_personal, rules => rules.Saying(FieldType.Certificate, AccessRule.Block).Letting(FieldType.Url, _other));
+        File.WriteAllText(ConnectionsPath, whole);
+
+        var held = Read(_personal);
+        Assert.Equal([_other, _agent], held.Agents.Select(agent => agent.Name));
+        Assert.Contains(held.Sentences.Access, said => said.Who.Name == _agent && said.Answer == AccessRule.Allow);
+    }
+
     /// <summary>An agent whose rules are from a keypaste that kept no IDs stays connected, but not once it was disconnected, or may have been.</summary>
     [Fact]
     public void An_agent_without_an_id_is_connected_until_it_is_disconnected_once()
@@ -127,6 +162,13 @@ public sealed class AgentConnectionsTests : IDisposable
         .Letting(FieldType.Secret, _agent)
         .Letting(FieldType.Secret, _other)
         .Saying(FieldType.Note, AccessRule.Block, _agent));
+
+    private void LoseTheAgent()
+    {
+        var held = JsonNode.Parse(File.ReadAllText(ConnectionsPath))!.AsObject();
+        Assert.True(held.Remove(_agent));
+        File.WriteAllText(ConnectionsPath, held.ToJsonString());
+    }
 
     private void Disconnect() => Assert.True(AgentConnections.In(_directory).TryDisconnect(_agent, out var problem), problem);
 

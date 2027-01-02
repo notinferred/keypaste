@@ -305,8 +305,8 @@ public sealed class BridgeAcrossVaultsTests
         await using var harness = McpHarness.OfVaults("Personal", "Acme");
         var personal = harness.OwnerOf("Personal");
         var acme = harness.OwnerOf("Acme");
-        personal.FindAnswer = Pages(new("env/dev", "first TOKEN"), new("env/dev", "second TOKEN"), new("env/dev", "third TOKEN"), new("env/TOKEN", "fourth"));
-        acme.FindAnswer = Pages(new("env/dev", "TOKEN"), new("env/dev", "sixth TOKEN"), new("env/TOKEN", "seventh"));
+        personal.FindAnswer = Pages(new("work/dev", "first TOKEN"), new("work/dev", "second TOKEN"), new("work/dev", "third TOKEN"), new("work/TOKEN", "fourth"));
+        acme.FindAnswer = Pages(new("work/dev", "TOKEN"), new("work/dev", "sixth TOKEN"), new("work/TOKEN", "seventh"));
         personal.StartApproving();
         acme.StartApproving();
         var client = await harness.StartAsync();
@@ -315,9 +315,9 @@ public sealed class BridgeAcrossVaultsTests
         var after = Answers.JsonOf(first).GetProperty("after").GetString();
         var second = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "TOKEN", ["after"] = after });
 
-        Assert.Equal(["env/dev/TOKEN", "env/dev/first TOKEN", "env/dev/second TOKEN", "env/dev/third TOKEN", "env/dev/sixth TOKEN"], Names(first));
+        Assert.Equal(["work/dev/TOKEN", "work/dev/first TOKEN", "work/dev/second TOKEN", "work/dev/third TOKEN", "work/dev/sixth TOKEN"], Names(first));
         Assert.Equal(2, Answers.JsonOf(first).GetProperty("more").GetInt32());
-        Assert.Equal(["env/TOKEN/fourth", "env/TOKEN/seventh"], Names(second));
+        Assert.Equal(["work/TOKEN/fourth", "work/TOKEN/seventh"], Names(second));
         Assert.False(Answers.JsonOf(second).TryGetProperty("after", out _));
     }
 

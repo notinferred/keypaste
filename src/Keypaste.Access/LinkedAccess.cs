@@ -468,12 +468,20 @@ public sealed class LinkedAccess : IAccessReader
         !string.Equals(other.Id, item, StringComparison.OrdinalIgnoreCase)
         && (place is null || StagesOf(other.Id).Contains(place)));
 
-    /// <summary>The folder that tells a live item from another of its title, empty at the top of the vault; null where its title alone does.</summary>
+    /// <summary>The projects a live item is in where the folder it is kept in is another project's, which are said in place of that folder; null elsewhere.</summary>
+    /// <param name="item">Its UUID as hex.</param>
+    /// <param name="folder">The folder's path.</param>
+    internal string? ProjectsNotOfFolder(string item, string folder) =>
+        StagesOf(item).Select(stage => stage.Project).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } projects && EnvConvention.IsInAnothersFolder(folder, projects)
+            ? string.Join(" and ", projects)
+            : null;
+
+    /// <summary>The folder that tells a live item from another of its title, or its project where that folder is another's; empty at the top of the vault, null where its title alone does.</summary>
     /// <param name="item">Its UUID as hex.</param>
     public string? FolderToTellApart(string item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _map.Find(item) is [{ Name: { } name }, ..] && HasNamesake(name, item) ? name.GroupPath : null;
+        return _map.Find(item) is [{ Name: { } name }, ..] && HasNamesake(name, item) ? ProjectsNotOfFolder(item, name.GroupPath) ?? name.GroupPath : null;
     }
 
     /// <summary>A live item's attachments, by its UUID as hex.</summary>

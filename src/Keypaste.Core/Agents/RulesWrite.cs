@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>
@@ -8,6 +11,7 @@ public sealed class RulesWrite
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, KeptId> _ids = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, IReadOnlySet<string>> _saidSinceUnlock = new(StringComparer.Ordinal);
     private WeakReference<Vault>? _reopened;
     private string? _root;
     private volatile Kept? _kept;
@@ -102,6 +106,13 @@ public sealed class RulesWrite
             }
         }
     }
+
+    /// <summary>The IDs of the sentences ending at lock that this unlock said, whichever of its writers kept them.</summary>
+    /// <param name="vaultKey">The path key in the home that keeps the rules.</param>
+    internal IReadOnlySet<string> SaidSinceUnlock(string vaultKey) => _saidSinceUnlock.GetValueOrDefault(vaultKey, FrozenSet<string>.Empty);
+
+    /// <summary>Keeps which sentences ending at lock the rules last written hold.</summary>
+    internal void Say(string vaultKey, IReadOnlySet<string> untilLock) => _saidSinceUnlock[vaultKey] = untilLock;
 
     /// <summary>How many changes have ended, so a reader knows one ended while it read.</summary>
     internal int Ended => Volatile.Read(ref _ended);

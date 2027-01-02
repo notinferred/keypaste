@@ -654,7 +654,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.Empty(hidden.Folders);
         Assert.Empty(SeenChoice.Of(Here(read with { Sentences = AccessSentences.OnlyRefusing([read.Sentences]) }), who).Items);
         Assert.NotNull(without.Untold);
-        Assert.True(without.Untold.TryAddTo(without, out var restored, out problem), problem);
+        Assert.True(without.Untold.TryAddTo(without, without, out var restored, out problem), problem);
         Assert.Single(restored.Sentences.Seen, sentence => sentence.Who == who);
         Assert.True(choice.IsSame(SeenChoice.Of(Here(restored), who)));
     }

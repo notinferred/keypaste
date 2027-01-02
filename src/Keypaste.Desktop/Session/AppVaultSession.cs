@@ -2670,6 +2670,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>Called as the window is about to take what a write read, so a test can have another land there.</summary>
+    internal Action? BeforeTaking { get; set; }
+
     /// <summary>Raised on the thread that made a write, the window's or one from outside, once it is over and no other follows it, with whether anything was saved: each screen reads here what it shows next.</summary>
     internal event EventHandler<bool>? WriteEnded;
 

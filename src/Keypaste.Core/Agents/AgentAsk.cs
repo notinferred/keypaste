@@ -53,6 +53,12 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
     /// <summary>Where the person keeps it, such as its folder, to tell two of one title apart.</summary>
     public string Where { get; init; } = string.Empty;
 
+    /// <summary>Its item's projects where <see cref="Where"/> is another project's folder; null elsewhere.</summary>
+    public string? ProjectsNotOfWhere { get; init; }
+
+    /// <summary>What a line that says no environment says it is in.</summary>
+    public string SaidToBeIn => ProjectsNotOfWhere ?? Where;
+
     /// <summary>Whether another item in the vault has its title, so a line that says no environment names its folder.</summary>
     public bool HasNamesake { get; init; }
 

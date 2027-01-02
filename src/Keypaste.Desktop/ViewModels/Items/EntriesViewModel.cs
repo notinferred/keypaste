@@ -229,6 +229,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             listed.Edited -= OnVaultEdited;
             listed.Used -= OnUsed;
             listed.WriteEnded -= OnWriteEnded;
+            LetGoOfRowsOf(listed);
         }
 
         _alsoListed = [.. others.Where(other => !ReferenceEquals(other, _session))];
@@ -505,6 +506,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         : Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null);
 
     private bool _changeHeldOff;
+
+    private bool HoldsChangesOff => UnsavedDraft is not null || Detail is { IsEditing: true };
 
     private void MoveSelection(EntryName name, AppVaultSession vault)
     {
@@ -948,9 +951,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Reads the list's rows again from the vaults it holds, leaving the open item's pane alone.</summary>
     private void ReadRows()
     {
-        _drawn.Clear();
         _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
-        _readAhead.Clear();
         _sorted = null;
         CountCertificateDays();
         OnPropertyChanged(nameof(TotalCount));
@@ -990,14 +991,23 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         if (read.Vault is not { } vault)
         {
+            LetGoOfRowsOf(session);
             return [];
         }
 
         var drawn = _drawn[session] = DrawnFor(session);
+        var shown = ReferenceEquals(session, _taken?.Session) ? _taken?.Ahead.Read : null;
+
+        // The next write's own reading stays for the change it shows.
+        if (shown is null && _readAhead.Of(session) is { } ahead)
+        {
+            shown = ahead.For(vault);
+            _readAhead.Drop(session, ahead);
+        }
 
         try
         {
-            return _readAhead.TryGetValue(session, out var ahead) && ahead.Drawn == drawn && ahead.Read.For(vault) is { } rows ? rows : RowsOf(vault, session, drawn);
+            return shown?.Drawn == drawn ? shown.Rows : RowsOf(vault, session, drawn);
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session.Unlocked, vault))
         {
@@ -1017,7 +1027,18 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private readonly ConcurrentDictionary<AppVaultSession, Drawn> _drawn = [];
 
     // The rows as a write left them, until the list is next read or its vault locks.
-    private readonly ConcurrentDictionary<AppVaultSession, (Drawn Drawn, ReadAhead<List<EntryRow>> Read)> _readAhead = [];
+    private readonly ReadsAhead<DrawnRows> _readAhead = new();
+
+    private sealed record DrawnRows(Drawn Drawn, List<EntryRow> Rows);
+
+    // What the change being shown left, which is shown as it is even where the vault has changed again.
+    private (AppVaultSession Session, ReadAhead<DrawnRows> Ahead)? _taken;
+
+    private void LetGoOfRowsOf(AppVaultSession session)
+    {
+        _drawn.TryRemove(session, out _);
+        _readAhead.Drop(session);
+    }
 
     // On the write's own thread, so the window never stands still for the items of the whole vault.
     private void OnWriteEnded(object? sender, bool saved)
@@ -1028,11 +1049,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var drawn = last with { Uses = Volatile.Read(ref _uses) };
-
-        if (session.Read<ReadAhead<List<EntryRow>>?>(vault => ReadAhead<List<EntryRow>>.Of(vault, now => RowsOf(now, session, drawn)), null) is { } read)
-        {
-            _readAhead[session] = (drawn, read);
-        }
+        _readAhead.Read(session, vault => new DrawnRows(drawn, RowsOf(vault, session, drawn)));
 
         // Closed or locked meanwhile.
         if (Volatile.Read(ref _disposed) || !session.IsUnlocked)
@@ -1078,7 +1095,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <remarks>A renamed item already has a new pane, and a removed one none.</remarks>
     internal void ShowChangeFromElsewhere()
     {
-        if (UnsavedDraft is not null || Detail is { IsEditing: true })
+        if (HoldsChangesOff)
         {
             _changeHeldOff = true;
             return;
@@ -1097,6 +1114,39 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Reread?.Invoke();
+    }
+
+    /// <summary>Shows a vault's change from elsewhere as the write that made it read it, leaving it marked while another write is to show both.</summary>
+    /// <param name="session">The vault.</param>
+    /// <param name="unshown">The vaults with a change to show.</param>
+    internal void ShowChangeFromElsewhere(AppVaultSession session, ConcurrentDictionary<AppVaultSession, long> unshown)
+    {
+        // The rows stay for when the form closes.
+        if (HoldsChangesOff)
+        {
+            if (unshown.TryRemove(session, out _))
+            {
+                ShowChangeFromElsewhere();
+            }
+
+            return;
+        }
+
+        if (!_readAhead.TryTake(session, unshown, out var ahead))
+        {
+            return;
+        }
+
+        _taken = ahead is null ? null : (session, ahead);
+
+        try
+        {
+            ShowChangeFromElsewhere();
+        }
+        finally
+        {
+            _taken = null;
+        }
     }
 
     /// <summary>Raised before the rows are replaced by a change from elsewhere, which would leave the keyboard on nothing and choose one item of several.</summary>

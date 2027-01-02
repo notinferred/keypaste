@@ -1465,6 +1465,109 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal(AccessRule.Block, Held().Note);
     }
 
+    /// <summary>A vault moved before another one replaced the home's identity isn't new: its Nevers hold at once, and the person is told and can start over from them.</summary>
+    [Theory]
+    [InlineData("replaced", true)]
+    [InlineData("replaced", false)]
+    [InlineData("missing", true)]
+    [InlineData("missing", false)]
+    public void A_moved_vault_keeps_its_nevers_once_the_homes_identity_was_replaced(string identity, bool isMoved)
+    {
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => Bring(_first, second, isMoved));
+        ReplaceIdentity(isMissing: identity == "missing");
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, SealedAgentRules.MissingText), Held());
+        Assert.Equal(AccessRule.Block, Answers().Delete);
+        Refuses(SealedAgentRules.MissingText);
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
+        Reopen(second, () => { });
+        Assert.Equal(AccessRule.Block, Answers().Delete);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
+    }
+
+    /// <summary>A vault that stayed in its place has its Nevers hold too while it waits to be started over.</summary>
+    [Fact]
+    public void A_vault_in_its_place_keeps_its_nevers_once_the_homes_identity_was_replaced()
+    {
+        ReplaceIdentity();
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, SealedAgentRules.IgnoredText), Held());
+    }
+
+    /// <summary>A copy made before the identity was replaced knows the original's file, which was sealed again since.</summary>
+    [Fact]
+    public void A_copy_keeps_the_nevers_the_original_sealed_under_the_new_identity()
+    {
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        ReplaceIdentity();
+        Assert.True(_rules.TryStartOver(SealedAgentRules.IgnoredText, out var problem), problem);
+        Reopen(second, () => { });
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
+    }
+
+    /// <summary>One fault in the agents folder can take the home's identity and the moved vault's old file. What that file refused may be lost then, so the person is told.</summary>
+    [Theory]
+    [InlineData("cut short", "replaced")]
+    [InlineData("cut short", "missing")]
+    [InlineData("unreadable", "replaced")]
+    [InlineData("without its seal", "replaced")]
+    [InlineData("edited", "replaced")]
+    [InlineData("older", "replaced")]
+    [InlineData("older", "missing")]
+    public void A_moved_vault_whose_old_file_is_damaged_too_is_not_taken_for_new(string file, string identity)
+    {
+        var path = RulesOf(_first).Path;
+        var older = File.ReadAllText(path);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => Bring(_first, second, isMoved: true));
+        var text = File.ReadAllText(path);
+        File.WriteAllText(path, file switch
+        {
+            "cut short" => text[..200],
+            "unreadable" => text[..(text.Length / 2)] + "\0",
+            "without its seal" => text[..text.IndexOf($"[[{AgentRulesFile.SealTable}]]", StringComparison.Ordinal)],
+            "edited" => text.Replace("\"block\"", "\"ask\"", StringComparison.Ordinal),
+            _ => older,
+        });
+        Assert.NotEqual(text, File.ReadAllText(path));
+        ReplaceIdentity(isMissing: identity == "missing");
+
+        Assert.Equal(SealedAgentRules.MissingText, Held().Ignored);
+        Refuses(SealedAgentRules.MissingText);
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
+        Assert.Null(Held().Ignored);
+        Reopen(second, () => { });
+        Assert.Null(Held().Ignored);
+        Change(rules => rules.Connecting("cursor"));
+    }
+
+    /// <summary>A vault another computer set rules for is new here, where no file of its own is, whatever other vaults have here.</summary>
+    [Fact]
+    public void A_vault_with_rules_on_another_computer_starts_at_the_defaults_here()
+    {
+        var elsewhere = Path.Combine(_directory, "elsewhere");
+        var path = PathIn("other", "other.kdbx");
+        using (var other = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
+        {
+            Assert.True(Over(AgentRulesFile.For(elsewhere, VaultIdentity.Of(elsewhere, path)), other).TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Block), out var problem), problem);
+        }
+
+        _rules = Over(AgentRulesFile.For(elsewhere, VaultIdentity.Of(elsewhere, _first)), _vault);
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask, null), Held());
+        Change(rules => rules.Connecting("cursor"));
+    }
+
     /// <summary>What was refused for an earlier copy's ID still applies to the vault recovering its settings.</summary>
     [Fact]
     public void Starting_over_without_the_identity_keeps_a_never_for_an_earlier_copys_id()
@@ -1811,6 +1914,18 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _rules = new SealedAgentRules(RulesOf(second), () => _vault, new RulesWrite(), edit => Saved(_vault, edit), shared);
 
         Assert.Equal((AccessRule.Ask, AccessRule.Block), (Held().Secret, Held().Note));
+    }
+
+    /// <summary>As starting over in another vault does once agents.id is damaged, or as losing the file does.</summary>
+    private void ReplaceIdentity(bool isMissing = false)
+    {
+        var path = PathIn("other", "other.kdbx");
+        File.Delete(RulesOf(_first).HomeIdPath);
+        if (!isMissing)
+        {
+            using var other = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
+            Assert.True(Over(other, path).TryChange(rules => rules.Connecting("cursor"), out var problem), problem);
+        }
     }
 
     private void StopMove(Vault vault, bool saved, Action? beforeSave = null)

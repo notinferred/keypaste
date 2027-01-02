@@ -28,13 +28,15 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
 
     /// <summary>
     /// Rules with all of it again, to be written. An agent connected again meanwhile starts anew, and what all agents had goes with the last
-    /// one it is for: any other agent connected would have it too, though nobody showed the person that.
+    /// one it is for: any other agent connected would have it too, though nobody showed the person that. For the same reason a change that
+    /// gives all agents more disconnects these, which nothing showed the person either.
     /// </summary>
     /// <param name="rules">The rules a change came to.</param>
+    /// <param name="before">The rules it was made to, or null where they start over.</param>
     /// <param name="whole">The rules to write.</param>
     /// <param name="problem">Why nothing is to be written, otherwise empty.</param>
     /// <returns>False where an agent was connected that would have what all agents had.</returns>
-    internal bool TryAddTo(AgentRules rules, out AgentRules whole, out string problem)
+    internal bool TryAddTo(AgentRules rules, AgentRules? before, out AgentRules whole, out string problem)
     {
         (whole, problem) = (rules, string.Empty);
         List<KnownAgent> agents = [.. Agents.Where(agent => !rules.Agents.Any(connected => string.Equals(connected.Name, agent.Name, StringComparison.Ordinal)))];
@@ -45,6 +47,12 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
             problem = $"keypaste can't tell which tools are connected on this computer, since {AgentConnections.FileName} can't be read or lost some, and connecting this one now would end what all agents have. "
                 + $"Put that file back, or run `keypaste agents rm` for each of these first: {string.Join(", ", agents.Select(agent => agent.Name))}";
             return false;
+        }
+
+        if (before is not null && GivesAllAgentsMore(before.Sentences, rules.Sentences))
+        {
+            whole = rules with { Untold = null };
+            return true;
         }
 
         var sentences = rules.Sentences;
@@ -64,5 +72,22 @@ internal sealed record UntoldAgents(IReadOnlyList<KnownAgent> Agents, IReadOnlyL
         return true;
 
         bool IsKept(Who who) => who == Who.AllAgents ? rules.Agents.Count == 0 : agents.Exists(agent => string.Equals(agent.Name, who.Name, StringComparison.Ordinal));
+    }
+
+    private static bool GivesAllAgentsMore(AccessSentences before, AccessSentences after)
+    {
+        var (had, have) = (OfAll(before), OfAll(after));
+        return after.MostTogether(Who.AllAgents) > before.MostTogether(Who.AllAgents)
+            || have.Except(had).Any(said => said.Gives)
+
+            // With no yes left for all agents, one ask or never fewer gives nothing.
+            || had.Except(have).Any(said => !said.Gives && (said.Sentence is not AccessSentence || have.Any(each => each is { Gives: true, Sentence: AccessSentence })));
+
+        static List<(object Sentence, bool Gives)> OfAll(AccessSentences sentences) =>
+        [
+            .. sentences.Access.Where(said => said.Who == Who.AllAgents && !said.IsDefault).Select(said => ((object)said, said.Answer == AccessRule.Allow)),
+            .. sentences.Seen.Where(said => said.Who == Who.AllAgents && !said.IsDefault).Select(said => ((object)said, said.Shown.Any())),
+            .. sentences.Reading.Where(said => said.Who == Who.AllAgents).Select(said => ((object)said, said.IsOn)),
+        ];
     }
 }

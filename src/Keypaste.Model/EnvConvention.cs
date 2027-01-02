@@ -39,6 +39,19 @@ public static class EnvConvention
             : null;
     }
 
+    /// <summary>Whether a group path is in a project's folder and that project is none of an item's.</summary>
+    /// <param name="groupPath">The group path of the item.</param>
+    /// <param name="projects">The projects the item is in.</param>
+    internal static bool IsInAnothersFolder(string groupPath, IReadOnlyCollection<string> projects) =>
+        groupPath.StartsWith(RootGroup + "/", StringComparison.Ordinal) && !projects.Contains(groupPath.Split('/')[1], StringComparer.Ordinal);
+
+    /// <summary>The group path an agent is told an item is in, which never names a project it wasn't told the item is in.</summary>
+    /// <param name="groupPath">The group path of the item.</param>
+    /// <param name="projects">The projects of the item that the agent is told of.</param>
+    /// <returns>The item's own, or that of the first project where it is another project's, empty without one.</returns>
+    internal static string ToldGroupPath(string groupPath, IReadOnlyList<string> projects) =>
+        !IsInAnothersFolder(groupPath, projects) ? groupPath : projects.Count > 0 ? GroupPath(projects[0]) : string.Empty;
+
     /// <summary>Whether a project name is one keypaste is willing to create.</summary>
     /// <param name="project">The project name to check.</param>
     /// <param name="error">A message naming the problem, or empty when the name is valid.</param>

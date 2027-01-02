@@ -178,6 +178,12 @@ public sealed class AgentAccess : IAgentSight
         return [.. tags.Where(tag => ProjectTag.Read(tag) is not { Kind: ProjectTagKind.Member } member || items.All(item => item.Subjects.Append(_password).Any(field => FindsThrough(item, field, new KeyStage(member.Project!, member.Environment!)))))];
     }
 
+    /// <summary>An item as a reply names it to the agent, which never tells it a project it can't find.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="tags">Its own tags.</param>
+    internal string Told(EntryName name, IReadOnlyList<string> tags) =>
+        EntryName.Shown(new EntryName(EnvConvention.ToldGroupPath(name.GroupPath, ProjectTag.ProjectsOf(Shown(name, tags))), name.Title));
+
     private bool FindsThrough(MappedItem item, RequestSubject field, KeyStage stage) => _heldTo.All(who => Linked.FindsThrough(who, item, field, stage, Now));
 
     /// <summary>Why a program that uses a tool's name isn't taken for it, and what the person can do where that would change it.</summary>

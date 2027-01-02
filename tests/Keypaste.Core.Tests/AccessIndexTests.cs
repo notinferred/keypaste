@@ -52,6 +52,16 @@ public sealed class AccessIndexTests : IDisposable
         Assert.Empty(Find(Everything(), new AccessQuery(Text: "github billing")));
     }
 
+    /// <summary>A search that found an item by another project's folder would tell the agent that the project exists.</summary>
+    [Fact]
+    public void Text_does_not_find_an_item_by_the_folder_of_a_project_it_is_not_in()
+    {
+        IndexedEntry[] kept = [InProject(Item("env/secret", "Stripe"), "env:acme:dev")];
+
+        Assert.Empty(Find(kept, new AccessQuery(Text: "secret")));
+        Assert.Single(Find(kept, new AccessQuery(Text: "acme")));
+    }
+
     [Fact]
     public void An_exact_title_or_host_keeps_its_place_first()
     {
