@@ -77,7 +77,7 @@ public sealed partial class SessionAuthority
     /// <param name="picks">Gains what they pick.</param>
     /// <param name="request">The agent's run.</param>
     /// <param name="access">What decides.</param>
-    /// <param name="use">What a refusal holds back.</param>
+    /// <param name="window">The window that asks (<see cref="AskingAgent.Window"/>).</param>
     /// <param name="client">Who a line names as asking.</param>
     /// <param name="lifetime">The unlock asked under.</param>
     /// <param name="environments">Where the person is asked.</param>
@@ -88,7 +88,7 @@ public sealed partial class SessionAuthority
         RunPicks picks,
         RunRequest request,
         AgentAccess access,
-        string use,
+        string window,
         AuditClient client,
         SessionLifetime lifetime,
         SessionEnvironments environments,
@@ -105,6 +105,7 @@ public sealed partial class SessionAuthority
         foreach (var clash in clashes.DistinctBy(clash => (clash.Project, clash.Stage, clash.Key)))
         {
             AuditPlace where = new(clash.Project, clash.Stage);
+            var use = ApprovalGate.UseOf(window, "pick for a run", [NameOf(clash), request.Directory, .. request.Command]);
 
             var place = access.Linked.PlaceNamed(clash.Project, clash.Stage);
             List<AskedKey> keys = [.. clash.Holders.Select(holder => holder.Source).Select(source =>

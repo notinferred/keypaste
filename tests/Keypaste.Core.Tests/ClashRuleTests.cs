@@ -145,6 +145,29 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(3, _channel.PickersAsked);
     }
 
+    /// <summary>Each variable of one run is its own question, so a pick's card says what the person answered for that variable alone.</summary>
+    [Fact]
+    public async Task A_pick_says_nothing_of_what_was_picked_for_another_variable()
+    {
+        ProjectVariables.Set(_vault, "acme", "dev", "MAIL_KEY", _mine);
+        Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _other), new FieldWrite("MAIL_KEY", _other)]));
+        _vault.Save();
+        List<(string Name, bool? IsAllow)> said = [];
+        _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
+        _channel.WhileAsking = () =>
+        {
+            if (_channel.Questions[^1].Ask is { IsPick: true } ask)
+            {
+                said.Add((ask.Keys[0].Name, CardOutlook.Current!.LastAnswer?.IsAllow));
+            }
+        };
+
+        await RunAsync("conn-picks", keys: ["MAIL_KEY", "STRIPE_KEY"]);
+        await RunAsync("conn-picks", keys: ["MAIL_KEY", "STRIPE_KEY"]);
+
+        Assert.Equal([("MAIL_KEY", null), ("MAIL_KEY", true), ("STRIPE_KEY", null), ("STRIPE_KEY", true)], said.Order());
+    }
+
     /// <summary>What was picked holds until its run is answered, so an agent told to ask again isn't asked which item a second time.</summary>
     [Fact]
     public async Task A_pick_holds_while_its_run_waits_for_its_own_card()
@@ -288,7 +311,7 @@ public sealed class ClashRuleTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<RunReply> RunAsync(string? id = null, string reason = "seed the database")
+    private async Task<RunReply> RunAsync(string? id = null, string reason = "seed the database", string[]? keys = null)
     {
         var connection = id ?? $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
@@ -301,7 +324,7 @@ public sealed class ClashRuleTests : IDisposable
                 Command = ["npm", "run", "seed"],
                 Directory = _directory,
                 Project = "acme",
-                Keys = ["STRIPE_KEY"],
+                Keys = keys ?? ["STRIPE_KEY"],
                 Reason = reason,
                 Exposure = ["**"],
                 ClientName = "Claude Code",

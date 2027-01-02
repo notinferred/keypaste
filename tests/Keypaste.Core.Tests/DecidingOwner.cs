@@ -142,10 +142,10 @@ internal sealed class DecidingOwner : IDisposable
         return await _authority.SaveAsync(new SaveRequest { Item = item, Field = "password", Value = value, Reason = "rotate", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
 
-    internal async Task<ValueReply> ValueAsync(string project, string variable, string? label = Claude, bool waits = true)
+    internal async Task<ValueReply> ValueAsync(string project, string variable, string? label = Claude, bool waits = true, CancellationToken? call = null)
     {
         var session = await AttachAsync(label);
-        return await _authority.RequestValueAsync(new ValueRequest { Project = project, Stage = "dev", Variable = variable, Reason = "verify", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
+        return await _authority.RequestValueAsync(new ValueRequest { Project = project, Stage = "dev", Variable = variable, Reason = "verify", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), call ?? Token);
     }
 
     internal async Task<ItemChangeReply> ChangeItemAsync(string entry, string change = ItemChangeRules.MoveToRecycleBin, string? label = Claude, bool waits = true)

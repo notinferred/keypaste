@@ -14,7 +14,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Refusal> _refusals = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DateTimeOffset> _allowed = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PastAnswer> _said = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Caller> _callers = new(StringComparer.Ordinal);
 
     /// <summary>Who a question's cards count for: one recognized tool across its windows, or every caller keypaste can't recognize together.</summary>
@@ -28,7 +28,8 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         lock (_lock)
         {
             var denials = _refusals.TryGetValue(use, out var earlier) ? earlier.Denials : 0;
-            _refusals[use] = new Refusal(Deadline.Starting(clock, limits().DenialCooldown), denials + 1, clock.GetUtcNow(), question);
+            _refusals[use] = new Refusal(Deadline.Starting(clock, limits().DenialCooldown), denials + 1, question);
+            _said[use] = new(IsAllow: false, clock.GetUtcNow());
         }
     }
 
@@ -38,7 +39,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
     {
         lock (_lock)
         {
-            _refusals[use] = (_refusals.GetValueOrDefault(use) ?? new Refusal(default, 0, null, null)) with { Until = Deadline.Starting(clock, ApprovalLimits.Default.DenialCooldown) };
+            _refusals[use] = (_refusals.GetValueOrDefault(use) ?? new Refusal(default, 0, null)) with { Until = Deadline.Starting(clock, ApprovalLimits.Default.DenialCooldown) };
         }
     }
 
@@ -48,7 +49,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         lock (_lock)
         {
             _refusals.Remove(use);
-            _allowed[use] = clock.GetUtcNow();
+            _said[use] = new(IsAllow: true, clock.GetUtcNow());
         }
     }
 
@@ -73,14 +74,12 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         }
     }
 
-    /// <summary>What the person last said of the request, or null when they haven't.</summary>
+    /// <summary>What the person last said of the request, or null when they haven't. A setting that ends a refusal leaves it, since it is only said.</summary>
     internal PastAnswer? LastAnswer(string use)
     {
         lock (_lock)
         {
-            return _refusals.GetValueOrDefault(use)?.At is { } denied ? new(IsAllow: false, denied)
-                : _allowed.TryGetValue(use, out var allowed) ? new(IsAllow: true, allowed)
-                : null;
+            return _said.GetValueOrDefault(use);
         }
     }
 
@@ -169,7 +168,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         }
     }
 
-    private sealed record Refusal(Deadline Until, int Denials, DateTimeOffset? At, AgentQuestion? Question);
+    private sealed record Refusal(Deadline Until, int Denials, AgentQuestion? Question);
 
     private sealed class Caller
     {

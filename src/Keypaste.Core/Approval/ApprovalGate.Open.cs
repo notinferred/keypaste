@@ -163,7 +163,9 @@ public sealed partial class ApprovalGate
 
         lock (_openLock)
         {
-            if (late.Waiting?.WentPast(late) == true)
+            var own = late.AnsweredBy;
+
+            if (own?.WentPast(late, question.Versions) == true)
             {
                 return new(ApprovalAnswer.Repeated);
             }
@@ -171,7 +173,7 @@ public sealed partial class ApprovalGate
             var asked = late.Finishes ? [] : _open.Where(each => !each.Finishes && each.Window == late.Window && each.Request == late.Request && !each.HasExpired(_clock) && !each.Ended.IsCancellationRequested).ToList();
             var before = asked.Where(each => each.Same == same).ToList();
 
-            if (!_history.HoldsBack(use) && before.Find(each => AnswerOf(each) == ApprovalAnswer.ApprovedOnce && each.Reason == late.Asked && each.Versions == question.Versions && (!each.IsForACall || ReferenceEquals(each, late.Waiting))) is { } allowed)
+            if (!_history.HoldsBack(use) && before.Find(each => AnswerOf(each) == ApprovalAnswer.ApprovedOnce && each.Reason == late.Asked && each.Versions == question.Versions && (!each.IsForACall || ReferenceEquals(each, own))) is { } allowed)
             {
                 (open, allowed.TakenBy) = (allowed, late);
                 _open.Remove(allowed);
@@ -227,6 +229,13 @@ public sealed partial class ApprovalGate
             {
                 open.GoOnFor(outdated);
                 outdated.Answered.TrySetResult(new(ApprovalAnswer.SettingsChanged));
+                outdated.GoesOnAs = open;
+            }
+
+            // The calls that waited beside this one may come back only once this is answered.
+            if (own is { TakenBy: null })
+            {
+                own.GoesOnAs = open;
             }
 
             isNew = true;

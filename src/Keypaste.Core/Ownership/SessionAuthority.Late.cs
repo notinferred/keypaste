@@ -121,7 +121,7 @@ public sealed partial class SessionAuthority
                     // What is left of one already answered is a write that takes a moment, or another question.
                     if (!waits && question.Answered.Task.IsCompleted)
                     {
-                        await Task.WhenAny(kept.Work, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
+                        await Task.WhenAny(kept.Work, kept.PassedOn, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
                     }
                 }
 
@@ -281,7 +281,15 @@ public sealed partial class SessionAuthority
             }
         }
 
-        internal void PassOn() => _passedOn.TrySetResult();
+        internal void PassOn()
+        {
+            lock (_lock)
+            {
+                // What keeps it open without a call was said of its own question, and a value's goes with its call.
+                IsLeft = false;
+                _passedOn.TrySetResult();
+            }
+        }
 
         /// <summary>Counts one more call, unless it has been stopped or is over. One that comes after it ended is the one that is told.</summary>
         internal bool TryEnter()
@@ -306,7 +314,7 @@ public sealed partial class SessionAuthority
         {
             lock (_lock)
             {
-                IsLeft |= isLeft;
+                IsLeft |= isLeft && !_passedOn.Task.IsCompleted;
 
                 if (--_calls > 0 || IsLeft || _work.Task.IsCompleted)
                 {

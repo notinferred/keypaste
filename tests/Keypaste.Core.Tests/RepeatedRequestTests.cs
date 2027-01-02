@@ -170,6 +170,61 @@ public sealed class RepeatedRequestTests : IDisposable
         await AnsweredAsync();
     }
 
+    /// <summary>A question that another takes the place of, by a repeat that says something else or a changed setting: an allow of the new one is for the calls of both, though one comes to it late.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_call_whose_question_was_replaced_is_answered_with_the_new_one(bool byARepeat)
+    {
+        var standing = Standing.Asked;
+        var (earlier, later) = (Call("deploy"), Call("deploy"));
+        var first = AskAsync(earlier, question => question with { Standing = () => standing });
+        await _person.NextAsync();
+        var second = AskAsync(later, question => question with { Standing = () => standing, Ask = question.Ask with { Folder = byARepeat ? "moved" : "" } });
+
+        if (!byARepeat)
+        {
+            standing = new(StandsAs.AskedOtherwise);
+            _gate.SettingsChanged();
+            standing = Standing.Asked;
+            Assert.Equal(ApprovalAnswer.SettingsChanged, await second.WaitAsync(_patience, Token));
+            second = AskAsync(later, question => question with { Ask = question.Ask with { Folder = "moved" } });
+        }
+
+        Assert.Equal(ApprovalAnswer.SettingsChanged, await first.WaitAsync(_patience, Token));
+        (await _person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await second.WaitAsync(_patience, Token));
+
+        Assert.Equal(ApprovalAnswer.Repeated, await AskAsync(earlier, question => question with { Ask = question.Ask with { Folder = "moved" } }).WaitAsync(_patience, Token));
+        Assert.Equal(2, _person.Shown);
+    }
+
+    /// <summary>An allow for an item that changed under its card gives nobody anything, so each call that waited, whatever its reason, goes on to the next card.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_allow_of_what_changed_meanwhile_is_used_by_no_call(bool comesBackInTime)
+    {
+        var version = "1";
+        AgentQuestion Versioned(AgentQuestion question) => question with { ReadVersions = () => version };
+        var (deploy, mail) = (Call("deploy"), Call("mail it out"));
+        var first = AskAsync(deploy, Versioned);
+        var card = await _person.NextAsync();
+        var second = AskAsync(mail, Versioned);
+        version = "2";
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+        Assert.Equal([ApprovalAnswer.SettingsChanged, ApprovalAnswer.SettingsChanged], await Task.WhenAll(first, second).WaitAsync(_patience, Token));
+
+        second = AskAsync(mail, Versioned);
+        card = await _person.NextAsync();
+        first = comesBackInTime ? AskAsync(deploy, Versioned) : first;
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await second.WaitAsync(_patience, Token));
+        Assert.Equal(ApprovalAnswer.Repeated, await (comesBackInTime ? first : AskAsync(deploy, Versioned)).WaitAsync(_patience, Token));
+        Assert.Equal(2, _person.Shown);
+    }
+
     /// <summary>An allow is for the reason the person read: a call that joined with another one never takes it, and asks for itself.</summary>
     [Fact]
     public async Task An_allow_never_answers_a_repeat_with_another_reason()
@@ -526,6 +581,24 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.Equal(new PastAnswer(IsAllow: false, denied), CardsSaid.Last());
     }
 
+    /// <summary>A setting that ends a refusal doesn't change what the person last said, so the card doesn't name an older allow.</summary>
+    [Fact]
+    public async Task A_card_says_the_denial_a_setting_has_since_lifted()
+    {
+        await AskAsync("KEY");
+        (await _person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+        await AnsweredAsync();
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync("KEY"));
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        await DenyAsync("KEY");
+        var denied = _clock.GetUtcNow();
+
+        _gate.ClearCooldowns(_ => true);
+
+        Assert.True(await HasCardAsync("KEY"));
+        Assert.Equal(new PastAnswer(IsAllow: false, denied), CardsSaid.Last());
+    }
+
     /// <summary>A changed setting is for what comes after it: what waits keeps its place, its card's time and its hour.</summary>
     [Fact]
     public async Task Settings_changed_while_requests_wait_count_for_new_ones_alone()
@@ -623,6 +696,16 @@ public sealed class RepeatedRequestTests : IDisposable
         LateAsk.Current = new LateAsk(window, finishes: false, $"read {item}", reason) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window), AgentWaits = waits };
         var question = CardAnswers.Question(new EntryName("env/dev", item), agent: tool);
         return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
+    }
+
+    /// <summary>One call of the agent's for one item, which asks again itself when it is told to be judged again.</summary>
+    private LateAsk Call(string reason) => new("one", finishes: false, "read KEY", reason) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window) };
+
+    private async Task<ApprovalAnswer> AskAsync(LateAsk call, Func<AgentQuestion, AgentQuestion> with)
+    {
+        LateAsk.Current = call;
+        var question = CardAnswers.Question(new EntryName("env/dev", "KEY"), agent: _claude);
+        return (await _gate.AskAsync(UseOf("one", "KEY"), with(question with { IsRecognized = true, Ask = question.Ask with { Reason = call.Asked } }), Token)).Answer;
     }
 
     private async Task DenyAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy")

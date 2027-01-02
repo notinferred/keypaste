@@ -51,6 +51,22 @@ internal sealed class LateAsk(string window, bool finishes, string request, stri
     /// <summary>The question it waits on or was last left with, or null before one is asked.</summary>
     internal OpenQuestion? Waiting { get; private set; }
 
+    /// <summary>The question that answers it now: the one it waited on, or what that one went on as while it was judged again.</summary>
+    internal OpenQuestion? AnsweredBy
+    {
+        get
+        {
+            var question = Waiting;
+
+            while (question?.GoesOnAs is { } next)
+            {
+                question = next;
+            }
+
+            return question;
+        }
+    }
+
     /// <summary>Completes the next time it waits for the person.</summary>
     internal Task NextAsking => Volatile.Read(ref _asking).Task;
 

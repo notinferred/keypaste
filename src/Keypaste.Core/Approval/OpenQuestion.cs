@@ -124,8 +124,13 @@ public sealed class OpenQuestion
     /// <summary>Whether a call that can use its allow waited as it was given, so it goes to one that waited and to no request that came after.</summary>
     internal bool IsForACall { get; set; }
 
-    /// <summary>Whether its allow is for another call than this one, which waited for it too.</summary>
-    internal bool WentPast(LateAsk call) => TakenBy is { } taker ? !ReferenceEquals(taker, call) : IsForACall && Reason != call.Asked;
+    /// <summary>The question its calls go on with, where it ended without giving any of them an answer that holds; null while there is none.</summary>
+    internal OpenQuestion? GoesOnAs { get; set; }
+
+    /// <summary>Whether its allow is for another call than this one, which waited for it too. One for items that have changed since is for none.</summary>
+    /// <param name="call">The call.</param>
+    /// <param name="versions">The items as they are now.</param>
+    internal bool WentPast(LateAsk call, string versions) => TakenBy is { } taker ? !ReferenceEquals(taker, call) : IsForACall && Versions == versions && Reason != call.Asked;
 
     /// <summary>Counts a call that waits for the answer.</summary>
     internal void Join(LateAsk call)

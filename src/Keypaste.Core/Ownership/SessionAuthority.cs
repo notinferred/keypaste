@@ -1773,7 +1773,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 picks,
                 request,
                 access,
-                ApprovalGate.UseOf(asker.Window, "pick for a run", [request.Directory, .. request.Command]),
+                asker.Window,
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 admitted,
                 environments,

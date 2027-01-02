@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class RepeatedReleaseTests : IDisposable
 {
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(10);
     private readonly DecidingOwner _owner = new();
 
     public void Dispose() => _owner.Dispose();
@@ -64,6 +65,52 @@ public sealed class RepeatedReleaseTests : IDisposable
         Assert.Equal([AuditMethod.Prompt, AuditMethod.Repeated], replies.Select(reply => reply.Method).Order());
         Assert.Single(replies, reply => reply.Release is not null);
         Assert.Equal(1, _owner.Person.Shown);
+    }
+
+    /// <summary>Two calls that ask for a stored variable together: an allow goes to the one still there, and the card goes once neither is.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Of_two_calls_for_a_stored_variable_only_one_still_there_counts(bool bothGiveUp)
+    {
+        // Which of two calls comes for an allow first is chance, so one round alone could miss it going to the one that left.
+        var rounds = bothGiveUp ? 1 : 30;
+
+        for (var round = 1; round <= rounds; round++)
+        {
+            using CancellationTokenSource firstCall = new();
+            using CancellationTokenSource secondCall = new();
+            var entered = 0;
+            Task<ValueReply>? second = null;
+            _owner.Gate.OpenChanged += Entered;
+
+            // The first read tells who asks, and the second judges the call, before it is known that the variable has a value.
+            _owner.Rules.NextRead = () => _owner.Rules.NextRead = () => second = _owner.ValueAsync("shop", "STRIPE_KEY", call: secondCall.Token);
+            var first = _owner.ValueAsync("shop", "STRIPE_KEY", call: firstCall.Token);
+            var card = await _owner.Person.NextAsync();
+            await Eventually.HoldsAsync(() => Volatile.Read(ref entered) == 2, _patience, "the two never waited on one card");
+            _owner.Gate.OpenChanged -= Entered;
+
+            await firstCall.CancelAsync();
+            Assert.Null((await first.WaitAsync(_patience, DecidingOwner.Token)).Release);
+
+            if (bothGiveUp)
+            {
+                await secondCall.CancelAsync();
+                await card.Closed.Task.WaitAsync(_patience, DecidingOwner.Token);
+            }
+            else
+            {
+                card.Answer(ApprovalAnswer.ApprovedOnce);
+                Assert.NotNull((await second!.WaitAsync(_patience, DecidingOwner.Token)).Release);
+            }
+
+            await Eventually.HoldsAsync(() => _owner.Gate.InLine == 0, _patience, "a request nobody waits for kept its place");
+            Assert.Equal(bothGiveUp ? 0 : round, _owner.Log.Lines().Count(line => line.GetProperty("decision").GetString() == "granted"));
+            Assert.Equal(round, _owner.Person.Shown);
+
+            void Entered(object? sender, EventArgs e) => Interlocked.Increment(ref entered);
+        }
     }
 
     /// <summary>A value a setting stopped before it left was never given, so the same request is asked about again.</summary>
