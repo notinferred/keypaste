@@ -22,7 +22,7 @@ The card names the agent, says what it asks for as a question, and shows the rea
 
 | Answer | What it does |
 |---|---|
-| Deny | Sends nothing. The same field is then refused for a minute without asking. |
+| Deny | Sends nothing. The same request is then refused for a minute. |
 | Allow | Allows this request, this time only. |
 
 [Configure access](../approvals.md#configure-access) opens the setting that decides the request.
