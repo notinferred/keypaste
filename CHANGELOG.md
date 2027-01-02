@@ -14,7 +14,7 @@ Released January 2, 2027.
 - **Commands that could reveal a secret** ask with [that part marked](docs/policy.md#running-commands). A command's card also says how long it may run.
 - **Something off in Scope** asks once when a connected tool tries it.
 - **Fewer interruptions.** A repeated request joins the one waiting, and a second Deny ends its cards. After three cards denied or unanswered in ten minutes, a tool's requests share a line under Agents. A card says when you last allowed or denied it, a notice says what a lock ended, and Settings has the limits.
-- **One refusal.** A tool can't tell what you denied or hid from what you don't have.
+- **One refusal.** A tool gets the same reply for what you denied or hid as for what you don't have. A wait can show it that a card was up.
 - **Less in memory.** When an AI tool asks for a value, keypaste no longer makes readable copies of all your passwords and notes.
 - **The password generator** is smaller. A long password or passphrase takes two lines, and the length slider is easier to set. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.
 - **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
