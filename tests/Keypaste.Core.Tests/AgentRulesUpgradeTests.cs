@@ -1,8 +1,14 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Upgrades;
+using Keypaste.Local;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -136,6 +142,71 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         {
             Assert.Equal(counted, File.ReadAllBytes(_path));
         }
+    }
+
+    /// <summary>Real requests after the unlock that converts the settings: a command 1.1.2 allowed runs once the person says it is their tool, and its Never and a read give nothing.</summary>
+    [Fact]
+    public async Task Requests_after_the_unlock_go_by_the_converted_settings()
+    {
+        using OwnerLog log = new(_directory);
+        using SessionLifetime lifetime = new();
+        AgentRuns runs = new(_ => true);
+        _rules = new SealedAgentRules(RulesFile, () => _vault, lifetime.RulesWrite, Saved, runs: runs);
+        FakeChannel channel = new() { Answer = ApprovalAnswer.ApprovedOnce, Theirs = ToolAnswer.Yes };
+        using var server = SessionServer.Build(new SessionServerOptions
+        {
+            Vault = VaultIdentity.Of(_directory, _path),
+            Lifetime = lifetime,
+            CurrentLifetime = () => lifetime,
+            UnlockedFor = _ => _vault,
+            Channel = channel,
+            Rules = _rules,
+            Runs = runs,
+            Audit = () => log.Log,
+        });
+
+        // The rules were sealed at another path, so no yes holds until the vault is said to be that one; and with logins off, the Never on one is never reached.
+        Assert.True(_rules.TryChange(rules => rules with { Sentences = new AgentScopePage(Here(rules), Who.Agent("claude-code"), VaultContents.Read(_vault)).Turn(ScopeKind.Logins, true)(Here(rules)) }, out var problem), problem);
+
+        InputPeer run = new(4001, 17, null);
+        PipeCaller.Current = new AuditCaller(900, "/usr/local/bin/keypaste", null, null) { Asker = new AuditCaller(run.Pid, "/opt/tool", CallerSignature.Valid, "Q6L2SF6YDW") };
+        PipeCaller.CurrentRun = run;
+        var token = TestContext.Current.CancellationToken;
+        var session = (await server.Authority.AttachAsync(new AttachRequest(_path) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, "conn-1", token)).Session!;
+        RunRequest command = new()
+        {
+            Program = OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm",
+            Command = ["npm", "test"],
+            Directory = _directory,
+            Reason = "test",
+            Exposure = ["**"],
+            ClientLabel = "claude-code",
+            Vault = _path,
+            Session = session,
+        };
+
+        var allowed = await server.Authority.ReleaseRunAsync(command with { Project = "shop" }, "conn-1", token);
+        Assert.Equal(["API_KEY", "STRIPE_KEY"], allowed.Set.Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal));
+        Assert.Null(allowed.Release!.Start());
+        Assert.Equal(("run", "granted", "allowed", "38a5b0e0d509941a"), Logged());
+
+        var never = await server.Authority.ReleaseRunAsync(command with { References = [new RunReference("PASSWORD", "kp:///work/GitHub#password")] }, "conn-1", token);
+        Assert.Empty(never.Set.Variables);
+        Assert.Equal(("run", "denied", "blocked", "982c08115d40e4a3"), Logged());
+
+        var read = await server.Authority.RequestAsync(
+            new CredentialRequest { Entry = "env/shop/dev/STRIPE_KEY", Field = "STRIPE_KEY", Reason = "test", Exposure = ["**"], ClientLabel = "claude-code", Vault = _path, Session = session }, "conn-1", token);
+        Assert.Null(read.Value);
+        Assert.Equal(("request_credential", "denied", "blocked", "default"), Logged());
+
+        Assert.Single(channel.ToolQuestions);
+        Assert.Empty(channel.Questions);
+
+        (string?, string?, string?, string?) Logged() => log.Lines()[^1] is var line
+            ? (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), DecidedBy(line.GetProperty("decided")))
+            : default;
+
+        static string? DecidedBy(JsonElement decided) => (decided.TryGetProperty("rule", out var id) ? id : decided.GetProperty("by")).GetString();
     }
 
     /// <summary>If the counted file can't take its place yet, the conversion must not be reported both now and when it can.</summary>
