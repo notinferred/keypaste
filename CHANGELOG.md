@@ -2,7 +2,7 @@
 
 ## 1.2.0
 
-Not released yet.
+Released January 2, 2027.
 
 - **Who made an AI tool.** A request, the Agents page and the activity log say who signed Claude Code or Codex on a Mac and Windows, and Cursor's editor on Windows, and warn you about a program that only uses the name. Any other tool, and every tool on Linux, is shown as a name any program can use.
 - **What a tool does without asking is for that tool,** not for any program with its name. keypaste asks once about each tool you had connected. Where it can't check who made one, what you allow ends when it quits, unless you let any program use its name. [Which program a setting is for](docs/policy.md#which-program-a-setting-is-for).
