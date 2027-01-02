@@ -254,6 +254,24 @@ public sealed class RepeatedReleaseTests : IDisposable
         Assert.Empty(_owner.Gate.Open);
     }
 
+    /// <summary>What a lock ends is counted by the time it returns, even where the request's own clean-up comes first on another thread.</summary>
+    [Fact]
+    public async Task A_lock_counts_a_request_whose_clean_up_comes_first()
+    {
+        var ended = 0;
+        _owner.Gate.Withdrawn += (_, _) => ended++;
+        await _owner.ReadAsync("Work/Northwind", waits: false);
+        await _owner.Person.NextAsync();
+        _owner.Clock.Advance(ApprovalLimits.Default.Window);
+        await Eventually.HoldsAsync(() => _owner.Gate.Open.Count == 1, _patience, "the request never waited without its card");
+        var question = _owner.Gate.Open[0];
+        using var first = question.Ended.Register(() => Task.Run(question.End, CancellationToken.None).GetAwaiter().GetResult());
+
+        _owner.Lock();
+
+        Assert.Equal(1, ended);
+    }
+
     // An item marked as expired has nothing to change, so the person takes the mark off first.
     private void PutBack()
     {

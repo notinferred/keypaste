@@ -238,6 +238,12 @@ public sealed class OpenQuestion
 
     internal void End()
     {
+        // The lock or reload that withdraws it is ending it, and counts it as it does.
+        if (_owners.Any(token => token.IsCancellationRequested))
+        {
+            return;
+        }
+
         // Ended by its gate, which no owner's withdrawal after this counts again.
         _withdrawn.Unregister();
         _ended.Cancel();
