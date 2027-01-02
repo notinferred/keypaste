@@ -235,6 +235,10 @@ public sealed class AskingToolTests
         // What a permission is tied to is the run of that same program.
         now.SetCurrent();
         Assert.Equal(expected, PipeCaller.CurrentRun?.Pid);
+
+        // What tells its window is the process at the other end, which the system reads and no message says.
+        Assert.Same(((PipeCaller)now).Bridge, PipeCaller.CurrentBridge);
+        Assert.NotNull(PipeCaller.CurrentBridge);
         return now;
     }
 

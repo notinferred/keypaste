@@ -13,10 +13,13 @@ public sealed partial class SessionAuthority
 {
     private readonly ConcurrentDictionary<string, RunPicks> _runPicks = new(StringComparer.Ordinal);
 
-    /// <summary>What the person picked for one run, kept while its agent asks for it again after another of its cards outlasted the call.</summary>
+    /// <summary>What the person picked for one run, kept while its agent repeats it, so no repeat shows the pick again.</summary>
     private sealed class RunPicks(SessionLifetime lifetime, Deadline until)
     {
         private volatile (EnvClash Clash, EnvHolder Holder)[] _picks = [];
+
+        /// <summary>The reason of the run that was made with these picks, or null while none was.</summary>
+        internal string? MadeFor { get; set; }
 
         internal bool IsFor(SessionLifetime asked, TimeProvider clock) => ReferenceEquals(lifetime, asked) && !until.HasExpired(clock);
 
@@ -27,7 +30,7 @@ public sealed partial class SessionAuthority
             Array.Find(_picks, pick => (pick.Clash.Project, pick.Clash.Stage, pick.Clash.Key) == (clash.Project, clash.Stage, clash.Key) && pick.Clash.Holders.SequenceEqual(clash.Holders)).Holder;
     }
 
-    private static string? RunOf(LateAsk? late) => late is null ? null : $"{late.ConnectionId}\0{late.Request}";
+    private static string? RunOf(LateAsk? late) => late is null ? null : $"{late.Window}\0{late.Request}";
 
     private RunPicks PicksOf(SessionLifetime lifetime)
     {
@@ -39,16 +42,29 @@ public sealed partial class SessionAuthority
             }
         }
 
-        RunPicks fresh = new(lifetime, Deadline.Starting(_clock, OpenQuestion.KeptFor));
-        return RunOf(LateAsk.Current) is { } asked ? _runPicks.GetOrAdd(asked, fresh) : fresh;
+        RunPicks fresh = new(lifetime, Deadline.Starting(_clock, _environments?.Gate.Limits.KeptFor ?? TimeSpan.Zero));
+
+        // A run made with them was for its own reason, so another reason is another pick.
+        return LateAsk.Current is { } late && RunOf(late) is { } asked
+            ? _runPicks.AddOrUpdate(asked, fresh, (_, kept) => kept.MadeFor is { } made && made != late.Asked ? fresh : kept)
+            : fresh;
     }
 
-    // An agent told to ask again, or whose run is judged again as the vault changed, finds its picks; once a run is answered, the next one asks anew.
-    private void EndPicks(AuditMethod method)
+    // A repeat of a run the person decided, or has yet to, finds its picks. One that needed no card of its own asks anew.
+    private void EndPicks(RunReply run)
     {
-        if (method is not (AuditMethod.TimedOut or AuditMethod.VaultChanged) && RunOf(LateAsk.Current) is { } asked)
+        if (RunOf(LateAsk.Current) is not { } asked)
+        {
+            return;
+        }
+
+        if (run.Method is not (AuditMethod.TimedOut or AuditMethod.VaultChanged or AuditMethod.Prompt or AuditMethod.Cooldown or AuditMethod.Repeated))
         {
             _runPicks.TryRemove(asked, out _);
+        }
+        else if (run.Set.Outcome == EnvOutcome.Resolved && _runPicks.TryGetValue(asked, out var picks))
+        {
+            picks.MadeFor = LateAsk.Current!.Asked;
         }
     }
 
@@ -72,8 +88,7 @@ public sealed partial class SessionAuthority
     /// <param name="picks">Gains what they pick.</param>
     /// <param name="request">The agent's run.</param>
     /// <param name="access">What decides.</param>
-    /// <param name="cooldownKey">What a refusal holds back for a minute.</param>
-    /// <param name="asker">The agent whose run waits its turn, or null.</param>
+    /// <param name="use">What a refusal holds back.</param>
     /// <param name="client">Who a line names as asking.</param>
     /// <param name="lifetime">The unlock asked under.</param>
     /// <param name="environments">Where the person is asked.</param>
@@ -84,8 +99,7 @@ public sealed partial class SessionAuthority
         RunPicks picks,
         RunRequest request,
         AgentAccess access,
-        string cooldownKey,
-        string? asker,
+        string use,
         AuditClient client,
         SessionLifetime lifetime,
         SessionEnvironments environments,
@@ -117,7 +131,7 @@ public sealed partial class SessionAuthority
                 DecidedBy = AgentQuestion.SettingsOf(clash.Holders.Select(holder => DecideHolder(access, holder.Source, place))),
             };
             var waiting = lifetime.Waiting;
-            var said = await environments.Gate.AskAsync([cooldownKey], question, cancellationToken, asker).ConfigureAwait(false);
+            var said = await environments.Gate.AskAsync(use, question, cancellationToken).ConfigureAwait(false);
 
             if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
@@ -134,7 +148,7 @@ public sealed partial class SessionAuthority
 
             if (said is not { Allows: true, Picked: { } picked } || clash.Holders.FirstOrDefault(holder => holder.Source.Item == picked.Item && RequestSubject.Parse(holder.Source.Field) == picked.Field) is not { } chosen)
             {
-                var why = said.Answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately([cooldownKey]) : NotPicked(said.Answer);
+                var why = said.Answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately(use) : NotPicked(said.Answer);
                 Record(AuditDecision.Denied, said.Answer.ToAuditMethod(), why, null);
                 environments.Narrate?.Invoke($"no pick for {clash.Key} in {clash.Project} · {clash.Stage}: {why}");
                 return (said.Answer, said.Answer.ToAuditMethod(), $"{clash.Key} {EnvResolution.OnSeveralItems} with different values, and {why}");
@@ -161,6 +175,7 @@ public sealed partial class SessionAuthority
         ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
         ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
         ApprovalAnswer.NoChannel => "there was nowhere to ask a person to pick",
+        ApprovalAnswer.Repeated => ApprovalAnswers.UsedAlready,
         _ => "asking a person went wrong",
     };
 }

@@ -160,7 +160,7 @@ public sealed class ApproverHandlerSetTests
     }
 
     [Fact]
-    public async Task ADeniedSet_ReadsAndReleasesNothing_AndHoldsEachFieldBack()
+    public async Task ADeniedSet_ReadsAndReleasesNothing_AndHoldsTheSameSetBack()
     {
         using var fixture = new ApproverFixture();
 
@@ -171,14 +171,14 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal(0, fixture.Source.Reads);
         Assert.Equal([_stripe, _bank], reply.Entries);
 
-        // The person's no holds back a set naming either field, and the single request for one, without asking again.
+        // The person's no holds back the same set however it is ordered, and no other request for one of its fields.
         fixture.Clock.Advance(TimeSpan.FromSeconds(20));
-        var again = await fixture.Handler.RequestSetAsync(Set(new(_bank, "password"), new(_stripe, "username")), "conn-1", Token);
+        var again = await fixture.Handler.RequestSetAsync(Set(new(_bank, "password"), new(_stripe, "password")), "conn-1", Token);
         var single = await fixture.Handler.RequestAsync(new CredentialRequest { Entry = _bank, Field = "password", Reason = "r", Exposure = ["**"], ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (again.Method, again.Reason));
-        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (single.Method, single.Reason));
-        Assert.Equal(1, fixture.Channel.Asked);
+        Assert.Equal(AuditMethod.Prompt, single.Method);
+        Assert.Equal(2, fixture.Channel.Asked);
     }
 
     [Fact]
@@ -193,20 +193,6 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
         Assert.Contains("the notes of personal/bank", reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
-        Assert.Equal(0, fixture.Source.Reads);
-    }
-
-    [Fact]
-    public async Task ARecentRefusalOfOneField_RefusesTheWholeSet_Unasked()
-    {
-        using var fixture = new ApproverFixture();
-        await fixture.Handler.RequestAsync(new CredentialRequest { Entry = _bank, Field = "password", Reason = "r", Exposure = ["**"], ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
-        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-
-        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
-
-        Assert.Equal(AuditMethod.Cooldown, reply.Method);
-        Assert.Equal(1, fixture.Channel.Asked);
         Assert.Equal(0, fixture.Source.Reads);
     }
 

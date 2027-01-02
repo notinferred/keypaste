@@ -95,11 +95,13 @@ internal static class ToolText
 
     internal const string NotConnected = "This agent isn't connected in this vault, so nothing was given. Ask the person to connect it there, in keypaste under Agents.";
 
-    internal const string TimedOut = "Nobody answered yet, so nothing was done. Tell the person, and go on with what you can. Make the same call again once they're back: it brings their answer, or asks them again.";
+    internal const string TimedOut = "Nobody answered yet, so nothing was done. Tell the person, and go on with what you can. Make the same call again, with the same reason, once they're back: it brings their answer.";
 
-    internal const string Asked = "Asked, not answered yet. Go on with other work, and make the same call when you need the result.";
+    internal const string Asked = "Asked, not answered yet. Go on with other work, and make the same call, with the same reason, when you need the result.";
 
-    internal const string Busy = "This agent already has as many requests waiting as keypaste allows, so nothing was given. Wait for one to finish.";
+    internal const string Busy = "As many requests wait for the person as keypaste allows, so nothing was given. Wait for one to finish.";
+
+    internal const string Repeated = "The person allowed this same request and it was answered then, so nothing was given or run again. Use that answer. If it was lost, or you need it again, ask with a reason that says so.";
 
     internal const string RunBusy = "Another run is still going, and keypaste runs one at a time. Nothing was started. Wait for it to finish.";
 
@@ -190,6 +192,7 @@ internal static class ToolText
         AuditMethod.NotConnected => NotConnected,
         AuditMethod.TimedOut => TimedOut,
         AuditMethod.Busy => Busy,
+        AuditMethod.Repeated => Repeated,
         AuditMethod.Cancelled => Cancelled,
         AuditMethod.Undeliverable => Undeliverable,
         AuditMethod.Unfillable => Unfillable,

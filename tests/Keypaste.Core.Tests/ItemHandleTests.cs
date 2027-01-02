@@ -190,23 +190,24 @@ public sealed class ItemHandleTests : IDisposable
     [Fact]
     public async Task A_refusal_holds_however_the_item_is_named_and_leaves_the_other_item_alone()
     {
-        var bob = await HandleOf("bob");
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
 
-        Assert.Equal(AuditMethod.Prompt, (await AskAsync(await HandleOf("alice"))).Method);
-        Assert.Equal(AuditMethod.Cooldown, (await AskAsync("services/Mail")).Method);
-        Assert.Equal(AuditMethod.Prompt, (await AskAsync(bob)).Method);
+        Assert.Equal(AuditMethod.Prompt, (await AskAsync(await HandleOf("carol"))).Method);
+        Assert.Equal(AuditMethod.Cooldown, (await AskAsync("services/Forum")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await AskAsync(await HandleOf("dave"))).Method);
     }
 
+    /// <summary>Refusing to pick one of two items holds that question back, and a request that names one of them asks another.</summary>
     [Fact]
-    public async Task Refusing_to_pick_holds_every_item_that_was_offered()
+    public async Task Refusing_to_pick_holds_the_pick_back()
     {
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
 
         Assert.Equal(AuditMethod.Prompt, (await AskAsync("services/Mail")).Method);
-        Assert.Equal(AuditMethod.Cooldown, (await AskAsync(await HandleOf("alice"))).Method);
-        Assert.Equal(AuditMethod.Cooldown, (await AskAsync(await HandleOf("bob"))).Method);
+        Assert.Equal(AuditMethod.Cooldown, (await AskAsync("services/Mail")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await AskAsync(await HandleOf("alice"))).Method);
     }
+
 
     [Fact]
     public async Task A_refusal_of_a_path_holds_for_its_handle()

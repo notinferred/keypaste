@@ -62,11 +62,12 @@ public sealed partial class SessionAuthority
         bool Record(ValueReply reply, string? origin) => _recorder.Recorded(LineOf(reply, origin));
 
         var finished = await FinishedLaterAsync(
-            connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
+            reply => reply.Decision == AuditDecision.Granted,
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
@@ -183,7 +184,14 @@ public sealed partial class SessionAuthority
                 return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
             }
 
-            LateAsk.Current = Late(asker.ConnectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null })), request.Reason, request.Waits);
+            // Each repeat is then a request for the field itself, whose value goes to one of them.
+            if (LateAsk.Current is { } asking)
+            {
+                _finishing.TryRemove(FinishingKey(asking), out var passedOn);
+                passedOn?.PassOn();
+            }
+
+            LateAsk.Current = Late(asker, finishes: false, ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null }), request.Reason, request.Waits);
             var released = await RequestThroughAsync(
                 held,
                 asker.ConnectionId,
@@ -202,7 +210,6 @@ public sealed partial class SessionAuthority
             };
         }
 
-        // A refusal holds this agent's next request for a value back for a minute, whichever name it asks for (T-11).
         return Of(await saver.DecideAsync(
             new SaveRequest
             {
@@ -223,8 +230,7 @@ public sealed partial class SessionAuthority
             made => record(Of(made), made.Reused ? ValueRequestRules.FromAnotherStage : ValueRequestRules.TypedByThePerson),
             waiting,
             cancellationToken,
-            SessionValues.OtherOf(vault, survey, _clock),
-            $"value\0{asker.Key}").ConfigureAwait(false));
+            SessionValues.OtherOf(vault, survey, _clock)).ConfigureAwait(false));
 
         static ValueReply Of(SaveReply saved) => new(saved.Decision, saved.Method, saved.Reason)
         {

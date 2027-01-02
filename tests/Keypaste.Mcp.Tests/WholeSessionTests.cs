@@ -22,6 +22,7 @@ public sealed class WholeSessionTests : IDisposable
 {
     private const string _databaseUrl = "SENTINEL-SESSION-URL-41c7";
     private const string _stripeKey = "SENTINEL-SESSION-KEY-41c7";
+    private const string _refund = "refund the test payment";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-whole-session-").FullName;
     private readonly Person _person = new();
@@ -108,15 +109,19 @@ public sealed class WholeSessionTests : IDisposable
         Assert.Equal(0, JsonOf(ran).GetProperty("exit").GetInt32());
         Assert.Equal("STRIPE_KEY=[keypaste:STRIPE_KEY]", StdoutOf(ran).Trim());
 
+        // The same call again runs nothing and says what to do, and one for its own reason is asked about.
+        var repeated = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
+        Assert.Equal(ToolText.Repeated, TextOf(repeated));
+
         // It asks without waiting, looks something up meanwhile, and comes back for the command, which runs only then.
         var card = _person.LeavesTheCardUp();
         var shown = _person.Asked;
-        var told = await RunAsync(client, id, waits: false, "--stdout", "STRIPE_KEY");
+        var told = await RunAsync(client, id, waits: false, _refund, "--stdout", "STRIPE_KEY");
         Assert.NotEqual(true, told.IsError);
         Assert.Equal(ToolText.Asked, TextOf(told));
         Assert.NotEqual(true, (await CallAsync(client, "find", new() { ["project"] = "acme-api" })).IsError);
         card.SetResult(ApprovalAnswer.ApprovedOnce);
-        var collected = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
+        var collected = await RunAsync(client, id, waits: true, _refund, "--stdout", "STRIPE_KEY");
         Assert.False(collected.IsError, TextOf(collected));
         Assert.Equal("STRIPE_KEY=[keypaste:STRIPE_KEY]", StdoutOf(collected).Trim());
         Assert.Equal(shown + 1, _person.Asked);
@@ -141,15 +146,15 @@ public sealed class WholeSessionTests : IDisposable
     private static async Task<CallToolResult> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments) =>
         await client.CallToolAsync(tool, arguments, cancellationToken: Token);
 
-    private Task<CallToolResult> RunAsync(McpClient client, string id, params string[] steps) => RunAsync(client, id, waits: true, steps);
+    private Task<CallToolResult> RunAsync(McpClient client, string id, params string[] steps) => RunAsync(client, id, waits: true, "take a test payment", steps);
 
-    private Task<CallToolResult> RunAsync(McpClient client, string id, bool waits, params string[] steps) => CallAsync(client, "run", new()
+    private Task<CallToolResult> RunAsync(McpClient client, string id, bool waits, string reason, params string[] steps) => CallAsync(client, "run", new()
     {
         ["wait"] = waits,
         ["command"] = new[] { Reporter.Path }.Concat(steps).ToArray(),
         ["directory"] = _directory,
         ["env"] = new Dictionary<string, string> { ["STRIPE_KEY"] = id },
-        ["reason"] = "take a test payment",
+        ["reason"] = reason,
     });
 
     private IEnumerable<string?> Decisions(string tool) =>

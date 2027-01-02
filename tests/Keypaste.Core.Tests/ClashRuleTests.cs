@@ -161,11 +161,14 @@ public sealed class ClashRuleTests : IDisposable
 
         // The agent is told as the card's time ends, which can be a moment before the question is on the person's list.
         await Eventually.HoldsAsync(() => _gate.Open.Count == 1, TimeSpan.FromSeconds(10), "the question never reached the list");
+        Assert.True(await _gate.ReopenAsync(_gate.Open[0], Token));
         var second = await RunAsync(connection);
-        var next = await RunAsync(connection);
+        Assert.Equal((_other, 1), (Assert.Single(second.Set.Variables).Value, _channel.PickersAsked));
 
-        Assert.Equal((_other, _other), (Assert.Single(second.Set.Variables).Value, Assert.Single(next.Set.Variables).Value));
-        Assert.Equal(2, _channel.PickersAsked);
+        // That run is over, so the same one again is told so, and one for another reason is asked which item anew.
+        Assert.Equal(AuditMethod.Repeated, (await RunAsync(connection)).Method);
+        var next = await RunAsync(connection, "seed it once more");
+        Assert.Equal((_other, 2), (Assert.Single(next.Set.Variables).Value, _channel.PickersAsked));
     }
 
     /// <summary>One of the two gives no value: the run asks all the same, and the other one answers.</summary>
@@ -286,7 +289,7 @@ public sealed class ClashRuleTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<RunReply> RunAsync(string? id = null)
+    private async Task<RunReply> RunAsync(string? id = null, string reason = "seed the database")
     {
         var connection = id ?? $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
@@ -300,7 +303,7 @@ public sealed class ClashRuleTests : IDisposable
                 Directory = _directory,
                 Project = "acme",
                 Keys = ["STRIPE_KEY"],
-                Reason = "seed the database",
+                Reason = reason,
                 Exposure = ["**"],
                 ClientName = "Claude Code",
                 ClientLabel = "claude-code",

@@ -405,13 +405,13 @@ public sealed class FieldTypeRequestTests : IDisposable
     public async Task A_rule_change_clears_the_cooldown_only_for_the_fields_it_covers()
     {
         _channel.Answer = ApprovalAnswer.Denied;
-        await RequestAsync("work/github", "password");
-        await RequestAsync("work/github", "notes");
+        await RequestAsync("work/github", "password", connection: "conn-1");
+        await RequestAsync("work/github", "notes", connection: "conn-1");
         var handler = Handler(_vault);
 
         Assert.True(handler.TryChangeRules(rules => rules.Letting(FieldType.Secret), out var problem), problem);
-        var password = await RequestAsync("work/github", "password", handler: handler);
-        var notes = await RequestAsync("work/github", "notes", handler: handler);
+        var password = await RequestAsync("work/github", "password", handler: handler, connection: "conn-1");
+        var notes = await RequestAsync("work/github", "notes", handler: handler, connection: "conn-1");
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _password), (password.Decision, password.Method, password.Value));
         Assert.Equal((AuditDecision.Denied, AuditMethod.Cooldown), (notes.Decision, notes.Method));
@@ -736,10 +736,11 @@ public sealed class FieldTypeRequestTests : IDisposable
         bool attach = true,
         SessionAuthority? authority = null,
         ApproverHandler? handler = null,
-        string? attachment = null)
+        string? attachment = null,
+        string? connection = null)
     {
         authority ??= handler is null ? _authority : Authority(_vault, handler);
-        var connection = $"conn-{Guid.NewGuid():N}";
+        connection ??= $"conn-{Guid.NewGuid():N}";
         var session = "session-one";
 
         if (attach)

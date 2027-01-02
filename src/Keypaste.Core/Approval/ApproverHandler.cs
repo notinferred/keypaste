@@ -46,6 +46,10 @@ public sealed partial class ApproverHandler
     private readonly IAgentRules _rules;
     private readonly Action<string>? _narrate;
 
+    // What a use says it does; a changed setting for one of its fields ends a refusal of it.
+    private const string _reads = "read";
+    private const string _readsSet = "read a set";
+
     // The type each field was asked about under, so a refusal given for one type does not hold back the field once its type changes.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, FieldType> _askedAs = new(StringComparer.Ordinal);
 
@@ -136,7 +140,7 @@ public sealed partial class ApproverHandler
         if (_rules.TryRead(out var after, out _))
         {
             // An expired refusal holds nothing back and IsInCooldown drops it, so only a standing one has its entry resolved.
-            _gate.ClearCooldowns(key => _gate.IsInCooldown(key) && Moved(before, after, key));
+            _gate.ClearCooldowns(use => _gate.IsInCooldown(use) && Moved(before, after, use));
         }
 
         SettingsChanged();
@@ -184,12 +188,15 @@ public sealed partial class ApproverHandler
         return true;
     }
 
-    /// <summary>Whether a change to the rules moved how a refused field is decided, for any agent; never for a key naming no field, such as a run's.</summary>
-    private bool Moved(AgentRules? before, AgentRules after, string cooldownKey)
-    {
-        var bar = cooldownKey.IndexOf('|', StringComparison.Ordinal);
+    /// <summary>Whether a change to the rules moved how a field of a refused read is decided, for any agent; never for a run, which more than its fields decide.</summary>
+    private bool Moved(AgentRules? before, AgentRules after, string use) =>
+        use.Split('\n') is [_, _reads or _readsSet, .. var fields] && fields.Any(field => MovedField(before, after, field));
 
-        if (bar < 0 || before?.Sentences == after.Sentences || !_source.TryResolve(cooldownKey[..bar], out var name, out _))
+    private bool MovedField(AgentRules? before, AgentRules after, string field)
+    {
+        var bar = field.IndexOf('|', StringComparison.Ordinal);
+
+        if (bar < 0 || before?.Sentences == after.Sentences || !_source.TryResolve(field[..bar], out var name, out _))
         {
             return false;
         }
@@ -199,7 +206,7 @@ public sealed partial class ApproverHandler
             return true;
         }
 
-        var subject = RequestSubject.Parse(cooldownKey[(bar + 1)..]);
+        var subject = RequestSubject.Parse(field[(bar + 1)..]);
 
         return after.Agents.Select(agent => agent.Name).Append(null).Any(label =>
             new[] { AskedFor.Read, AskedFor.Command }.Any(asked => Decided(held, before, label, asked) != Decided(now, after, label, asked)));
@@ -692,8 +699,8 @@ public sealed partial class ApproverHandler
         _ => Refused(AuditMethod.OutOfScope, Explain(failure)),
     };
 
-    /// <summary>The cooldown key for one field of one item, the same whether it was named by a handle, by its path or by a run.</summary>
-    internal string CooldownKey(EntryName name, RequestSubject subject) =>
+    /// <summary>One field of one item as a use names it (<see cref="ApprovalGate.UseOf"/>), the same whether it was named by a handle, by its path or by a run.</summary>
+    internal string FieldOf(EntryName name, RequestSubject subject) =>
         ApprovalGate.FieldKey(EntryHandle.OfItem(name.Uuid is null && _source.ItemId(name) is { } item ? name with { Uuid = item } : name) ?? PathKey(name), subject);
 
     /// <summary>What a cooldown holds back for a name whose item could not be read: its path, less the mark that ends a key's item.</summary>
@@ -845,13 +852,13 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId, LacksField = IsOutsideProjects(name) };
         }
 
-        var cooldownKey = CooldownKey(name, subject);
+        var use = ApprovalGate.UseOf(sight.Asker.Window, _reads, FieldOf(name, subject));
 
         // A refusal answered a question about the field's type then; a field typed otherwise since is a new question.
-        if (_askedAs.TryGetValue(cooldownKey, out var askedAs) && askedAs != decided.Type)
+        if (_askedAs.TryGetValue(use, out var askedAs) && askedAs != decided.Type)
         {
-            _gate.ClearCooldowns(key => string.Equals(key, cooldownKey, StringComparison.Ordinal));
-            _askedAs.TryRemove(cooldownKey, out _);
+            _gate.ClearCooldowns(key => string.Equals(key, use, StringComparison.Ordinal));
+            _askedAs.TryRemove(use, out _);
         }
 
         var asked = referred is null
@@ -866,29 +873,29 @@ public sealed partial class ApproverHandler
 
         if (allowed is not null && allowed.Question.IsSame(question))
         {
-            return Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, allowed.Approved, decided, cancellationToken) with { Stops = () => question.Standing().Stops };
+            return Answered(request, name, itemId, display, use, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, allowed.Approved, decided, cancellationToken) with { Stops = () => question.Standing().Stops };
         }
 
         // Before Allow, not after. A person who refused this exact request a moment ago has said something more
         // specific and more recent than the rule that held then; only changing that rule ends the refusal.
-        if (_gate.IsInCooldown(cooldownKey))
+        if (_gate.IsInCooldown(use))
         {
-            var why = _gate.RefusedLately([cooldownKey]);
+            var why = _gate.RefusedLately(use);
             _narrate?.Invoke($"refused {display}: {why}");
             return Refused(AuditMethod.Cooldown, why, display) with { Item = itemId, Typed = decided.Named };
         }
 
         if (decided.Rule == AccessRule.Allow)
         {
-            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDeciders.Of(decided), decided, cancellationToken) with { Stops = () => question.Standing().Stops };
+            return Unasked(request, name, itemId, display, use, Allowed(decided), AllowedBy(decided), AuditDeciders.Of(decided), decided, cancellationToken) with { Stops = () => question.Standing().Stops };
         }
 
-        _askedAs[cooldownKey] = decided.Type;
-        var answer = await _gate.AskAsync([cooldownKey], question, cancellationToken, sight.Asker.Key).ConfigureAwait(false);
+        _askedAs[use] = decided.Type;
+        var answer = await _gate.AskAsync(use, question, cancellationToken).ConfigureAwait(false);
 
         return answer.Allows || answer.Answer == ApprovalAnswer.SettingsChanged
             ? new Judged(null, answer.Allows ? new PersonsYes(question, answer) : null)
-            : Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, answer.Answer, string.Empty, decided, cancellationToken);
+            : Answered(request, name, itemId, display, use, question.Ask.Agent, answer.Answer, string.Empty, decided, cancellationToken);
     }
 
     /// <summary>Keeps what the person said on a card as this owner changes the rules.</summary>
@@ -963,7 +970,7 @@ public sealed partial class ApproverHandler
         }
 
         var display = EntryName.Shown(offered[0]);
-        List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item, subject)).Distinct(StringComparer.Ordinal)];
+        var use = ApprovalGate.UseOf(sight.Asker.Window, _reads, offered.Select(item => FieldOf(item, subject)).Order(StringComparer.Ordinal));
         var requester = new Requester(request.ClientName, request.ClientLabel, request.Reason);
         var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester) with { Standing = StandingOf(sight, Among), CanGoThrough = false, DecidedBy = AgentQuestion.SettingsOf(offered.Select(item => Decide(sight, AskedFor.Read, item, subject))) };
 
@@ -973,14 +980,14 @@ public sealed partial class ApproverHandler
             return await DecideAsync(request, sight, chosen, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, IsPicked: true), cancellationToken).ConfigureAwait(false);
         }
 
-        if (cooldownKeys.Any(_gate.IsInCooldown))
+        if (_gate.IsInCooldown(use))
         {
-            var why = _gate.RefusedLately(cooldownKeys);
+            var why = _gate.RefusedLately(use);
             _narrate?.Invoke($"refused {display}: {why}");
             return Refused(AuditMethod.Cooldown, why, display);
         }
 
-        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, sight.Asker.Key).ConfigureAwait(false);
+        var answer = await _gate.AskAsync(use, question, cancellationToken).ConfigureAwait(false);
 
         if (answer.Answer == ApprovalAnswer.SettingsChanged)
         {
@@ -989,7 +996,7 @@ public sealed partial class ApproverHandler
 
         if (!answer.Allows)
         {
-            var why = Explain(answer.Answer, cooldownKeys);
+            var why = Explain(answer.Answer, use);
             _narrate?.Invoke($"refused {display} for {question.Ask.Agent}: {why}");
             return Refused(answer.Answer.ToAuditMethod(), why, display);
         }
@@ -1014,7 +1021,7 @@ public sealed partial class ApproverHandler
         EntryName name,
         string? itemId,
         string display,
-        string cooldownKey,
+        string use,
         string client,
         ApprovalAnswer answer,
         string approved,
@@ -1023,7 +1030,7 @@ public sealed partial class ApproverHandler
     {
         if (!answer.Releases())
         {
-            var refused = Explain(answer, [cooldownKey]);
+            var refused = Explain(answer, use);
             _narrate?.Invoke($"refused {display} for {client}: {refused}");
             return Refused(answer.ToAuditMethod(), refused, display) with { Item = itemId, Typed = decided.Named };
         }
@@ -1043,7 +1050,7 @@ public sealed partial class ApproverHandler
 
         if (released is null)
         {
-            return Unread(readFailure, cooldownKey, request.Field, unfilled, display, client) with { Item = itemId, Typed = decided.Named };
+            return Unread(readFailure, use, request.Field, unfilled, display, client) with { Item = itemId, Typed = decided.Named };
         }
 
         return Deliver(
@@ -1061,7 +1068,7 @@ public sealed partial class ApproverHandler
             },
             display,
             $"released {display} to {client} once",
-            cooldownKey);
+            use);
     }
 
     /// <summary>
@@ -1077,7 +1084,7 @@ public sealed partial class ApproverHandler
         EntryName name,
         string? itemId,
         string display,
-        string cooldownKey,
+        string use,
         string why,
         string allowedBy,
         AuditDecider by,
@@ -1101,7 +1108,7 @@ public sealed partial class ApproverHandler
 
         if (released is null)
         {
-            return Unread(readFailure, cooldownKey, request.Field, unfilled, display, client) with { Item = itemId, Typed = decided.Named };
+            return Unread(readFailure, use, request.Field, unfilled, display, client) with { Item = itemId, Typed = decided.Named };
         }
 
         // One line on the operator's terminal either way, and the only live signal that this
@@ -1180,7 +1187,7 @@ public sealed partial class ApproverHandler
     /// <param name="granted">The release, already authorized and already read.</param>
     /// <param name="display">The sanitized entry, for the refusal and the terminal.</param>
     /// <param name="narration">What to tell the operator when the release does leave.</param>
-    /// <param name="askedUnder">The cooldown a person was asked under, which an undeliverable release cools, or null where nobody was.</param>
+    /// <param name="askedUnder">The use a person was asked about, which an undeliverable release cools, or null where nobody was.</param>
     /// <returns><paramref name="granted"/>, or a denial under <see cref="AuditMethod.Undeliverable"/>.</returns>
     /// <remarks>
     /// <para>
@@ -1225,7 +1232,7 @@ public sealed partial class ApproverHandler
     /// A placeholder refusal cools the field down as a person's refusal does: asking again ends the same way
     /// until somebody edits the item, so each retry would otherwise put the same question to a person for nothing.
     /// </remarks>
-    private CredentialReply Unread(CredentialFailure failure, string cooldownKey, string field, string unfilled, string display, string client)
+    private CredentialReply Unread(CredentialFailure failure, string use, string field, string unfilled, string display, string client)
     {
         if (IsStale(failure))
         {
@@ -1242,7 +1249,7 @@ public sealed partial class ApproverHandler
 
         var reason = unfilled.Length > 0 ? $"the item's {field} {unfilled}" : Explain(failure);
 
-        _gate.CoolDown(cooldownKey);
+        _gate.CoolDown(use);
         _narrate?.Invoke($"refused {display} for {client}: {reason}; edit the item so keypaste can fill it in");
 
         return Refused(AuditMethod.Unfillable, reason, display);
@@ -1285,15 +1292,16 @@ public sealed partial class ApproverHandler
         Entry = entry,
     };
 
-    private string Explain(ApprovalAnswer answer, IEnumerable<string> cooldownKeys) => answer switch
+    private string Explain(ApprovalAnswer answer, string use) => answer switch
     {
         ApprovalAnswer.Denied => "a person refused this request",
         ApprovalAnswer.TimedOut => "nobody answered inside the window",
         ApprovalAnswer.AskedOnly => Ownership.SessionAuthority.NotAnsweredYet,
         ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
         ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
-        ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys),
+        ApprovalAnswer.Cooldown => _gate.RefusedLately(use),
         ApprovalAnswer.NoChannel => "there was nowhere to ask a person",
+        ApprovalAnswer.Repeated => ApprovalAnswers.UsedAlready,
         _ => "asking a person went wrong",
     };
 

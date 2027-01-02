@@ -84,6 +84,7 @@ public sealed partial class ApproverHandler
         }
 
         var late = LateAsk.Current;
+        late?.Asking();
 
         if (late is { AgentWaits: false } && !asked.IsCompleted)
         {
@@ -92,14 +93,7 @@ public sealed partial class ApproverHandler
 
         try
         {
-            var answered = await asked.WaitAsync(late?.Call.Remaining(_gate.Clock) ?? _gate.Limits.Window, _gate.Clock, cancellationToken).ConfigureAwait(false);
-
-            if (late is not null)
-            {
-                late.HasWaited = true;
-            }
-
-            return answered;
+            return await asked.WaitAsync(late?.Call.Remaining(_gate.Clock) ?? _gate.Limits.Window, _gate.Clock, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -135,17 +129,17 @@ public sealed partial class ApproverHandler
                 Runs = Connected(name).Count,
                 At = _gate.Now,
             };
-            var cooldownKey = $"tool\0{name}";
-            var (said, why) = await _gate.AskAsync(cooldownKey, question, asker.Key, Waiting()).ConfigureAwait(false);
+            var use = $"tool\0{name}";
+            var (said, why) = await _gate.AskAsync(use, question, Waiting()).ConfigureAwait(false);
 
             if (said == ToolAnswer.Unanswered)
             {
                 return Refused(why.ToAuditMethod(), why switch
                 {
-                    ApprovalAnswer.Cooldown => _gate.RefusedLately([cooldownKey], "the question whether this is still the person's tool"),
+                    ApprovalAnswer.Cooldown => _gate.RefusedLately(use, "the question whether this is still the person's tool"),
                     ApprovalAnswer.Cancelled => "the person hasn't said whether this is still their tool",
                     ApprovalAnswer.TimedOut => "nobody said inside the window whether this is still their tool",
-                    _ => Explain(why, [cooldownKey]),
+                    _ => Explain(why, use),
                 });
             }
 

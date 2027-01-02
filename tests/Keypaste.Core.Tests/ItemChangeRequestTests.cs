@@ -107,23 +107,27 @@ public sealed class ItemChangeRequestTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
+    /// <summary>A refusal holds back that very change, and another change to the same item is another question.</summary>
     [Fact]
-    public async Task A_denied_change_changes_nothing_and_holds_the_item_back_whatever_is_asked_next()
+    public async Task A_denied_change_changes_nothing_and_holds_the_same_change_back()
     {
         _channel.Answer = ApprovalAnswer.Denied;
 
-        var denied = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin));
-        var again = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired));
-        var tagged = await ChangeAsync(Change("work/github", ItemChangeRules.MarkNeedsUpdate));
+        var denied = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin), connection: "conn-1");
+        var again = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin), connection: "conn-1");
+        var other = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired), connection: "conn-1");
+        var tagged = await ChangeAsync(Change("work/github", ItemChangeRules.MarkNeedsUpdate), connection: "conn-1");
 
         Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (denied.Decision, denied.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
-        Assert.Matches("^a change to the same item was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
+        Assert.Matches("^the same change to this item was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
+        Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (other.Decision, other.Method));
         Assert.Equal(AuditDecision.Granted, tagged.Decision);
-        Assert.Equal(1, _channel.Asked);
+        Assert.Equal(2, _channel.Asked);
         Assert.NotNull(Reopened(vault => vault.Find(_github)));
-        Assert.Equal(3, _log.Lines().Count);
+        Assert.Equal(4, _log.Lines().Count);
     }
+
 
     [Fact]
     public async Task An_expiry_is_KeePass_own_and_a_day_given_starts_that_day()
@@ -737,9 +741,9 @@ public sealed class ItemChangeRequestTests : IDisposable
         return attached.Session!;
     }
 
-    private async Task<ItemChangeReply> ChangeAsync(ItemChangeRequest request, string? label = _label)
+    private async Task<ItemChangeReply> ChangeAsync(ItemChangeRequest request, string? label = _label, string? connection = null)
     {
-        var connection = $"conn-{Guid.NewGuid():N}";
+        connection ??= $"conn-{Guid.NewGuid():N}";
         var session = await AttachAsync(connection, label);
 
         return await _authority.ChangeItemAsync(request with { ClientName = "Claude Code", ClientLabel = label, Vault = VaultPath, Session = session }, connection, Token);

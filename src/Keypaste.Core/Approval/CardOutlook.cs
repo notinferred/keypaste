@@ -25,6 +25,12 @@ public sealed class CardOutlook
     /// <summary>The question this card shows again, or null the first time it is asked.</summary>
     public OpenQuestion? Reopened { get; }
 
+    /// <summary>How long the card is shown, as set when its request arrived.</summary>
+    public TimeSpan Window { get; internal init; } = ApprovalLimits.Default.Window;
+
+    /// <summary>When the person last denied this same request, which its card says; null when they haven't.</summary>
+    public DateTimeOffset? LastDenied { get; internal init; }
+
     /// <summary>The agent's request the card shows, or null for another question, which nothing keeps.</summary>
     public AgentQuestion? Question { get; }
 

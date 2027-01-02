@@ -4,8 +4,7 @@ namespace Keypaste.Core.Approval;
 
 /// <summary>
 /// The one waiting line every request that asks the person joins: one card on screen at a time, the others waiting in
-/// order, at most <see cref="WaitingRequests.MaximumInLine"/> in all and <see cref="WaitingRequests.MaximumPerAsker"/>
-/// for each asker.
+/// order, at most <see cref="ApprovalLimits.MostWaiting"/> in all, those that wait without a card or for an unlock included.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,7 +13,7 @@ namespace Keypaste.Core.Approval;
 /// longer than one window. After an answer the line shows its front again.
 /// </para>
 /// <para>
-/// A request with no asker never waits: it takes the turn when the line is empty and is refused as busy otherwise. A browser's request goes to the front of the requests that have
+/// A request that never waits takes the turn when the line is empty and is refused as busy otherwise. A browser's request goes to the front of the requests that have
 /// not had their turn, behind the browser requests already there, since a page is waiting on it.
 /// </para>
 /// <para>
@@ -27,30 +26,23 @@ namespace Keypaste.Core.Approval;
 /// Each request is told its place as it changes, so whoever waits for its answer can wait for the windows ahead of it.
 /// The desktop gives every open vault's gate one line, so the person meets one card at a time whichever vault asks.
 /// </para>
+/// <para>
+/// Any program can start as often as it likes and name itself anything, so the callers keypaste can't recognize share all places but the
+/// last quarter: no number of them keeps a recognized tool or a browser out.
+/// </para>
 /// </remarks>
 public sealed class PromptTurns
 {
     private static readonly AsyncLocal<Entry?> _asking = new();
 
-    private readonly int _inLine;
-    private readonly int _perAsker;
     private readonly object _lock = new();
     private readonly List<Entry> _line = [];
     private Entry? _current;
+    private int _aside;
+    private int _asideUnrecognized;
 
-    /// <summary>A line holding at most <see cref="WaitingRequests.MaximumInLine"/> requests, <see cref="WaitingRequests.MaximumPerAsker"/> of each asker's.</summary>
-    public PromptTurns()
-        : this(WaitingRequests.MaximumInLine, WaitingRequests.MaximumPerAsker)
-    {
-    }
-
-    /// <param name="inLine">How many requests the line holds at most.</param>
-    /// <param name="perAsker">How many of one asker's requests it holds at most.</param>
-    internal PromptTurns(int inLine, int perAsker)
-    {
-        _inLine = inLine;
-        _perAsker = perAsker;
-    }
+    /// <summary>The limits every request that asks through this line goes by; one that waits keeps those it started with.</summary>
+    public ApprovalLimits Limits { get; set; } = ApprovalLimits.Default;
 
     /// <summary>The one terminal's file this app's vaults hold at a time, shared as the line is, so its memory is bounded app-wide.</summary>
     public AttachmentStaging Files { get; } = new();
@@ -85,13 +77,32 @@ public sealed class PromptTurns
         }
     }
 
-    /// <summary>Whether a request of <paramref name="asker"/>'s would join the line, rather than be refused as busy.</summary>
-    /// <param name="asker">Who asks.</param>
-    internal bool TakesMore(string asker)
+    /// <summary>Takes one of the places requests wait in, for one that waits whether or not its card is in the line.</summary>
+    /// <param name="isRecognized">Whether keypaste proved who asks.</param>
+    /// <returns>Whether there was one; <see cref="LeavePlace"/> gives it back.</returns>
+    internal bool TryTakePlace(bool isRecognized)
     {
         lock (_lock)
         {
-            return HasRoom(asker);
+            if (!HasRoom(isRecognized))
+            {
+                return false;
+            }
+
+            _aside++;
+            _asideUnrecognized += isRecognized ? 0 : 1;
+            return true;
+        }
+    }
+
+    /// <summary>Gives back what <see cref="TryTakePlace"/> took.</summary>
+    /// <param name="isRecognized">What it was taken with.</param>
+    internal void LeavePlace(bool isRecognized)
+    {
+        lock (_lock)
+        {
+            _aside--;
+            _asideUnrecognized -= isRecognized ? 0 : 1;
         }
     }
 
@@ -150,17 +161,19 @@ public sealed class PromptTurns
         }
     }
 
-    /// <summary>Joins the line, or is refused as busy when it is full, the asker has its bound waiting, or it never waits and the line is not empty.</summary>
-    /// <param name="asker">Who asks, the key its bound is counted under, or null for a request that never waits.</param>
+    /// <summary>Joins the line, or is refused as busy when every place is taken, or when it never waits and the line is not empty.</summary>
+    /// <param name="waits">Whether it waits its turn.</param>
     /// <param name="front">Whether it goes ahead of the requests that have not had their turn, as a browser's does.</param>
+    /// <param name="isRecognized">Whether keypaste proved who asks.</param>
+    /// <param name="hasPlace">Whether its request already took a place, which this card then doesn't.</param>
     /// <returns>Its place in the line, or null when refused as busy.</returns>
-    internal Entry? Join(string? asker, bool front = false)
+    internal Entry? Join(bool waits = true, bool front = false, bool isRecognized = false, bool hasPlace = false)
     {
-        var entry = new Entry(asker, front, LinePlaces.Told, Withdrawals.Owners);
+        var entry = new Entry(front, isRecognized, hasPlace, LinePlaces.Told, Withdrawals.Owners);
 
         lock (_lock)
         {
-            if (asker is null ? _line.Count > 0 : !HasRoom(asker))
+            if (waits ? !hasPlace && !HasRoom(isRecognized) : _line.Count > 0)
             {
                 return null;
             }
@@ -182,10 +195,13 @@ public sealed class PromptTurns
         return entry;
     }
 
-    private bool HasRoom(string asker)
+    private bool HasRoom(bool isRecognized)
     {
-        var asking = _line.Where(waiting => !waiting.IsHeld).ToList();
-        return asking.Count < _inLine && asking.Count(waiting => string.Equals(waiting.Asker, asker, StringComparison.Ordinal)) < _perAsker;
+        var most = Limits.MostWaiting;
+        var counted = _line.Where(entry => !entry.IsHeld && !entry.HasPlace).ToList();
+
+        return _aside + counted.Count < most
+            && (isRecognized || _asideUnrecognized + counted.Count(entry => !entry.IsRecognized) < most - Math.Max(1, most / 4));
     }
 
     /// <summary>Waits for <paramref name="entry"/>'s turn: the first time its card is the one shown.</summary>
@@ -380,17 +396,20 @@ public sealed class PromptTurns
         private readonly IReadOnlyList<CancellationToken> _owners;
         private int _told = -1;
 
-        internal Entry(string? asker, bool front, Action<int>? placed, IReadOnlyList<CancellationToken> owners)
+        internal Entry(bool front, bool isRecognized, bool hasPlace, Action<int>? placed, IReadOnlyList<CancellationToken> owners)
         {
-            Asker = asker;
             Front = front;
+            IsRecognized = isRecognized;
+            HasPlace = hasPlace;
             _placed = placed;
             _owners = owners;
         }
 
-        internal string? Asker { get; }
-
         internal bool Front { get; }
+
+        internal bool IsRecognized { get; }
+
+        internal bool HasPlace { get; }
 
         internal TaskCompletionSource Turn { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

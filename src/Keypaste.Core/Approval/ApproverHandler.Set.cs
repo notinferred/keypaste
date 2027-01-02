@@ -128,7 +128,7 @@ public sealed partial class ApproverHandler
             decisions.Add(decided);
         }
 
-        List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
+        var use = ApprovalGate.UseOf(asker.Window, _readsSet, asked.Select(field => FieldOf(field.Entry, field.Field)).Order(StringComparer.Ordinal));
 
         // Every value of a set is asked for each time, so its card offers nothing to keep.
         var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason)) with
@@ -144,17 +144,17 @@ public sealed partial class ApproverHandler
 
         if (allowed is not null && allowed.Question.IsSame(question))
         {
-            return Withdrawn(shown[0], cancellationToken) is { } withdrawn ? ForSet(withdrawn, shown) : Released(asked, decisions, cooldownKeys, shown, client) with { Stops = () => question.Standing().Stops };
+            return Withdrawn(shown[0], cancellationToken) is { } withdrawn ? ForSet(withdrawn, shown) : Released(asked, decisions, use, shown, client) with { Stops = () => question.Standing().Stops };
         }
 
-        if (cooldownKeys.Any(_gate.IsInCooldown))
+        if (_gate.IsInCooldown(use))
         {
-            var why = _gate.RefusedLately(cooldownKeys);
+            var why = _gate.RefusedLately(use);
             _narrate?.Invoke($"refused a set: {why}");
             return SetRefused(AuditMethod.Cooldown, why, shown);
         }
 
-        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
+        var answer = await _gate.AskAsync(use, question, cancellationToken).ConfigureAwait(false);
 
         if (answer.Answer == ApprovalAnswer.SettingsChanged)
         {
@@ -163,7 +163,7 @@ public sealed partial class ApproverHandler
 
         if (!answer.Allows)
         {
-            var why = Explain(answer.Answer, cooldownKeys);
+            var why = Explain(answer.Answer, use);
             _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {why}");
             return SetRefused(answer.Answer.ToAuditMethod(), why, shown);
         }
@@ -230,7 +230,7 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>Reads every field once the person allowed the set, refusing the whole set if any one cannot be read or the reply cannot carry them all.</summary>
-    private SetReply Released(List<(EntryName Entry, string Field)> asked, List<DecidedRule> decisions, List<string> cooldownKeys, List<string> shown, string client)
+    private SetReply Released(List<(EntryName Entry, string Field)> asked, List<DecidedRule> decisions, string use, List<string> shown, string client)
     {
         List<ReleasedField> read = [];
 
@@ -241,7 +241,6 @@ public sealed partial class ApproverHandler
             for (var index = 0; index < asked.Count; index++)
             {
                 var (entry, field) = asked[index];
-                var key = CooldownKey(entry, field);
 
                 if (Retyped(entry, field, decisions[index], shown[index]) is { } retyped)
                 {
@@ -250,7 +249,7 @@ public sealed partial class ApproverHandler
 
                 if (!_source.TryRead(entry, field, decisions[index].Release, out var released, out var failure, out var unfilled))
                 {
-                    return ForSet(Unread(failure, key, field, unfilled, shown[index], client), shown);
+                    return ForSet(Unread(failure, use, field, unfilled, shown[index], client), shown);
                 }
 
                 read.Add(released);
@@ -279,10 +278,7 @@ public sealed partial class ApproverHandler
                 _narrate?.Invoke($"could not deliver a set of {asked.Count} fields: the reply is larger than one message");
 
                 // The size belongs to the items, so asking again ends the same way (T-11).
-                foreach (var key in cooldownKeys)
-                {
-                    _gate.CoolDown(key);
-                }
+                _gate.CoolDown(use);
 
                 return SetRefused(AuditMethod.Undeliverable, ApproverProtocol.UndeliverableReason(AuditMethod.Prompt), shown);
             }

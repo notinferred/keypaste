@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
@@ -133,7 +134,7 @@ public sealed class UnansweredRequestsTests
 
         // Short of the idle lock, which the wall clock runs out as well and would end the request by itself.
         app.Authority.Session.IdleTimeout = TimeSpan.FromHours(8);
-        app.Clock.AdvanceWallOnly(OpenQuestion.KeptFor + TimeSpan.FromMinutes(1));
+        app.Clock.AdvanceWallOnly(ApprovalLimits.Default.KeptFor + TimeSpan.FromMinutes(1));
 
         Assert.True(app.Authority.Session.IsUnlocked);
         Assert.Equal((0, 0), (app.Unanswered.Aside, app.Unanswered.All.Count));
@@ -171,6 +172,44 @@ public sealed class UnansweredRequestsTests
 
         await app.UnlockAgainAsync();
         Assert.Empty(app.Unanswered.All);
+    });
+
+    /// <summary>After an unlock the person is told once how many requests the lock ended, each once however often its agent asked.</summary>
+    [Fact]
+    public Task A_lock_tells_once_how_many_requests_it_ended() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        var vault = VaultIdentity.Of(app.Home, app.Vault).Key;
+        await LeftUnansweredAsync(app, app.Ask());
+        await LeftUnansweredAsync(app, app.AskRun(), 2);
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 2);
+        var again = app.Ask();
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Any(waiting => waiting.Question.Attempts == 2));
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await again.WaitAsync(_wait, Token);
+        Assert.Equal(0, app.Unanswered.TakeEndedAtLock(vault));
+
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+
+        Assert.Equal(0, app.Unanswered.TakeEndedAtLock("another"));
+        Assert.Equal((2, 0), (app.Unanswered.TakeEndedAtLock(vault), app.Unanswered.TakeEndedAtLock(vault)));
+
+        await app.UnlockAgainAsync();
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+        Assert.Equal(0, app.Unanswered.TakeEndedAtLock(vault));
+    });
+
+    [Fact]
+    public Task A_reload_is_not_counted_as_a_lock() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 1);
+
+        Assert.Equal(ReloadOutcome.Reloaded, app.Authority.Session.Reload().Outcome);
+
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 0);
+        Assert.Equal(0, app.Unanswered.TakeEndedAtLock(VaultIdentity.Of(app.Home, app.Vault).Key));
     });
 
     [Fact]
@@ -289,7 +328,7 @@ public sealed class UnansweredRequestsTests
 
         LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
         using AgentCardSample on = new();
-        var asked = gate.AskAsync(["KEY|password"], new AgentQuestion(on.Migrate()), Token, "agent\0claude-code").AsTask();
+        var asked = gate.AskAsync("KEY|password", new AgentQuestion(on.Migrate()), Token).AsTask();
         LateAsk.Current = null;
         await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 

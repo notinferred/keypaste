@@ -29,9 +29,17 @@ public sealed record AskingAgent(string? Label, string ConnectionId)
     {
         MakerCheck.Matches => $"by {Maker.Name}",
         MakerCheck.Differs => $"not by {Maker.Name}",
-        _ => Run is { } run ? string.Create(CultureInfo.InvariantCulture, $"run {run.Pid} {run.Started} {run.Token?.ToHex()}") : string.Empty,
+        _ => RunText,
     };
 
-    /// <summary>What its requests wait and are bounded under, so a program that isn't the tool takes none of the tool's turns.</summary>
-    internal string Key => Name is { } name ? $"agent\0{name}\0{Proof}" : $"connection\0{ConnectionId}";
+    /// <summary>The one bridge process the system showed at the other end of the connection, or null where it didn't say.</summary>
+    internal string? Bridge { get; init; }
+
+    /// <summary>
+    /// The agent window its requests come from: the bridge process and the run at that bridge's input, as the system shows them, and never a name
+    /// the program gives. Where the system shows no bridge process it is this one connection, so nothing another connection asked is joined.
+    /// </summary>
+    internal string Window => Bridge is { } bridge ? $"{bridge}\0{RunText}" : $"connection\0{ConnectionId}";
+
+    private string RunText => Run is { } run ? string.Create(CultureInfo.InvariantCulture, $"run {run.Pid} {run.Started} {run.Token?.ToHex()}") : string.Empty;
 }

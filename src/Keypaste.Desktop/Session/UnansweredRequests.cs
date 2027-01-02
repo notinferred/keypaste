@@ -15,6 +15,7 @@ internal sealed class UnansweredRequests
     private readonly Lock _gate = new();
     private readonly List<Served> _served = [];
     private readonly HashSet<OpenQuestion> _up = [];
+    private readonly Dictionary<string, int> _endedAtLock = new(StringComparer.Ordinal);
 
     /// <summary>Raised when <see cref="All"/> may have changed, on whichever thread changed it.</summary>
     internal event EventHandler? Changed;
@@ -136,16 +137,29 @@ internal sealed class UnansweredRequests
     /// <summary>The request a question is listed as, or null where it isn't.</summary>
     internal UnansweredRequest? Find(AgentQuestion question) => All.FirstOrDefault(request => ReferenceEquals(request.Question.Question, question));
 
-    /// <summary>Lists what an unlock's gate leaves unanswered, which from now on it keeps.</summary>
-    /// <param name="gate">The unlock's gate.</param>
-    /// <param name="lifetime">The unlock.</param>
-    /// <param name="vault">The vault's name.</param>
-    internal void Follow(ApprovalGate gate, SessionLifetime lifetime, Func<string?> vault)
+    /// <summary>How many requests a lock of the vault ended before the person answered, each counted once however often its agent asked. It is said once, so it is then forgotten.</summary>
+    /// <param name="vaultKey">The vault's <see cref="Core.Home.VaultIdentity.Key"/>.</param>
+    internal int TakeEndedAtLock(string vaultKey)
     {
         lock (_gate)
         {
-            _served.Add(new Served(gate, lifetime, vault));
+            return _endedAtLock.Remove(vaultKey, out var ended) ? ended : 0;
         }
+    }
+
+    /// <summary>Lists what an unlock's gate leaves unanswered, which from now on it keeps.</summary>
+    /// <param name="gate">The unlock's gate.</param>
+    /// <param name="lifetime">The unlock.</param>
+    /// <param name="vaultKey">The vault's <see cref="Core.Home.VaultIdentity.Key"/>.</param>
+    /// <param name="vault">The vault's name.</param>
+    internal void Follow(ApprovalGate gate, SessionLifetime lifetime, string vaultKey, Func<string?> vault)
+    {
+        lock (_gate)
+        {
+            _served.Add(new Served(gate, lifetime, vaultKey, vault));
+        }
+
+        gate.Withdrawn += OnWithdrawn;
 
         gate.OpenChanged += OnOpenChanged;
         gate.QuestionEnded += OnQuestionEnded;
@@ -157,6 +171,7 @@ internal sealed class UnansweredRequests
     internal void Leave(ApprovalGate gate)
     {
         gate.KeepsUnanswered = false;
+        gate.Withdrawn -= OnWithdrawn;
         gate.OpenChanged -= OnOpenChanged;
         gate.QuestionEnded -= OnQuestionEnded;
 
@@ -172,5 +187,17 @@ internal sealed class UnansweredRequests
 
     private void OnQuestionEnded(object? sender, QuestionEndedEventArgs e) => Ended?.Invoke(this, e);
 
-    private sealed record Served(ApprovalGate Gate, SessionLifetime Lifetime, Func<string?> Vault);
+    // A reload withdraws a request too, and its agent is told why at once.
+    private void OnWithdrawn(object? sender, EventArgs e)
+    {
+        lock (_gate)
+        {
+            if (_served.Find(each => ReferenceEquals(each.Gate, sender)) is { Lifetime.IsLive: false } served)
+            {
+                _endedAtLock[served.VaultKey] = _endedAtLock.GetValueOrDefault(served.VaultKey) + 1;
+            }
+        }
+    }
+
+    private sealed record Served(ApprovalGate Gate, SessionLifetime Lifetime, string VaultKey, Func<string?> Vault);
 }

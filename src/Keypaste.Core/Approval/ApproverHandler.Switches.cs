@@ -43,6 +43,7 @@ public sealed partial class ApproverHandler
         }
 
         var late = LateAsk.Current;
+        late?.Asking();
         ApprovalAnswer answer;
 
         try
@@ -55,18 +56,13 @@ public sealed partial class ApproverHandler
             answer = await OutlastingTheCallAsync(ApprovalAnswer.TimedOut).ConfigureAwait(false);
         }
 
-        if (late is not null)
-        {
-            late.HasWaited = true;
-        }
-
         return answer switch
         {
             ApprovalAnswer.KeptOff or ApprovalAnswer.SettingsChanged => new OffSwitches(IsJudgedAgain: true),
             // It isn't about the request, whose own refusal then stands.
             ApprovalAnswer.Denied or ApprovalAnswer.Cooldown => default,
             ApprovalAnswer.Failed => new OffSwitches(false, (AuditMethod.Failed, "the question about what this agent can find went wrong")),
-            _ => new OffSwitches(false, (answer.ToAuditMethod(), Explain(answer, [CooldownOf(asker)]))),
+            _ => new OffSwitches(false, (answer.ToAuditMethod(), Explain(answer, SwitchesOf(asker)))),
         };
 
         async ValueTask<ApprovalAnswer> BesideTheCallAsync()
@@ -135,7 +131,7 @@ public sealed partial class ApproverHandler
                 return asked.Find(each => each.Switches.Contains(off[0]));
             }
 
-            LateAsk late = new(LateAsk.Current?.ConnectionId ?? asker.ConnectionId, finishes: true, $"switches {string.Join(',', unasked)}", requester.Reason)
+            LateAsk late = new(asker.Window, finishes: true, $"switches {string.Join(',', unasked)}", requester.Reason)
             {
                 AgentWaits = false,
                 Call = Deadline.Starting(_gate.Clock, _gate.Limits.Window),
@@ -166,7 +162,7 @@ public sealed partial class ApproverHandler
         {
             var question = Question(sight, AskedFor.SwitchOn, [], requester);
             question = question with { Ask = question.Ask with { SwitchesOff = switches }, Standing = StandingOf(sight, Stands) };
-            var answer = (await _gate.AskAsync([CooldownOf(sight.Asker)], question, withdrawn, sight.Asker.Key).ConfigureAwait(false)).Answer;
+            var answer = (await _gate.AskAsync(SwitchesOf(sight.Asker), question, withdrawn).ConfigureAwait(false)).Answer;
 
             if (answer != ApprovalAnswer.KeptOff)
             {
@@ -196,7 +192,7 @@ public sealed partial class ApproverHandler
         }
     }
 
-    private static string CooldownOf(AskingAgent asker) => $"switches\0{asker.Key}";
+    private static string SwitchesOf(AskingAgent asker) => ApprovalGate.UseOf(asker.Window, "switches");
 
     private sealed record AskingSwitches(IReadOnlyList<ScopeKind> Switches, Task<ApprovalAnswer> Answered, Task<OpenQuestion> Left, LateAsk Late);
 }

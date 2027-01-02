@@ -1,7 +1,6 @@
 using Keypaste.Access;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
@@ -351,12 +350,14 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private static Deed? RefusalOf(AuditEntry line) => line.Method == "prompt" ? Deed.Denied : _refusals.Contains(line.Method) ? Deed.Refused : _unanswered.Contains(line.Method) ? Deed.Unanswered : null;
 
-    // The request waits an hour for the person, unless the vault locks first.
+    private TimeSpan KeptFor => _authority.Limits.KeptFor;
+
+    // The request waits for the person for as long as they set, unless the vault locks first.
     private bool MayBeWaiting(AuditEntry line) => line.Method == "timed-out"
         && line.Session.Length > 0 && string.Equals(line.Session, _authority.Session.Lifetime?.Id, StringComparison.Ordinal)
-        && line.At + OpenQuestion.KeptFor > _clock.GetUtcNow();
+        && line.At + KeptFor > _clock.GetUtcNow();
 
-    private bool IsAnsweredLater(AuditEntry line) => _lines.Exists(later => later.Line > line.Line && later.At <= line.At + OpenQuestion.KeptFor
+    private bool IsAnsweredLater(AuditEntry line) => _lines.Exists(later => later.Line > line.Line && later.At <= line.At + KeptFor
         && RefusalOf(later) != Deed.Unanswered && later.Label == line.Label && later.Tool == line.Tool && NamesOf(later).SequenceEqual(NamesOf(line), StringComparer.Ordinal));
 
     private static Deed? DeedOf(AuditEntry line) => line.Tool switch

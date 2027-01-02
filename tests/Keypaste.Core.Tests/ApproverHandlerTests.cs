@@ -619,30 +619,29 @@ public sealed class ApproverHandlerTests
     }
 
     /// <summary>
-    /// A refusal holds back the same field of the same entry whichever connection asks next, so an
-    /// agent that reconnects or starts another bridge is refused without a second prompt (T-11).
+    /// A refusal holds back the same field of the same entry for the connection that was refused, and another connection, as the real
+    /// tool's beside a program that took its name, has its own question (T-11).
     /// </summary>
     [Fact]
-    public async Task ADenial_CoolsTheSameFieldDownForAnotherConnection()
+    public async Task ADenial_HoldsBackTheSameFieldOfThatConnectionOnly()
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.Denied;
-
         await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
 
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var reconnected = await fixture.Handler.RequestAsync(Request(), "conn-2", Token);
-        var otherField = await fixture.Handler.RequestAsync(Request(field: "notes"), "conn-2", Token);
+        var again = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
+        var another = await fixture.Handler.RequestAsync(Request(), "conn-2", Token);
+        var otherField = await fixture.Handler.RequestAsync(Request(field: "notes"), "conn-1", Token);
 
-        Assert.Equal(AuditMethod.Cooldown, reconnected.Method);
-        Assert.Equal(AuditDecision.Granted, otherField.Decision);
-        Assert.Equal(2, fixture.Channel.Asked);
+        Assert.Equal((AuditMethod.Cooldown, AuditDecision.Granted, AuditDecision.Granted), (again.Method, another.Decision, otherField.Decision));
+        Assert.Equal(3, fixture.Channel.Asked);
     }
 
     /// <summary>
     /// A value holding a placeholder keypaste cannot fill in is refused after the allow under a method of its
-    /// own, told to the operator's terminal, and cools its field down as a refusal does, so a retry from any
-    /// connection troubles nobody while another field is still asked about.
+    /// own, told to the operator's terminal, and cools its field down as a refusal does, so its retry
+    /// troubles nobody while another field is still asked about.
     /// </summary>
     [Fact]
     public async Task AnAllowedValueThatCannotBeFilledIn_IsRefusedAsUnfillable_AndCoolsItsFieldDown()
@@ -652,7 +651,7 @@ public sealed class ApproverHandlerTests
         fixture.Source.Unfilled = _unfilled;
 
         var refused = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
-        var again = await fixture.Handler.RequestAsync(Request(), "conn-2", Token);
+        var again = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Unfillable), (refused.Decision, refused.Method));
         Assert.Equal($"the item's password {_unfilled}", refused.Reason);
@@ -663,7 +662,7 @@ public sealed class ApproverHandlerTests
             fixture.Narration[0]);
 
         fixture.Source.Unfilled = null;
-        var otherField = await fixture.Handler.RequestAsync(Request(field: "notes"), "conn-2", Token);
+        var otherField = await fixture.Handler.RequestAsync(Request(field: "notes"), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Granted, otherField.Decision);
         Assert.Equal(2, fixture.Channel.Asked);

@@ -21,6 +21,7 @@ namespace Keypaste.Desktop.Session;
 internal sealed class AppAuthority : IDisposable
 {
     private readonly SessionHost _host;
+    private readonly PromptTurns _turns;
 
     /// <param name="session">The session the app unlocks, which this now owns.</param>
     /// <param name="approverOverride">The value of <c>KEYPASTE_APPROVER</c>, or null.</param>
@@ -53,13 +54,14 @@ internal sealed class AppAuthority : IDisposable
         ArgumentNullException.ThrowIfNull(session);
 
         Session = session;
+        _turns = turns ?? new PromptTurns();
         _host = new SessionHost(
             session,
             approverOverride,
             approvals,
             requestLock,
             unexpected: unexpected is null ? null : exception => unexpected(exception, CrashSites.OwnerSite),
-            turns,
+            _turns,
             screen,
             otherKeys,
             pairings,
@@ -80,6 +82,9 @@ internal sealed class AppAuthority : IDisposable
 
         return () => post(() => _ = session.LockAsync(VaultLockReason.Requested));
     }
+
+    /// <summary>How long and how often an agent's requests may ask for the person's attention now.</summary>
+    internal Core.Approval.ApprovalLimits Limits => _turns.Limits;
 
     /// <summary>The session agents are answered from.</summary>
     internal AppVaultSession Session { get; }

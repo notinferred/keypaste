@@ -36,12 +36,12 @@ public sealed record AgentQuestion(AgentAsk Ask)
 
     internal static IReadOnlyList<AccessStatement> SettingsOf(IEnumerable<DecidedRule> decisions) => [.. decisions.Select(each => each.Said).OfType<AccessStatement>().DistinctBy(each => each.Id, StringComparer.Ordinal)];
 
-    /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, and the name it gives itself, which it can change with each request, don't count.</summary>
+    /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, and a name keypaste can't check, which it can change with each request, don't count.</summary>
     internal bool IsSame(AgentQuestion other) => string.Equals(Same, other.Same, StringComparison.Ordinal);
 
     /// <summary>What the person was shown that a yes is for, and which items it was about.</summary>
     internal string Same => string.Join('\0', [
-        Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), string.Join(',', Ask.SwitchesOff), Versions,
+        Ask.For.ToString(), IsRecognized ? Ask.Who.Name : null, Asker?.Window, Ask.What, Ask.Folder, Ask.TimeLimit?.ToString("c", CultureInfo.InvariantCulture), Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Ask.HiddenKeyExists.ToString(), string.Join(',', Ask.SwitchesOff), Versions,
         .. Ask.Keys.SelectMany(key => new[]
         {
             key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.ProjectsNotOfWhere, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",

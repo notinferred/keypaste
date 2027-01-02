@@ -152,13 +152,14 @@ internal sealed class WindowApprovalChannel(
         var started = _clock.GetTimestamp();
         var asked = _clock.GetLocalNow();
         var outlook = CardOutlook.Current;
+        var answerWithin = outlook?.Window ?? _answerWindow;
 
         // A card no call waits on doesn't follow the agent's own call, which is over before it.
         var withdrawals = followsCall && outlook?.FollowsCall != false ? Withdrawals.Current : [];
         var entry = PromptTurns.Asking;
         var held = false;
 
-        TimeSpan Remaining() => _answerWindow - _clock.GetElapsedTime(started);
+        TimeSpan Remaining() => answerWithin - _clock.GetElapsedTime(started);
 
         void TakeDown()
         {
@@ -201,7 +202,7 @@ internal sealed class WindowApprovalChannel(
             held = true;
             raised?.Remove();
             raised = null;
-            var waited = (int)Math.Round(Math.Min(_clock.GetElapsedTime(started).TotalSeconds, _answerWindow.TotalSeconds));
+            var waited = (int)Math.Round(Math.Min(_clock.GetElapsedTime(started).TotalSeconds, answerWithin.TotalSeconds));
             request.Expire(string.Create(CultureInfo.InvariantCulture, $"Asked {asked:HH:mm} \u00b7 no answer in {waited} s"));
             request.Dismiss = () =>
             {

@@ -721,10 +721,9 @@ public sealed class ApproverFrameBytesTests
         Assert.Equal(64, ApproverWire.MaximumExposureGlobs);
         Assert.Equal(96, ApproverEndpoint.MaximumLength);
         Assert.Equal(64, ApproverListener.MaxConnections);
-        Assert.Equal(4, ApproverListener.PendingInstances);
+        Assert.Equal(16, ApproverListener.PendingInstances);
         Assert.Equal(64, AttachClient.MaximumLength);
         Assert.Equal(12, WaitingRequests.MaximumInLine);
-        Assert.Equal(3, WaitingRequests.MaximumPerAsker);
         Assert.Equal(25, AccessQuery.MaximumResults);
         Assert.Equal(8, AccessQuery.MaximumLinks);
         Assert.Equal(8, AccessQuery.MaximumProjects);

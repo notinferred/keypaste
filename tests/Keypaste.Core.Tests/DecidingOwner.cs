@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
@@ -194,7 +195,11 @@ internal sealed class DecidingOwner : IDisposable
 internal sealed class WaitingPerson : IApprovalChannel
 {
     private readonly Channel<WaitingCard> _cards = Channel.CreateUnbounded<WaitingCard>();
+    private readonly ConcurrentQueue<CardOutlook> _outlooks = [];
     private int _shown;
+
+    /// <summary>What each card was shown with, in order.</summary>
+    internal IReadOnlyCollection<CardOutlook> Outlooks => _outlooks;
 
     /// <summary>What every card is answered with at once; null has each wait.</summary>
     internal ApprovalAnswer? Says { get; set; }
@@ -213,6 +218,7 @@ internal sealed class WaitingPerson : IApprovalChannel
     {
         WaitingCard card = new(question);
         LastQuestion = question;
+        _outlooks.Enqueue(CardOutlook.Current!);
         Interlocked.Increment(ref _shown);
 
         if (Says is { } said)

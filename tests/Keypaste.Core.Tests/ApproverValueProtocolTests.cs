@@ -202,17 +202,18 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(2, _channel.Questions.Count);
     }
 
+    /// <summary>However often and with whatever reason an agent repeats what was denied, the person is asked once each minute at most.</summary>
     [Fact]
     public async Task An_agent_asking_for_a_denied_name_in_a_loop_reaches_the_person_once_each_wait()
     {
         _channel.Answer = ApprovalAnswer.Denied;
-        await AskAsync("acme", "dev", "STRIPE_KEY");
+        await AskAsync("acme", "dev", "STRIPE_KEY", connection: "conn-1");
         const int waits = 3;
 
         for (var second = 1; second <= waits * (ApprovalLimits.DefaultCooldownSeconds + 1); second++)
         {
             _clock.Advance(TimeSpan.FromSeconds(1));
-            var reply = await AskAsync("acme", "dev", second % 2 == 0 ? "STRIPE_KEY" : "OTHER_KEY");
+            var reply = await AskAsync("acme", "dev", "STRIPE_KEY", $"reason {second}", connection: "conn-1");
 
             Assert.Equal(AuditDecision.Denied, reply.Decision);
             Assert.True(reply.Method == NothingGiven.Method || reply.Method == AuditMethod.Cooldown, reply.Reason);
@@ -220,6 +221,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.InRange(_channel.Questions.Count, 2, waits + 1);
     }
+
 
     /// <summary>What is said of a folder holds for a key that is to be added in it.</summary>
     [Fact]

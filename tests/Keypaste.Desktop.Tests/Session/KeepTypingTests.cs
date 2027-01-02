@@ -457,7 +457,7 @@ public sealed class KeepTypingTests
             Screen = new SharedPromptScreen(Clock, turns) { Keyboard = Keyboard, LeavesKeyboard = () => leaves, AnswerKeys = () => "Alt+Shift+K" };
             var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, screen: Screen);
             channel.Shown += (_, window) => _shown.Add(window);
-            _gate = new ApprovalGate(channel, Clock, ApprovalLimits.Default, turns);
+            _gate = new ApprovalGate(channel, Clock, turns);
         }
 
         public void Dispose()
@@ -484,7 +484,7 @@ public sealed class KeepTypingTests
         private async Task<ApprovalAnswer> Ask(string entry, AgentAsk ask) => (await AskAsync(entry, ask)).Answer;
 
         private Task<CardAnswer> AskAsync(string entry, AgentAsk ask) =>
-            _gate.AskAsync([$"{entry}|password"], new AgentQuestion(ask), Token, "agent\0claude-code").AsTask();
+            _gate.AskAsync($"{entry}|password", new AgentQuestion(ask), Token).AsTask();
 
         /// <summary>Denies with a click, once the card has stood still.</summary>
         internal void Deny(PromptWindow card)

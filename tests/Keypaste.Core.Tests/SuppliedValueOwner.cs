@@ -68,9 +68,9 @@ internal sealed class SuppliedValueOwner : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>Sends a request as claude-code unless another label is given, null for none, attached under this owner's live unlock.</summary>
-    internal async Task<SaveReply> SaveAsync(SaveRequest request, string? label = "claude-code")
+    internal async Task<SaveReply> SaveAsync(SaveRequest request, string? label = "claude-code", string? connection = null)
     {
-        var connection = $"conn-{Guid.NewGuid():N}";
+        connection ??= $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 

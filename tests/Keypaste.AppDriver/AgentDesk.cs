@@ -59,7 +59,7 @@ internal sealed class AgentDesk : IDisposable
         _prompts = new SharedPromptScreen(_clock, _turns) { LeavesKeyboard = () => false };
         _saves = new SaveNotices(_clock, _prompts, () => { });
         _unanswered = new UnansweredRequests { BringForward = () => _ = _prompts.BringForward() };
-        var waiting = new WaitingToUnlock(_clock);
+        var waiting = new WaitingToUnlock(_clock, places: _turns);
 
 #pragma warning disable CA2000 // The open vaults own the session, and the authority each composes owns its session.
         _vaults = new OpenVaults(

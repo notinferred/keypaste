@@ -17,6 +17,10 @@ internal readonly record struct Deadline(DateTimeOffset Wall, long Stamp, TimeSp
     internal static Deadline Starting(TimeProvider clock, TimeSpan duration) =>
         new(clock.GetUtcNow(), clock.GetTimestamp(), duration);
 
+    /// <summary>Starts a deadline <paramref name="ago"/>, for a request that already waited where no gate held it.</summary>
+    internal static Deadline Started(TimeProvider clock, TimeSpan ago, TimeSpan duration) =>
+        new(clock.GetUtcNow() - ago, clock.GetTimestamp() - (long)(ago.TotalSeconds * clock.TimestampFrequency), duration);
+
     /// <summary>Whether a permission this long has run out, on whichever clock ran furthest.</summary>
     internal bool HasExpired(TimeProvider clock) => LongerElapsed(clock) >= Duration;
 
@@ -35,10 +39,12 @@ internal readonly record struct Deadline(DateTimeOffset Wall, long Stamp, TimeSp
     /// <summary>Whether a refusal this long still stands, on whichever clock ran least.</summary>
     internal bool StillInForce(TimeProvider clock) => ShorterElapsed(clock) < Duration;
 
-    /// <summary>How long a refusal this long still stands, on whichever clock ran least, never less than nothing.</summary>
+    /// <summary>How long a refusal this long still stands, on whichever clock ran least, never more than it and never less than nothing.</summary>
     internal TimeSpan Standing(TimeProvider clock)
     {
-        var left = Duration - ShorterElapsed(clock);
+        // A clock set back would otherwise carry a refusal that only a lock ends past what a span can hold.
+        var elapsed = ShorterElapsed(clock);
+        var left = Duration - (elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed);
         return left < TimeSpan.Zero ? TimeSpan.Zero : left;
     }
 

@@ -72,16 +72,15 @@ public static class UnlockHold
     /// <param name="closed">Starts the installed app if none listens, or null.</param>
     /// <param name="cancellationToken">Withdraws the call, including any held wait.</param>
     /// <param name="withdrawal">How long a withdrawn call waits for the app to say what became of its request, or null for <see cref="LockedAppEndpoint.WithdrawalBound"/>.</param>
-    /// <param name="bridge">What tells an agent without a label apart, or null for one the name tells apart.</param>
     /// <returns>The outcome, including the app's confirmation for a withdrawn wait.</returns>
     /// <exception cref="OperationCanceledException">The request was cancelled without an answer from the app.</exception>
     public static Task<(UnlockHoldOutcome Outcome, string Refusal)> WaitForAgentAsync(
-        string name, string requester, string asked, TimeProvider clock, ClosedAppStart? closed, CancellationToken cancellationToken, TimeSpan? withdrawal = null, string? bridge = null) =>
-        WaitCoreAsync(name, UnlockWaitKind.Agent, requester, asked, clock, null, closed, confirmWithdrawal: true, cancellationToken, withdrawal, bridge);
+        string name, string requester, string asked, TimeProvider clock, ClosedAppStart? closed, CancellationToken cancellationToken, TimeSpan? withdrawal = null) =>
+        WaitCoreAsync(name, UnlockWaitKind.Agent, requester, asked, clock, null, closed, confirmWithdrawal: true, cancellationToken, withdrawal);
 
     private static async Task<(UnlockHoldOutcome Outcome, string Refusal)> WaitCoreAsync(
         string name, UnlockWaitKind kind, string requester, string asked, TimeProvider clock, Action? held,
-        ClosedAppStart? closed, bool confirmWithdrawal, CancellationToken cancellationToken, TimeSpan? withdrawal = null, string? bridge = null)
+        ClosedAppStart? closed, bool confirmWithdrawal, CancellationToken cancellationToken, TimeSpan? withdrawal = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(clock);
@@ -91,7 +90,7 @@ public static class UnlockHold
         var sent = false;
         var outOfReach = false;
         Task<(string? Token, string Refusal, string? Receipts)> AskAsync() =>
-            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, reference, cancellationToken, confirmWithdrawal ? () => sent = true : null, outOfReach: () => outOfReach = true, bridge: bridge);
+            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, reference, cancellationToken, confirmWithdrawal ? () => sent = true : null, outOfReach: () => outOfReach = true);
 
         var (token, refusal, receipts) = await AskAsync().ConfigureAwait(false);
 

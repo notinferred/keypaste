@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Messages.Requests;
 
@@ -22,11 +23,16 @@ public sealed partial class SessionAuthority
     /// <summary>Lets a release that is in the log start, and its bridge ask about it.</summary>
     /// <param name="release">The release.</param>
     /// <param name="connectionId">The connection its values go to.</param>
+    /// <param name="late">The request, whose allow is given back when nothing reaches the agent, or null for one kept for nobody.</param>
     /// <param name="given">Called as the agent is about to be given the values.</param>
     /// <param name="unsent">The line that says they went no further, from why.</param>
-    private void Leaves(Release release, string connectionId, Action given, Func<AuditMethod, string, AuditRecord> unsent)
+    private void Leaves(Release release, string connectionId, LateAsk? late, Action given, Func<AuditMethod, string, AuditRecord> unsent)
     {
-        release.Recorded(_recorder, given, unsent);
+        release.Recorded(_recorder, given, (method, reason) =>
+        {
+            late?.GiveBack();
+            return unsent(method, reason);
+        });
         _handingOver[connectionId] = (release, _clock.GetTimestamp());
     }
 

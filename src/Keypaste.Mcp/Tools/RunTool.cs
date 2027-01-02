@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Launch;
@@ -12,7 +13,8 @@ namespace Keypaste.Mcp.Tools;
 /// </summary>
 internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : RequestTool(options, vaults, audit)
 {
-    private int _running;
+    private readonly Lock _lock = new();
+    private Going? _going;
 
     /// <inheritdoc/>
     public override Tool ProtocolTool { get; } = new()
@@ -60,6 +62,51 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             arguments.Number("timeout") ?? arguments.Number("timeout_seconds"));
 
         return new RunAsk(this, asker, run, unreadable);
+    }
+
+    private bool TryEnter(string run, out Going going)
+    {
+        lock (_lock)
+        {
+            going = _going ??= new Going(run);
+
+            if (going.Run != run || going.IsStarted)
+            {
+                return false;
+            }
+
+            going.Calls++;
+            return true;
+        }
+    }
+
+    private bool TryStart(Going going)
+    {
+        lock (_lock)
+        {
+            return !going.IsStarted && (going.IsStarted = true);
+        }
+    }
+
+    private void Leave(Going going)
+    {
+        lock (_lock)
+        {
+            if (--going.Calls == 0)
+            {
+                _going = null;
+            }
+        }
+    }
+
+    // The run going on, with the calls that wait for it.
+    private sealed class Going(string run)
+    {
+        internal string Run => run;
+
+        internal int Calls { get; set; }
+
+        internal bool IsStarted { get; set; }
     }
 
     private sealed class RunAsk : AgentRequest
@@ -119,26 +166,34 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
         internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
         {
-            // Taken now or refused now: a second run is never queued behind one that may be waiting on a person.
-            if (Interlocked.CompareExchange(ref _tool._running, 1, 0) != 0)
+            // Taken now or refused now: a second run is never queued behind one that may be waiting on a person. A repeat of that one goes through, to join it.
+            if (!_tool.TryEnter(Same(route), out var going))
             {
-                return new Verdict(AuditMethod.Busy, "another run is still going on this connection", ToolText.RunBusy);
+                return Busy;
             }
 
             try
             {
-                return await RunAsync(route, cancellationToken).ConfigureAwait(false);
+                return await RunAsync(route, going, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
-                Volatile.Write(ref _tool._running, 0);
+                _tool.Leave(going);
             }
         }
+
+        private static Verdict Busy => new(AuditMethod.Busy, "another run is still going on this connection", ToolText.RunBusy);
+
+        // Everything of the run but its reason, which a repeat may word anew.
+        private string Same(VaultRoute route) => string.Join('\0', [
+            route.Vault?.LockedAppName, _directory, _program, _run.Project, _run.Profile, _limit.ToString(CultureInfo.InvariantCulture), .. _run.Command,
+            .. _run.Keys ?? [], .. (_run.References ?? []).Select(reference => $"{reference.Name}={reference.Reference}"),
+        ]);
 
         internal override AuditRecord Line(Verdict verdict, string? vaultKey) =>
             RequestRecords.Run(_asker.Client, _run, _program, AuditDecision.Denied, verdict.Method, verdict.Reason, _entries, _asker.Exposure, verdict.Session, vaultKey);
 
-        private async ValueTask<Verdict> RunAsync(VaultRoute route, CancellationToken cancellationToken)
+        private async ValueTask<Verdict> RunAsync(VaultRoute route, Going going, CancellationToken cancellationToken)
         {
             var located = await LocatedAsync(route, cancellationToken).ConfigureAwait(false);
 
@@ -169,7 +224,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             try
             {
-                return await AnsweredAsync(route, exchange, cancellationToken).ConfigureAwait(false);
+                return await AnsweredAsync(route, exchange, going, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -181,7 +236,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             }
         }
 
-        private async ValueTask<Verdict> AnsweredAsync(VaultRoute route, Exchange<RunReply> exchange, CancellationToken cancellationToken)
+        private async ValueTask<Verdict> AnsweredAsync(VaultRoute route, Exchange<RunReply> exchange, Going going, CancellationToken cancellationToken)
         {
             var (reply, outcome, refusal) = exchange;
             _entries = reply?.Entries;
@@ -201,6 +256,12 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             if (exchange.HandOver is not { } handOver)
             {
                 return answered with { Method = AuditMethod.Failed, Reason = "the app gave values with no way to ask about them again", AppOwnsLine = false };
+            }
+
+            // Two that an Allow rule let through at once still run one at a time.
+            if (!_tool.TryStart(going))
+            {
+                return Busy with { Session = reply.Session, AppOwnsLine = true };
             }
 
             return await LaunchAsync(reply, handOver, answered, cancellationToken).ConfigureAwait(false);

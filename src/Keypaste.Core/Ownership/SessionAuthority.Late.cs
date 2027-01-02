@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
-/// <summary>Requests whose question outlives the agent's call: the person can answer within the hour, and the agent's next identical request collects the answer.</summary>
+/// <summary>Requests whose question outlives the agent's call: the person can answer while it is kept, and the agent's next identical request collects the answer.</summary>
 public sealed partial class SessionAuthority
 {
     /// <summary>What a request refused for want of an answer says when its question stays open.</summary>
@@ -15,125 +16,202 @@ public sealed partial class SessionAuthority
 
     private readonly ConcurrentDictionary<string, Finishing> _finishing = new(StringComparer.Ordinal);
 
-    /// <summary>Asks for a value the person may allow later. Only the answer is kept, so the value is read, logged and released when the agent asks again.</summary>
-    /// <param name="connectionId">The connection it came on.</param>
-    /// <param name="request">The request's frame without its session, its reason or the name its agent gives itself, which tells an identical one.</param>
+    /// <summary>Asks for a value the person may allow later. Only the answer is kept, so the value is read, logged and released to one request that collects it.</summary>
+    /// <param name="asker">Who asks.</param>
+    /// <param name="request">The request's frame without its session, its reason or any name its agent gives itself, which tells an identical one.</param>
     /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides it.</param>
-    /// <param name="refused">The reply that nobody has answered yet.</param>
-    /// <returns>The reply, and the reason the person saw, which its line records.</returns>
-    private async ValueTask<(T Reply, string Seen)> AnsweredLaterAsync<T>(string connectionId, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide, Func<AuditMethod, string, T> refused)
+    /// <returns>The reply, and the request, with the reason the person saw.</returns>
+    private async ValueTask<(T Reply, LateAsk Late)> AnsweredLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide)
     {
-        var late = Late(connectionId, finishes: false, Hashed(request), reason, waits);
-
-        if (IsAskedInAnotherCall(late))
-        {
-            return (refused(AuditMethod.TimedOut, NotAnsweredYet), late.Reason);
-        }
-
+        var late = Late(asker, finishes: false, request, reason, waits);
         LateAsk.Current = late;
-        return (await decide().ConfigureAwait(false), late.Reason);
-    }
-
-    // An agent that doesn't wait, whose own earlier call still waits on the card, is told so rather than given a second card.
-    private bool IsAskedInAnotherCall(LateAsk late)
-    {
-        if (late.AgentWaits || _environments?.Gate.AskedInCall(late.ConnectionId, late.Request) is not { } asked)
-        {
-            return false;
-        }
-
-        late.Reason = asked.Reason;
-        return true;
+        return (await decide().ConfigureAwait(false), late);
     }
 
     /// <summary>
     /// Runs a request that gives the agent no value, and lets the agent's call end while its question stays open. Once the person answers,
-    /// keypaste completes and records it, and the agent's next identical request is told how it ended.
+    /// keypaste completes and records it. Its repeats join it, and once it was made each is told only how it ended.
     /// </summary>
-    /// <param name="connectionId">The connection it came on.</param>
-    /// <param name="request">The request's frame without its session, its reason or the name its agent gives itself, which tells an identical one.</param>
+    /// <param name="asker">Who asks.</param>
+    /// <param name="request">The request's frame without its session, its reason or any name its agent gives itself, which tells an identical one.</param>
     /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides, makes and records it.</param>
+    /// <param name="isMade">Whether a reply says it was made.</param>
     /// <param name="waiting">The reply that nobody has answered yet, recorded with why and with the reason the person saw.</param>
-    /// <param name="cancellationToken">Cancelled when the agent stops waiting, which withdraws the question only while its call lasts.</param>
-    private async ValueTask<T> FinishedLaterAsync<T>(string connectionId, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<string, string, T> waiting, CancellationToken cancellationToken)
+    /// <param name="cancellationToken">Cancelled when the agent stops waiting, which withdraws the question only while a call waits for it.</param>
+    private async ValueTask<T> FinishedLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<T, bool> isMade, Func<string, string, T> waiting, CancellationToken cancellationToken)
         where T : class
     {
-        var asker = AskedBy(connectionId);
-        var hash = Hashed(request);
-        var key = asker + "\0" + hash;
-        var late = Late(connectionId, finishes: true, hash, reason, waits);
-
-        if (IsAskedInAnotherCall(late))
-        {
-            return waiting(NotAnsweredYet, late.Reason);
-        }
-
-        if (_finishing.TryGetValue(key, out var earlier) && earlier.Late.Question is { } question)
-        {
-            var asksMore = earlier.Late.NextLeft;
-
-            if (waits && !earlier.Work.IsCompleted)
-            {
-                await question.Gate.JoinAsync(question, cancellationToken).ConfigureAwait(false);
-            }
-
-            // Answered while this call waited, or before it came: what is left is a write that takes a moment, or another question.
-            if ((question.Answered.Task.IsCompleted || earlier.Work.IsCompleted)
-                && await Task.WhenAny(earlier.Work, asksMore).WaitAsync(cancellationToken).ConfigureAwait(false) == earlier.Work)
-            {
-                _finishing.TryRemove(KeyValuePair.Create(key, earlier));
-                return (T)await earlier.Work.ConfigureAwait(false);
-            }
-
-            return waiting(waits ? StaysOpen : NotAnsweredYet, earlier.Late.Reason);
-        }
-
+        var late = Late(asker, finishes: true, request, reason, waits);
+        var key = FinishingKey(late);
 #pragma warning disable CA2000 // Never disposed: a lock may cancel it as this call ends, and it holds no timer.
-        var stop = new CancellationTokenSource();
+        Finishing mine = new(late, new CancellationTokenSource());
 #pragma warning restore CA2000
-        var left = late.NextLeft;
-        Task<T> work;
 
-        await using (cancellationToken.Register(stop.Cancel).ConfigureAwait(false))
+        while (true)
         {
-            work = StartedAsync(late, () => decide(stop.Token));
+            var kept = _finishing.GetOrAdd(key, mine);
 
-            if (await Task.WhenAny(work, left).ConfigureAwait(false) == work)
+            if (!ReferenceEquals(kept, mine))
             {
+                // Another reason is another question once this one was made and somebody was told.
+                if (kept.IsTold && late.Asked != kept.Late.Asked)
+                {
+                    _finishing.TryRemove(KeyValuePair.Create(key, kept));
+                }
+                else if (await JoinedAsync(kept).ConfigureAwait(false) is { } told)
+                {
+                    return told;
+                }
+
+                continue;
+            }
+
+            var left = late.NextLeft;
+            var work = StartedAsync(late, () => decide(kept.Stopped));
+            _ = EndedAsync(key, kept, work, isMade);
+            TaskCompletionSource gaveUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await using (cancellationToken.Register(() =>
+            {
+                // The last call to give up withdraws it, and its refusal is then what comes back.
+                if (!kept.Leave(isLeft: false))
+                {
+                    gaveUp.TrySetResult();
+                }
+            }).ConfigureAwait(false))
+            {
+                await Task.WhenAny(work, left, gaveUp.Task).ConfigureAwait(false);
+            }
+
+            if (work.IsCompleted)
+            {
+                kept.IsTold = true;
                 return await work.ConfigureAwait(false);
             }
+
+            if (gaveUp.Task.IsCompleted)
+            {
+                return waiting(NotAnsweredYet, reason);
+            }
+
+            kept.Leave(isLeft: true);
+            return waiting(waits ? StaysOpen : NotAnsweredYet, reason);
         }
 
-        var kept = new Finishing(late, WithoutType(work));
-        _finishing[key] = kept;
-        _ = ForgottenAsync(key, kept);
-        return waiting(waits ? StaysOpen : NotAnsweredYet, reason);
+        // Null for one that decides itself: what this one waited for asked nobody, was answered and told, or is a value's, which goes to one request.
+        async ValueTask<T?> JoinedAsync(Finishing kept)
+        {
+            if (!kept.TryEnter())
+            {
+                _finishing.TryRemove(KeyValuePair.Create(key, kept));
+                return null;
+            }
 
-        static async Task<object> WithoutType(Task<T> work) => await work.ConfigureAwait(false);
+            var isLeft = true;
+            var isOver = kept.Work.IsCompleted;
+
+            try
+            {
+                var asking = kept.Late.NextAsking;
+
+                if (!kept.Work.IsCompleted && kept.Question is null)
+                {
+                    await Task.WhenAny(kept.Work, kept.PassedOn, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                if (kept.Question is { } question && !kept.Work.IsCompleted)
+                {
+                    question.Gate.Repeated(question);
+
+                    // What is left of one already answered is a write that takes a moment, or another question.
+                    if (!waits && question.Answered.Task.IsCompleted)
+                    {
+                        await Task.WhenAny(kept.Work, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                if (waits && !kept.Work.IsCompleted && late.Call.Remaining(_clock) is { Ticks: > 0 } remaining)
+                {
+                    await Task.WhenAny(kept.Work, kept.PassedOn).WaitAsync(remaining, _clock, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (TimeoutException)
+            {
+                // Told below that it stays open.
+            }
+            catch (OperationCanceledException)
+            {
+                isLeft = false;
+            }
+            finally
+            {
+                kept.Leave(isLeft && !kept.Work.IsCompleted);
+            }
+
+            if (kept.PassedOn.IsCompleted)
+            {
+                return null;
+            }
+
+            if (!kept.Work.IsCompleted)
+            {
+                return waiting(waits && isLeft ? StaysOpen : NotAnsweredYet, kept.Late.Reason);
+            }
+
+            // A refusal is told to every call that waited for it, and otherwise once.
+            if (kept.Question is null || (isOver && kept.IsTold && !kept.IsMade))
+            {
+                _finishing.TryRemove(KeyValuePair.Create(key, kept));
+                return null;
+            }
+
+            kept.IsTold = true;
+            return (T)await kept.Work.ConfigureAwait(false);
+        }
     }
 
-    // An agent's session may send a request again on another of its bridge's connections.
-    private string AskedBy(string connectionId) =>
-        _attached.TryGetValue(connectionId, out var attached) ? attached.AskedBy : connectionId;
-
-    // The unlock an agent's call waited for is part of the time its tool gives it.
-    private LateAsk Late(string connectionId, bool finishes, string request, string reason, bool waits)
+    // Kept for its repeats until its own time ends where it was made, and otherwise until one is told.
+    private async Task EndedAsync<T>(string key, Finishing kept, Task<T> work, Func<T, bool> isMade)
+        where T : class
     {
-        var waited = _attached.TryGetValue(connectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
+        try
+        {
+            var reply = await work.ConfigureAwait(false);
+            kept.IsMade = kept.Late.IsAllowed && isMade(reply);
+            kept.Ended(reply);
+        }
+        catch (Exception failed)
+        {
+            kept.Failed(failed);
+        }
 
-        return new LateAsk(AskedBy(connectionId), finishes, request, reason)
+        if (kept.Question is { } question && (kept.IsMade || kept.IsLeft) && question.Until.Remaining(_clock) is { Ticks: > 0 } left)
+        {
+            await Task.Delay(left, _clock, _lifetime()?.Ended ?? CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        _finishing.TryRemove(KeyValuePair.Create(key, kept));
+    }
+
+    // The unlock an agent's call waited for is part of the time its tool gives it, and of the time its request is kept.
+    private LateAsk Late(AskingAgent asker, bool finishes, byte[] request, string reason, bool waits)
+    {
+        var waited = _attached.TryGetValue(asker.ConnectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
+
+        // A name counts only where keypaste recognizes who gives it.
+        return new LateAsk(asker.Window, finishes, $"{(IsRecognized(asker) ? asker.Name : null)}\0{Hashed(request)}", reason)
         {
             AgentWaits = waits,
             Call = Deadline.Starting(_clock, waited < _inner.Window ? _inner.Window - waited : TimeSpan.Zero),
-            HasWaited = waited > TimeSpan.Zero,
+            Until = waited > TimeSpan.Zero && _environments is { } environments ? Deadline.Started(_clock, waited, environments.Gate.Limits.KeptFor) : null,
         };
     }
 
-    internal static string OfBridge(string bridge) => "bridge\0" + bridge;
+    private static string FinishingKey(LateAsk late) => $"{late.Window}\0{late.Request}";
 
     private static string Hashed(byte[] request)
     {
@@ -160,19 +238,75 @@ public sealed partial class SessionAuthority
         return await decide().ConfigureAwait(false);
     }
 
-    // The outcome goes when nobody collected it within its last question's hour, or when its connection or its unlock ended.
-    private async Task ForgottenAsync(string key, Finishing kept)
+    /// <summary>A request keypaste completes itself, and the calls that wait for how it ends.</summary>
+    private sealed class Finishing(LateAsk late, CancellationTokenSource stop)
     {
-        OpenQuestion? question = null;
+        private readonly Lock _lock = new();
+        private readonly TaskCompletionSource<object> _work = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _passedOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _calls = 1;
 
-        while (!ReferenceEquals(question, kept.Late.Question))
+        internal LateAsk Late => late;
+
+        /// <summary>The question it waits on, or null while it has asked none.</summary>
+        internal OpenQuestion? Question => late.Waiting ?? late.Question;
+
+        internal Task<object> Work => _work.Task;
+
+        /// <summary>Completes once it turned out to ask for a value, which its repeats then ask for themselves.</summary>
+        internal Task PassedOn => _passedOn.Task;
+
+        /// <summary>Cancelled once every call that waited gave up and none was told that it stays open.</summary>
+        internal CancellationToken Stopped => stop.Token;
+
+        internal bool IsLeft { get; private set; }
+
+        internal bool IsMade { get; set; }
+
+        internal bool IsTold { get; set; }
+
+        internal void Ended(object reply) => _work.TrySetResult(reply);
+
+        internal void Failed(Exception failed)
         {
-            question = kept.Late.Question!;
-            await question.OverAsync(_clock).ConfigureAwait(false);
+            _work.TrySetException(failed);
+            _ = _work.Task.Exception;
         }
 
-        _finishing.TryRemove(KeyValuePair.Create(key, kept));
-    }
+        internal void PassOn() => _passedOn.TrySetResult();
 
-    private sealed record Finishing(LateAsk Late, Task<object> Work);
+        /// <summary>Counts one more call, unless it has been stopped.</summary>
+        internal bool TryEnter()
+        {
+            lock (_lock)
+            {
+                if (stop.IsCancellationRequested)
+                {
+                    return false;
+                }
+
+                _calls++;
+                return true;
+            }
+        }
+
+        /// <summary>One call waits no more.</summary>
+        /// <param name="isLeft">Whether it was told that the question stays open.</param>
+        /// <returns>Whether that withdrew it.</returns>
+        internal bool Leave(bool isLeft)
+        {
+            lock (_lock)
+            {
+                IsLeft |= isLeft;
+
+                if (--_calls > 0 || IsLeft || _work.Task.IsCompleted)
+                {
+                    return false;
+                }
+            }
+
+            stop.Cancel();
+            return true;
+        }
+    }
 }

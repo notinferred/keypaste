@@ -142,8 +142,8 @@ public sealed class ValueSaveRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.Denied;
 
-        var cancelled = await SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"] });
-        var again = await SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"] });
+        var cancelled = await SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"] }, "conn-1");
+        var again = await SaveAsync(new SaveRequest { Item = "work/github", Field = "API_TOKEN", Reason = "rotate", Exposure = ["**"] }, "conn-1");
 
         Assert.Equal((AuditDecision.Denied, NothingGiven.Method), (cancelled.Decision, cancelled.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
@@ -324,9 +324,9 @@ public sealed class ValueSaveRequestTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<SaveReply> SaveAsync(SaveRequest request)
+    private async Task<SaveReply> SaveAsync(SaveRequest request, string? connection = null)
     {
-        var connection = $"conn-{Guid.NewGuid():N}";
+        connection ??= $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 

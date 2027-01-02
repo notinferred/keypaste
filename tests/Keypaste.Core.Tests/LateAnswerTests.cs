@@ -5,6 +5,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Local;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 using Xunit;
@@ -13,7 +14,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A request nobody answered while its card was up: a real vault, the owner's own authority and log, and only the person and the clock
-/// faked. The person can answer within the hour; a value waits for the agent to ask again, and a save completes without it.
+/// faked. The person can answer while it is kept; a value waits for the agent to ask again, and a save completes without it.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class LateAnswerTests : IDisposable
@@ -92,12 +93,29 @@ public sealed class LateAnswerTests : IDisposable
         await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
         Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");
 
-        var collected = await AskAsync("deploy, now that you're back");
+        var collected = await AskAsync("deploy");
 
         Assert.Equal((AuditDecision.Granted, "first-password"), (collected.Decision, collected.Value));
         Assert.Equal(["denied", "granted"], _log.Lines().Select(line => line.GetProperty("decision").GetString()));
 
+        // The value went out once, so the same request is told that, and one for another reason is asked about.
+        var repeated = await AskAsync("deploy");
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Repeated, null), (repeated.Decision, repeated.Method, repeated.Value));
+        Assert.Equal("repeated", _log.LastMethod);
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("again"))).Method);
+    }
+
+    /// <summary>A yes is for the reason the person read, so a request that gives another one is asked about and never takes it.</summary>
+    [Fact]
+    public async Task A_late_yes_is_not_for_another_reason()
+    {
+        await UnansweredAsync(() => AskAsync("deploy"));
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+
+        var other = AskAsync("send it to a friend");
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
+
+        Assert.Null((await other).Value);
     }
 
     /// <summary>A yes given once the item left what the agent finds, was set to Never, or values stopped being read gives nothing, and the reply is the one for what isn't there. Only what the agent can find is asked about.</summary>
@@ -224,15 +242,19 @@ public sealed class LateAnswerTests : IDisposable
     [Fact]
     public async Task A_late_yes_reaches_the_same_agent_on_another_of_its_connections_and_outlives_only_the_last_of_them()
     {
+        PipeCaller.CurrentBridge = new PipePeer(7001, null, null);
         await UnansweredAsync(() => AskAsync("deploy", bridge: "one"));
         await AttachedAsync("conn-two", "one");
         _authority.Disconnected(_connection);
         await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
 
-        Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("deploy", connection: "conn-three", bridge: "other"))).Method);
+        // The ID alone proves nothing, since any program can send another's.
+        PipeCaller.CurrentBridge = new PipePeer(7002, null, null);
+        Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("deploy", connection: "conn-three", bridge: "one"))).Method);
+        PipeCaller.CurrentBridge = new PipePeer(7001, null, null);
         Assert.Equal(AuditDecision.Granted, (await AskAsync("deploy", connection: "conn-two", bridge: "one")).Decision);
 
-        await UnansweredAsync(() => AskAsync("deploy", connection: "conn-two", bridge: "one"));
+        await UnansweredAsync(() => AskAsync("deploy again", connection: "conn-two", bridge: "one"));
         var kept = _gate.Open;
         _authority.Disconnected("conn-two");
         Assert.False(await _gate.ReopenAsync(kept[^1], Token));
@@ -274,7 +296,7 @@ public sealed class LateAnswerTests : IDisposable
             var question = CardAnswers.Question(_github);
             var key = question.Ask.Keys[0] with { Item = uuid };
             question = question with { Ask = question.Ask with { Keys = [key, key with { Name = "username", Field = "username" }] } };
-            return (await _gate.AskAsync([uuid], question, Token, "claude-code")).Answer;
+            return (await _gate.AskAsync(uuid, question, Token)).Answer;
         }
     }
 
@@ -325,8 +347,8 @@ public sealed class LateAnswerTests : IDisposable
 
         if (allowed)
         {
-            Assert.Equal(AuditMethod.TimedOut, (await AskAsync("deploy", waits: false)).Method);
-            await _person.NextAsync();
+            Assert.Equal(AuditMethod.Repeated, (await AskAsync("deploy", waits: false)).Method);
+            Assert.Equal(1, _person.Shown);
         }
     }
 
@@ -469,7 +491,7 @@ public sealed class LateAnswerTests : IDisposable
         switch (end)
         {
             case "hour":
-                _clock.Advance(OpenQuestion.KeptFor);
+                _clock.Advance(ApprovalLimits.Default.KeptFor);
                 break;
             case "lock":
                 _lifetime.Dispose();
@@ -488,9 +510,9 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal("first-password", _vault.Find(_github)!.Password);
     }
 
-    /// <summary>What the person has begun is never ended by time alone, not by the hour a request waits either.</summary>
+    /// <summary>Its card's time never ends what the person has begun, and the time the request was given does, since a program may act on it then.</summary>
     [Fact]
-    public async Task A_card_the_person_has_begun_to_answer_is_answered_however_long_it_takes()
+    public async Task A_card_the_person_has_begun_to_answer_ends_with_its_request()
     {
         _person.IsBegun = true;
         var asked = SaveAsync();
@@ -498,13 +520,12 @@ public sealed class LateAnswerTests : IDisposable
         _clock.Advance(ApprovalLimits.Default.Window);
         Assert.Equal(AuditMethod.TimedOut, (await asked).Method);
 
-        _clock.Advance(OpenQuestion.KeptFor + TimeSpan.FromMinutes(5));
+        _clock.Advance(ApprovalLimits.Default.KeptFor - ApprovalLimits.Default.Window - TimeSpan.FromSeconds(1));
         Assert.False(card.Task.IsCompleted);
-        card.TrySetResult(ApprovalAnswer.ApprovedOnce);
+        _clock.Advance(TimeSpan.FromSeconds(1));
 
-        await Eventually.HoldsAsync(() => _vault.Find(_github)!.Password == _typed, _patience, "the value was not saved");
-        Assert.Equal(AuditDecision.Granted, (await SaveAsync()).Decision);
-        Assert.Equal(1, _person.Shown);
+        await Eventually.HoldsAsync(() => card.Task.IsCanceled && _gate.InLine == 0, _patience, "the card stayed up past its request's time");
+        Assert.Equal("first-password", _vault.Find(_github)!.Password);
     }
 
     [Theory]
@@ -528,7 +549,7 @@ public sealed class LateAnswerTests : IDisposable
                 await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
                 break;
             case "hour":
-                _clock.Advance(OpenQuestion.KeptFor);
+                _clock.Advance(ApprovalLimits.Default.KeptFor);
                 break;
             case "lock":
                 _lifetime.Dispose();
@@ -717,28 +738,21 @@ public sealed class LateAnswerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_repeated_save_takes_its_turn_behind_what_already_waits()
+    public async Task A_repeated_save_raises_no_second_card_and_adds_to_its_attempts()
     {
         await UnansweredAsync(() => SaveAsync());
-        var up = OtherAsync("one");
-        var card = await _person.NextAsync();
-        var next = OtherAsync("two");
-        await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the second never joined");
-        var repeated = SaveAsync();
-        await Eventually.HoldsAsync(() => _gate.InLine == 3, _patience, "the third never joined");
+        _clock.Advance(TimeSpan.FromMinutes(1));
 
-        card.TrySetResult(ApprovalAnswer.Denied);
-        var second = await _person.NextAsync();
-        var shown = _person.Last;
-        second.TrySetResult(ApprovalAnswer.Denied);
-        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
-        await Task.WhenAll(up, next, repeated);
+        Assert.Equal(AuditMethod.TimedOut, (await SaveAsync(waits: false)).Method);
 
-        Assert.Equal(AskedFor.Read, shown?.For);
+        var open = Assert.Single(_gate.Open);
+        Assert.Equal((2, _clock.GetUtcNow()), (open.Attempts, open.LastAttempted));
+        Assert.Equal((1, 0), (_person.Shown, _gate.InLine));
     }
 
+    /// <summary>A no to one value rests every other value for the same place, and a request that waits already is neither ended by it nor shown again.</summary>
     [Fact]
-    public async Task A_repeated_save_rests_as_any_other_for_its_place_after_a_no()
+    public async Task A_save_of_another_value_rests_after_a_no_and_one_that_waits_goes_on_waiting()
     {
         await UnansweredAsync(() => SaveAsync());
         var refused = SaveAsync(_supplied);
@@ -746,9 +760,8 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(NothingGiven.Method, (await refused).Method);
         Assert.Equal(AuditMethod.Cooldown, (await SaveAsync("another")).Method);
 
-        var again = SaveAsync();
-
-        Assert.Same(again, await Task.WhenAny(again, _person.NextAsync()));
+        Assert.Equal(AuditMethod.TimedOut, (await SaveAsync(waits: false)).Method);
+        Assert.Equal((2, 1), (_person.Shown, _gate.Open.Count));
     }
 
     [Theory]
@@ -852,7 +865,7 @@ public sealed class LateAnswerTests : IDisposable
         var card = await _person.NextAsync();
         await AskAsync("something else", waits: false);
         card.TrySetResult(ApprovalAnswer.ApprovedOnce);
-        await EventuallyAsync(() => AskAsync("something else", waits: false), reply => reply.Method != AuditMethod.TimedOut);
+        await EventuallyAsync(() => AskAsync("deploy the site", waits: false), reply => reply.Method != AuditMethod.TimedOut);
 
         Assert.Contains("deploy the site", _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain("something else", _log.Text(), StringComparison.Ordinal);
@@ -992,7 +1005,7 @@ public sealed class LateAnswerTests : IDisposable
     }
 
     private Task<CardAnswer> OtherAsync(string label) =>
-        _gate.AskAsync([label], CardAnswers.Question(_github, agent: label), Token, new AskingAgent(label, label).Key).AsTask();
+        _gate.AskAsync(label, CardAnswers.Question(_github, agent: label) with { IsRecognized = true }, Token).AsTask();
 
     private static async Task<(AuditDecision, AuditMethod)> DecidedAsync(Task<CredentialReply> asked)
     {

@@ -46,7 +46,7 @@ public sealed class AgentSituationTests : IDisposable
 
         for (var time = 0; time < 2; time++)
         {
-            var once = RunAsync(tool, Line);
+            var once = RunAsync(tool, Line, $"count it, time {time}");
             app.Card("Which one should it use?");
             app.Do("pick 2");
             app.Do("once");
@@ -295,5 +295,5 @@ public sealed class AgentSituationTests : IDisposable
         return app;
     }
 
-    private Task<ToolAnswer> RunAsync(ToolSession tool, string line) => tool.RunAsync(_home.Project, "acme-shop", line, _reason);
+    private Task<ToolAnswer> RunAsync(ToolSession tool, string line, string reason = _reason) => tool.RunAsync(_home.Project, "acme-shop", line, reason);
 }

@@ -642,13 +642,12 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Contains($"without {withheld}", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
-    /// <summary>Requests that wait for a reload are counted by the program that asks, so another one under a tool's name takes none of the tool's places. One that is told names reads why, and one that isn't doesn't.</summary>
-    [Theory]
-    [InlineData(_agent, _anthropic, "anthropic")]
-    [InlineData(_uncheckable, null, null)]
-    public async Task Another_program_takes_none_of_a_tools_places_in_the_reload_line(string agent, string? signer, string? maker)
+    /// <summary>Requests that wait for a reload share all places but the last three between the programs keypaste can't recognize, so however many of them take a tool's name, the tool has a place. One that is told names reads why, and one that isn't doesn't.</summary>
+    [Fact]
+    public async Task Programs_under_a_tools_name_cannot_fill_the_reload_line()
     {
-        Set(Settings(new KnownAgent(agent) { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? _run : null }));
+        const int shared = 9;
+        Set(Settings(new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }));
         var changed = Path.Combine(_directory, "elsewhere.kdbx");
         File.Copy(VaultPath, changed);
 
@@ -661,21 +660,18 @@ public sealed class AskingAgentTests : IDisposable
         File.Copy(changed, VaultPath, overwrite: true);
         List<Task<CredentialReply>> asked = [];
 
-        for (var i = 0; i <= WaitingToUnlock.MostPerRequester; i++)
+        for (var i = 0; i <= shared; i++)
         {
-            asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid, agent).AsTask());
+            asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid, _agent).AsTask());
         }
 
-        Assert.StartsWith(
-            ToolMaker.CheckedHere(agent) is null ? "this requester already has as many requests waiting" : NothingGiven.Reason,
-            (await await Task.WhenAny(asked)).Reason,
-            StringComparison.Ordinal);
+        Assert.Equal(NothingGiven.Reason, (await await Task.WhenAny(asked)).Reason);
         Assert.Equal("busy", LoggedMethod());
-        asked.Add(ReadAsync(_run, signer, agent: agent).AsTask());
-        await WaitForAsync(() => _server.Authority.Line.WaitingForReload.Count == WaitingToUnlock.MostPerRequester + 1);
+        asked.Add(ReadAsync(_run, _anthropic, agent: _agent).AsTask());
+        await WaitForAsync(() => _server.Authority.Line.WaitingForReload.Count == shared + 1);
 
         _lifetime.End();
-        Assert.Equal(WaitingToUnlock.MostPerRequester + 1, (await Task.WhenAll(asked)).Count(reply => reply.Method == AuditMethod.VaultLocked));
+        Assert.Equal(shared + 1, (await Task.WhenAll(asked)).Count(reply => reply.Method == AuditMethod.VaultLocked));
     }
 
     /// <summary>While a run that holds a tool's Allows goes on, connected or not, no Allow is set for another one, since it would end those.</summary>

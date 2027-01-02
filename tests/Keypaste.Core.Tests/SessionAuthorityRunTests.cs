@@ -657,124 +657,65 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 
-    [Fact]
-    public async Task ADenial_CoolsDownEveryRunOfThatConnection()
+    /// <summary>
+    /// A refusal holds back the one run it was given for: another command, other variables, a single value and another connection each
+    /// have a question of their own (T-11).
+    /// </summary>
+    [Theory]
+    [InlineData("the same", true)]
+    [InlineData("another reason", true)]
+    [InlineData("another command", false)]
+    [InlineData("fewer variables", false)]
+    [InlineData("another profile", false)]
+    [InlineData("one value of it", false)]
+    [InlineData("another connection", false)]
+    public async Task ADenial_HoldsBackOnlyTheSameRun(string next, bool isHeld)
     {
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
-
-        var denied = await client.ReleaseRunAsync(Run(), Token);
+        await using var another = await AttachedAsync(owner);
+        Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(Run(), Token))!.Method);
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var altered = await client.ReleaseRunAsync(Run(command: ["npm", "run", "migrate", "--verbose"]), Token);
-
-        Assert.Equal(NothingGiven.Method, denied!.Method);
-        Assert.Equal(AuditMethod.Cooldown, altered!.Method);
-        Assert.Equal(1, _fixture.Channel.Asked);
-    }
-
-    /// <summary>
-    /// A refusal also holds back the same secrets from another connection, so an agent that starts a
-    /// new bridge is refused without a second prompt; other secrets from that new connection are still
-    /// asked about (T-11).
-    /// </summary>
-    [Fact]
-    public async Task ADenial_CoolsTheSameSecretsDownForANewConnection()
-    {
-        _fixture.Channel.Answer = ApprovalAnswer.Denied;
-        await using var owner = StartOwner();
-
-        await using (var client = await AttachedAsync(owner))
-        {
-            Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(Run(), Token))!.Method);
-        }
-
-        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var renewed = await AttachedAsync(owner);
         _fixture.Clock.Advance(TimeSpan.FromSeconds(20));
-        var again = await renewed.ReleaseRunAsync(Run(command: ["npm", "run", "migrate", "--verbose"]), Token);
-        var other = await renewed.ReleaseRunAsync(Run() with { Profile = "prod" }, Token);
 
-        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (again!.Method, again.Reason));
-        Assert.NotEqual(AuditMethod.Cooldown, other!.Method);
-        Assert.Equal(2, _fixture.Channel.Asked);
+        var (method, reason) = next switch
+        {
+            "the same" => Of(await client.ReleaseRunAsync(Run(), Token)),
+            "another reason" => Of(await client.ReleaseRunAsync(Run() with { Reason = "please" }, Token)),
+            "another command" => Of(await client.ReleaseRunAsync(Run(command: ["npm", "run", "migrate", "--verbose"]), Token)),
+            "fewer variables" => Of(await client.ReleaseRunAsync(Run() with { Keys = ["DATABASE_URL"] }, Token)),
+            "another profile" => Of(await client.ReleaseRunAsync(Run() with { Profile = "prod" }, Token)),
+            "one value of it" => await client.RequestAsync(Credential("env/acme-api/variables", "DATABASE_URL"), Token) is var value ? (value!.Method, value.Reason) : default,
+            _ => Of(await another.ReleaseRunAsync(Run(), Token)),
+        };
+
+        Assert.Equal(isHeld, (method, reason) == (AuditMethod.Cooldown, ApproverFixture.RefusedLately));
+        Assert.Equal(isHeld ? 1 : 2, _fixture.Channel.Asked);
+
+        static (AuditMethod Method, string Reason) Of(RunReply? run) => (run!.Method, run.Reason);
     }
 
     /// <summary>
-    /// The cooldown names the entries and fields a run reaches, not how it spells them, so renaming a
-    /// variable or reordering references from a new bridge is still the same question (T-11).
+    /// A refusal names the entries and fields a run reaches, not how it spells them, so renaming a
+    /// variable or reordering references is still the same question (T-11).
     /// </summary>
     [Fact]
-    public async Task ADenial_CoolsTheSameSecretsHoweverANewConnectionNamesThem()
+    public async Task ADenial_CoolsTheSameSecretsHoweverTheyAreNamed()
     {
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
         await using var owner = StartOwner();
-
-        await using (var client = await AttachedAsync(owner))
-        {
-            var refused = await client.ReleaseRunAsync(
-                References(("DB", "kp://acme-api/prod/DATABASE_URL"), ("GH", "kp:///personal/github#username")), Token);
-            Assert.Equal(NothingGiven.Method, refused!.Method);
-        }
+        await using var client = await AttachedAsync(owner);
+        var refused = await client.ReleaseRunAsync(
+            References(("DB", "kp://acme-api/prod/DATABASE_URL"), ("GH", "kp:///personal/github#username")), Token);
+        Assert.Equal(NothingGiven.Method, refused!.Method);
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var renewed = await AttachedAsync(owner);
-        var respelled = await renewed.ReleaseRunAsync(
+        var respelled = await client.ReleaseRunAsync(
             References(("GITHUB_USER", "kp:///personal/github#username"), ("DATABASE", "kp://acme-api/prod/DATABASE_URL")), Token);
 
         Assert.Equal(AuditMethod.Cooldown, respelled!.Method);
         Assert.Equal(1, _fixture.Channel.Asked);
-    }
-
-    /// <summary>
-    /// A refusal holds back each field the run asked for, so a set from a new connection that adds a
-    /// variable to it is refused unasked, and a set sharing none of its fields is still asked about (T-11).
-    /// </summary>
-    [Fact]
-    public async Task ADenial_CoolsEverySetSharingAFieldFromANewConnection()
-    {
-        _fixture.Channel.Answer = ApprovalAnswer.Denied;
-        await using var owner = StartOwner();
-
-        await using (var client = await AttachedAsync(owner))
-        {
-            Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(Run() with { Keys = ["DATABASE_URL"] }, Token))!.Method);
-        }
-
-        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var renewed = await AttachedAsync(owner);
-        var wider = await renewed.ReleaseRunAsync(Run(), Token);
-        var other = await renewed.ReleaseRunAsync(Run() with { Keys = ["STRIPE_SECRET_KEY"] }, Token);
-
-        Assert.Equal(AuditMethod.Cooldown, wider!.Method);
-        Assert.Equal(AuditMethod.Prompt, other!.Method);
-        Assert.Equal(2, _fixture.Channel.Asked);
-    }
-
-    /// <summary>
-    /// A run and a credential request reaching the same field are the same question: refusing either
-    /// holds the other back from any connection (T-11).
-    /// </summary>
-    [Fact]
-    public async Task A_refused_field_holds_back_a_run_and_a_refused_run_holds_back_a_credential_request()
-    {
-        _fixture.Channel.Answer = ApprovalAnswer.Denied;
-        await using var owner = StartOwner();
-
-        await using (var client = await AttachedAsync(owner))
-        {
-            Assert.Equal(NothingGiven.Method, (await client.RequestAsync(Credential("env/acme-api/variables", "DATABASE_URL"), Token))!.Method);
-            Assert.Equal(NothingGiven.Method, (await client.ReleaseRunAsync(References(("GH", "kp:///personal/github#username")), Token))!.Method);
-        }
-
-        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var renewed = await AttachedAsync(owner);
-        var run = await renewed.ReleaseRunAsync(Run() with { Keys = ["DATABASE_URL"] }, Token);
-        var credential = await renewed.RequestAsync(Credential("personal/github", "username"), Token);
-
-        Assert.Equal(AuditMethod.Cooldown, run!.Method);
-        Assert.Equal(AuditMethod.Cooldown, credential!.Method);
-        Assert.Equal(2, _fixture.Channel.Asked);
     }
 
     private CredentialRequest Credential(string entry, string field) => new()

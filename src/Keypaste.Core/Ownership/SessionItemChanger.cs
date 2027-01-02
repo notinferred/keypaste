@@ -186,8 +186,8 @@ public sealed class SessionItemChanger
             }
             else
             {
-                string[] cooldownKeys = [$"change\0{EntryHandle.For(item)}"];
-                var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
+                var use = ApprovalGate.UseOf(asker.Window, "change", what.ToString(), EntryHandle.For(item));
+                var said = await _gate.AskAsync(use, question, cancellationToken).ConfigureAwait(false);
 
                 if (!lifetime.IsLive || waiting.IsCancellationRequested)
                 {
@@ -208,7 +208,7 @@ public sealed class SessionItemChanger
                 var why = said.Answer switch
                 {
                     ApprovalAnswer.Denied => "a person did not allow the change",
-                    ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys, "a change to the same item"),
+                    ApprovalAnswer.Cooldown => _gate.RefusedLately(use, "the same change to this item"),
                     ApprovalAnswer.TimedOut => "nobody answered inside the window",
                     ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
                     ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
