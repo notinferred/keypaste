@@ -125,7 +125,7 @@ public sealed class WaitingToUnlockTests : IDisposable
     public void The_list_holds_what_the_line_has_places_for_the_rest_refused_as_busy_T81()
     {
         var line = new PromptTurns();
-        Assert.True(line.TryTakePlace(isRecognized: true));
+        Assert.True(line.TryTakePlace(isConfirmed: true));
         var waiting = new WaitingToUnlock(_clock, places: line);
 
         for (var i = 0; i < _agentPlaces; i++)
@@ -134,7 +134,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         }
 
         var past = waiting.TryAdd(UnlockWaitKind.Agent, "someone new", _vault, "a value", out var full);
-        var browsers = Enumerable.Range(0, 3).Select(_ => waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out var _, isRecognized: true)).ToList();
+        var browsers = Enumerable.Range(0, 3).Select(_ => waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out var _, isConfirmed: true)).ToList();
 
         Assert.Null(past);
         Assert.Equal("too many requests are waiting for keypaste to be unlocked; ask again once it is", full);
@@ -142,7 +142,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(WaitingRequests.MaximumInLine - 1, waiting.Waiting.Count);
 
         waiting.Refuse(browsers[0]!.Token);
-        Assert.True(line.TryTakePlace(isRecognized: true));
+        Assert.True(line.TryTakePlace(isConfirmed: true));
     }
 
     /// <summary>However often one request is repeated it has one place, until the last of its repeats ends, and another tool's or a terminal's keeps its own.</summary>
@@ -164,10 +164,10 @@ public sealed class WaitingToUnlockTests : IDisposable
             waiting.Refuse(repeat!.Token);
         }
 
-        Assert.True(line.TryTakePlace(isRecognized: true));
-        Assert.False(line.TryTakePlace(isRecognized: true));
+        Assert.True(line.TryTakePlace(isConfirmed: true));
+        Assert.False(line.TryTakePlace(isConfirmed: true));
         waiting.Refuse(repeats[0]!.Token);
-        Assert.True(line.TryTakePlace(isRecognized: true));
+        Assert.True(line.TryTakePlace(isConfirmed: true));
     }
 
     /// <summary>However many agents wait, a command the person types still has a place, and agents and commands together leave one to a browser.</summary>

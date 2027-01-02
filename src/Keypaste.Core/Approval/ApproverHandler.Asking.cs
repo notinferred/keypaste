@@ -109,6 +109,7 @@ public sealed partial class ApproverHandler
         return new AgentQuestion(ask)
         {
             IsRecognized = access.IsRecognized,
+            IsConfirmed = access.HasItsYeses,
             Asker = access.Asker,
             ReadVersions = () => string.Join('\n', each.Select(key => key.Item is { } item && _source.ItemNamed(item) is { } held ? _source.Facts(held).Version : string.Empty)),
         };

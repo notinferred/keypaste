@@ -18,14 +18,14 @@ public sealed partial class SessionAuthority
     /// <summary>The line requests wait in while the vault waits to be reloaded; an owner shares the one its locked vaults' requests wait in.</summary>
     public WaitingToUnlock Line { get; init; }
 
-    /// <summary>Who waits for a reload: the kind, the name shown, and whether keypaste recognizes it.</summary>
-    private readonly record struct Requester(UnlockWaitKind Kind, string Name, bool IsRecognized = false)
+    /// <summary>Who waits for a reload: the kind, the name shown, and whether the person confirmed it.</summary>
+    private readonly record struct Requester(UnlockWaitKind Kind, string Name, bool IsConfirmed = false)
     {
         internal static Requester Terminal => new(UnlockWaitKind.Terminal, _terminalRequester);
     }
 
     private Requester AgentOn(AskingAgent asker, string? name) =>
-        new(UnlockWaitKind.Agent, ConnectedClient.Named(asker.Label, name), IsRecognized(asker));
+        new(UnlockWaitKind.Agent, ConnectedClient.Named(asker.Label, name), _inner.TryAccess(asker, [], out var access, out _) && access.HasItsYeses);
 
     private bool IsRecognized(AskingAgent asker) => _inner.TryAccess(asker, [], out var access, out _) && access.IsRecognized;
 
@@ -101,7 +101,7 @@ public sealed partial class SessionAuthority
             return null;
         }
 
-        if (Line.TryAddForReload(requester.Kind, requester.Name, _vault, until, out var full, requester.IsRecognized) is not { Reload.Task: { } ended } held)
+        if (Line.TryAddForReload(requester.Kind, requester.Name, _vault, until, out var full, requester.IsConfirmed) is not { Reload.Task: { } ended } held)
         {
             return (AuditMethod.Busy, full);
         }

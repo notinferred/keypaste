@@ -29,7 +29,7 @@ public sealed class WaitingTurnTests : IDisposable
     private Task Queued(int count) => Eventually.HoldsAsync(() => _turns.Waiting == count, _wait, $"the queue never held {count} waiting requests");
 
     private async Task<ApprovalAnswer> Ask(string entry, string? asker = "agent\0claude-code", CancellationToken? token = null) =>
-        (await _gate.AskAsync($"{asker}|{entry}|password", CardAnswers.Question(new EntryName("env/dev", entry)) with { IsRecognized = true }, token ?? Token, waits: asker is not null)).Answer;
+        (await _gate.AskAsync($"{asker}|{entry}|password", CardAnswers.Question(new EntryName("env/dev", entry)) with { IsRecognized = true, IsConfirmed = true }, token ?? Token, waits: asker is not null)).Answer;
 
     [Fact]
     public async Task Two_requests_of_one_agent_are_each_prompted_in_the_order_they_came()

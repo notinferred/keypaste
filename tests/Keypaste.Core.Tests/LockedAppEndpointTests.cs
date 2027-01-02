@@ -467,7 +467,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         }
 
         Assert.NotNull(Ask("agent", "one-more")["refusal"]);
-        Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out _, isRecognized: true));
+        Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out _, isConfirmed: true));
 
         JsonObject Ask(string from, string name, string asked = "a value") =>
             LockedAppEndpoint.Answer(new JsonObject { ["kind"] = "wait", ["from"] = from, ["requester"] = name, ["asked"] = asked }, _vault, _waiting);

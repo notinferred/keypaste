@@ -15,6 +15,9 @@ public sealed record AgentQuestion(AgentAsk Ask)
     /// <summary>Whether the program is the tool the person connected here, or one they let use its name. Any other is asked about for each use, whatever is set.</summary>
     public bool IsRecognized { get; init; }
 
+    /// <summary>Whether the person confirmed this very program, or lets any program use its tool's name. Where a maker can't be checked, a program is recognized by its name alone and isn't confirmed.</summary>
+    public bool IsConfirmed { get; init; }
+
     /// <summary>
     /// Each setting that decides it, as it is kept: whom it is for, what it is about and its place, so a screen can open that one. A default is
     /// among them, marked as one (<see cref="AccessStatement.IsDefault"/>); empty where nothing set decides, as for what always asks.

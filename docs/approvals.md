@@ -29,7 +29,7 @@ The pipe name is derived per user and per vault, so the bridge must name the vau
 
 ## Answer a request
 
-One card shows at a time. Every request that asks you waits its turn in one line: agents' requests, terminal edits and a paired browser's. At most twelve wait in all, and an agent's repeat of a waiting request takes no place. Tools keypaste doesn't recognize, and every tool while the vault is locked, share three quarters of the places, nine of twelve, so they can't keep out a connected tool or your browser. A command you type can take one more. Past that, a request gets `BUSY`. A browser's request goes ahead of the requests that haven't had their turn, since a page is waiting on it.
+One card shows at a time. Every request that asks you waits its turn in one line: agents' requests, terminal edits and a paired browser's. At most twelve wait in all, and an agent's repeat of a waiting request takes no place. [Programs you haven't confirmed](policy.md#which-program-a-setting-is-for), and every tool while the vault is locked, share three quarters of the places, nine of twelve. They can't keep out a tool you confirmed or your browser. A command you type can take one more. Past that, a request gets `BUSY`. A browser's request goes ahead of the requests that haven't had their turn, since a page is waiting on it.
 
 <a id="approving-in-the-desktop-app"></a>
 

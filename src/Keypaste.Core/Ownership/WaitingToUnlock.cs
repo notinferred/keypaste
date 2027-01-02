@@ -76,8 +76,8 @@ public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Reques
     /// <summary>A browser's request, which carries what its unlock finishes; null for an agent's or a terminal's.</summary>
     public BrowserUnlockHeld? ForBrowser { get; init; }
 
-    /// <summary>Whether keypaste proved who asks, which decides what places it may take (<see cref="Approval.PromptTurns"/>).</summary>
-    internal bool IsRecognized { get; init; }
+    /// <summary>Whether the person confirmed the program that asks, which decides what places it may take (<see cref="Approval.PromptTurns"/>).</summary>
+    internal bool IsConfirmed { get; init; }
 
     /// <summary>A mixed lookup already has an answer. This row is informational unless the lookup is cancelled.</summary>
     internal bool IsNotice { get; init; }
@@ -251,10 +251,10 @@ public sealed class WaitingToUnlock
     /// <param name="vault">The vault that waits to be reloaded.</param>
     /// <param name="until">When it is let go, no later than <see cref="Expiry"/> from now.</param>
     /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
-    /// <param name="isRecognized">Whether keypaste proved who asks.</param>
+    /// <param name="isConfirmed">Whether the person confirmed the program that asks.</param>
     /// <returns>The request held, whose <see cref="UnlockWait.Reload"/> says how its wait ends, or null.</returns>
-    internal UnlockWait? TryAddForReload(UnlockWaitKind kind, string requester, VaultIdentity vault, DateTimeOffset until, out string refusal, bool isRecognized = false) =>
-        TryAdd(kind, requester, vault, string.Empty, null, out refusal, reloadBy: until, isRecognized: isRecognized);
+    internal UnlockWait? TryAddForReload(UnlockWaitKind kind, string requester, VaultIdentity vault, DateTimeOffset until, out string refusal, bool isConfirmed = false) =>
+        TryAdd(kind, requester, vault, string.Empty, null, out refusal, reloadBy: until, isConfirmed: isConfirmed);
 
     /// <summary>Ends a request's wait for a reload; one that ended already keeps its outcome.</summary>
     /// <param name="request">The request <see cref="TryAddForReload"/> held.</param>
@@ -262,7 +262,7 @@ public sealed class WaitingToUnlock
     internal void EndForReload(UnlockWait request, UnlockWaitEnd end) => End(held => ReferenceEquals(held, request), end);
 
     /// <summary>Holds a browser's details or reserves a receipt for a bridge before admitting its request.</summary>
-    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null, bool notice = false, DateTimeOffset? reloadBy = null, bool isRecognized = false)
+    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null, bool notice = false, DateTimeOffset? reloadBy = null, bool isConfirmed = false)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(vault);
@@ -282,21 +282,21 @@ public sealed class WaitingToUnlock
             }
 
             // At a locked vault nothing proves who a tool is, but a browser's request is the person's own click.
-            isRecognized |= kind == UnlockWaitKind.Browser;
+            isConfirmed |= kind == UnlockWaitKind.Browser;
 
             var token = forBrowser?.Token ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             var now = _clock.GetUtcNow();
             var expires = reloadBy is { } by && by < now + Expiry ? by : now + Expiry;
             held = new UnlockWait(token, kind, name, vault.Path, vault.Key, what, expires)
             {
-                IsRecognized = isRecognized,
+                IsConfirmed = isConfirmed,
                 ForBrowser = forBrowser,
                 IsNotice = notice,
                 Reload = reloadBy is null ? null : new(TaskCreationOptions.RunContinuationsAsynchronously),
             };
             var repeats = _waiting.Count(held.IsRepeatOf);
 
-            if (repeats >= MostRepeats || (repeats == 0 && !_places.TryTakePlace(isRecognized, kind == UnlockWaitKind.Terminal)))
+            if (repeats >= MostRepeats || (repeats == 0 && !_places.TryTakePlace(isConfirmed, kind == UnlockWaitKind.Terminal)))
             {
                 refusal = $"too many requests are waiting for {(reloadBy is null ? "keypaste to be unlocked" : "the vault to be reloaded")}; ask again once it is";
                 return null;
@@ -679,7 +679,7 @@ public sealed class WaitingToUnlock
     {
         if (!_waiting.Exists(request.IsRepeatOf))
         {
-            _places.LeavePlace(request.IsRecognized, request.Kind == UnlockWaitKind.Terminal);
+            _places.LeavePlace(request.IsConfirmed, request.Kind == UnlockWaitKind.Terminal);
         }
     }
 

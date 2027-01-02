@@ -812,7 +812,7 @@ public sealed class RepeatedRequestTests : IDisposable
     {
         LateAsk.Current = new LateAsk(window, finishes: false, $"read {item}", reason) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window), AgentWaits = waits };
         var question = CardAnswers.Question(new EntryName("env/dev", item), agent: tool);
-        return (await (gate ?? _gate).AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
+        return (await (gate ?? _gate).AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, IsConfirmed = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
     }
 
     /// <summary>One call of the agent's for one item, which asks again itself when it is told to be judged again.</summary>

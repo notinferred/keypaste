@@ -187,7 +187,7 @@ public sealed partial class ApprovalGate
                 return new(_disposed ? ApprovalAnswer.Cancelled : ApprovalAnswer.TimedOut);
             }
 
-            if (outdated?.TryLeavePlace() != true && !_turns.TryTakePlace(question.IsRecognized))
+            if (outdated?.TryLeavePlace() != true && !_turns.TryTakePlace(question.IsConfirmed))
             {
                 outdated = null;
                 return new(ApprovalAnswer.Busy);
@@ -388,7 +388,7 @@ public sealed partial class ApprovalGate
 
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, question.CardToken());
 
-        if (_turns.Join(front: isByPerson, isRecognized: question.Question.IsRecognized, hasPlace: true) is not { } entry)
+        if (_turns.Join(front: isByPerson, isConfirmed: question.Question.IsConfirmed, hasPlace: true) is not { } entry)
         {
             return false;
         }
@@ -581,7 +581,7 @@ public sealed partial class ApprovalGate
     {
         if (question.TryLeavePlace())
         {
-            _turns.LeavePlace(question.Question.IsRecognized);
+            _turns.LeavePlace(question.Question.IsConfirmed);
         }
     }
 }

@@ -642,12 +642,15 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Contains($"without {withheld}", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
-    /// <summary>Requests that wait for a reload share all places but the last three between the programs keypaste can't recognize, so however many of them take a tool's name, the tool has a place. One that is told names reads why, and one that isn't doesn't.</summary>
-    [Fact]
-    public async Task Programs_under_a_tools_name_cannot_fill_the_reload_line()
+    /// <summary>Requests that wait for a reload share all places but the last three between the programs the person hasn't confirmed, so however many of them take a tool's name, the tool has a place. One that is told names reads why, and one that isn't doesn't.</summary>
+    [Theory]
+    [InlineData(_agent, _anthropic, "anthropic")]
+    [InlineData(_uncheckable, null, null)]
+    public async Task Programs_under_a_tools_name_cannot_fill_the_reload_line(string agent, string? signer, string? maker)
     {
         const int shared = 9;
-        Set(Settings(new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }));
+        Assert.SkipWhen(maker is not null && ToolMaker.CheckedHere(agent) is null, "no maker can be checked here");
+        Set(Settings(new KnownAgent(agent) { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? _run : null }));
         var changed = Path.Combine(_directory, "elsewhere.kdbx");
         File.Copy(VaultPath, changed);
 
@@ -662,16 +665,31 @@ public sealed class AskingAgentTests : IDisposable
 
         for (var i = 0; i <= shared; i++)
         {
-            asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid, _agent).AsTask());
+            asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid, agent).AsTask());
         }
 
-        Assert.Equal(NothingGiven.Reason, (await await Task.WhenAny(asked)).Reason);
+        Assert.StartsWith(maker is null ? "too many requests are waiting" : NothingGiven.Reason, (await await Task.WhenAny(asked)).Reason, StringComparison.Ordinal);
         Assert.Equal("busy", LoggedMethod());
-        asked.Add(ReadAsync(_run, _anthropic, agent: _agent).AsTask());
+        asked.Add(ReadAsync(_run, signer, agent: agent).AsTask());
         await WaitForAsync(() => _server.Authority.Line.WaitingForReload.Count == shared + 1);
 
         _lifetime.End();
         Assert.Equal(shared + 1, (await Task.WhenAll(asked)).Count(reply => reply.Method == AuditMethod.VaultLocked));
+    }
+
+    /// <summary>A program that uses a connected tool's name where no maker can be checked is asked about as that tool, but takes none of the places kept for a confirmed one.</summary>
+    [Theory]
+    [InlineData(Asker.ItsRun, true)]
+    [InlineData(Asker.AnotherRun, false)]
+    [InlineData(Asker.NotTheirs, false)]
+    [InlineData(Asker.AnyProgram, true)]
+    public async Task Only_a_confirmed_program_takes_a_kept_place(Asker asker, bool isConfirmed)
+    {
+        var (run, signer, agent) = Prepare(asker, allows: false);
+        await ReadAsync(run, signer, agent: agent);
+        var question = Assert.Single(_channel.Questions);
+
+        Assert.Equal((true, isConfirmed), (question.IsRecognized, question.IsConfirmed));
     }
 
     /// <summary>While a run that holds a tool's Allows goes on, connected or not, no Allow is set for another one, since it would end those.</summary>

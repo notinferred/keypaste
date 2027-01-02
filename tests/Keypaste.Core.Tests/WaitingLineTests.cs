@@ -111,17 +111,17 @@ public sealed class WaitingLineTests
 
         Assert.All(Enumerable.Range(0, unrecognized), _ => Assert.NotNull(turns.Join()));
         Assert.Null(turns.Join());
-        Assert.False(turns.TryTakePlace(isRecognized: false));
+        Assert.False(turns.TryTakePlace(isConfirmed: false));
 
         for (var i = unrecognized; i < most - 1; i++)
         {
-            Assert.True(turns.TryTakePlace(isRecognized: true));
+            Assert.True(turns.TryTakePlace(isConfirmed: true));
         }
 
-        Assert.NotNull(turns.Join(front: true, isRecognized: true));
-        Assert.Null(turns.Join(isRecognized: true));
-        Assert.Null(turns.Join(front: true, isRecognized: true));
-        Assert.False(turns.TryTakePlace(isRecognized: true));
+        Assert.NotNull(turns.Join(front: true, isConfirmed: true));
+        Assert.Null(turns.Join(isConfirmed: true));
+        Assert.Null(turns.Join(front: true, isConfirmed: true));
+        Assert.False(turns.TryTakePlace(isConfirmed: true));
     }
 
     /// <summary>A place is given back as it was taken, and a card for a request that already has one takes no second.</summary>
@@ -129,15 +129,15 @@ public sealed class WaitingLineTests
     public void A_request_has_one_place_with_its_card_or_without()
     {
         var turns = new PromptTurns { Limits = ApprovalLimits.Default with { MostWaiting = 3 } };
-        Assert.True(turns.TryTakePlace(isRecognized: false));
-        Assert.True(turns.TryTakePlace(isRecognized: true));
+        Assert.True(turns.TryTakePlace(isConfirmed: false));
+        Assert.True(turns.TryTakePlace(isConfirmed: true));
         Assert.NotNull(turns.Join(hasPlace: true));
-        Assert.True(turns.TryTakePlace(isRecognized: true));
+        Assert.True(turns.TryTakePlace(isConfirmed: true));
         Assert.NotNull(turns.Join(hasPlace: true));
-        Assert.False(turns.TryTakePlace(isRecognized: true));
+        Assert.False(turns.TryTakePlace(isConfirmed: true));
 
-        turns.LeavePlace(isRecognized: false);
-        Assert.True(turns.TryTakePlace(isRecognized: false));
+        turns.LeavePlace(isConfirmed: false);
+        Assert.True(turns.TryTakePlace(isConfirmed: false));
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public sealed class WaitingLineTests
         turns.Hold(expired);
         turns.Finish(expired);
 
-        Assert.All(Enumerable.Range(0, 3), _ => Assert.NotNull(turns.Join(isRecognized: true)));
-        Assert.Null(turns.Join(isRecognized: true));
+        Assert.All(Enumerable.Range(0, 3), _ => Assert.NotNull(turns.Join(isConfirmed: true)));
+        Assert.Null(turns.Join(isConfirmed: true));
         Assert.Equal(4, turns.PlaceOf(expired).Count);
     }
 
