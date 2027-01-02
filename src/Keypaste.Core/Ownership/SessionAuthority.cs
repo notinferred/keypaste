@@ -402,21 +402,6 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return await RequestThroughAsync(request, connectionId, (asker, token) => ReadAsync(request, asker, token), waits: true, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Admits, decides, commits and records a request for one field as <see cref="RequestAsync"/> does, with <paramref name="decide"/>
-    /// deciding it: the owner's handler asking under the rules, or releasing a field the person already chose in a value prompt.
-    /// <paramref name="waits"/> is false for a field found while deciding another request, which is judged again whole or not at all.
-    /// </summary>
-    private async ValueTask<CredentialReply> RequestThroughAsync(
-        CredentialRequest request,
-        string connectionId,
-        Func<AskingAgent, CancellationToken, ValueTask<CredentialReply>> decide,
-        bool waits,
-        CancellationToken cancellationToken)
-    {
         var seen = request.Reason;
 
         AuditRecord LineOf(CredentialReply told)
@@ -464,7 +449,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             var release = new Release(lifetime, waiting);
 
             var reply = await Decided(
-                token => decide(asker, token),
+                token => ReadAsync(request, asker, token),
                 lifetime,
                 CredentialRefused,
                 waiting,
@@ -481,24 +466,14 @@ public sealed partial class SessionAuthority : IApproverHandler
             return reply.Decision == AuditDecision.Granted ? reply with { Release = release, HandOver = release.Id } : reply;
         }
 
-        CredentialReply judged;
-        var late = LateAsk.Current;
+        var (judged, late) = await AnsweredLaterAsync(
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
+            request.Reason,
+            request.Waits,
+            () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken)).ConfigureAwait(false);
 
-        if (waits)
-        {
-            (judged, late) = await AnsweredLaterAsync(
-                asker,
-                ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
-                request.Reason,
-                request.Waits,
-                () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken)).ConfigureAwait(false);
-        }
-        else
-        {
-            judged = await Judge().ConfigureAwait(false);
-        }
-
-        seen = late?.Reason ?? seen;
+        seen = late.Reason;
         var delivered = Deliverable(judged with { Session = request.Session });
         var answered = Answer(delivered);
 

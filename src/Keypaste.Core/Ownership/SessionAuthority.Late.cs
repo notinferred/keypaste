@@ -46,7 +46,7 @@ public sealed partial class SessionAuthority
         where T : class
     {
         var late = Late(asker, finishes: true, request, reason, waits);
-        var key = FinishingKey(late);
+        var key = $"{late.Window}\0{late.Request}";
 #pragma warning disable CA2000 // Never disposed: a lock may cancel it as this call ends, and it holds no timer.
         Finishing mine = new(late, new CancellationTokenSource());
 #pragma warning restore CA2000
@@ -94,7 +94,7 @@ public sealed partial class SessionAuthority
             return kept.Work.IsCompleted ? (T)await kept.ToldAsync().ConfigureAwait(false) : waiting(waits ? StaysOpen : NotAnsweredYet, reason);
         }
 
-        // Null for one that decides itself: what this one found is over, asked nobody, or is a value's, which goes to one request.
+        // Null for one that decides itself: what this one found is over or asked nobody.
         async ValueTask<T?> JoinedAsync(Finishing kept)
         {
             if (!kept.TryEnter())
@@ -111,7 +111,7 @@ public sealed partial class SessionAuthority
 
                 if (!kept.Work.IsCompleted && kept.Question is null)
                 {
-                    await Task.WhenAny(kept.Work, kept.PassedOn, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
+                    await Task.WhenAny(kept.Work, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 if (kept.Question is { } question && !kept.Work.IsCompleted)
@@ -121,13 +121,13 @@ public sealed partial class SessionAuthority
                     // What is left of one already answered is a write that takes a moment, or another question.
                     if (!waits && question.Answered.Task.IsCompleted)
                     {
-                        await Task.WhenAny(kept.Work, kept.PassedOn, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
+                        await Task.WhenAny(kept.Work, asking).WaitAsync(cancellationToken).ConfigureAwait(false);
                     }
                 }
 
                 if (waits && !kept.Work.IsCompleted && late.Call.Remaining(_clock) is { Ticks: > 0 } remaining)
                 {
-                    await Task.WhenAny(kept.Work, kept.PassedOn).WaitAsync(remaining, _clock, cancellationToken).ConfigureAwait(false);
+                    await ((Task)kept.Work).WaitAsync(remaining, _clock, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (TimeoutException)
@@ -141,11 +141,6 @@ public sealed partial class SessionAuthority
             finally
             {
                 kept.Leave(isLeft && !kept.Work.IsCompleted);
-            }
-
-            if (kept.PassedOn.IsCompleted)
-            {
-                return null;
             }
 
             if (!kept.Work.IsCompleted)
@@ -198,8 +193,6 @@ public sealed partial class SessionAuthority
         };
     }
 
-    private static string FinishingKey(LateAsk late) => $"{late.Window}\0{late.Request}";
-
     private static string Hashed(byte[] request)
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(request));
@@ -230,7 +223,6 @@ public sealed partial class SessionAuthority
     {
         private readonly Lock _lock = new();
         private readonly TaskCompletionSource<object> _work = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _passedOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _calls = 1;
 
         internal LateAsk Late => late;
@@ -239,9 +231,6 @@ public sealed partial class SessionAuthority
         internal OpenQuestion? Question => late.Waiting ?? late.Question;
 
         internal Task<object> Work => _work.Task;
-
-        /// <summary>Completes once it turned out to ask for a value, which its repeats then ask for themselves.</summary>
-        internal Task PassedOn => _passedOn.Task;
 
         /// <summary>Cancelled once every call that waited gave up and none was told that it stays open.</summary>
         internal CancellationToken Stopped => stop.Token;
@@ -281,16 +270,6 @@ public sealed partial class SessionAuthority
             }
         }
 
-        internal void PassOn()
-        {
-            lock (_lock)
-            {
-                // What keeps it open without a call was said of its own question, and a value's goes with its call.
-                IsLeft = false;
-                _passedOn.TrySetResult();
-            }
-        }
-
         /// <summary>Counts one more call, unless it has been stopped or is over. One that comes after it ended is the one that is told.</summary>
         internal bool TryEnter()
         {
@@ -314,7 +293,7 @@ public sealed partial class SessionAuthority
         {
             lock (_lock)
             {
-                IsLeft |= isLeft && !_passedOn.Task.IsCompleted;
+                IsLeft |= isLeft;
 
                 if (--_calls > 0 || IsLeft || _work.Task.IsCompleted)
                 {
