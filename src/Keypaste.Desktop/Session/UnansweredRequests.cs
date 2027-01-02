@@ -137,14 +137,27 @@ internal sealed class UnansweredRequests
     /// <summary>The request a question is listed as, or null where it isn't.</summary>
     internal UnansweredRequest? Find(AgentQuestion question) => All.FirstOrDefault(request => ReferenceEquals(request.Question.Question, question));
 
-    /// <summary>How many requests a lock of the vault ended before the person answered, each counted once however often its agent asked. It is said once, so it is then forgotten.</summary>
-    /// <param name="vaultKey">The vault's <see cref="Core.Home.VaultIdentity.Key"/>.</param>
-    internal int TakeEndedAtLock(string vaultKey)
+    /// <summary>How many requests locks ended before the person answered, in the vaults open now and until <see cref="EndedAtLockIsTold"/>, each counted once however often its agent asked.</summary>
+    internal int EndedAtLock
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return OpenVaultKeys().Sum(vaultKey => _endedAtLock.GetValueOrDefault(vaultKey));
+            }
+        }
+    }
+
+    /// <summary>Forgets <see cref="EndedAtLock"/>, which the person is told once.</summary>
+    internal void EndedAtLockIsTold()
     {
         lock (_gate)
         {
-            return _endedAtLock.Remove(vaultKey, out var ended) ? ended : 0;
+            OpenVaultKeys().ForEach(vaultKey => _endedAtLock.Remove(vaultKey));
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Lists what an unlock's gate leaves unanswered, which from now on it keeps.</summary>
@@ -164,6 +177,7 @@ internal sealed class UnansweredRequests
         gate.OpenChanged += OnOpenChanged;
         gate.QuestionEnded += OnQuestionEnded;
         gate.KeepsUnanswered = true;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Lists nothing of an unlock that has ended.</summary>
@@ -182,6 +196,9 @@ internal sealed class UnansweredRequests
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    // Called under the lock.
+    private List<string> OpenVaultKeys() => [.. _served.Where(each => each.Lifetime.IsLive).Select(each => each.VaultKey).Distinct(StringComparer.Ordinal)];
 
     private void OnOpenChanged(object? sender, EventArgs e) => Changed?.Invoke(this, e);
 

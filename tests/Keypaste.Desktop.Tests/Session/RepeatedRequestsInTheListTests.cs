@@ -7,7 +7,9 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -20,7 +22,7 @@ using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
 namespace Keypaste.Desktop.Tests.Session;
 
-/// <summary>What the person sees of an agent that keeps asking: one line that counts, one line for many, and when they said no before.</summary>
+/// <summary>What the person sees of an agent that keeps asking: one line that counts, one line for many, when they said no before, and what a lock ended.</summary>
 [Trait("Level", "UI")]
 public sealed class RepeatedRequestsInTheListTests
 {
@@ -143,6 +145,60 @@ public sealed class RepeatedRequestsInTheListTests
 
         Assert.Equal([typeof(UnansweredRow), typeof(UnansweredRow), typeof(UnansweredRow), typeof(WaitingGroup)], list.Lines.Select(line => line.GetType()));
         Assert.Equal(5, list.Count);
+    });
+
+    [Fact]
+    public Task After_an_unlock_the_person_is_told_once_how_many_the_lock_ended() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await UnansweredRequestsTests.LeftUnansweredAsync(app, app.Ask());
+        await UnansweredRequestsTests.LeftUnansweredAsync(app, app.AskRun(), 2);
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 2);
+        await QuietlyAsync(app, app.Ask(), () => app.Unanswered.All[0].Question.Attempts == 2);
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+        await app.UnlockAgainAsync();
+
+        using var sample = new AgentsSample().WithClaude();
+        using var shell = Shell(app, sample);
+        var window = InWindow(shell);
+        var notice = window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.Name == "EndedAtLock");
+        Assert.True(notice.IsEffectivelyVisible);
+        Assert.Equal("2 requests ended when keypaste locked", notice.Message);
+        Assert.Equal(notice.Message, Announcer.GetSays(notice));
+        var show = notice.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastOffer");
+
+        show.Focus(NavigationMethod.Tab);
+        Tap(window, PhysicalKey.Enter);
+        WindowInput.Drain();
+        Assert.Equal(DestinationKind.AgentActivity, shell.Current.Kind);
+        Assert.True(notice.IsEffectivelyVisible, "Agents said nothing of them");
+        Assert.False(show.IsEffectivelyVisible, "the notice offered the page it is on");
+
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        WindowInput.Drain();
+        Assert.False(notice.IsEffectivelyVisible);
+        window.Close();
+
+        using var later = Shell(app, sample);
+        Assert.False(later.WaitingForYou!.HasEnded);
+    });
+
+    [Fact]
+    public Task Closing_the_notice_is_having_been_told() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await UnansweredRequestsTests.LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 1);
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+        using var list = List(app);
+        Assert.False(list.HasEnded, "a locked vault said what it held");
+
+        await app.UnlockAgainAsync();
+        await PromptedApp.UntilAsync(() => list.HasEnded);
+        Assert.Equal("1 request ended when keypaste locked", list.EndedText);
+        list.EndedIsToldCommand.Execute(null);
+        await PromptedApp.UntilAsync(() => !list.HasEnded);
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
     });
 
     /// <summary>With as many waiting as can, in the smallest window and at 200%, every one is reached, and so are the agents under them.</summary>

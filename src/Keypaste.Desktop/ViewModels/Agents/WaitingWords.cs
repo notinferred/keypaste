@@ -105,6 +105,9 @@ internal static class WaitingWords
     /// <summary>Who asks on that line, where the tools keypaste can't recognize go by several names.</summary>
     internal const string NotConnected = "Tools that aren’t connected";
 
+    /// <summary>What a lock ended, told once after the unlock.</summary>
+    internal static string EndedAtLock(int count) => UseText.Plural(count, "{0} request ended when keypaste locked", "{0} requests ended when keypaste locked");
+
     /// <summary>How long ago, short for a line: in minutes for the first hour, which is as long as a request waits unless the person set more.</summary>
     internal static string Age(DateTimeOffset at, DateTimeOffset now) =>
         now - at is var elapsed && (elapsed < TimeSpan.FromMinutes(1) || elapsed >= TimeSpan.FromHours(1)) ? UseText.AgoInWords(at, now) : $"{UseText.Count((int)elapsed.TotalMinutes)} min ago";

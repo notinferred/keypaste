@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
@@ -179,7 +178,6 @@ public sealed class UnansweredRequestsTests
     public Task A_lock_tells_once_how_many_requests_it_ended() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
-        var vault = VaultIdentity.Of(app.Home, app.Vault).Key;
         await LeftUnansweredAsync(app, app.Ask());
         await LeftUnansweredAsync(app, app.AskRun(), 2);
         await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 2);
@@ -187,16 +185,19 @@ public sealed class UnansweredRequestsTests
         await PromptedApp.UntilAsync(() => app.Unanswered.All.Any(waiting => waiting.Question.Attempts == 2));
         app.Clock.Advance(ApprovalLimits.Default.Window);
         await again.WaitAsync(_wait, Token);
-        Assert.Equal(0, app.Unanswered.TakeEndedAtLock(vault));
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
 
         app.Authority.Session.Lock(VaultLockReason.Manual);
-
-        Assert.Equal(0, app.Unanswered.TakeEndedAtLock("another"));
-        Assert.Equal((2, 0), (app.Unanswered.TakeEndedAtLock(vault), app.Unanswered.TakeEndedAtLock(vault)));
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
 
         await app.UnlockAgainAsync();
+        Assert.Equal(2, app.Unanswered.EndedAtLock);
+        app.Unanswered.EndedAtLockIsTold();
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
+
         app.Authority.Session.Lock(VaultLockReason.Manual);
-        Assert.Equal(0, app.Unanswered.TakeEndedAtLock(vault));
+        await app.UnlockAgainAsync();
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
     });
 
     [Fact]
@@ -209,7 +210,7 @@ public sealed class UnansweredRequestsTests
         Assert.Equal(ReloadOutcome.Reloaded, app.Authority.Session.Reload().Outcome);
 
         await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 0);
-        Assert.Equal(0, app.Unanswered.TakeEndedAtLock(VaultIdentity.Of(app.Home, app.Vault).Key));
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
     });
 
     [Fact]

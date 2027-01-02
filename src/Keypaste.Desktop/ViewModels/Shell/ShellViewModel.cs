@@ -816,6 +816,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void MoveTo(Destination destination, AppVaultSession? agentsOf = null)
     {
+        var left = _current.Kind;
+
         if (SetProperty(ref _current, destination, nameof(Current)))
         {
             OnPropertyChanged(nameof(CurrentTitle));
@@ -825,7 +827,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(BackTitle));
             OnPropertyChanged(nameof(SelectedFootPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
+            OnPropertyChanged(nameof(OffersAgents));
             BackCommand.NotifyCanExecuteChanged();
+
+            if (left == DestinationKind.AgentActivity && destination.Kind != DestinationKind.AgentActivity)
+            {
+                WaitingForYou?.EndedIsToldCommand.Execute(null);
+            }
 
             if (destination.Kind != DestinationKind.EnvSets)
             {
@@ -1561,7 +1569,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         AgentsViewModel Page(IAgentAccess from, IAgentTools by, Action? closed) => new(from, by, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log))
         {
-            WaitingForYou = _waitingForYou,
+            WaitingForYou = WaitingForYou,
             Closed = closed,
             Lock = () => VaultForScreens is { } vault ? LockAloneAsync(vault) : Task.CompletedTask,
             ShowLogFile = () => _web?.ShowFileAsync(KeypasteHome.AuditPath(Home)) ?? Task.CompletedTask,
@@ -2239,7 +2247,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         AgentsRow.Waiting = 0;
     }
 
-    private WaitingForYouViewModel? _waitingForYou;
+    /// <summary>Agents' list of what waits for the person, which also holds the notice after a lock ended some, or null where none is kept.</summary>
+    internal WaitingForYouViewModel? WaitingForYou { get; private init; }
+
+    /// <summary>Whether the notice offers to show Agents, which it doesn't there.</summary>
+    internal bool OffersAgents => _current.Kind != DestinationKind.AgentActivity;
+
+    [RelayCommand]
+    private void ShowAgents() => Current = Destinations.Of(DestinationKind.AgentActivity);
 
     /// <summary>The requests nobody answered in time, which Agents lists and its row counts, or null where none is kept.</summary>
     internal UnansweredRequests? Unanswered
@@ -2254,8 +2269,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            _waitingForYou = new WaitingForYouViewModel(value, _clock, _post);
-            _waitingForYou.PropertyChanged += (_, e) =>
+            WaitingForYou = new WaitingForYouViewModel(value, _clock, _post);
+            WaitingForYou.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(WaitingForYouViewModel.Count))
                 {
@@ -3171,7 +3186,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _looking.Cancel();
         _looking.Dispose();
         Removal?.Dispose();
-        _waitingForYou?.Dispose();
+        WaitingForYou?.Dispose();
         _agentAccess?.Dispose();
         _agentTools?.Dispose();
         _session.LockingSoon -= OnLockingSoon;

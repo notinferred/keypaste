@@ -2300,5 +2300,6 @@ A command already started can still finish.</value></data>
   <data name="AfterTenInTenMinutes" xml:space="preserve"><value>After 10 in 10 minutes</value></data>
   <data name="AChangeCountsForNewRequests" xml:space="preserve"><value>A change counts for new requests.</value></data>
   <data name="ResetToKeypastesChoices" xml:space="preserve"><value>Reset to keypaste’s choices</value></data>
+  <data name="Show" xml:space="preserve"><value>Show</value></data>
   <data name="NeverStops" xml:space="preserve"><value>Never</value></data>
 </root>

@@ -1711,6 +1711,7 @@ public static class Strings
     public static string SharedWithYou => Manager.GetString("SharedWithYou", CultureInfo.CurrentUICulture)!;
     public static string SharesSecretsValue => Manager.GetString("SharesSecretsValue", CultureInfo.CurrentUICulture)!;
     public static string SharingIsUnavailable => Manager.GetString("SharingIsUnavailable", CultureInfo.CurrentUICulture)!;
+    public static string Show => Manager.GetString("Show", CultureInfo.CurrentUICulture)!;
     public static string ShowACardFor => Manager.GetString("ShowACardFor", CultureInfo.CurrentUICulture)!;
     public static string ShowAll => Manager.GetString("ShowAll", CultureInfo.CurrentUICulture)!;
     public static string ShowAllKeys => Manager.GetString("ShowAllKeys", CultureInfo.CurrentUICulture)!;

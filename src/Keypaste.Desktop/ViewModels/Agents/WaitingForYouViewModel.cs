@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>
 /// The requests that wait for the person without a card, the oldest first, each opening its card. Those a tool sent once its cards had
-/// stopped share one line. It shows nothing while none waits.
+/// stopped share one line. It shows nothing while none waits, and holds what the person is told after a lock ended some.
 /// </summary>
 internal sealed partial class WaitingForYouViewModel : ObservableObject, IDisposable
 {
@@ -25,6 +25,7 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
     {
         (_requests, _clock, _post) = (requests, clock, post ?? (run => run()));
         _requests.Changed += OnChanged;
+        EndedIsToldCommand = new RelayCommand(_requests.EndedAtLockIsTold);
         Refresh();
     }
 
@@ -51,6 +52,18 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
 
     internal bool HasRows => Count > 0;
 
+    /// <summary>How many requests a lock ended, for the notice after the unlock, or none once it is told.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EndedText), nameof(HasEnded))]
+    internal partial int Ended { get; private set; }
+
+    internal string EndedText => WaitingWords.EndedAtLock(Ended);
+
+    internal bool HasEnded => Ended > 0;
+
+    /// <summary>Takes that notice away for good.</summary>
+    internal RelayCommand EndedIsToldCommand { get; }
+
     public void Dispose()
     {
         _disposed = true;
@@ -68,6 +81,7 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
             return;
         }
 
+        Ended = _requests.EndedAtLock;
         List<UnansweredRow> rows = [.. _requests.All.Select(request => Rows.FirstOrDefault(row => row.Request == request) ?? new UnansweredRow(request, _clock.GetUtcNow(), _requests.BringForward))];
 
         if (!rows.SequenceEqual(Rows))
