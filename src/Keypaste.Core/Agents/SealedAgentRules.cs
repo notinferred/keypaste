@@ -1012,7 +1012,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        if (!_connections.TryMark(change(), out var next, out problem))
+        if (!_connections.TryMark(change(), startsOver ? null : current, out var next, out problem))
         {
             return false;
         }

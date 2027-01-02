@@ -76,14 +76,15 @@ public sealed class AgentConnections
 
     /// <summary>These rules with the ID of each agent connected in this change, and with what is kept of those nobody can say are connected.</summary>
     /// <param name="rules">The rules to be written.</param>
+    /// <param name="before">The rules the change was made to, or null where they start over.</param>
     /// <param name="marked">The rules with each agent's ID.</param>
     /// <param name="problem">Why there is none, otherwise empty.</param>
     /// <returns>Whether every agent has one.</returns>
-    internal bool TryMark(AgentRules rules, out AgentRules marked, out string problem)
+    internal bool TryMark(AgentRules rules, AgentRules? before, out AgentRules marked, out string problem)
     {
         (marked, problem) = (rules, string.Empty);
 
-        if (rules.Untold is { } untold && !untold.TryAddTo(rules, out marked, out problem))
+        if (rules.Untold is { } untold && !untold.TryAddTo(rules, before, out marked, out problem))
         {
             return false;
         }
