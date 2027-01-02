@@ -4,9 +4,9 @@
 |---|---|
 | Upstream file | <https://publicsuffix.org/list/public_suffix_list.dat>, the one place upstream asks the list be pulled from |
 | Upstream repository | [publicsuffix/list](https://github.com/publicsuffix/list) |
-| Version | `2026-12-08_20-45-04_UTC` |
-| Commit | `46320cb23b6d1c992705ca025e47ff1ec3e2e3a5` |
-| Retrieved on | 2026-12-10 |
+| Version | `2026-12-23_14-22-00_UTC` |
+| Commit | `fb7b2f6c14cfb03225337305b59adbc9a0fadc1e` |
+| Retrieved on | 2027-01-02 |
 | Original work | Mozilla Foundation and the Public Suffix List's contributors |
 | Licence | MPL-2.0 for the list, `LICENSE` being upstream's text; `test_psl.txt` dedicated to the public domain under CC0 1.0, as its header says |
 
@@ -18,7 +18,7 @@ The list names the suffixes under which anyone may register a name, `com` and `c
 
 | File | Upstream SHA-256 | Change |
 |---|---|---|
-| `public_suffix_list.dat` | `722081d75d499e0dda094d86342f7456bef8fac92585ce8c69d34d3ef39ca3fc` | each rule that is not ASCII written as its A-labels |
+| `public_suffix_list.dat` | `1e517643606d13f3eff2f0b10e76e2617a257784f0737cd1e75e11134b6b52c7` | each rule that is not ASCII written as its A-labels |
 | `test_psl.txt` | `8f50ad958916d6a8f79fba2363501475571acce752757f9126fe9d2f17dd920d` | each argument that is not ASCII written as its A-labels |
 | `LICENSE` | `66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172` | none |
 
