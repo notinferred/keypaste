@@ -38,10 +38,17 @@ internal sealed class ReadsAhead<T>
     /// <returns>Whether there is a change to show now.</returns>
     internal bool TryTake(AppVaultSession session, ConcurrentDictionary<AppVaultSession, long> changed, out ReadAhead<T>? ahead)
     {
-        while (!session.IsReadingDue && changed.TryGetValue(session, out var change))
+        while (!session.IsReadingDue)
         {
+            // Before the mark, or a save landing between them has its reading taken and its mark left.
             var last = Of(session);
             session.BeforeTaking?.Invoke();
+
+            if (!changed.TryGetValue(session, out var change))
+            {
+                break;
+            }
+
             ahead = last is not null && session.Read(vault => last.For(vault) is not null, false) ? last : null;
 
             // A write that landed since the first look reads the vault as it ends, and may have ended already.
