@@ -68,7 +68,7 @@ public sealed class LinuxNotificationsTests
         Assert.Equal(SystemNotice.RequestWaiting.Body, notified.Body);
         Assert.Equal(["default", SystemNotice.RequestWaiting.Action, "press", SystemNotice.RequestWaiting.Action], notified.Actions);
         Assert.Equal(2, notified.Urgency);
-        Assert.Equal(ApprovalLimits.Default.Window.TotalMilliseconds, notified.Expiry);
+        Assert.Equal(ApprovalLimits.MaximumWindowSeconds * 1000, notified.Expiry);
 
         // The bus delivers presses in order, so once a press of this second notice arrives every press sent before it has been heard.
         using var laterPressed = new SemaphoreSlim(0);
