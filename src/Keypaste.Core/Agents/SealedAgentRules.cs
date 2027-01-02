@@ -50,6 +50,7 @@ namespace Keypaste.Core.Agents;
 /// may be a copy. What both files block holds and nothing they allow does, until the person says which it is. Where this vault's file
 /// does not hold, what every other file this vault sealed at its count or later blocks still holds.
 /// So does what its files block from before this home's identity was lost or replaced, until the vault counts rules under the new one.
+/// A file that may be one of those and can't be used has the person told that rules are missing.
 /// </para>
 /// <para>
 /// Each vault keeps its own file, so two vaults open at once never seal over each other's rules. The one
@@ -268,8 +269,8 @@ public sealed class SealedAgentRules(
         var others = FindOthers(open, key, home, root, count, earlierCount, Kept(open, title), earlierHomes);
         if (held is not null && own is { Present: false })
         {
-            // With no file under any of them, the vault's other homes are other computers.
-            if (others is { Files.Count: 0, OfEarlierHomes.Count: 0, Unopened: null })
+            // With no file that is or may be from any of them, the vault's other homes are other computers.
+            if (others is { Files.Count: 0, OfEarlierHomes.Count: 0, Unopened: null, Unusable.Count: 0 })
             {
                 return new Decision(held);
             }
@@ -361,12 +362,18 @@ public sealed class SealedAgentRules(
 
             string? unread = null;
             Dictionary<AgentRulesFile.FileStamp, OtherFile?> files = [];
+            HashSet<AgentRulesFile.FileStamp> unusable = [];
             var listAgain = false;
             foreach (var file in others)
             {
                 if (cached is not null && cached.Checked.TryGetValue(file, out var known))
                 {
                     files[file] = known;
+                    if (cached.Unusable.Contains(file))
+                    {
+                        unusable.Add(file);
+                    }
+
                     continue;
                 }
 
@@ -379,6 +386,7 @@ public sealed class SealedAgentRules(
                     else if (file.Length is not null)
                     {
                         files[file] = null;
+                        unusable.Add(file);
                     }
 
                     continue;
@@ -392,15 +400,25 @@ public sealed class SealedAgentRules(
                 }
 
                 files[file] = Verified(file.Path, read);
+                if (files[file] is null && MayHoldLostRules(read))
+                {
+                    unusable.Add(file);
+                }
             }
 
             if (!listAgain)
             {
-                var found = new Found(new(open), stamp, home, files, unread);
+                var found = new Found(new(open), stamp, home, files, unusable, unread);
                 _found = found;
                 return found;
             }
         }
+
+        // keypaste seals every file, so one without a seal was cut short, and nothing says whose it was.
+        bool MayHoldLostRules(RulesFileRead read) =>
+            read.Seal is null
+            || read.Rules.Sentences.Vaults.Any(vault => string.Equals(vault.Root, root, StringComparison.Ordinal))
+            || earlierHomes.Any(each => WasSealed(read, open, key, each));
 
         OtherFile? Verified(string path, RulesFileRead read)
         {
@@ -450,6 +468,15 @@ public sealed class SealedAgentRules(
         return SealedCount(read, key, home, first) is { } number && number >= first ? number : null;
     }
 
+    /// <summary>Whether the vault sealed a file under a home at any count, even one before its last there.</summary>
+    private static bool WasSealed(RulesFileRead read, Vault open, byte[] key, string home)
+    {
+        var title = read.Earlier is null ? CountTitle(home) : EarlierCountTitle(home);
+        var first = Count(open, title) ?? KeptCount(open, title);
+        return SealedCount(read, key, home, first) is not null
+            || (read.Seal is { Count: null } && first > 0 && SealedCount(read, key, home, first > _changesAhead ? first - _changesAhead : 0) is not null);
+    }
+
     /// <summary>The count the seal vouches for. Earlier files without it are tried from this vault's count on.</summary>
     private static ulong? SealedCount(RulesFileRead read, byte[] key, string home, ulong first)
     {
@@ -480,7 +507,13 @@ public sealed class SealedAgentRules(
 
     private sealed record OtherFile(string? Key, string? Id, ulong Count, AgentRules Rules, bool Counted, AgentRulesFile.EarlierFile? Original, string Home);
 
-    private sealed record Found(WeakReference<Vault> Open, string Stamp, string Home, IReadOnlyDictionary<AgentRulesFile.FileStamp, OtherFile?> Checked, string? Unopened)
+    /// <param name="Open">The vault they were checked with.</param>
+    /// <param name="Stamp">What the vault held for them then.</param>
+    /// <param name="Home">The home's identity now.</param>
+    /// <param name="Checked">What each file says, or null for one this vault doesn't vouch for.</param>
+    /// <param name="Unusable">Those of them, damaged, changed or put back, that may have held what this vault's rules said.</param>
+    /// <param name="Unopened">A file that could not be opened this time.</param>
+    private sealed record Found(WeakReference<Vault> Open, string Stamp, string Home, IReadOnlyDictionary<AgentRulesFile.FileStamp, OtherFile?> Checked, IReadOnlySet<AgentRulesFile.FileStamp> Unusable, string? Unopened)
     {
         internal IReadOnlyList<OtherFile> Files { get; } = [.. Checked.Values.OfType<OtherFile>().Where(file => file.Home == Home)];
 
@@ -915,10 +948,7 @@ public sealed class SealedAgentRules(
 
             foreach (var home in homes)
             {
-                var title = read.Earlier is null ? CountTitle(home) : EarlierCountTitle(home);
-                var first = Count(open, title) ?? KeptCount(open, title);
-                if (SealedCount(read, key, home, first) is null &&
-                    (read.Seal.Count is not null || first == 0 || SealedCount(read, key, home, first > _changesAhead ? first - _changesAhead : 0) is null))
+                if (!WasSealed(read, open, key, home))
                 {
                     continue;
                 }

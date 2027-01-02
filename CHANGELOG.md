@@ -22,7 +22,7 @@
 - Scope and Access show more of a long project or folder name, so you can tell two apart.
 - When a vault locks, the search filter drops that vault's folder and field names.
 - What you allow a tool until keypaste locks no longer ends when you set a field's type.
-- **Never** still holds in a vault you moved after keypaste's agent settings on this computer were damaged, and keypaste says it can't use the rest.
+- **Never** still holds in a vault you moved after keypaste's agent settings on this computer were damaged, and keypaste says it can't use the rest. If that vault's own settings were damaged too, keypaste says they are missing.
 - What you allow all agents no longer reaches a tool that was missing from Agents when you allowed it.
 - An item kept in another project's folder is named by its own project, and a tool is never told whose folder it is in.
 - The app icon has more room around its symbol again.

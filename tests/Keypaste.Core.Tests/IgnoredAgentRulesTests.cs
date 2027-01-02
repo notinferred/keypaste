@@ -1513,11 +1513,55 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
     }
 
-    /// <summary>A vault another computer set rules for is new here, where no file of its own is.</summary>
+    /// <summary>One fault in the agents folder can take the home's identity and the moved vault's old file. What that file refused may be lost then, so the person is told.</summary>
+    [Theory]
+    [InlineData("cut short", "replaced")]
+    [InlineData("cut short", "missing")]
+    [InlineData("unreadable", "replaced")]
+    [InlineData("without its seal", "replaced")]
+    [InlineData("edited", "replaced")]
+    [InlineData("older", "replaced")]
+    [InlineData("older", "missing")]
+    public void A_moved_vault_whose_old_file_is_damaged_too_is_not_taken_for_new(string file, string identity)
+    {
+        var path = RulesOf(_first).Path;
+        var older = File.ReadAllText(path);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => Bring(_first, second, isMoved: true));
+        var text = File.ReadAllText(path);
+        File.WriteAllText(path, file switch
+        {
+            "cut short" => text[..200],
+            "unreadable" => text[..(text.Length / 2)] + "\0",
+            "without its seal" => text[..text.IndexOf($"[[{AgentRulesFile.SealTable}]]", StringComparison.Ordinal)],
+            "edited" => text.Replace("\"block\"", "\"ask\"", StringComparison.Ordinal),
+            _ => older,
+        });
+        Assert.NotEqual(text, File.ReadAllText(path));
+        ReplaceIdentity(isMissing: identity == "missing");
+
+        Assert.Equal(SealedAgentRules.MissingText, Held().Ignored);
+        Refuses(SealedAgentRules.MissingText);
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
+        Assert.Null(Held().Ignored);
+        Reopen(second, () => { });
+        Assert.Null(Held().Ignored);
+        Change(rules => rules.Connecting("cursor"));
+    }
+
+    /// <summary>A vault another computer set rules for is new here, where no file of its own is, whatever other vaults have here.</summary>
     [Fact]
     public void A_vault_with_rules_on_another_computer_starts_at_the_defaults_here()
     {
         var elsewhere = Path.Combine(_directory, "elsewhere");
+        var path = PathIn("other", "other.kdbx");
+        using (var other = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
+        {
+            Assert.True(Over(AgentRulesFile.For(elsewhere, VaultIdentity.Of(elsewhere, path)), other).TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Block), out var problem), problem);
+        }
+
         _rules = Over(AgentRulesFile.For(elsewhere, VaultIdentity.Of(elsewhere, _first)), _vault);
 
         Assert.Equal((AccessRule.Ask, AccessRule.Ask, null), Held());
