@@ -13,7 +13,7 @@ An AI agent never holds your vault. It asks for values by name, and you, or a se
 ## The three parts
 
 - **The bridge.** Your AI tool starts `keypaste mcp`. It lists the item names it may see and passes each request on. It never opens the vault and never asks for the master password.
-- **The approver.** Within one keypaste home, only one app can open a given vault at a time. A request can start the app and bring up the unlock screen. The password field accepts typing only after you press Unlock. It is refused, and the agent told to ask you to open keypaste, when only the command is installed or keypaste can't start.
+- **The approver.** Within one keypaste home, only one app can open a given vault at a time. A request can start the app and bring up the unlock card, which takes your master password once nothing has been typed for a second. The request is refused, and the agent told to ask you to open keypaste, when only the command is installed or keypaste can't start.
 - **Your settings.** Each place answers Asks, Without asking or Never, for all agents or for one ([agents' settings](../policy.md)). Asks, which holds until you set something else, puts the request to you.
 
 ## The prompt

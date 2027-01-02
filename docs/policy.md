@@ -67,7 +67,7 @@ Any program can use a tool's name. Never and every other limit hold for all of t
 |---|---|
 | Claude Code and Codex on a Mac and Windows, and Cursor's editor on Windows, whose maker keypaste can check | The program its maker signed |
 | Any other tool, and every tool on Linux | The run you confirmed or allowed something in, until it or keypaste quits |
-| One of those, or Cursor, with **Any program using this name** turned on | Any program, unless another maker signed it |
+| One of those, or Cursor, with **Any program using this name** on **Gets what you set** | Any program, unless another maker signed it |
 
 A tool connected before keypaste 1.2.0 asks once whether it is still yours. Yes keeps its settings. No ends what it did without asking.
 
@@ -77,7 +77,7 @@ This is a tool with no name, one not connected in this vault, or a program that 
 
 Its card has **Connect…** and, in Details, **Never**, for that name or for every tool with no name. Never refuses without a card. To end it, pick **Asks** for that tool in Agents, on its page or under **Set to Never**.
 
-After an update, a program that doesn't match can be the tool itself, so restart it. Cursor's command line on Windows never matches, so turn on **Any program using this name** for it.
+After an update, a program that doesn't match can be the tool itself, so restart it. Cursor's command line on Windows never matches, so set **Any program using this name** to **Gets what you set** for it.
 
 <a id="protected-stages"></a>
 
@@ -120,4 +120,4 @@ The first time this keypaste can write to a vault, it converts the agents' setti
 ## Limits
 
 - Nobody reads the agent's reason for what it gets without asking, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).
-- keypaste checks the program at the other end of its bridge. Another program running as you that gives your tool its words, or that you let use any name, gets what the tool gets (T-3, T-14).
+- keypaste checks the program at the other end of its bridge. Another program running as you that gives your tool its words gets what the tool gets. So does any program using its name, once you set **Any program using this name** to **Gets what you set** (T-3, T-14).

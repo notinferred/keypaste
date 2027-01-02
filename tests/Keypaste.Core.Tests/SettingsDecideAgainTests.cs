@@ -277,6 +277,28 @@ public sealed class SettingsDecideAgainTests : IDisposable
         Assert.Equal("blocked", _owner.Log.LastMethod);
     }
 
+    /// <summary>Several values allowed together stay back whole when one of them is set to Never before they leave, at either step.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_never_for_one_of_several_values_after_the_yes_stops_them_all(bool isSent)
+    {
+        _owner.Person.Says = ApprovalAnswer.ApprovedOnce;
+        var set = await _owner.SetAsync("Work/Northwind", "username", "password");
+        Assert.Equal((2, 1), (set.Fields.Count, _owner.Person.Shown));
+
+        if (isSent)
+        {
+            Assert.Null(set.Release!.Start());
+        }
+
+        _owner.Say(AgentAccessTree.Every, AccessRule.Block, _owner.ItemAt("Northwind") with { Field = RequestSubject.OfField("password") });
+
+        var stopped = isSent ? await _owner.HandOverAsync(set.HandOver!) is var kept ? (kept.Allowed, kept.Method, kept.Reason) : default : set.Release!.Start() is { } stop ? (false, stop.Method, stop.Reason) : (true, default, string.Empty);
+        Assert.Equal((false, NothingGiven.Method, NothingGiven.Reason), stopped);
+        Assert.Equal("blocked", _owner.Log.LastMethod);
+    }
+
     /// <summary>What a waiting request came to is told once, in the words of what happens next.</summary>
     [Theory]
     [InlineData("save", false, AccessRule.Allow, QuestionEnd.GoesThroughNow)]

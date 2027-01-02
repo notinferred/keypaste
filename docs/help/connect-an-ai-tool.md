@@ -9,11 +9,11 @@ Let an AI tool such as Claude Code, Codex or Cursor ask keypaste for a key, and 
 
 ## Connect it
 
-1. Click **Agents** at the left of keypaste's window, then click **+** (Connect an AI tool…).
+1. Click **Agents** at the left of keypaste's window, then **Connect an AI tool**, or **+** once you have one.
 2. Pick your tool and click **Continue**. For one that isn't listed, pick **Another** and give it a name.
 3. keypaste shows the command it will run, or the lines it will add and the file they go in.
-4. Click **Run it for me**. For a tool you named yourself, copy the lines into its MCP settings.
-5. Start a new session in the tool, or restart it. Until it first asks, Agents says **Not loaded**.
+4. Click **Run it for me**, or **Add it for me** where keypaste edits a file. For a tool you named yourself, press **Copy** and paste the lines into its MCP settings.
+5. Start a new session in the tool, or restart it. Agents says **Not loaded** until the tool loads keypaste, then **In session**.
 
 A tool that is already set up but has not been used with this vault says so. One click connects it here. If the vault is read-only, make its file writable first.
 
@@ -35,7 +35,7 @@ A key linked to another item asks every time, even after you set its project to 
 
 ## If it doesn't work
 
-- **Your tool isn't listed.** Pick **Another**, name it, and add what keypaste shows to your tool's MCP settings. The tool then starts the `keypaste` command, so on a Mac or Linux link the command first in **Settings › General**.
+- **Your tool isn't listed.** Pick **Another**, name it, press **Copy** and paste the lines into your tool's MCP settings. **Copy** also connects the tool in this vault.
 - **keypaste says the tool's command doesn't start.** The tool is on this computer but its installation is broken. Reinstall it, then connect it again.
 - **The tool says keypaste is locked or not running.** A request waits up to 45 seconds for you to unlock your vault, and is then refused. Unlock it in keypaste and ask again.
 - **The tool says it can't reach the keypaste app.** Quit keypaste, open it again and unlock your vault, then ask again. If it still can't, restart the tool.
