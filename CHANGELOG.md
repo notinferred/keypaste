@@ -1,6 +1,8 @@
 # Updating keypaste
 
-## Next
+## 1.2.0
+
+Not released yet.
 
 - **Who made an AI tool.** A request, the Agents page and the activity log say who signed Claude Code or Codex on a Mac and Windows, and Cursor's editor on Windows, and warn you about a program that only uses the name. Any other tool, and every tool on Linux, is shown as a name any program can use.
 - **What a tool does without asking is for that tool,** not for any program with its name. keypaste asks once about each tool you had connected. Where it can't check who made one, what you allow ends when it quits, unless you let any program use its name. [Which program a setting is for](docs/policy.md#which-program-a-setting-is-for).
@@ -36,6 +38,10 @@
 - **Save what's open here** is offered only for a file that is damaged or is no vault, once it has stopped changing. It replaces only the file it was offered for, and keeps a copy of it. A file keypaste just can't open is left as it is.
 
 Restart your AI tools after updating.
+
+## 1.2.0-rc.1
+
+Test build of 1.2.0, not offered for general use.
 
 ## 1.1.2
 
