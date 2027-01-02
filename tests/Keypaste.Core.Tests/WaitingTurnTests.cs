@@ -20,7 +20,7 @@ public sealed class WaitingTurnTests : IDisposable
     private readonly PromptTurns _turns = new();
     private readonly ApprovalGate _gate;
 
-    public WaitingTurnTests() => _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default, _turns);
+    public WaitingTurnTests() => _gate = new ApprovalGate(_channel, _clock, _turns);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -29,7 +29,7 @@ public sealed class WaitingTurnTests : IDisposable
     private Task Queued(int count) => Eventually.HoldsAsync(() => _turns.Waiting == count, _wait, $"the queue never held {count} waiting requests");
 
     private async Task<ApprovalAnswer> Ask(string entry, string? asker = "agent\0claude-code", CancellationToken? token = null) =>
-        (await _gate.AskAsync([$"{entry}|password"], CardAnswers.Question(new EntryName("env/dev", entry)), token ?? Token, asker)).Answer;
+        (await _gate.AskAsync($"{asker}|{entry}|password", CardAnswers.Question(new EntryName("env/dev", entry)) with { IsRecognized = true, IsConfirmed = true }, token ?? Token, waits: asker is not null)).Answer;
 
     [Fact]
     public async Task Two_requests_of_one_agent_are_each_prompted_in_the_order_they_came()
@@ -127,22 +127,21 @@ public sealed class WaitingTurnTests : IDisposable
         Assert.Single(_channel.Shown);
     }
 
+    /// <summary>No tool has a bound of its own, so one may have every place that is left.</summary>
     [Fact]
-    public async Task No_asker_has_more_than_its_bound_in_the_line_and_a_request_naming_none_never_waits()
+    public async Task One_tool_may_fill_the_line_and_a_request_that_does_not_wait_is_busy()
     {
         var first = Ask("FIRST");
         await _channel.ShownAsync(1);
         using var end = new CancellationTokenSource();
-        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(1, WaitingRequests.MaximumPerAsker - 1).Select(index => Ask($"WAITING{index}", token: end.Token))];
-        var other = Ask("OTHER", "agent\0cursor", end.Token);
-        await Queued(WaitingRequests.MaximumPerAsker);
+        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(1, WaitingRequests.MaximumInLine - 1).Select(index => Ask($"WAITING{index}", token: end.Token))];
+        await Queued(WaitingRequests.MaximumInLine - 1);
 
-        Assert.Equal(ApprovalAnswer.Busy, await Ask("ONE-TOO-MANY").WaitAsync(_wait, Token));
-        Assert.Equal(ApprovalAnswer.Busy, await Ask("NAMELESS", asker: null).WaitAsync(_wait, Token));
-        Assert.False(other.IsCompleted);
+        Assert.Equal(ApprovalAnswer.Busy, await Ask("NO-WAIT", asker: null).WaitAsync(_wait, Token));
+        Assert.DoesNotContain(waiting, each => each.IsCompleted);
 
         await end.CancelAsync();
-        await Task.WhenAll([.. waiting, other]).WaitAsync(_wait, Token);
+        await Task.WhenAll(waiting).WaitAsync(_wait, Token);
         _channel.Answer(0, ApprovalAnswer.Denied);
         await first.WaitAsync(_wait, Token);
     }

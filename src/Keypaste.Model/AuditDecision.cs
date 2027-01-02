@@ -236,4 +236,7 @@ public enum AuditMethod
 
     /// <summary>A command may give a value out of a vault it opened itself with the master password it was given, asking nobody.</summary>
     MasterPassword = 54,
+
+    /// <summary>A call that waited beside the one the person's allow went to, which gave it nothing and asked nobody.</summary>
+    Repeated = 55,
 }

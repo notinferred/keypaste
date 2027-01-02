@@ -176,98 +176,43 @@ public sealed partial class SessionAuthorityMergeTests
         Assert.Equal(0, _channel.Asked);
     }
 
-    [Fact]
-    public async Task TheLinesLimits_HoldForOneRequester_AndInAll()
-    {
-        _settings.Rules = TestRules.Open.Connecting([.. Enumerable.Range(0, WaitingToUnlock.MostWaiting / WaitingToUnlock.MostPerRequester + 1).Select(i => $"agent-{i}"), "one-more"]).Letting(FieldType.Secret);
-        await using var owner = Owner.Start(this);
-        List<ApproverClient> clients = [];
-        InFile(database => Edit(database, _github, _theirs));
-
-        async Task<Task<CredentialReply?>> AskAsync(string agent)
-        {
-            var client = await owner.AttachAsync(label: agent);
-            clients.Add(client);
-            return client.RequestAsync(Request(_github) with { ClientLabel = agent }, Token).AsTask();
-        }
-
-        try
-        {
-            List<Task<CredentialReply?>> held = [];
-
-            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
-            {
-                held.Add(await AskAsync($"agent-{i / WaitingToUnlock.MostPerRequester}"));
-                await owner.HoldsAsync(i + 1);
-
-                if (i == WaitingToUnlock.MostPerRequester - 1)
-                {
-                    var over = await (await AskAsync("agent-0")).WaitAsync(_wait, Token);
-                    Assert.Equal((AuditDecision.Denied, AuditMethod.Busy, null), (over!.Decision, over.Method, over.Value));
-                    Assert.StartsWith("this requester already has as many requests waiting", over.Reason, StringComparison.Ordinal);
-                }
-            }
-
-            var full = await (await AskAsync("one-more")).WaitAsync(_wait, Token);
-            Assert.Equal((AuditMethod.Busy, "too many requests are waiting for the vault to be reloaded; ask again once it is"), (full!.Method, full.Reason));
-
-            owner.Authority.Merge(_vault, Swap, _surface);
-
-            foreach (var reply in await Task.WhenAll(held).WaitAsync(_wait, Token))
-            {
-                Assert.Equal(_theirs, reply!.Value);
-            }
-        }
-        finally
-        {
-            foreach (var client in clients)
-            {
-                await client.DisposeAsync();
-            }
-        }
-    }
-
-    /// <summary>An agent holds its places under its label, or its bridge where it has none, whatever each request calls it.</summary>
+    /// <summary>The line counts no name: agents keypaste can't recognize share nine of its places, whatever each calls itself, and a reload hands every one of them its answer.</summary>
     [Theory]
-    [InlineData(null)]
-    [InlineData(ApproverFixture.Agent)]
-    public async Task ANameThatChangesWithEachRequest_HoldsNoMorePlaces(string? label)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AgentsItCannotRecognize_ShareTheLinesPlaces_WhateverTheyCallThemselves(bool changes)
     {
+        const int places = 9;
         _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         List<ApproverClient> clients = [];
         InFile(database => Edit(database, _github, _theirs));
 
-        async Task<Task<CredentialReply?>> AskAsync(string name, string bridge)
+        async Task<Task<CredentialReply?>> AskAsync(int i)
         {
-            var client = await owner.AttachAsync(bridge, label);
+            var client = await owner.AttachAsync($"bridge-{i}", label: null);
             clients.Add(client);
-            return client.RequestAsync(Request(_github) with { ClientLabel = label, ClientName = name }, Token).AsTask();
+            return client.RequestAsync(Request(_github) with { ClientLabel = null, ClientName = changes ? $"tool-{i}" : "tool" }, Token).AsTask();
         }
 
         try
         {
             List<Task<CredentialReply?>> held = [];
 
-            for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+            for (var i = 0; i < places; i++)
             {
-                held.Add(await AskAsync($"tool-{i}", "one"));
+                held.Add(await AskAsync(i));
                 await owner.HoldsAsync(i + 1);
             }
 
-            var over = await (await AskAsync("one-more", "one")).WaitAsync(_wait, Token);
-            Assert.Equal(AuditDecision.Denied, over!.Decision);
-            Assert.Equal(label is null, over.Reason == NothingGiven.Reason);
+            var over = await (await AskAsync(places)).WaitAsync(_wait, Token);
+            Assert.Equal((AuditDecision.Denied, NothingGiven.Reason), (over!.Decision, over.Reason));
             var line = _log.Lines()[^1];
             Assert.Equal(("denied", "busy"), Decided(line));
-            Assert.StartsWith("this requester already has as many requests waiting", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+            Assert.Equal("too many requests are waiting for the vault to be reloaded; ask again once it is", line.GetProperty("reason").GetString());
 
-            if (label is null)
-            {
-                // Another agent that calls itself the same has places of its own.
-                held.Add(await AskAsync("tool-0", "two"));
-                await owner.HoldsAsync(WaitingToUnlock.MostPerRequester + 1);
-            }
+            owner.Authority.Merge(_vault, Swap, _surface);
+            Assert.DoesNotContain(await Task.WhenAll(held).WaitAsync(_wait, Token), reply => reply is null);
         }
         finally
         {

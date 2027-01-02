@@ -67,12 +67,12 @@ Each answer is sent once, as text, since some AI tools give their agent only an 
 
 `ask`, `run`, `save` and `change` wait for you. With `wait` set to `false`, the agent is told at once that you were asked and goes on with other work. It makes the same call again for the result, and may wait then or not. The same request never has a second card while its first is up, and one that needs no question is answered straight away.
 
-- A value or a command: only your answer is kept. An allow is used once, by the same agent's identical call, and the value is read, or the command runs, only then. What the agent gives as its reason may differ. If the item changed since you answered, keypaste asks you again.
-- A save or a change: keypaste makes it when you answer, and the same call says how it ended. If the value it would replace has changed since the card was made, keypaste shows you a new card first.
+- A value or a command: only your answer is kept. It is used once, by the same agent's identical call, and the value is read, or the command runs, only then. Another reason needs its own answer. If the item changed since you answered, keypaste asks you again.
+- A save or a change: keypaste makes it when you answer, and the next same call says how it ended. If the value it would replace has changed since the card was made, keypaste shows you a new card first.
 
-When the agent repeats a call, its card takes its turn behind the ones already waiting, and a refusal holds it back for a minute as any other. A card you open yourself from the list comes first.
+A repeat from the same window of the AI tool joins the one that waits; another window's is its own. One call uses your allow, which ends the request: a repeat then is new. A card you open from the list comes first.
 
-A question whose card runs out of time stays open for an hour from when it was first asked, whether or not the agent waited for it. Your answer goes unused if the agent hasn't come back by then, or if the vault locks, keypaste quits or the AI tool closes first. A value the agent handed over to be saved, is held in memory only until the request is done, you refuse it or the question ends. The audit log records the reason you saw, not one the agent gave when it asked again. Three questions stay open for each agent and twelve in all; past that, the call waits as usual. While the vault is locked, a call waits for the unlock either way.
+A question whose card runs out of time stays open for an hour from when it was first asked. Your answer goes unused if the agent hasn't come back by then, or if the vault locks, keypaste quits or the AI tool closes first. A value the agent handed over to be saved, is held in memory only until the request is done, you refuse it or the question ends. The audit log records the reason you saw, not one the agent gave when it asked again. Twelve wait in all, [nine from programs you haven't confirmed](approvals.md#the-prompt); past that, the call is told keypaste is busy. While the vault is locked, a call waits for the unlock either way.
 
 ### The tools of 1.0
 
@@ -100,7 +100,7 @@ When it doesn't, keypaste asks you on its own card, never in the conversation: "
 - **Save** puts what you typed in the vault as that key, in an item of its own when no item has it. The agent isn't shown the value; it is told the key's id, `kp://<project>/<environment>/<KEY>`, and asks for the value like any other key's.
 - **Generate** opens the generator, whose Apply fills the field, hidden. The key changes only when you press Save; a value you apply or copy stays in the generator history.
 - **Use dev's value** fills in the value another environment of the project has. Production's value is never offered elsewhere, and another environment's is never offered for production.
-- **Not now** saves nothing and ends that one request; the agent is told not to ask again, and its next request for a value keypaste doesn't hold, whatever it names, is held back for a minute.
+- **Not now** saves nothing and ends that one request; the agent is told not to ask again, and the same request is refused for a minute.
 
 If saving or replacing is Never, keypaste refuses a replacement without asking. Otherwise the card asks "Replace STRIPE_KEY?" each time, with an empty field for the new value and Not now and Replace. The old value stays in the item's history if it fits the vault's [limits on the number and size of versions](desktop.md#restore-an-earlier-version). If the key changed while the card was open, keypaste asks again rather than write over it.
 

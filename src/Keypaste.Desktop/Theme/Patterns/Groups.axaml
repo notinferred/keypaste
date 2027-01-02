@@ -208,6 +208,7 @@
       ctl:FieldRow.boxed      one of its rows; tall for a row whose value runs to more than one line, as a top-label row's may
       TextBlock.cell          a row's value in ink; muted for a description, warn for one that needs attention, mono for a path or a command
       TextBlock.table-note    one line under a table, in the label size and the muted text
+      WrapPanel.note-and-link  that line with a link after it, which goes under it where both don't fit
   -->
   <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
     <Setter Property="AlignCell" Value="True" />
@@ -412,6 +413,17 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpTableNoteMargin}" />
+  </Style>
+  <Style Selector="WrapPanel.note-and-link">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpNoteLinkGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpTableNoteMargin}" />
+  </Style>
+  <Style Selector="WrapPanel.note-and-link > TextBlock.table-note">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="WrapPanel.note-and-link > Button.link.label">
+    <Setter Property="Margin" Value="{StaticResource KpInlineLinkOutset}" />
   </Style>
   <!-- A row's name with its icon 9 before it, as a paired browser's globe. -->
   <Style Selector="StackPanel.icon-name">

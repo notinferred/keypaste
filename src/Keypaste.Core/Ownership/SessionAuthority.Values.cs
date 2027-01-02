@@ -61,22 +61,63 @@ public sealed partial class SessionAuthority
 
         bool Record(ValueReply reply, string? origin) => _recorder.Recorded(LineOf(reply, origin));
 
-        var finished = await FinishedLaterAsync(
-            connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
+        // Finding what holds it and asking for that are one call of the agent's, whose tool counts one time for both.
+        var call = CallOf(asker);
+        var found = await FinishedLaterAsync(
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
-            (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
-            cancellationToken).ConfigureAwait(false);
+            (reason, seen) => new ValueFound(Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen)),
+            cancellationToken,
+            call).ConfigureAwait(false);
+
+        // Each call that learns what holds it asks for that field itself, so its value goes to one of them and waits in memory for none.
+        var finished = found.Reply ?? await HeldAsync(found.Held!.Value).ConfigureAwait(false);
 
         return finished.Decision == AuditDecision.Denied && ToldInstead(asker, request.Exposure, finished.Method) is { } told
             ? Refused(NothingGiven.Method, told) with { Session = finished.Session, Recorded = finished.Recorded }
             : finished;
 
-        async ValueTask<ValueReply> DecidedAsync(CancellationToken stopped)
+        // As a request for that field, under its rules: the reply carries the stored value, and its line is the field's.
+        async ValueTask<ValueReply> HeldAsync((string Entry, string Field) held)
         {
-            async ValueTask<ValueReply> Judge()
+            var released = await RequestInCallAsync(
+                new CredentialRequest
+                {
+                    Entry = held.Entry,
+                    Field = held.Field,
+                    Reason = request.Reason,
+                    Waits = request.Waits,
+                    Exposure = request.Exposure,
+                    ClientName = request.ClientName,
+                    ClientVersion = request.ClientVersion,
+                    ClientLabel = request.ClientLabel,
+                    Vault = request.Vault,
+                    Session = request.Session,
+                },
+                connectionId,
+                call,
+                cancellationToken).ConfigureAwait(false);
+
+            return new ValueReply(released.Decision, released.Method, released.Reason)
+            {
+                Outcome = released.Decision == AuditDecision.Granted ? ValueOutcome.Released : ValueOutcome.None,
+                Value = released.Decision == AuditDecision.Granted ? released.Value : null,
+                Where = released.Entry,
+                Recorded = released.Recorded,
+                Release = released.Release,
+                HandOver = released.HandOver,
+                Session = lifetime.Id,
+            };
+        }
+
+        async ValueTask<ValueFound> DecidedAsync(CancellationToken stopped)
+        {
+            ValueFound NotFound(AuditMethod method, string reason) => new(Refused(method, reason));
+
+            async ValueTask<ValueFound> Judge()
             {
                 var waiting = lifetime.Waiting;
                 using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(stopped, waiting);
@@ -86,11 +127,11 @@ public sealed partial class SessionAuthority
                     token => PastSwitchesAsync(
                         new SwitchesNeeded(asker, request.Exposure, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)),
                         () => DecideValueAsync(request, asker, lifetime, saver, environments, Record, waiting, token),
-                        reply => Lacked(!request.ForProject, reply.Method, reply.Logged),
-                        Refused,
+                        found => found.Reply is { } reply ? Lacked(!request.ForProject, reply.Method, reply.Logged) : [],
+                        NotFound,
                         token),
                     lifetime,
-                    Refused,
+                    NotFound,
                     waiting,
                     withdrawn.Token).ConfigureAwait(false);
             }
@@ -98,17 +139,21 @@ public sealed partial class SessionAuthority
             var decided = await JudgedAsync(
                 AgentOn(asker, request.ClientName),
                 lifetime,
-                Refused,
-                reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
+                NotFound,
+                found => found.Reply is { Method: AuditMethod.VaultChanged, Recorded: false },
                 Judge,
                 stopped).ConfigureAwait(false);
 
-            // A held value's release went through the request for its field, which recorded it and carries the value.
-            return decided.Outcome == ValueOutcome.Released ? decided with { Session = request.Session } : Answer(decided with { Session = lifetime.Id });
+            return decided.Reply is { } reply ? new ValueFound(Answer(reply with { Session = lifetime.Id })) : decided;
         }
     }
 
-    private async ValueTask<ValueReply> DecideValueAsync(
+    /// <summary>What a request for a value came to, or the field that holds the value, which is asked for as any field is.</summary>
+    /// <param name="Reply">The reply, or null where something holds it.</param>
+    /// <param name="Held">What holds it, by path and field.</param>
+    private sealed record ValueFound(ValueReply? Reply, (string Entry, string Field)? Held = null);
+
+    private async ValueTask<ValueFound> DecideValueAsync(
         ValueRequest request,
         AskingAgent asker,
         SessionLifetime lifetime,
@@ -118,7 +163,7 @@ public sealed partial class SessionAuthority
         CancellationToken waiting,
         CancellationToken cancellationToken)
     {
-        static ValueReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
+        static ValueFound Refused(AuditMethod method, string reason, LoggedAs? logged = null) => new(new ValueReply(AuditDecision.Denied, method, reason) { Logged = logged });
 
         if (ValueRequestRules.Check(request) is { } problem)
         {
@@ -150,7 +195,7 @@ public sealed partial class SessionAuthority
             // Only the item the agent named itself, where it can see that path, may be told more than one answers to it (T-4).
             return !request.ForProject && access.Permits(EntryName.Parse(request.Item), [], request.Field)
                 ? Refused(AuditMethod.InvalidRequest, failure.Message)
-                : Unfound.Value(Unfound.Missing(failure.Message));
+                : new ValueFound(Unfound.Value(Unfound.Missing(failure.Message)));
         }
         catch (ObjectDisposedException)
         {
@@ -159,51 +204,15 @@ public sealed partial class SessionAuthority
 
         if (survey.Refusal is { } refused)
         {
-            return Refused(survey.RefusalMethod, refused) with { Logged = survey.Logged };
+            return Refused(survey.RefusalMethod, refused, survey.Logged);
         }
 
         if (survey.Holder is { } holder)
         {
-            // As a request for that field, under its rules: the reply carries the stored value, and its line is the field's.
-            var held = new CredentialRequest
-            {
-                Entry = TerminalEdit.PathOf(holder),
-                Field = survey.HolderField,
-                Reason = request.Reason,
-                Exposure = request.Exposure,
-                ClientName = request.ClientName,
-                ClientVersion = request.ClientVersion,
-                ClientLabel = request.ClientLabel,
-                Vault = request.Vault,
-                Session = request.Session,
-            };
-            // Its agent's call is over, so the value would wait in memory for a request that may never come.
-            if (LateAsk.Current is { Finishes: true, Question: not null })
-            {
-                return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
-            }
-
-            LateAsk.Current = Late(asker.ConnectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null })), request.Reason, request.Waits);
-            var released = await RequestThroughAsync(
-                held,
-                asker.ConnectionId,
-                (by, token) => ReadAsync(held, by, token),
-                waits: false,
-                cancellationToken).ConfigureAwait(false);
-
-            return new ValueReply(released.Decision, released.Method, released.Reason)
-            {
-                Outcome = released.Decision == AuditDecision.Granted ? ValueOutcome.Released : ValueOutcome.None,
-                Value = released.Decision == AuditDecision.Granted ? released.Value : null,
-                Where = released.Entry,
-                Recorded = released.Recorded,
-                Release = released.Release,
-                HandOver = released.HandOver,
-            };
+            return new ValueFound(null, (TerminalEdit.PathOf(holder), survey.HolderField));
         }
 
-        // A refusal holds this agent's next request for a value back for a minute, whichever name it asks for (T-11).
-        return Of(await saver.DecideAsync(
+        return new ValueFound(Of(await saver.DecideAsync(
             new SaveRequest
             {
                 Item = survey.Item,
@@ -223,8 +232,7 @@ public sealed partial class SessionAuthority
             made => record(Of(made), made.Reused ? ValueRequestRules.FromAnotherStage : ValueRequestRules.TypedByThePerson),
             waiting,
             cancellationToken,
-            SessionValues.OtherOf(vault, survey, _clock),
-            $"value\0{asker.Key}").ConfigureAwait(false));
+            SessionValues.OtherOf(vault, survey, _clock)).ConfigureAwait(false)));
 
         static ValueReply Of(SaveReply saved) => new(saved.Decision, saved.Method, saved.Reason)
         {

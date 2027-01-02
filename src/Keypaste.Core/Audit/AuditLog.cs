@@ -1085,6 +1085,7 @@ public sealed class AuditLog : IDisposable
         AuditMethod.NoApprover => "no-approver",
         AuditMethod.Busy => "busy",
         AuditMethod.Cooldown => "cooldown",
+        AuditMethod.Repeated => "repeated",
         AuditMethod.Failed => "failed",
         AuditMethod.NotInitialized => "not-initialized",
         AuditMethod.Undeliverable => "undeliverable",

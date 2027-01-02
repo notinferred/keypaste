@@ -52,7 +52,6 @@ public sealed partial class SessionSaver
     /// <param name="decider">Says what the agent may do, read again each time.</param>
     /// <param name="cancellationToken">Withdraws the question when the agent stops waiting, the vault is locked or it is reloaded.</param>
     /// <param name="offer">Another environment's value the person may use for one they are asked to type, or null.</param>
-    /// <param name="cooldownKey">What a refusal holds back for a minute, or null for the same key at the same place alone.</param>
     /// <param name="allowed">What the person allowed, when they answered and the request is decided from the start again; it counts only while it is the same question.</param>
     /// <returns>Whether it was saved, and whether its line is already written.</returns>
     internal async ValueTask<SaveReply> DecideAsync(
@@ -64,7 +63,6 @@ public sealed partial class SessionSaver
         CancellationToken waiting,
         CancellationToken cancellationToken,
         OtherValue? offer = null,
-        string? cooldownKey = null,
         PersonsYes? allowed = null)
     {
         if (SaveRequestRules.Check(request) is { } problem)
@@ -201,8 +199,8 @@ public sealed partial class SessionSaver
 
         if (isAsked && !isAllowed)
         {
-            string[] cooldownKeys = [cooldownKey ?? $"save\0{where}\0{request.Named}"];
-            var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
+            var use = ApprovalGate.UseOf(asker.Window, request.Supplied ? "save" : "ask for", where, request.Named);
+            var said = await _gate.AskAsync(use, question, cancellationToken).ConfigureAwait(false);
 
             if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
@@ -211,13 +209,13 @@ public sealed partial class SessionSaver
 
             if (said.Answer == ApprovalAnswer.SettingsChanged)
             {
-                return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
+                return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer).ConfigureAwait(false);
             }
 
             if (said.Allows)
             {
                 // From the start again, by the rules and the vault as they are now.
-                var ended = await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey, new PersonsYes(question, said)).ConfigureAwait(false);
+                var ended = await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, new PersonsYes(question, said)).ConfigureAwait(false);
                 return ended.IsTold ? ended : Ended(ended, ended.Reason);
             }
 
@@ -225,7 +223,7 @@ public sealed partial class SessionSaver
             {
                 ApprovalAnswer.Denied when isHidden => "a person was asked about a key that exists and is hidden from this agent, and nothing was saved",
                 ApprovalAnswer.Denied => request.Supplied ? "a person did not save the value the agent supplied" : "a person did not save a value there",
-                ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys),
+                ApprovalAnswer.Cooldown => _gate.RefusedLately(use),
                 ApprovalAnswer.TimedOut => "nobody answered inside the window",
                 ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
                 ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
@@ -305,7 +303,7 @@ public sealed partial class SessionSaver
 
         if (isOutdated)
         {
-            return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
+            return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer).ConfigureAwait(false);
         }
 
         if (unsaved is not null || written.Late)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
@@ -123,6 +124,12 @@ internal sealed class DecidingOwner : IDisposable
         return await _authority.RequestAsync(new CredentialRequest { Entry = entry, Field = field, Reason = "deploy", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
 
+    internal async Task<SetReply> SetAsync(string entry, params string[] fields)
+    {
+        var session = await AttachAsync(Claude);
+        return await _authority.RequestSetAsync(new SetRequest { Items = [.. fields.Select(field => new SetItem(entry, field))], Reason = "sign in", Exposure = ["**"], ClientName = NameOf(Claude), ClientLabel = Claude, Vault = VaultPath, Session = session }, ConnectionOf(Claude), Token);
+    }
+
     internal async Task<SaveReply> SaveAsync(string project, string key, string? value = Supplied, string? label = Claude, bool waits = true)
     {
         var session = await AttachAsync(label);
@@ -135,10 +142,11 @@ internal sealed class DecidingOwner : IDisposable
         return await _authority.SaveAsync(new SaveRequest { Item = item, Field = "password", Value = value, Reason = "rotate", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
 
-    internal async Task<ValueReply> ValueAsync(string project, string variable, string? label = Claude, bool waits = true)
+    internal async Task<ValueReply> ValueAsync(string project, string variable, string? label = Claude, bool waits = true, CancellationToken? call = null, Func<ValueRequest, ValueRequest>? with = null)
     {
         var session = await AttachAsync(label);
-        return await _authority.RequestValueAsync(new ValueRequest { Project = project, Stage = "dev", Variable = variable, Reason = "verify", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
+        ValueRequest request = new() { Project = project, Stage = "dev", Variable = variable, Reason = "verify", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session };
+        return await _authority.RequestValueAsync(with is null ? request : with(request), ConnectionOf(label), call ?? Token);
     }
 
     internal async Task<ItemChangeReply> ChangeItemAsync(string entry, string change = ItemChangeRules.MoveToRecycleBin, string? label = Claude, bool waits = true)
@@ -194,7 +202,11 @@ internal sealed class DecidingOwner : IDisposable
 internal sealed class WaitingPerson : IApprovalChannel
 {
     private readonly Channel<WaitingCard> _cards = Channel.CreateUnbounded<WaitingCard>();
+    private readonly ConcurrentQueue<CardOutlook> _outlooks = [];
     private int _shown;
+
+    /// <summary>What each card was shown with, in order.</summary>
+    internal IReadOnlyCollection<CardOutlook> Outlooks => _outlooks;
 
     /// <summary>What every card is answered with at once; null has each wait.</summary>
     internal ApprovalAnswer? Says { get; set; }
@@ -213,6 +225,7 @@ internal sealed class WaitingPerson : IApprovalChannel
     {
         WaitingCard card = new(question);
         LastQuestion = question;
+        _outlooks.Enqueue(CardOutlook.Current!);
         Interlocked.Increment(ref _shown);
 
         if (Says is { } said)

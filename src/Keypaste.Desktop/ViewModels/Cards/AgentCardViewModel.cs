@@ -108,7 +108,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string? HintMark => Words.Hint == AskHint.IssuedBy ? Marks.OfService(Ask.IssuedBy) : null;
 
     /// <summary>Whether any line stands over the answers.</summary>
-    internal bool Tells => HasNeverProblem || HasExposure || HasWarning || HasExpiry || HasNobodyWaiting;
+    internal bool Tells => HasNeverProblem || HasExposure || HasWarning || HasExpiry || WasAnswered || HasNobodyWaiting;
 
     /// <summary>Whether it says what a command does with its keys besides using them, or that nobody can tell.</summary>
     internal bool HasExposure => Words.Exposure.Count > 0;

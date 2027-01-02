@@ -730,7 +730,7 @@ public sealed class VaultAgentsTests
         agents.Refresh();
         Assert.Empty(Says(agents));
 
-        app.Clock.Advance(OpenQuestion.KeptFor);
+        app.Clock.Advance(ApprovalLimits.Default.KeptFor);
         agents.Refresh();
         Assert.Equal(["Not answered DEPLOY_KEY"], Says(agents));
     });
@@ -750,7 +750,7 @@ public sealed class VaultAgentsTests
         agents.Refresh();
         Assert.Equal(["Read DEPLOY_KEY"], Says(agents));
 
-        app.Clock.Advance(OpenQuestion.KeptFor);
+        app.Clock.Advance(ApprovalLimits.Default.KeptFor);
         agents.Refresh();
         Assert.Equal(["Read DEPLOY_KEY"], Says(agents));
     });

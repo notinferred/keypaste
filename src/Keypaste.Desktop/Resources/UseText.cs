@@ -857,6 +857,9 @@ internal static class UseText
     // Which of a sentence's two forms a count takes, for a sentence that agrees with a count it doesn't show.
     private static string Form(long count, string one, string other) => count == 1 ? one : other;
 
+    /// <summary>After how many denials a request shows no card: "After 2 denials".</summary>
+    internal static string AfterDenials(int count) => Plural(count, Strings.AfterOneDenial, Strings.AfterDenials);
+
     /// <summary>"1 item", "341 items".</summary>
     internal static string Items(int count) => Plural(count, Strings.ItemCountOne, Strings.ItemCount);
 

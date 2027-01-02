@@ -34,8 +34,8 @@ public sealed class PromptQueueTests
             var head = Card(line.Shown[0]);
             Assert.False(head.HasPlace, "a card alone said which it was");
 
-            var second = line.Ask("SECOND", "agent\0cursor");
-            var third = line.Ask("THIRD", "agent\0codex");
+            var second = line.Ask("SECOND");
+            var third = line.Ask("THIRD");
             await Until(() => head.Place == "1 of 3");
             Assert.Equal("1 of 3", Text(line.Shown[0]));
             Assert.Single(line.Shown);
@@ -67,7 +67,7 @@ public sealed class PromptQueueTests
             await using var line = Line.Start();
             var first = line.Ask("FIRST");
             await Until(() => line.Shown.Count == 1);
-            var second = line.Ask("SECOND", "agent\0cursor");
+            var second = line.Ask("SECOND");
             await Until(() => Card(line.Shown[0]).HasPlace);
 
             Card(line.Shown[0]).Arm();
@@ -94,7 +94,7 @@ public sealed class PromptQueueTests
             await using var line = Line.Start();
             var first = line.Ask("FIRST");
             await Until(() => line.Shown.Count == 1);
-            var second = line.Ask("SECOND", "agent\0cursor");
+            var second = line.Ask("SECOND");
             await Until(() => Card(line.Shown[0]).HasPlace);
 
             line.Clock.Advance(TimeSpan.FromSeconds(30));
@@ -115,7 +115,7 @@ public sealed class PromptQueueTests
             await using var line = Line.Start();
             var first = line.AskEdit();
             await Until(() => line.Shown.Count == 1);
-            var second = line.Ask("SECOND", "agent\0cursor");
+            var second = line.Ask("SECOND");
             await Until(() => Card(line.Shown[0]).HasPlace);
 
             line.Clock.Advance(ApprovalLimits.Default.Window);
@@ -147,7 +147,7 @@ public sealed class PromptQueueTests
             using var agent = new CancellationTokenSource();
             var first = line.Ask("FIRST", calls: agent.Token);
             await Until(() => line.Shown.Count == 1);
-            var second = line.Ask("SECOND", "agent\0cursor");
+            var second = line.Ask("SECOND");
             await Until(() => Card(line.Shown[0]).HasPlace);
 
             if (agentGaveUp)
@@ -305,7 +305,7 @@ public sealed class PromptQueueTests
             Turns = new PromptTurns();
             var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen(Clock, Turns));
             channel.Shown += (_, window) => Shown.Add(window);
-            _gate = new ApprovalGate(channel, Clock, ApprovalLimits.Default, Turns);
+            _gate = new ApprovalGate(channel, Clock, Turns);
         }
 
         internal ManualClock Clock { get; }
@@ -316,12 +316,12 @@ public sealed class PromptQueueTests
 
         internal static Line Start() => new();
 
-        internal async Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code", CancellationToken? calls = null) =>
-            (await Kept(_gate.AskAsync([$"{entry}|password"], new AgentQuestion(_on.Migrate()), calls ?? Token, asker).AsTask())).Answer;
+        internal async Task<ApprovalAnswer> Ask(string entry, CancellationToken? calls = null) =>
+            (await Kept(_gate.AskAsync($"{entry}|password", new AgentQuestion(_on.Migrate()), calls ?? Token).AsTask())).Answer;
 
         /// <summary>Asks for a terminal's change, whose card stays up once its time ran out.</summary>
         internal Task<ApprovalAnswer> AskEdit(CancellationToken? vault = null) =>
-            Kept(_gate.AskAsync(["edit"], () => new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, vault ?? Token).AsTask());
+            Kept(_gate.AskAsync("edit", () => new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, vault ?? Token).AsTask());
 
         /// <summary>Asks with a card that can hold a value past its time, for a vault whose lock cancels <paramref name="vault"/>.</summary>
         internal Task AskHolding(string kind, CancellationToken vault)
@@ -336,7 +336,7 @@ public sealed class PromptQueueTests
             // As the app asks for an agent, which is what lets a begun card outlast its time.
             _gate.KeepsUnanswered = true;
             LateAsk.Current = new LateAsk("one", finishes: false, kind, "deploy") { Call = Deadline.Starting(Clock, ApprovalLimits.Default.Window) };
-            var asked = _gate.AskAsync([kind], new AgentQuestion(_on.AddWebhook()), vault, "agent\0claude-code").AsTask();
+            var asked = _gate.AskAsync(kind, new AgentQuestion(_on.AddWebhook()), vault).AsTask();
             LateAsk.Current = null;
             return Kept(asked);
         }

@@ -2278,4 +2278,28 @@ A command already started can still finish.</value></data>
   <data name="ThisRequestKeepsWaitingOnesLikeItStillAsk" xml:space="preserve"><value>This request keeps waiting, and ones like it still ask</value></data>
   <data name="ThisRequestIsRefusedLaterOnesToo" xml:space="preserve"><value>This request is refused, and later ones too</value></data>
   <data name="StaysUntilYouChangeIt" xml:space="preserve"><value>Stays until you change it</value></data>
+  <data name="RequestsFromAgents" xml:space="preserve"><value>Requests from agents</value></data>
+  <data name="ShowACardFor" xml:space="preserve"><value>Show a card for</value></data>
+  <data name="ThenItMovesToWaitingForYou" xml:space="preserve"><value>Then it moves to Waiting for you</value></data>
+  <data name="KeepARequestFor" xml:space="preserve"><value>Keep a request for</value></data>
+  <data name="FromWhenItWasFirstAsked" xml:space="preserve"><value>From when it was first asked</value></data>
+  <data name="AfterDenyRefuseRepeatsFor" xml:space="preserve"><value>After Deny, refuse repeats for</value></data>
+  <data name="NoCardInThatTime" xml:space="preserve"><value>No card in that time</value></data>
+  <data name="StopShowingTheSameRequest" xml:space="preserve"><value>Stop showing the same request</value></data>
+  <data name="ItStillWaitsInTheList" xml:space="preserve"><value>It still waits in the list</value></data>
+  <data name="StopShowingABusyAgentsCards" xml:space="preserve"><value>Stop showing a busy agent’s cards</value></data>
+  <data name="CardsYouDeniedOrLeft" xml:space="preserve"><value>Cards you denied or left</value></data>
+  <data name="MostRequestsWaiting" xml:space="preserve"><value>Most requests waiting</value></data>
+  <data name="MoreAreRefused" xml:space="preserve"><value>More are refused</value></data>
+  <data name="DontRefuse" xml:space="preserve"><value>Don’t refuse</value></data>
+  <data name="UntilKeypasteLocks" xml:space="preserve"><value>Until keypaste locks</value></data>
+  <data name="AfterOneDenial" xml:space="preserve"><value>After {0} denial</value></data>
+  <data name="AfterDenials" xml:space="preserve"><value>After {0} denials</value></data>
+  <data name="AfterThreeInTenMinutes" xml:space="preserve"><value>After 3 in 10 minutes</value></data>
+  <data name="AfterFiveInTenMinutes" xml:space="preserve"><value>After 5 in 10 minutes</value></data>
+  <data name="AfterTenInTenMinutes" xml:space="preserve"><value>After 10 in 10 minutes</value></data>
+  <data name="AChangeCountsForNewRequests" xml:space="preserve"><value>A change counts for new requests.</value></data>
+  <data name="ResetToKeypastesChoices" xml:space="preserve"><value>Reset to keypaste’s choices</value></data>
+  <data name="Show" xml:space="preserve"><value>Show</value></data>
+  <data name="NeverStops" xml:space="preserve"><value>Never</value></data>
 </root>

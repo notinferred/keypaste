@@ -78,15 +78,15 @@ public sealed class UnansweredRequestsTests
 
         var row = Assert.Single(list.Rows);
         Assert.Equal("Show DEPLOY_KEY password in env/ci", row.Asks);
-        Assert.StartsWith("ci-probe · ", row.Line, StringComparison.Ordinal);
+        Assert.Equal("ci-probe", row.From);
         Assert.Null(row.Mark);
         Assert.Equal(["DEPLOY_KEY", "env/ci"], row.Words.Where(word => word.IsName).Select(word => word.Text));
-        Assert.EndsWith("just now", row.Line, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("just now", row.When);
         Assert.DoesNotContain(Sentinel, row.Spoken, StringComparison.Ordinal);
 
         app.Clock.Advance(TimeSpan.FromMinutes(12));
         WindowInput.Drain();
-        Assert.EndsWith("12 min ago", row.Line, StringComparison.Ordinal);
+        Assert.Equal("12 min ago", row.When);
         Assert.EndsWith("12 minutes ago", row.Spoken, StringComparison.Ordinal);
 
         var answered = row.OpenCommand.ExecuteAsync(null);
@@ -133,7 +133,7 @@ public sealed class UnansweredRequestsTests
 
         // Short of the idle lock, which the wall clock runs out as well and would end the request by itself.
         app.Authority.Session.IdleTimeout = TimeSpan.FromHours(8);
-        app.Clock.AdvanceWallOnly(OpenQuestion.KeptFor + TimeSpan.FromMinutes(1));
+        app.Clock.AdvanceWallOnly(ApprovalLimits.Default.KeptFor + TimeSpan.FromMinutes(1));
 
         Assert.True(app.Authority.Session.IsUnlocked);
         Assert.Equal((0, 0), (app.Unanswered.Aside, app.Unanswered.All.Count));
@@ -171,6 +171,46 @@ public sealed class UnansweredRequestsTests
 
         await app.UnlockAgainAsync();
         Assert.Empty(app.Unanswered.All);
+    });
+
+    /// <summary>After an unlock the person is told once how many requests the lock ended, each once however often its agent asked.</summary>
+    [Fact]
+    public Task A_lock_tells_once_how_many_requests_it_ended() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await LeftUnansweredAsync(app, app.Ask());
+        await LeftUnansweredAsync(app, app.AskRun(), 2);
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 2);
+        var again = app.Ask();
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Any(waiting => waiting.Question.Attempts == 2));
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await again.WaitAsync(_wait, Token);
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
+
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
+
+        await app.UnlockAgainAsync();
+        Assert.Equal(2, app.Unanswered.EndedAtLock);
+        app.Unanswered.EndedAtLockIsTold();
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
+
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+        await app.UnlockAgainAsync();
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
+    });
+
+    [Fact]
+    public Task A_reload_is_not_counted_as_a_lock() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 1);
+
+        Assert.Equal(ReloadOutcome.Reloaded, app.Authority.Session.Reload().Outcome);
+
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 0);
+        Assert.Equal(0, app.Unanswered.EndedAtLock);
     });
 
     [Fact]
@@ -289,7 +329,7 @@ public sealed class UnansweredRequestsTests
 
         LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
         using AgentCardSample on = new();
-        var asked = gate.AskAsync(["KEY|password"], new AgentQuestion(on.Migrate()), Token, "agent\0claude-code").AsTask();
+        var asked = gate.AskAsync("KEY|password", new AgentQuestion(on.Migrate()), Token).AsTask();
         LateAsk.Current = null;
         await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 
@@ -391,7 +431,7 @@ public sealed class UnansweredRequestsTests
     private static WaitingForYouViewModel List(PromptedApp app) => new(app.Unanswered, app.Clock, Keypaste.Desktop.Platform.UiThread.Post);
 
     // Lets a card's time run out with nobody answering, and waits for it to step aside.
-    private static async Task<Window> LeftUnansweredAsync(PromptedApp app, Task asked, int count = 1)
+    internal static async Task<Window> LeftUnansweredAsync(PromptedApp app, Task asked, int count = 1)
     {
         var card = await app.PromptAsync(count);
         app.Clock.Advance(ApprovalLimits.Default.Window);

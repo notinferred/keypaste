@@ -115,11 +115,11 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     public async Task A_refusal_of_one_leaves_the_other_to_be_asked(bool file)
     {
         _channel.Answer = ApprovalAnswer.Denied;
-        await RequestAsync("work/github", file);
+        await RequestAsync("work/github", file, "conn-1");
 
-        var again = await RequestAsync("work/github", file);
+        var again = await RequestAsync("work/github", file, "conn-1");
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var other = await RequestAsync("work/github", !file);
+        var other = await RequestAsync("work/github", !file, "conn-1");
 
         Assert.Equal(AuditMethod.Cooldown, again.Method);
         Assert.Equal((AuditDecision.Granted, file ? _text : _fileValue), (other.Decision, other.Value));
@@ -150,9 +150,9 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     private void Allow(EntryName item, bool file) =>
         _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item.Uuid ?? _vault.EntryUuid(item), Field = file ? RequestSubject.OfAttachment(_file) : RequestSubject.OfField(_field) }, _agent);
 
-    private async Task<CredentialReply> RequestAsync(string entry, bool file)
+    private async Task<CredentialReply> RequestAsync(string entry, bool file, string? connection = null)
     {
-        var connection = $"conn-{Guid.NewGuid():N}";
+        connection ??= $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 

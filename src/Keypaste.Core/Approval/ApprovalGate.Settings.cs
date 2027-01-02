@@ -41,35 +41,33 @@ public sealed partial class ApprovalGate
 
     /// <summary>Takes down the card up for a question and answers nothing: the request waits on in <see cref="Open"/>, until the same moment as before.</summary>
     /// <param name="question">The question the card shows.</param>
-    /// <returns>Whether it waits there; false when no card of it is up, or nothing more can wait.</returns>
+    /// <returns>Whether it waits there; false when no card of it is up.</returns>
     public bool PutBack(AgentQuestion question)
     {
         ArgumentNullException.ThrowIfNull(question);
 
-        LiveAsk? live;
         OpenQuestion? open;
-        bool canWait;
 
         lock (_openLock)
         {
-            live = _live.Find(each => ReferenceEquals(each.Question, question));
             open = _open.Find(each => ReferenceEquals(each.Question, question));
-            canWait = live?.Card is { } card && card.StaysOpen;
+
+            if (open is not { Card: not null } || !IsWaiting(open))
+            {
+                return false;
+            }
+
+            open.IsPutBack = true;
         }
 
-        if (open is { Card: not null } && IsOpen(open))
-        {
-            open.TakeCardDown();
-            return true;
-        }
-
-        return canWait && live!.TryEnd(EndedBy.PutBack);
+        open.TakeCardDown();
+        return true;
     }
 
     /// <summary>Judges every question that is up or waits again, and ends each pause after a refusal of what is now allowed.</summary>
     internal void SettingsChanged()
     {
-        Lift();
+        _history.Lift();
 
         List<OpenQuestion> open;
         List<LiveAsk> live;
@@ -115,6 +113,7 @@ public sealed partial class ApprovalGate
     private bool? Settle(OpenQuestion question)
     {
         bool goesOn;
+        bool isAnswered;
 
         lock (_openLock)
         {
@@ -123,62 +122,29 @@ public sealed partial class ApprovalGate
                 return null;
             }
 
-            var isAnswered = question.Answered.Task.IsCompleted;
+            (goesOn, isAnswered) = (question.Finishes || question.HasCall, question.Answered.Task.IsCompleted);
 
-            if (question.Finishes || question.IsCallWaiting)
+            if (isAnswered && (goesOn || question.IsTaken))
             {
-                if (isAnswered)
-                {
-                    return null;
-                }
-
-                question.Answered.TrySetResult(new(ApprovalAnswer.SettingsChanged));
-                goesOn = true;
+                return null;
             }
-            else
-            {
-                // An answer no call came for is given up too: what is set since says more than it did.
-                _open.Remove(question);
-                question.IsSettled = true;
-                goesOn = question.CallsJoined > 0;
 
-                if (isAnswered)
-                {
-                    question.End();
-                    return null;
-                }
+            if (goesOn)
+            {
+                question.Answer(new(ApprovalAnswer.SettingsChanged));
             }
         }
 
-        question.TakeCardDown();
-
-        if (!question.Finishes && !question.IsCallWaiting)
-        {
-            question.End();
-        }
-
-        return goesOn;
-    }
-
-    // A setting may have changed after the request was judged and before its question was kept.
-    private bool IsSettledAlready(OpenQuestion question, LateAsk late)
-    {
-        if (question.Question.Standing().As == StandsAs.Asked)
-        {
-            return false;
-        }
-
-        late.First = question.First;
-        Drop(question);
-        question.End();
-        return true;
+        // An answer no call came for is given up too: what is set since says more than it did.
+        Forget(question);
+        return isAnswered ? null : goesOn;
     }
 
     private static CardAnswer Settled(LiveAsk live, LateAsk? late)
     {
         if (late is not null)
         {
-            late.First = live.First with { Card = live.Until };
+            late.Card = live.Until;
         }
 
         return new(ApprovalAnswer.SettingsChanged);
@@ -206,31 +172,20 @@ public sealed partial class ApprovalGate
         }
     }
 
-    private void Joins(OpenQuestion question, int by)
-    {
-        lock (_openLock)
-        {
-            question.CallsJoined += by;
-        }
-    }
-
     private enum EndedBy
     {
         Nothing,
         Card,
         Settings,
-        PutBack,
     }
 
-    /// <summary>A question whose agent's own call waits on its card, or on its turn for one.</summary>
-    private sealed class LiveAsk(AgentQuestion question, FirstAsked first, CancellationToken withdrawn) : IDisposable
+    /// <summary>A question that ends with its card, where no list keeps it, and that waits on that card or on its turn for one.</summary>
+    private sealed class LiveAsk(AgentQuestion question, CancellationToken withdrawn) : IDisposable
     {
         private readonly CancellationTokenSource _ended = CancellationTokenSource.CreateLinkedTokenSource(withdrawn);
         private int _by;
 
         internal AgentQuestion Question => question;
-
-        internal FirstAsked First => first;
 
         /// <summary>Cancelled once the call is withdrawn or something other than its card ended it.</summary>
         internal CancellationToken Token => _ended.Token;

@@ -90,7 +90,7 @@ public sealed class ChangedMeanwhileTests : IDisposable
     }
 
     [Fact]
-    public async Task A_copy_confirmed_during_a_save_waits_with_its_sheet_open()
+    public Task A_copy_confirmed_during_a_save_waits_with_its_sheet_open() => HeadlessSession.On(async () =>
     {
         Table.Open("staging");
         Project.BeginCopyValuesCommand.Execute(null);
@@ -105,7 +105,7 @@ public sealed class ChangedMeanwhileTests : IDisposable
         await saving;
         await Eventually.HoldsAsync(() => !Project.IsCopyingValues, TimeSpan.FromSeconds(10), "the copy never came");
         Assert.True(_on.Cell("STRIPE_WEBHOOK_SECRET", "staging").IsChanged);
-    }
+    });
 
     [Fact]
     public async Task A_rename_changes_only_the_items_there_were_when_the_name_was_checked()

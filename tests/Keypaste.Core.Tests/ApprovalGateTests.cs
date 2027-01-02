@@ -19,7 +19,7 @@ public sealed class ApprovalGateTests
     private static AgentQuestion Asked(string title = "STRIPE_KEY") => CardAnswers.Question(new EntryName("env/dev", title));
 
     private static async Task<ApprovalAnswer> AskAsync(ApprovalGate gate, string cooldownKey, CancellationToken token, AgentQuestion? question = null) =>
-        (await gate.AskAsync([cooldownKey], question ?? Asked(), token)).Answer;
+        (await gate.AskAsync(cooldownKey, question ?? Asked(), token, waits: false)).Answer;
 
     /// <summary>Tools give a call 60 seconds unless told otherwise, so one is always answered before that.</summary>
     [Fact]
@@ -27,7 +27,7 @@ public sealed class ApprovalGateTests
     {
         Assert.True(ApprovalLimits.DefaultWindowSeconds < 60);
         Assert.True(ApprovalLimits.MaximumWindowSeconds < 60);
-        Assert.True(ApprovalLimits.MinimumWindowSeconds <= ApprovalLimits.DefaultWindowSeconds);
+        Assert.All(ApprovalLimits.Windows, window => Assert.InRange(window.TotalSeconds, 15, ApprovalLimits.MaximumWindowSeconds));
     }
 
     private static (ApprovalGate Gate, ManualClock Clock) Build(IApprovalChannel channel, ApprovalLimits? limits = null)
@@ -196,8 +196,8 @@ public sealed class ApprovalGateTests
         var personal = new ScriptedChannel(ApprovalAnswer.ApprovedOnce) { Park = true };
         var acme = new ScriptedChannel(ApprovalAnswer.ApprovedOnce);
         var clock = new ManualClock();
-        using var personalGate = new ApprovalGate(personal, clock, ApprovalLimits.Default, turns);
-        using var acmeGate = new ApprovalGate(acme, clock, ApprovalLimits.Default, turns);
+        using var personalGate = new ApprovalGate(personal, clock, turns);
+        using var acmeGate = new ApprovalGate(acme, clock, turns);
 
         var first = AskAsync(personalGate, "a", TestContext.Current.CancellationToken);
         await personal.Entered.WaitAsync(TestContext.Current.CancellationToken);
@@ -526,7 +526,7 @@ public sealed class ApprovalGateTests
             Withdrawals.AddOwner(withdrawing.Token);
         }
 
-        Assert.Equal(ApprovalAnswer.Cancelled, await owned.AskAsync([ApprovalGate.AskedForMore], () => edit, withdrawing.Token));
+        Assert.Equal(ApprovalAnswer.Cancelled, await owned.AskAsync(ApprovalGate.AskedForMore, () => edit, withdrawing.Token));
         Assert.Equal(!byOwner, owned.IsInCooldown(ApprovalGate.AskedForMore));
     }
 
@@ -538,7 +538,7 @@ public sealed class ApprovalGateTests
     {
         var turns = new PromptTurns();
         var channel = new ScriptedChannel(ApprovalAnswer.ApprovedOnce) { Park = true, IgnoreWithdrawal = true };
-        using var gate = new ApprovalGate(channel, new ManualClock(), ApprovalLimits.Default, turns);
+        using var gate = new ApprovalGate(channel, new ManualClock(), turns);
         using var withdrawing = new CancellationTokenSource();
 
         if (byOwner)

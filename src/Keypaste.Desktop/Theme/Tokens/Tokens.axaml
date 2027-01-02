@@ -551,6 +551,7 @@
   <Thickness x:Key="KpBoxedLabelMargin">0,9</Thickness>
   <Thickness x:Key="KpWideTallRowPad">0,10</Thickness>
   <!-- A line under a boxed table, 8 below it with the section's 6. -->
+  <x:Double x:Key="KpNoteLinkGap">4</x:Double>
   <Thickness x:Key="KpTableNoteMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpCellActionGap">4</x:Double>
   <x:Double x:Key="KpCellLinesGap">4</x:Double>
@@ -1063,6 +1064,7 @@
   <x:Double x:Key="KpWaitingHeadGap">8</x:Double>
   <Thickness x:Key="KpWaitingRowPadding">12,9</Thickness>
   <Thickness x:Key="KpWaitingRowIconMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpWaitingMembersMargin">24,0,0,0</Thickness>
   <!-- How a save ended: its icon beside its words. -->
   <x:Double x:Key="KpSaveEndGap">12</x:Double>
   <Thickness x:Key="KpSaveEndMargin">0,14,0,0</Thickness>

@@ -6,6 +6,9 @@ public static class ApprovalAnswers
     /// <summary>What the line of a request says that its agent ended before the person answered, which closes its card.</summary>
     public const string StoppedWaiting = "the agent stopped waiting before anybody answered";
 
+    /// <summary>What a call is told that waited beside the one the person's allow went to.</summary>
+    internal const string UsedAlready = "the person allowed this once, and another call that waited for the same answer used it";
+
     /// <summary>Whether the answer releases anything. Every other value is a denial.</summary>
     public static bool Releases(this ApprovalAnswer answer) =>
         answer is ApprovalAnswer.ApprovedOnce;
@@ -25,6 +28,7 @@ public static class ApprovalAnswers
         ApprovalAnswer.Busy => AuditMethod.Busy,
         ApprovalAnswer.Cooldown => AuditMethod.Cooldown,
         ApprovalAnswer.NoChannel => AuditMethod.NoApprover,
+        ApprovalAnswer.Repeated => AuditMethod.Repeated,
         _ => AuditMethod.Failed,
     };
 }

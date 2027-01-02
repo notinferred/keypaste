@@ -88,14 +88,14 @@ public sealed class UnlockHoldTests : IDisposable
 
         using var endpoint = Listen();
 
-        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        for (var i = 0; i < 9; i++)
         {
-            Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
+            Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, $"value {i}", out _));
         }
 
         var (outcome, refusal) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, null, Token);
         Assert.Equal(UnlockHoldOutcome.Refused, outcome);
-        Assert.Contains("ask again once it is unlocked", refusal, StringComparison.Ordinal);
+        Assert.Contains("ask again once it is", refusal, StringComparison.Ordinal);
     }
 
     [Fact]

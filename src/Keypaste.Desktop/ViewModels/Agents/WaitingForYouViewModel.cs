@@ -4,7 +4,10 @@ using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>The requests whose card went unanswered, the oldest first, each opening its card again. It shows nothing while none waits.</summary>
+/// <summary>
+/// The requests that wait for the person without a card, the oldest first, each opening its card. Those a tool sent once its cards had
+/// stopped share one line. It shows nothing while none waits, and holds what the person is told after a lock ended some.
+/// </summary>
 internal sealed partial class WaitingForYouViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan _tick = TimeSpan.FromSeconds(15);
@@ -22,6 +25,7 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
     {
         (_requests, _clock, _post) = (requests, clock, post ?? (run => run()));
         _requests.Changed += OnChanged;
+        EndedIsToldCommand = new RelayCommand(_requests.EndedAtLockIsTold);
         Refresh();
     }
 
@@ -30,7 +34,14 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
     internal string Heading => WaitingWords.Heading;
 #pragma warning restore CA1822
 
-    internal ObservableCollection<UnansweredRow> Rows { get; } = [];
+    /// <summary>Every request, whether it has a line of its own or is on a group's.</summary>
+    internal IReadOnlyList<UnansweredRow> Rows { get; private set; } = [];
+
+    /// <summary>The list's lines: an <see cref="UnansweredRow"/>, or a <see cref="WaitingGroup"/> where its first request stands.</summary>
+    internal ObservableCollection<object> Lines { get; } = [];
+
+    /// <summary>Raised before lines change, as the keyboard may be on one that goes.</summary>
+    internal event Action? Changing;
 
     /// <summary>How many wait.</summary>
     [ObservableProperty]
@@ -40,6 +51,18 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
     internal string CountText => UseText.Count(Count);
 
     internal bool HasRows => Count > 0;
+
+    /// <summary>How many requests a lock ended, for the notice after the unlock, or none once it is told.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EndedText), nameof(HasEnded))]
+    internal partial int Ended { get; private set; }
+
+    internal string EndedText => WaitingWords.EndedAtLock(Ended);
+
+    internal bool HasEnded => Ended > 0;
+
+    /// <summary>Takes that notice away for good.</summary>
+    internal RelayCommand EndedIsToldCommand { get; }
 
     public void Dispose()
     {
@@ -51,7 +74,6 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
 
     private void OnChanged(object? sender, EventArgs e) => _post(Refresh);
 
-    // A row that stays keeps its place, so the keyboard and a screen reader stay on it.
     private void Refresh()
     {
         if (_disposed)
@@ -59,25 +81,17 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
             return;
         }
 
-        var now = _clock.GetUtcNow();
-        var open = _requests.All;
+        Ended = _requests.EndedAtLock;
+        List<UnansweredRow> rows = [.. _requests.All.Select(request => Rows.FirstOrDefault(row => row.Request == request) ?? new UnansweredRow(request, _clock.GetUtcNow(), _requests.BringForward))];
 
-        for (var index = Rows.Count - 1; index >= 0; index--)
+        if (!rows.SequenceEqual(Rows))
         {
-            if (!open.Any(request => request == Rows[index].Request))
-            {
-                Rows.RemoveAt(index);
-            }
+            Changing?.Invoke();
+            Rows = rows;
+            Arrange();
         }
 
-        foreach (var (index, request) in open.Index())
-        {
-            if (index >= Rows.Count || Rows[index].Request != request)
-            {
-                Rows.Insert(index, new UnansweredRow(request, now, _requests.BringForward));
-            }
-        }
-
+        Age();
         Count = Rows.Count;
 
         if (HasRows)
@@ -91,6 +105,57 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
         }
     }
 
+    private void Arrange()
+    {
+        var groups = Rows.Where(row => !row.Request.Question.HadCard).GroupBy(row => WaitingGroup.SourceOf(row.Request)).Where(group => group.Count() > 1).ToDictionary(group => group.Key);
+        List<object> lines = [];
+
+        foreach (var row in Rows)
+        {
+            if (row.Request.Question.HadCard || !groups.TryGetValue(WaitingGroup.SourceOf(row.Request), out var members))
+            {
+                lines.Add(row);
+            }
+            else if (ReferenceEquals(members.First(), row))
+            {
+                var line = Lines.OfType<WaitingGroup>().FirstOrDefault(each => each.Source.Equals(members.Key)) ?? new WaitingGroup(members.Key);
+                Follow(line.Rows, [.. members]);
+                lines.Add(line);
+            }
+        }
+
+        Follow(Lines, lines);
+    }
+
+    // What stays keeps its control, so the keyboard and a screen reader stay on it.
+    private static void Follow<T>(ObservableCollection<T> shown, IReadOnlyList<T> now)
+        where T : class
+    {
+        for (var index = shown.Count - 1; index >= 0; index--)
+        {
+            if (!now.Contains(shown[index]))
+            {
+                shown.RemoveAt(index);
+            }
+        }
+
+        foreach (var (index, each) in now.Index())
+        {
+            if (index >= shown.Count || !ReferenceEquals(shown[index], each))
+            {
+                // One already further down moves up, as a group does whose oldest request had a line of its own.
+                if (shown.IndexOf(each) is var at and >= 0)
+                {
+                    shown.Move(at, index);
+                }
+                else
+                {
+                    shown.Insert(index, each);
+                }
+            }
+        }
+    }
+
     private void Age()
     {
         var now = _clock.GetUtcNow();
@@ -98,6 +163,11 @@ internal sealed partial class WaitingForYouViewModel : ObservableObject, IDispos
         foreach (var row in Rows)
         {
             row.Tick(now);
+        }
+
+        foreach (var group in Lines.OfType<WaitingGroup>())
+        {
+            group.Tick(now);
         }
     }
 }

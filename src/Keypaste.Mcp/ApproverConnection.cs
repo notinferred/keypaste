@@ -132,8 +132,11 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     // Each waits ConnectTimeout for an app that listens nowhere; one that turns the bridge away does so at once.
     private const int _outOfReachRetries = 3;
 
-    /// <summary>How many exchanges this bridge carries at once: the most its agent may have in the waiting line, and one more for a listing or a search.</summary>
-    internal const int Lanes = WaitingRequests.MaximumPerAsker + 1;
+    /// <summary>How many exchanges this bridge carries at once: as many as may wait for the person, and a few beside them for repeats, a listing and a search.</summary>
+    internal const int Lanes = WaitingRequests.MaximumInLine + 4;
+
+    // The app serves 64 connections, so a bridge that is idle again holds only these.
+    private const int _idleLanes = 4;
 
     private static readonly TimeSpan _announceBound = TimeSpan.FromSeconds(5);
 
@@ -170,11 +173,11 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
     /// <summary>
     /// The longest a credential request or a run may take until the owner says its place in the waiting line: the windows of
-    /// the cards its agent can have ahead of it and its own, and the same margin. Each place the owner reports then sets the
+    /// a few cards ahead of it and its own, and the same margin. Each place the owner reports then sets the
     /// wait to the windows ahead of it and its own (<see cref="LineWaits.For"/>), so a request far back in the line is not cut
     /// off while it waits its turn.
     /// </summary>
-    internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * Lanes) + 15);
+    internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * 4) + 15);
 
     /// <summary>
     /// The longest a withdrawn call waits for the locked app to say what became of its request. A call that ends without knowing is
@@ -345,7 +348,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
 
         // A lane carries one exchange at a time, since nothing correlates two replies on one pipe. A call made while every
-        // lane is busy is refused rather than queued here: the owner's queue is where requests wait, bounded per agent
+        // lane is busy is refused rather than queued here: the owner's queue is where requests wait, bounded for everyone
         // (THREATS.md T-11), and a queue in front of it would hide that bound.
         if (Take() is not { } lane)
         {
@@ -433,7 +436,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                                 await lane.DropAsync().ConfigureAwait(false);
                             }
 
-                            Free(lane);
+                            await FreeAsync(lane).ConfigureAwait(false);
                         }),
                 };
             }
@@ -473,16 +476,29 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         {
             if (!isHeld)
             {
-                Free(lane);
+                await FreeAsync(lane).ConfigureAwait(false);
             }
         }
     }
 
-    private void Free(Lane lane)
+    private async ValueTask FreeAsync(Lane lane)
     {
+        bool isOneTooMany;
+
         lock (_lanesLock)
         {
+            isOneTooMany = _lanes.Count > _idleLanes && !_disposed;
             lane.Busy = false;
+
+            if (isOneTooMany)
+            {
+                _lanes.Remove(lane);
+            }
+        }
+
+        if (isOneTooMany)
+        {
+            await lane.DropAsync().ConfigureAwait(false);
         }
     }
 
@@ -523,9 +539,6 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
     }
 
-    /// <summary>What the locked app counts this bridge's places under when no label names its agent, which can give another name with each request.</summary>
-    internal string? CountedAs => AgentNames.IsNamed(Client?.Label) ? null : _bridge;
-
     /// <summary>Waits on the locked app's unlock screen and preserves its answer about a withdrawn call.</summary>
     private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
     {
@@ -534,7 +547,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            var (outcome, refusal) = await UnlockHold.WaitForAgentAsync(locked, requester, asked, Clock, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn, WithdrawalBound, CountedAs).ConfigureAwait(false);
+            var (outcome, refusal) = await UnlockHold.WaitForAgentAsync(locked, requester, asked, Clock, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn, WithdrawalBound).ConfigureAwait(false);
 
             // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
             if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)

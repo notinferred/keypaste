@@ -1,10 +1,9 @@
 using Keypaste.Access;
-using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
-/// <summary>One line of Waiting for you: what is asked, who asks and how long ago. Its names were sanitized for its card; it holds no value.</summary>
+/// <summary>One line of Waiting for you: what is asked, who asks, how long ago and how often. Its names were sanitized for its card; it holds no value.</summary>
 internal sealed partial class UnansweredRow : ObservableObject
 {
     private readonly Action? _bringForward;
@@ -20,6 +19,7 @@ internal sealed partial class UnansweredRow : ObservableObject
         Asks = Word.Join(Words);
         Mark = WaitingWords.Mark(request.Question.Question.Ask);
         Who = WaitingWords.Who(request.Question.Question.Ask);
+        From = request.Vault is { } vault ? $"{Who} · {vault}" : Who;
         OpenCommand = new AsyncRelayCommand(OpenAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         Tick(now);
     }
@@ -38,9 +38,12 @@ internal sealed partial class UnansweredRow : ObservableObject
     /// <summary>Who asks, named as the Agents page names it.</summary>
     internal string Who { get; }
 
-    /// <summary>The line under it: who, the vault where several are open, and how long ago.</summary>
+    /// <summary>The line under it: who, and the vault where several are open.</summary>
+    internal string From { get; }
+
+    /// <summary>After it, how long ago it was asked, and how often once its agent repeated it. It is never cut.</summary>
     [ObservableProperty]
-    internal partial string Line { get; private set; } = string.Empty;
+    internal partial string When { get; private set; } = string.Empty;
 
     /// <summary>What a screen reader says of the row, once.</summary>
     [ObservableProperty]
@@ -60,11 +63,10 @@ internal sealed partial class UnansweredRow : ObservableObject
         await Request.OpenAsync();
     }
 
-    /// <summary>Counts how long ago it was asked, to <paramref name="now"/>.</summary>
+    /// <summary>Counts how long ago and how often it was asked, to <paramref name="now"/>.</summary>
     internal void Tick(DateTimeOffset now)
     {
-        var from = Request.Vault is { } vault ? $"{Who} · {vault}" : Who;
-        Line = $"{from} · {WaitingWords.Age(now - Request.Question.Asked)}";
-        Spoken = $"{Asks}, {from}, {UseText.AgoInWords(Request.Question.Asked, now)}";
+        When = WaitingWords.When(Request.Question, now);
+        Spoken = $"{Asks}, {From}, {WaitingWords.WhenSpoken(Request.Question, now)}";
     }
 }

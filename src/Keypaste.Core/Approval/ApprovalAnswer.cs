@@ -1,5 +1,3 @@
-using Keypaste.Messages.Requests;
-
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -24,8 +22,7 @@ public enum ApprovalAnswer
     Cancelled = 4,
 
     /// <summary>
-    /// The line was full and this one could not wait its turn: it held <see cref="WaitingRequests.MaximumInLine"/>
-    /// requests, or <see cref="WaitingRequests.MaximumPerAsker"/> of its asker's, or the request never waits and a card was up.
+    /// As many requests waited as may (<see cref="ApprovalLimits.MostWaiting"/>), or the request never waits and a card was up.
     /// </summary>
     Busy = 5,
 
@@ -49,4 +46,7 @@ public enum ApprovalAnswer
 
     /// <summary>For a question about switches that are off (<see cref="Agents.AgentAsk.SwitchesOff"/>), a human keeps them off, which is saved, so nobody is asked about them again until they are turned on. It allows nothing.</summary>
     KeptOff = 12,
+
+    /// <summary>The person allowed this, and another call that waited for the same answer used it. It gives nothing: the agent is told only that.</summary>
+    Repeated = 13,
 }

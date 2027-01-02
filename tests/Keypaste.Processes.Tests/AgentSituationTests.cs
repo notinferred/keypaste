@@ -46,7 +46,7 @@ public sealed class AgentSituationTests : IDisposable
 
         for (var time = 0; time < 2; time++)
         {
-            var once = RunAsync(tool, Line);
+            var once = RunAsync(tool, Line, $"count it, time {time}");
             app.Card("Which one should it use?");
             app.Do("pick 2");
             app.Do("once");
@@ -81,6 +81,32 @@ public sealed class AgentSituationTests : IDisposable
         Assert.Equal(0, (await RunAsync(tool, "echo ran >> runs")).Ran.Exit);
         Assert.Single(File.ReadAllLines(Path.Combine(_home.Project, "runs")));
         app.Waiting(0);
+    }
+
+    /// <summary>An agent loses a result, or wants the command run a second time: the same call is a new request, and its card says the person allowed it before.</summary>
+    [Fact]
+    public async Task The_same_command_again_has_its_own_card_and_runs_once_for_each_allow()
+    {
+        _home.Set("acme-shop", $"STRIPE_KEY={_value}");
+        using var app = Connected();
+        await using var tool = await ToolSession.StartAsync(_home);
+        var runs = Path.Combine(_home.Project, "runs");
+
+        var first = RunAsync(tool, "echo ran >> runs");
+        app.Card("Use your acme-shop dev keys?");
+        app.Do("once");
+        Assert.Equal(0, (await first).Ran.Exit);
+        app.NoCard();
+        app.Do("clock 61");
+
+        var second = RunAsync(tool, "echo ran >> runs");
+        var card = app.Card("Use your acme-shop dev keys?");
+        Assert.Contains("You allowed this 1 minute ago", card);
+        Assert.Single(File.ReadAllLines(runs));
+        app.Do("once");
+        Assert.Equal(0, (await second).Ran.Exit);
+        Assert.Equal(2, File.ReadAllLines(runs).Length);
+        app.NoCard();
     }
 
     [Fact]
@@ -295,5 +321,5 @@ public sealed class AgentSituationTests : IDisposable
         return app;
     }
 
-    private Task<ToolAnswer> RunAsync(ToolSession tool, string line) => tool.RunAsync(_home.Project, "acme-shop", line, _reason);
+    private Task<ToolAnswer> RunAsync(ToolSession tool, string line, string reason = _reason) => tool.RunAsync(_home.Project, "acme-shop", line, reason);
 }

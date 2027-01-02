@@ -14,7 +14,7 @@ New in 1.0.1: opening with nothing focused.
 
 In 1.1.0 the app shows one card at a time. It takes up to twelve requests, three from each source. Each card gets 45 seconds from when it first appears. You can answer an agent later in [Waiting for you](approvals.md).
 
-**Limits →** A sanitized reason can still persuade, and twelve items can mean twelve cards in a row: [T-2](../THREATS.md#t-2), [T-11](../THREATS.md#t-11), [T-14](../THREATS.md#t-14), [T-43](../THREATS.md#t-43), [T-57](../THREATS.md#t-57), [T-73](../THREATS.md#t-73).
+**Limits →** A sanitized reason can still persuade, and a tool can bring three unwanted cards before its requests only wait: [T-2](../THREATS.md#t-2), [T-11](../THREATS.md#t-11), [T-14](../THREATS.md#t-14), [T-43](../THREATS.md#t-43), [T-57](../THREATS.md#t-57), [T-73](../THREATS.md#t-73).
 
 ### Agent rules
 

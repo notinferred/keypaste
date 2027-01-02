@@ -64,6 +64,16 @@ internal sealed partial class SettingsView : UserControl
             DispatcherPriority.Background);
     }
 
+    // Reset goes once nothing differs, so the first limit gets the keyboard it held.
+    private void OnResettingRequestLimits(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { IsKeyboardFocusWithin: true } button)
+        {
+            var isShown = button.Classes.Contains(":focus-visible");
+            this.FindControl<ItemsControl>("RequestLimitRows")!.GetVisualDescendants().OfType<ComboBox>().First().Focus(isShown ? NavigationMethod.Tab : NavigationMethod.Pointer);
+        }
+    }
+
     /// <summary>Text size's choices: every zoom step, the first named Default; read each time a screen opens, so it shows the language in force.</summary>
     private readonly IReadOnlyList<TextSizeChoice> _textSizes = TextSizes();
 

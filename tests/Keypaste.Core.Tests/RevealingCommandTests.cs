@@ -81,15 +81,15 @@ public sealed class RevealingCommandTests : IDisposable
     public async Task It_names_the_settings_that_keep_it_asking()
     {
         Set(reading: null, AccessRule.Allow);
-        await RunAsync(_shows);
+        await RunAsync(_shows, "first");
         Assert.Equal((true, 0), (_owner.Person.LastQuestion!.IsReadingOff, _owner.Person.LastQuestion.DecidedBy.Count));
 
         Set(AccessRule.Ask, AccessRule.Ask);
-        await RunAsync(_shows);
+        await RunAsync(_shows, "second");
         Assert.Equal([AccessActions.Read, AccessActions.Commands], Actions());
 
         Set(AccessRule.Allow, AccessRule.Ask);
-        await RunAsync(_shows);
+        await RunAsync(_shows, "third");
         Assert.Equal([AccessActions.Commands], Actions());
         Assert.False(_owner.Person.LastQuestion!.IsReadingOff);
 
@@ -165,5 +165,5 @@ public sealed class RevealingCommandTests : IDisposable
         }
     }
 
-    private Task<RunReply> RunAsync(string[] command) => _owner.RunAsync("shop", ["STRIPE_KEY"], with: request => request with { Command = command });
+    private Task<RunReply> RunAsync(string[] command, string reason = "test") => _owner.RunAsync("shop", ["STRIPE_KEY"], with: request => request with { Command = command, Reason = reason });
 }

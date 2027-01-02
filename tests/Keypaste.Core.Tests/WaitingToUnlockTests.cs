@@ -1,7 +1,9 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -13,6 +15,9 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class WaitingToUnlockTests : IDisposable
 {
+    // Agents and terminals, which keypaste can't recognize, have all places but the last quarter.
+    private const int _agentPlaces = 9;
+
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-waiting-").FullName;
     private readonly ManualClock _clock = new();
     private readonly VaultIdentity _vault;
@@ -76,8 +81,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(0, told);
         Assert.Equal(_clock.GetUtcNow() + WaitingToUnlock.Expiry, first.Expires);
 
-        var locked = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _);
-        Assert.NotNull(locked);
+        Assert.All(Enumerable.Range(0, _agentPlaces - 2), at => Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, $"value {at}", out var _)));
         Assert.Null(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
 
         waiting.Unlocked(_vault.Path);
@@ -116,32 +120,71 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(@"run C:\tools\deploy.exe --to prod", held.Asked);
     }
 
+    /// <summary>The list shares its places with the requests the person is asked about, and agents and terminals, which it can't recognize, leave the last three to a browser.</summary>
     [Fact]
-    public void Each_requester_holds_at_most_three_and_the_list_at_most_twelve_the_rest_refused_as_busy_T81()
+    public void The_list_holds_what_the_line_has_places_for_the_rest_refused_as_busy_T81()
     {
-        var waiting = new WaitingToUnlock(_clock);
+        var line = new PromptTurns();
+        Assert.True(line.TryTakePlace(isConfirmed: true));
+        var waiting = new WaitingToUnlock(_clock, places: line);
 
-        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        for (var i = 0; i < _agentPlaces; i++)
         {
-            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
-        }
-
-        var fourth = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out var perRequester);
-        var terminal = waiting.TryAdd(UnlockWaitKind.Terminal, "claude-code", _vault, "run npm test", out _);
-
-        for (var i = 0; waiting.Waiting.Count < WaitingToUnlock.MostWaiting; i++)
-        {
-            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, $"agent {i}", _vault, "a value", out _));
+            Assert.NotNull(waiting.TryAdd(i % 2 == 0 ? UnlockWaitKind.Agent : UnlockWaitKind.Terminal, $"agent {i}", _vault, "a value", out _));
         }
 
         var past = waiting.TryAdd(UnlockWaitKind.Agent, "someone new", _vault, "a value", out var full);
+        var browsers = Enumerable.Range(0, 3).Select(_ => waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out var _, isConfirmed: true)).ToList();
 
-        Assert.Null(fourth);
-        Assert.Contains("ask again once it is unlocked", perRequester, StringComparison.Ordinal);
-        Assert.NotNull(terminal);
         Assert.Null(past);
-        Assert.Contains("too many requests", full, StringComparison.Ordinal);
-        Assert.Equal(WaitingToUnlock.MostWaiting, waiting.Waiting.Count);
+        Assert.Equal("too many requests are waiting for keypaste to be unlocked; ask again once it is", full);
+        Assert.Equal([true, true, false], browsers.Select(browser => browser is not null));
+        Assert.Equal(WaitingRequests.MaximumInLine - 1, waiting.Waiting.Count);
+
+        waiting.Refuse(browsers[0]!.Token);
+        Assert.True(line.TryTakePlace(isConfirmed: true));
+    }
+
+    /// <summary>However often one request is repeated it has one place, until the last of its repeats ends, and another tool's or a terminal's keeps its own.</summary>
+    [Theory]
+    [InlineData(UnlockWaitKind.Agent)]
+    [InlineData(UnlockWaitKind.Terminal)]
+    public void Repeats_of_one_request_take_one_place(UnlockWaitKind kind)
+    {
+        var line = new PromptTurns { Limits = ApprovalLimits.Default with { MostWaiting = 3 } };
+        var waiting = new WaitingToUnlock(_clock, places: line);
+        var repeats = Enumerable.Range(0, WaitingToUnlock.MostRepeats).Select(_ => waiting.TryAdd(kind, "some-tool", _vault, "the same value", out var _)).ToList();
+
+        Assert.DoesNotContain(null, repeats);
+        Assert.Null(waiting.TryAdd(kind, "some-tool", _vault, "the same value", out _));
+        Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "codex", _vault, "a value", out _));
+
+        foreach (var repeat in repeats.Skip(1))
+        {
+            waiting.Refuse(repeat!.Token);
+        }
+
+        Assert.True(line.TryTakePlace(isConfirmed: true));
+        Assert.False(line.TryTakePlace(isConfirmed: true));
+        waiting.Refuse(repeats[0]!.Token);
+        Assert.True(line.TryTakePlace(isConfirmed: true));
+    }
+
+    /// <summary>However many agents wait, a command the person types still has a place, and agents and commands together leave one to a browser.</summary>
+    [Fact]
+    public void Agents_leave_a_place_for_a_command_the_person_types()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+
+        for (var i = 0; i < _agentPlaces; i++)
+        {
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "fake", _vault, $"value {i}", out _));
+        }
+
+        Assert.Null(waiting.TryAdd(UnlockWaitKind.Agent, "codex", _vault, "a value", out _));
+        Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _));
+        Assert.Null(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm start", out _));
+        Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", out _));
     }
 
     /// <summary>The relay attaches to whichever vault opens, while something pressed in a page's list names its own.</summary>
@@ -317,8 +360,8 @@ public sealed class WaitingToUnlockTests : IDisposable
     {
         using var log = new OwnerLog(_home);
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
-        var held = Enumerable.Range(0, WaitingToUnlock.MostPerRequester)
-            .Select(_ => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out var _)!).ToList();
+        var held = Enumerable.Range(0, _agentPlaces)
+            .Select(at => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, $"run test {at}", out var _)!).ToList();
         List<UnlockWaitEnded> ended = [];
         waiting.Ended += (_, result) => ended.Add(result);
 
@@ -352,8 +395,8 @@ public sealed class WaitingToUnlockTests : IDisposable
             Assert.True(resume.Task.Wait(TimeSpan.FromSeconds(60)), "the writes were never let go");
             return log.Log;
         });
-        var held = Enumerable.Range(0, WaitingToUnlock.MostWaiting)
-            .Select(i => waiting.TryAdd(UnlockWaitKind.Agent, $"agent {i / WaitingToUnlock.MostPerRequester}", _vault, "a value", out _)!).ToList();
+        var held = Enumerable.Range(0, _agentPlaces)
+            .Select(i => waiting.TryAdd(UnlockWaitKind.Agent, $"agent {i}", _vault, "a value", out _)!).ToList();
         var ending = Task.Run(() => _clock.Advance(WaitingToUnlock.Expiry), TestContext.Current.CancellationToken);
 
         try

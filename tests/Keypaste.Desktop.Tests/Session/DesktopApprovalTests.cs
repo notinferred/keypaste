@@ -1226,7 +1226,7 @@ public sealed class DesktopApprovalTests
         public async ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken)
         {
             // The gate links its token to the listener's and queues the show job before this returns.
-            var answer = gate.AskAsync([connectionId], question, cancellationToken).AsTask();
+            var answer = gate.AskAsync(connectionId, question, cancellationToken, waits: false).AsTask();
 
             // Registered after the gate's link, so it runs first and holds the withdrawal back from the gate's token.
             using var drained = new ManualResetEventSlim();

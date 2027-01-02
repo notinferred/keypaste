@@ -366,7 +366,7 @@ internal sealed class AppCommands : IShellMenus
         var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.ImportFileCommand) with { Icon = "file-input" };
         var repair = OnAgent(Strings.RepairLabel, (agents, agent) => agents.Repair(agent)) with { Icon = "refresh-cw" };
         var disconnect = OnAgent(Strings.DisconnectLabel, (agents, agent) => agents.Disconnect(agent)) with { Icon = "log-out", IsDestructive = true };
-        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents()?.WaitingForYou?.Rows.FirstOrDefault(), row => row.OpenCommand);
+        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents()?.WaitingForYou?.Rows is [var oldest, ..] ? oldest : null, row => row.OpenCommand);
         var openActivity = new AppCommand(Strings.Activity, [], () => Agents() is not null, () => Agents()?.ShowLog());
         var checkLog = Routed(Strings.CheckLogIntegrity, Log, log => log.VerifyCommand);
         var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);

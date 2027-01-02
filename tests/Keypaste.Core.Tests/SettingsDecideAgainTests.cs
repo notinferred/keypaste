@@ -171,7 +171,7 @@ public sealed class SettingsDecideAgainTests : IDisposable
         else
         {
             await EndCardAsync(card);
-            _owner.Clock.Advance(OpenQuestion.KeptFor);
+            _owner.Clock.Advance(ApprovalLimits.Default.KeptFor);
         }
 
         AllowAll();
@@ -308,9 +308,9 @@ public sealed class SettingsDecideAgainTests : IDisposable
         var card = await _owner.Person.NextAsync();
         await EndCardAsync(card);
         await Eventually.HoldsAsync(() => _owner.Gate.Open.Count == 1, _wait, "the request isn't on the list");
-        Assert.Equal(OpenQuestion.KeptFor, Assert.Single(_owner.Gate.Open) is var open ? open.Ends - open.Asked : default);
+        Assert.Equal(ApprovalLimits.Default.KeptFor, Assert.Single(_owner.Gate.Open) is var open ? open.Ends - open.Asked : default);
 
-        _owner.Clock.Advance(OpenQuestion.KeptFor);
+        _owner.Clock.Advance(ApprovalLimits.Default.KeptFor);
 
         Assert.Equal(QuestionEnd.RanOut, (await InTimeAsync(ended.Task)).End);
     }
@@ -333,7 +333,7 @@ public sealed class SettingsDecideAgainTests : IDisposable
         await InTimeAsync(card.Closed.Task);
         await Eventually.HoldsAsync(() => _owner.Gate.Open.Count == 1, _wait, "the request isn't on the list");
         var open = _owner.Gate.Open[0];
-        Assert.Equal(first + OpenQuestion.KeptFor, open.Ends);
+        Assert.Equal(first + ApprovalLimits.Default.KeptFor, open.Ends);
         Assert.Equal(waits, !asked.IsCompleted);
         Assert.False(_owner.Gate.PutBack(card.Question));
 
@@ -377,7 +377,7 @@ public sealed class SettingsDecideAgainTests : IDisposable
         Assert.DoesNotContain("MAIL_KEY", anew.Question.Ask.Keys.Select(key => key.Name));
         Assert.True(_owner.Gate.PutBack(anew.Question));
         await Eventually.HoldsAsync(() => _owner.Gate.Open.Count == 1, _wait, "the request isn't on the list");
-        Assert.Equal(first + OpenQuestion.KeptFor, _owner.Gate.Open[0].Ends);
+        Assert.Equal(first + ApprovalLimits.Default.KeptFor, _owner.Gate.Open[0].Ends);
         AllowAll(but: "MAIL_KEY");
         Assert.Equal(AuditMethod.Allowed, (await InTimeAsync(joined)).Method);
     }

@@ -19,7 +19,7 @@ internal static class LockedApp
             }
 
             var client = answer.Route.Connection.Client;
-            return LockedAppEndpoint.NotifyLookupAsync(vault.LockedAppName, client?.Label ?? client?.Name ?? "an agent", withdrawn.Token, answer.Route.Connection.CountedAs);
+            return LockedAppEndpoint.NotifyLookupAsync(vault.LockedAppName, client?.Label ?? client?.Name ?? "an agent", withdrawn.Token);
         }
 
         // A cancellation during the last delivery also withdraws notices already delivered to other vaults.

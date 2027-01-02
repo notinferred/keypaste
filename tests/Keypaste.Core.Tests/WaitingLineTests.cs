@@ -16,10 +16,10 @@ public sealed class WaitingLineTests
     public void A_browser_request_goes_ahead_of_those_that_have_not_had_their_turn_behind_the_browsers_already_there()
     {
         var turns = new PromptTurns();
-        var shown = turns.Join("agent\0claude-code")!;
-        var agent = turns.Join("agent\0cursor")!;
-        var browser = turns.Join(ApprovalGate.Browsers, front: true)!;
-        var later = turns.Join(ApprovalGate.Browsers, front: true)!;
+        var shown = turns.Join()!;
+        var agent = turns.Join()!;
+        var browser = turns.Join(front: true)!;
+        var later = turns.Join(front: true)!;
 
         Assert.Same(shown, turns.Current);
         Assert.Equal([1, 2, 3, 4], new[] { shown, browser, later, agent }.Select(entry => turns.PlaceOf(entry).Place));
@@ -36,9 +36,9 @@ public sealed class WaitingLineTests
     public void The_line_counts_its_requests_and_not_a_held_card()
     {
         var turns = new PromptTurns();
-        var shown = turns.Join("agent\0claude-code")!;
-        turns.Join("agent\0cursor");
-        turns.Join("agent\0codex");
+        var shown = turns.Join()!;
+        turns.Join();
+        turns.Join();
         Assert.Equal(3, turns.Requests);
 
         turns.Hold(shown);
@@ -55,7 +55,7 @@ public sealed class WaitingLineTests
         using var owner = new CancellationTokenSource();
         Withdrawals.AddOwner(owner.Token);
         var turns = new PromptTurns();
-        var shown = turns.Join("agent\0claude-code")!;
+        var shown = turns.Join()!;
 
         if (lockFirst)
         {
@@ -83,48 +83,74 @@ public sealed class WaitingLineTests
     public void A_request_that_never_waits_takes_an_empty_line_and_is_busy_while_any_card_is_up()
     {
         var turns = new PromptTurns();
-        var hook = turns.Join(null);
+        var hook = turns.Join(waits: false);
 
         Assert.NotNull(hook);
-        Assert.Null(turns.Join(null));
+        Assert.Null(turns.Join(waits: false));
 
         turns.Finish(hook!);
-        var agent = turns.Join("agent\0claude-code")!;
+        var agent = turns.Join()!;
 
-        Assert.Null(turns.Join(null));
+        Assert.Null(turns.Join(waits: false));
         turns.Hold(agent);
         turns.Finish(agent);
-        Assert.Null(turns.Join(null));
+        Assert.Null(turns.Join(waits: false));
 
         turns.Dismiss(agent);
-        Assert.NotNull(turns.Join(null));
+        Assert.NotNull(turns.Join(waits: false));
     }
 
-    [Fact]
-    public void Terminal_edits_wait_in_the_line_under_their_own_bound()
+    /// <summary>Twelve wait in all. Callers keypaste can't recognize share nine of those places, so none of them, however many names they take, keeps a recognized tool or a browser out.</summary>
+    [Theory]
+    [InlineData(12, 9)]
+    [InlineData(6, 4)]
+    [InlineData(3, 2)]
+    public void Callers_it_cannot_recognize_leave_places_for_the_ones_it_can(int most, int unrecognized)
     {
-        var turns = new PromptTurns();
-        turns.Join("agent\0claude-code");
+        var turns = new PromptTurns { Limits = ApprovalLimits.Default with { MostWaiting = most } };
 
-        var edits = Enumerable.Range(0, WaitingRequests.MaximumPerAsker).Select(_ => turns.Join(ApprovalGate.TerminalEdits)).ToList();
+        Assert.All(Enumerable.Range(0, unrecognized), _ => Assert.NotNull(turns.Join()));
+        Assert.Null(turns.Join());
+        Assert.False(turns.TryTakePlace(isConfirmed: false));
 
-        Assert.All(edits, Assert.NotNull);
-        Assert.Null(turns.Join(ApprovalGate.TerminalEdits));
-        Assert.Equal(WaitingRequests.MaximumPerAsker, turns.Waiting);
+        for (var i = unrecognized; i < most - 1; i++)
+        {
+            Assert.True(turns.TryTakePlace(isConfirmed: true));
+        }
+
+        Assert.NotNull(turns.Join(front: true, isConfirmed: true));
+        Assert.Null(turns.Join(isConfirmed: true));
+        Assert.Null(turns.Join(front: true, isConfirmed: true));
+        Assert.False(turns.TryTakePlace(isConfirmed: true));
+    }
+
+    /// <summary>A place is given back as it was taken, and a card for a request that already has one takes no second.</summary>
+    [Fact]
+    public void A_request_has_one_place_with_its_card_or_without()
+    {
+        var turns = new PromptTurns { Limits = ApprovalLimits.Default with { MostWaiting = 3 } };
+        Assert.True(turns.TryTakePlace(isConfirmed: false));
+        Assert.True(turns.TryTakePlace(isConfirmed: true));
+        Assert.NotNull(turns.Join(hasPlace: true));
+        Assert.True(turns.TryTakePlace(isConfirmed: true));
+        Assert.NotNull(turns.Join(hasPlace: true));
+        Assert.False(turns.TryTakePlace(isConfirmed: true));
+
+        turns.LeavePlace(isConfirmed: false);
+        Assert.True(turns.TryTakePlace(isConfirmed: false));
     }
 
     [Fact]
     public void A_held_card_counts_in_the_line_but_not_against_its_bounds()
     {
-        var turns = new PromptTurns(inLine: 2, perAsker: 1);
-        var expired = turns.Join("agent\0a")!;
+        var turns = new PromptTurns { Limits = ApprovalLimits.Default with { MostWaiting = 3 } };
+        var expired = turns.Join()!;
         turns.Hold(expired);
         turns.Finish(expired);
 
-        Assert.NotNull(turns.Join("agent\0a"));
-        Assert.NotNull(turns.Join("agent\0b"));
-        Assert.Null(turns.Join("agent\0c"));
-        Assert.Equal(3, turns.PlaceOf(expired).Count);
+        Assert.All(Enumerable.Range(0, 3), _ => Assert.NotNull(turns.Join(isConfirmed: true)));
+        Assert.Null(turns.Join(isConfirmed: true));
+        Assert.Equal(4, turns.PlaceOf(expired).Count);
     }
 
     /// <summary>A request is told how many cards are ahead of it as that changes, and 0 once its turn starts, so whoever waits on it can wait for them.</summary>
@@ -134,13 +160,13 @@ public sealed class WaitingLineTests
         var turns = new PromptTurns();
         List<int> told = [];
 
-        turns.Join("agent\0claude-code");
-        var second = turns.Join("agent\0cursor")!;
+        turns.Join();
+        var second = turns.Join()!;
         LinePlaces.Told = told.Add;
-        var third = turns.Join("agent\0codex")!;
+        var third = turns.Join()!;
         LinePlaces.Told = null;
 
-        turns.Join(ApprovalGate.Browsers, front: true);
+        turns.Join(front: true);
         turns.Finish(turns.Current!);
         turns.Finish(turns.Current!);
         turns.Finish(second);
@@ -153,8 +179,8 @@ public sealed class WaitingLineTests
     public void Stepping_stops_at_the_ends_and_starts_the_turn_of_the_card_it_reaches()
     {
         var turns = new PromptTurns();
-        var first = turns.Join("agent\0a")!;
-        var second = turns.Join("agent\0b")!;
+        var first = turns.Join()!;
+        var second = turns.Join()!;
 
         Assert.False(turns.Step(-1));
         Assert.True(turns.Step(1));

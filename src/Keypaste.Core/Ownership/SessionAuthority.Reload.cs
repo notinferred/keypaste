@@ -18,15 +18,16 @@ public sealed partial class SessionAuthority
     /// <summary>The line requests wait in while the vault waits to be reloaded; an owner shares the one its locked vaults' requests wait in.</summary>
     public WaitingToUnlock Line { get; init; }
 
-    /// <summary>Who waits for a reload: the kind, the name shown, and what its places are counted under where that isn't the name.</summary>
-    private readonly record struct Requester(UnlockWaitKind Kind, string Name, string? CountedAs = null)
+    /// <summary>Who waits for a reload: the kind, the name shown, and whether the person confirmed it.</summary>
+    private readonly record struct Requester(UnlockWaitKind Kind, string Name, bool IsConfirmed = false)
     {
         internal static Requester Terminal => new(UnlockWaitKind.Terminal, _terminalRequester);
     }
 
-    // An agent can call itself something else in each request, so without a label its places are counted by its bridge or connection, and with one by the program that gives it.
     private Requester AgentOn(AskingAgent asker, string? name) =>
-        new(UnlockWaitKind.Agent, ConnectedClient.Named(asker.Label, name), asker.Name is null ? AskedBy(asker.ConnectionId) : asker.Key);
+        new(UnlockWaitKind.Agent, ConnectedClient.Named(asker.Label, name), _inner.TryAccess(asker, [], out var access, out _) && access.HasItsYeses);
+
+    private bool IsRecognized(AskingAgent asker) => _inner.TryAccess(asker, [], out var access, out _) && access.IsRecognized;
 
     /// <summary>
     /// Judges a request once no other program's save waits to be reloaded, and again after a reload that came while it was judged.
@@ -100,7 +101,7 @@ public sealed partial class SessionAuthority
             return null;
         }
 
-        if (Line.TryAddForReload(requester.Kind, requester.Name, _vault, until, out var full, requester.CountedAs) is not { Reload.Task: { } ended } held)
+        if (Line.TryAddForReload(requester.Kind, requester.Name, _vault, until, out var full, requester.IsConfirmed) is not { Reload.Task: { } ended } held)
         {
             return (AuditMethod.Busy, full);
         }

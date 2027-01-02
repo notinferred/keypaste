@@ -17,6 +17,7 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
 {
     private static readonly AsyncLocal<AuditCaller?> _current = new();
     private static readonly AsyncLocal<InputPeer?> _currentRun = new();
+    private static readonly AsyncLocal<PipePeer?> _currentBridge = new();
 
     // How often the bridge's input is read before it is taken to have no single holder: a tool that starts a program shares it for a moment.
     private const int _looks = 3;
@@ -43,7 +44,7 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
             : this with { Caller = Through(Caller, IsKeypaste, request, found), Found = found, Said = request.Asker };
     }
 
-    void IPipeCaller.SetCurrent() => (Current, CurrentRun) = (Caller, Run);
+    void IPipeCaller.SetCurrent() => (Current, CurrentRun, CurrentBridge) = (Caller, Run, Bridge);
 
     /// <summary>The run of the AI tool that asks, from the same place its program was read from.</summary>
     internal InputPeer? Run => OperatingSystem.IsMacOS() ? Found : IsKeypaste ? Said : null;
@@ -60,6 +61,13 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
     {
         get => _currentRun.Value;
         set => _currentRun.Value = value;
+    }
+
+    /// <summary>The process on the connection, as the system says, or null outside a request.</summary>
+    internal static PipePeer? CurrentBridge
+    {
+        get => _currentBridge.Value;
+        set => _currentBridge.Value = value;
     }
 
     /// <summary>The program connected to <paramref name="pipe"/>, as far as the system says; never throws.</summary>

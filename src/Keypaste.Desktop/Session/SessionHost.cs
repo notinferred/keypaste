@@ -806,7 +806,7 @@ internal sealed class SessionHost : IDisposable
                     PairingNotKept = () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.BrowserPairings)),
                 });
                 started?.Invoke(server.Authority);
-                unanswered?.Follow(server.Gate, lifetime, () => OpenVaults.NameShown(session));
+                unanswered?.Follow(server.Gate, lifetime, vault.Key, () => OpenVaults.NameShown(session));
 
                 if (rulesChanged is not null)
                 {

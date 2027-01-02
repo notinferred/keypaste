@@ -24,7 +24,7 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
     private const int _serverDefaultExpiry = -1;
 
     // A prompt lasts no longer, and a run that dies takes with it the number that could close the notice.
-    private static readonly int _requestExpiry = (int)ApprovalLimits.Default.Window.TotalMilliseconds;
+    private static readonly int _requestExpiry = ApprovalLimits.MaximumWindowSeconds * 1000;
 
     private readonly SemaphoreSlim _connecting = new(1, 1);
     private readonly ConcurrentDictionary<uint, Action> _live = new();

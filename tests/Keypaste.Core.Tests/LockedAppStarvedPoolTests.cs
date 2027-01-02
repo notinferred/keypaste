@@ -63,6 +63,7 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
         using var log = new OwnerLog(_home);
         using var busy = AuditLog.AcquireWriteLock(log.Path);
         Assert.NotNull(busy);
+        const int held = 8;
         var tries = 0;
         WaitingToUnlock? waiting = null;
         waiting = new WaitingToUnlock(TimeProvider.System, () =>
@@ -81,32 +82,32 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
             List<UnlockWait> agents = [];
 
             // Each line is owed as the quit begins: a terminal's after a failed try, an agent's left to a thread that is not free.
-            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            for (var i = 0; i < held; i++)
             {
                 var kind = i % 2 == 0 ? UnlockWaitKind.Terminal : UnlockWaitKind.Agent;
-                var held = waiting.TryAdd(kind, $"asker {i / WaitingToUnlock.MostPerRequester}", _vault, "a value", out _);
-                Assert.NotNull(held);
+                var request = waiting.TryAdd(kind, "asker", _vault, "a value", out _);
+                Assert.NotNull(request);
 
                 if (kind == UnlockWaitKind.Agent)
                 {
-                    Assert.True(waiting.StartCancellation(held.Token, _vault.Key));
-                    agents.Add(held);
+                    Assert.True(waiting.StartCancellation(request.Token, _vault.Key));
+                    agents.Add(request);
                 }
                 else
                 {
-                    waiting.Refuse(held.Token);
+                    waiting.Refuse(request.Token);
                 }
             }
 
             waiting.Close();
 
             return (Volatile.Read(ref tries),
-                agents.Select(request => waiting.AgentRecord(request.Token, _vault.Key)).ToList(),
-                agents.Count(request => waiting.StartCancellation(request.Token, _vault.Key)));
+                agents.Select(each => waiting.AgentRecord(each.Token, _vault.Key)).ToList(),
+                agents.Count(each => waiting.StartCancellation(each.Token, _vault.Key)));
         });
 
         Assert.Equal(0, underWay);
-        Assert.Equal(Enumerable.Repeat<bool?>(false, WaitingToUnlock.MostWaiting / 2), told);
+        Assert.Equal(Enumerable.Repeat<bool?>(false, held / 2), told);
 
         // Two agents' lines begin in the first half second and two terminals' in the second.
         Assert.InRange(tried, 1, 4);

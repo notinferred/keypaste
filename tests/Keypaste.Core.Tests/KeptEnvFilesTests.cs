@@ -761,20 +761,23 @@ public sealed partial class KeptEnvFilesTests : IDisposable
     [Fact]
     public void What_is_kept_to_compare_holds_no_value_and_no_plain_hash_of_one()
     {
+        // Not a value that random hex can hold by chance.
+        const string port = "port-made-up";
+        Save("dev", ("PORT", port));
         TurnOn();
 
         foreach (var file in Directory.EnumerateFiles(_directory, "*", SearchOption.AllDirectories).Where(file => !file.EndsWith(".kdbx", StringComparison.Ordinal)))
         {
             var text = File.ReadAllText(file);
             Assert.DoesNotContain(_devKey, text, StringComparison.Ordinal);
-            Assert.DoesNotContain("8080", text, StringComparison.Ordinal);
-            Assert.DoesNotContain(Convert.ToBase64String(SHA256.HashData("8080"u8)), text, StringComparison.Ordinal);
+            Assert.DoesNotContain(port, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(port))), text, StringComparison.Ordinal);
         }
 
         var key = KeptEnvChoices.Key(_vault, AgentRulesFile.For(_directory, Identity).HomeId()!)!;
         Assert.NotEqual(
-            KeptEnvMarks.OfValue(key, "/a", ".env", "s", "A", "8080"),
-            KeptEnvMarks.OfValue(key, "/a", ".env", "s", "B", "8080"));
+            KeptEnvMarks.OfValue(key, "/a", ".env", "s", "A", port),
+            KeptEnvMarks.OfValue(key, "/a", ".env", "s", "B", port));
     }
 
     [Fact]

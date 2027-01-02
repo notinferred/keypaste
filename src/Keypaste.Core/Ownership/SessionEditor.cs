@@ -169,7 +169,7 @@ public sealed partial class SessionEditor
     internal async ValueTask<(bool Allowed, AuditMethod Method, string Reason)> ConfirmAsync(
         string subject, Func<TerminalEditPrompt?> prompt, string otherwise, CancellationToken cancellationToken)
     {
-        var answer = await _gate.AskAsync([ApprovalGate.AskedForMore], prompt, cancellationToken).ConfigureAwait(false);
+        var answer = await _gate.AskAsync(ApprovalGate.AskedForMore, prompt, cancellationToken).ConfigureAwait(false);
 
         if (answer.Releases())
         {

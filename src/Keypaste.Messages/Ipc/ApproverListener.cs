@@ -57,8 +57,8 @@ public sealed class ApproverListener : IDisposable
     /// <summary>How many connections are served at once.</summary>
     public const int MaxConnections = 64;
 
-    /// <summary>How many instances wait for a connection at once: one for each lane a bridge may open together.</summary>
-    internal const int PendingInstances = WaitingRequests.MaximumPerAsker + 1;
+    /// <summary>How many instances wait for a connection at once: one for each request that may wait, and a few beside them that ask nobody.</summary>
+    internal const int PendingInstances = WaitingRequests.MaximumInLine + 4;
 
     private const string _connectionPrefixDefault = "conn-";
 

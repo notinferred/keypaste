@@ -256,7 +256,7 @@ internal abstract partial class PromptViewModel : ObservableObject
                 (false, { } vault) => $"{Asks}, in {vault}. {TimeSaid(limit)}",
                 _ => $"{Asks}. {TimeSaid(limit)}",
             };
-            Opening = question + NobodyWaitsSpoken + (AnswerKeys is { } keys ? $" Press {keys} to answer from the keyboard." : string.Empty);
+            Opening = question + PastSpoken + (AnswerKeys is { } keys ? $" Press {keys} to answer from the keyboard." : string.Empty);
         }
 
         if (_answerSeconds == 0)

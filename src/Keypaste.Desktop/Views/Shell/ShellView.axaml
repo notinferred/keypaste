@@ -532,6 +532,12 @@
                     ActionText="{x:Static res:Strings.ShowBackup}" ShowsAction="{Binding ShowsUpgradeBackup}" ActionCommand="{Binding ShowBackupCommand}"
                     DismissCommand="{Binding DismissNoticeCommand}" />
 
+      <!-- What a lock ended while it waited for the person. It stays until they close it or have been in Agents, as nothing says it again. -->
+      <ctl:ToastBox Name="EndedAtLock" Icon="lock" IsVisible="{Binding WaitingForYou.HasEnded, FallbackValue=False, TargetNullValue=False}"
+                    Message="{Binding WaitingForYou.EndedText, FallbackValue={x:Null}}"
+                    ActionText="{x:Static res:Strings.Show}" ShowsAction="{Binding OffersAgents}" ActionCommand="{Binding ShowAgentsCommand}"
+                    DismissCommand="{Binding WaitingForYou.EndedIsToldCommand, FallbackValue={x:Null}}" />
+
       <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
       <ContentControl Name="ScreenNotices" Content="{Binding Content}">
         <ContentControl.DataTemplates>

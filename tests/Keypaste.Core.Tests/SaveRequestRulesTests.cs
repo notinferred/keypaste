@@ -57,8 +57,8 @@ public sealed class SaveRequestRulesTests : IDisposable
     {
         _owner.Channel.Answer = ApprovalAnswer.Denied;
 
-        var denied = await _owner.SaveAsync(Request("work/stripe"));
-        var again = await _owner.SaveAsync(Request("work/stripe"));
+        var denied = await _owner.SaveAsync(Request("work/stripe"), connection: "conn-1");
+        var again = await _owner.SaveAsync(Request("work/stripe"), connection: "conn-1");
 
         Assert.Equal((AuditDecision.Denied, NothingGiven.Method, NothingGiven.Reason), (denied.Decision, denied.Method, denied.Reason));
         Assert.Equal(AuditMethod.Cooldown, again.Method);

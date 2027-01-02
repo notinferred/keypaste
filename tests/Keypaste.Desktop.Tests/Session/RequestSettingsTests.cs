@@ -70,7 +70,7 @@ public sealed class RequestSettingsTests
         {
             // Otherwise nobody at the computer for an hour locks the vault first, which ends it with nothing to tell.
             app.Authority.Session.IdleTimeout = AppVaultSession.MaximumIdleTimeout;
-            await PromptedApp.AdvanceAsync(app.Clock, OpenQuestion.KeptFor);
+            await PromptedApp.AdvanceAsync(app.Clock, ApprovalLimits.Default.KeptFor);
         }
         else
         {

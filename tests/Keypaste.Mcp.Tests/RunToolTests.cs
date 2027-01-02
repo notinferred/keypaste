@@ -14,6 +14,7 @@ using Keypaste.Mcp.Tools;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using Xunit;
 using static Keypaste.Mcp.Tests.Answers;
 
@@ -526,6 +527,44 @@ public sealed class RunToolTests : IDisposable
         Assert.False((await first).IsError);
     }
 
+    /// <summary>A second identical run is let through by a rule or the person while the first has started: it doesn't run, and a line after its release says so.</summary>
+    [Theory]
+    [InlineData(AccessRule.Allow)]
+    [InlineData(AccessRule.Ask)]
+    public async Task ASecondIdenticalRun_LetThroughOnceTheFirstHasStarted_IsLoggedAsNotRun(AccessRule rule)
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: TestSession.Sees.Saying(AccessActions.Commands, rule));
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+        var pidFile = Path.Combine(_directory, "pid");
+        var release = Path.Combine(_directory, "release");
+        TaskCompletionSource bothCame = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        owner.BeforeRun = async run =>
+        {
+            if (run == 1)
+            {
+                await bothCame.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+                return;
+            }
+
+            bothCame.TrySetResult();
+            await Eventually.HoldsAsync(() => File.Exists(pidFile), TimeSpan.FromSeconds(30), "the first run never started");
+        };
+
+        Task<CallToolResult> CallAsync() => client.CallToolAsync(ToolText.RunToolName, Run("--pid-file", pidFile, "--wait-for", release), cancellationToken: Token).AsTask();
+        Task<CallToolResult>[] calls = [CallAsync(), CallAsync()];
+        var second = await await Task.WhenAny(calls);
+        await File.WriteAllTextAsync(release, "go", Token);
+
+        Assert.Equal((true, ToolText.RunBusy), (second.IsError, TextOf(second)));
+        Assert.Single(await Task.WhenAll(calls), result => result.IsError != true);
+        Assert.Equal(rule == AccessRule.Allow ? 0 : 2, owner.Asked);
+        Assert.Equal(["granted", "granted"], owner.Log.Lines().Select(line => line.GetProperty("decision").GetString()));
+        var line = Assert.Single(harness.AuditLines());
+        Assert.Equal(("denied", "busy", owner.Session), (Field(line, "decision"), Field(line, "method"), Field(line, "session")));
+        Assert.Equal(["env/acme-api/TOKEN", "env/acme-api/variables"], owner.Released.Select(seen => seen.Entry).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task AReplyNamingOtherVariables_StartsNothing()
     {
@@ -803,6 +842,9 @@ public sealed class RunToolTests : IDisposable
         /// <summary>What happens as the bridge asks whether it may still start the command.</summary>
         internal Action? BeforeHandOver { get; set; }
 
+        /// <summary>What each run waits for before the owner decides it, from its number.</summary>
+        internal Func<int, Task>? BeforeRun { get; set; }
+
         internal void Lock() => _lifetime.End();
 
         internal void Reload() => _lifetime.Withdraw();
@@ -895,7 +937,13 @@ public sealed class RunToolTests : IDisposable
 
             public async ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
             {
-                Interlocked.Increment(ref owner._runs);
+                var run = Interlocked.Increment(ref owner._runs);
+
+                if (owner.BeforeRun is { } before)
+                {
+                    await before(run);
+                }
+
                 owner.LastLimit = request.TimeoutSeconds;
                 var reply = await inner.ReleaseRunAsync(request, connectionId, cancellationToken);
                 owner.LastRun = reply;

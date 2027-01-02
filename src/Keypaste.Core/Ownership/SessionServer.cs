@@ -29,10 +29,7 @@ public sealed record SessionServerOptions
     /// <summary>Where a person is asked.</summary>
     public required IApprovalChannel Channel { get; init; }
 
-    /// <summary>How many requests wait for a person, and for how long.</summary>
-    public ApprovalLimits Limits { get; init; } = ApprovalLimits.Default;
-
-    /// <summary>The prompt queue this owner shares with the other vaults' owners asking the same person, or null for one of its own (THREATS.md T-11).</summary>
+    /// <summary>The prompt queue this owner shares with the other vaults' owners asking the same person, and its limits, or null for one of its own (THREATS.md T-11).</summary>
     public PromptTurns? Turns { get; init; }
 
     /// <summary>The line this process's requests to a locked vault wait in, where a request waits for the vault's reload too; null is one of this vault's own.</summary>
@@ -162,7 +159,7 @@ public sealed class SessionServer : IDisposable
 
         var lifetime = options.Lifetime;
 
-        var gate = new ApprovalGate(options.Channel, options.Clock, options.Limits, options.Turns);
+        var gate = new ApprovalGate(options.Channel, options.Clock, options.Turns ?? new PromptTurns());
 
         var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime);
         signing.Start();

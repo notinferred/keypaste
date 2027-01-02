@@ -22,6 +22,9 @@ namespace Keypaste.Mcp.Tests;
 public sealed class LockedAppTests
 {
     private const string _lookupTitle = "STRIPE_KEY";
+
+    // The requests of tools nobody can recognize while the app is locked have all places but the last quarter.
+    private const int _places = 9;
     private const string _nobody = "the keypaste app does not have the vault unlocked";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
@@ -289,9 +292,9 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(TimeProvider.System);
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
 
-        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        for (var i = 0; i < _places; i++)
         {
-            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, McpHarness.ClientLabel, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), "a value", out _));
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, McpHarness.ClientLabel, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), $"value {i}", out _));
         }
 
         var result = await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token);
@@ -962,7 +965,7 @@ public sealed class LockedAppTests
             args["vault"] = "Personal";
         }
 
-        for (var call = 1; call <= WaitingToUnlock.MostPerRequester; call++)
+        for (var call = 1; call <= _places; call++)
         {
             var id = 10 + call;
             await SendAsync(channels, new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = ToolText.AskToolName, arguments = args } });
@@ -975,7 +978,7 @@ public sealed class LockedAppTests
         clock.Advance(WaitingToUnlock.Expiry);
         Assert.Empty(harness.AuditLines());
         var methods = log.Lines().Select(line => Text(line, "method"));
-        Assert.Equal(Enumerable.Repeat("cancelled", WaitingToUnlock.MostPerRequester), methods);
+        Assert.Equal(Enumerable.Repeat("cancelled", _places), methods);
     }
 
     [Theory]
@@ -1700,9 +1703,9 @@ public sealed class LockedAppTests
         try
         {
             List<Task<CallToolResult>> asking = [];
-            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            for (var i = 0; i < _places; i++)
             {
-                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i / WaitingToUnlock.MostPerRequester}" });
+                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i}" });
                 var client = await bridges[i].StartAsync();
                 asking.Add(client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask());
                 await Eventually.HoldsAsync(() => waiting.Waiting.Count == i + 1, _wait, $"request {i} was never held");
@@ -1731,7 +1734,7 @@ public sealed class LockedAppTests
             }
 
             Assert.All(await Task.WhenAll(asking).WaitAsync(_wait, Token), result => Assert.True(result.IsError));
-            Assert.Equal(Enumerable.Repeat(locks ? "vault-locked" : "timed-out", WaitingToUnlock.MostWaiting), log.Lines().Select(line => Text(line, "method")));
+            Assert.Equal(Enumerable.Repeat(locks ? "vault-locked" : "timed-out", _places), log.Lines().Select(line => Text(line, "method")));
             Assert.Empty(bridges.SelectMany(bridge => bridge.AuditLines()));
         }
         finally
@@ -1761,9 +1764,9 @@ public sealed class LockedAppTests
         try
         {
             List<Task<CallToolResult>> asking = [];
-            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            for (var i = 0; i < _places; i++)
             {
-                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i / WaitingToUnlock.MostPerRequester}" });
+                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i}" });
                 var client = await bridges[i].StartAsync();
                 asking.Add(client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask());
                 await Eventually.HoldsAsync(() => waiting.Waiting.Count == i + 1, _wait, $"request {i} was never held");
@@ -1791,7 +1794,7 @@ public sealed class LockedAppTests
         }
     }
 
-    /// <summary>A tool set up without a name holds no more places by giving another name with each request, and its rows say the name each gave.</summary>
+    /// <summary>Tools hold no more places by giving another name with each request, and their rows say the name each gave.</summary>
     [Fact]
     public async Task ANameThatChangesWithEachRequest_HoldsNoMorePlaces()
     {
@@ -1801,16 +1804,16 @@ public sealed class LockedAppTests
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
         await InitializeAsync(channels);
 
-        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        for (var i = 0; i < _places; i++)
         {
             await AskAsync(i);
             var held = i + 1;
             await Eventually.HoldsAsync(() => waiting.Waiting.Count == held, _wait, $"request {i} was never held");
         }
 
-        await AskAsync(WaitingToUnlock.MostPerRequester);
-        await Eventually.HoldsAsync(() => harness.CallsEnded == 1 || waiting.Waiting.Count > WaitingToUnlock.MostPerRequester, _wait, "the request past the limit was neither held nor answered");
-        Assert.Equal(["tool-0", "tool-1", "tool-2"], waiting.Waiting.Select(row => row.Requester));
+        await AskAsync(_places);
+        await Eventually.HoldsAsync(() => harness.CallsEnded == 1 || waiting.Waiting.Count > _places, _wait, "the request past the limit was neither held nor answered");
+        Assert.Equal(Enumerable.Range(0, _places).Select(i => $"tool-{i}"), waiting.Waiting.Select(row => row.Requester));
 
         Task AskAsync(int i) => SendAsync(channels, new JsonObject
         {

@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
 using Keypaste.Core.Agents;
+
 using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
@@ -29,8 +29,11 @@ public sealed record WaitingEdit(TerminalEditPrompt Prompt, TimeSpan Remaining);
 /// <b>One request in front of a human at a time.</b> The MCP SDK dispatches tool calls
 /// concurrently — measured, and pinned by <c>ServerToolsTests.TwoToolCalls_RunAtTheSameTime</c> —
 /// so without this two agents, or one agent twice, really can race two prompts onto one screen. Every request
-/// waits its turn in one line, at most <see cref="WaitingRequests.MaximumInLine"/> in all and
-/// <see cref="WaitingRequests.MaximumPerAsker"/> for each asker, so a looping agent cannot pile cards up (THREATS.md T-11).
+/// waits its turn in one line, at most <see cref="ApprovalLimits.MostWaiting"/> in all.
+/// </para>
+/// <para>
+/// <b>A request has one answer.</b> While it waits, the same one of its agent's window joins it. Its allow is used once, and then it is
+/// over, so the same one again is a new request. What the person denies or leaves waits without a card after a while (<see cref="AskHistory"/>, THREATS.md T-11).
 /// </para>
 /// <para>
 /// <b>Nothing here throws for an answer it does not like.</b> Cancellation comes back as
@@ -44,12 +47,6 @@ public sealed partial class ApprovalGate : IDisposable
     /// <summary>The one cooldown every edit from a terminal shares (THREATS.md T-11).</summary>
     internal const string AskedForMore = "access";
 
-    /// <summary>Who every terminal's edit waits in the line as, so terminals together hold at most one asker's bound.</summary>
-    internal const string TerminalEdits = "terminal\0edit";
-
-    /// <summary>Who every paired browser waits in the line as, at its front, since a page waits on the answer.</summary>
-    internal const string Browsers = "browser";
-
     private readonly IApprovalChannel _channel;
     private readonly TimeProvider _clock;
 
@@ -59,35 +56,51 @@ public sealed partial class ApprovalGate : IDisposable
     /// <summary>The time, as every window and cooldown goes by.</summary>
     internal DateTimeOffset Now => _clock.GetUtcNow();
     private readonly PromptTurns _turns;
-    private readonly ConcurrentDictionary<string, Refusal> _cooldowns = new(StringComparer.Ordinal);
+    private readonly AskHistory _history;
     private volatile Asking? _asking;
     private bool _disposed;
 
+    /// <summary>Builds a gate over one channel, with a line of its own.</summary>
+    /// <param name="channel">Where a human is asked.</param>
+    /// <param name="clock">The clock every window and refusal is measured on.</param>
+    /// <param name="limits">How long and how often requests may ask.</param>
+    /// <exception cref="ArgumentNullException">Any argument is null.</exception>
+    public ApprovalGate(IApprovalChannel channel, TimeProvider clock, ApprovalLimits limits)
+        : this(channel, clock, new PromptTurns { Limits = limits ?? throw new ArgumentNullException(nameof(limits)) })
+    {
+    }
+
     /// <summary>Builds a gate over one channel.</summary>
     /// <param name="channel">Where a human is asked.</param>
-    /// <param name="clock">The clock the window and the cooldown are measured on.</param>
-    /// <param name="limits">The window and the cooldown.</param>
-    /// <param name="turns">The queue this gate shares with the other gates asking the same person, or null for one of its own.</param>
-    /// <exception cref="ArgumentNullException">Any required argument is null.</exception>
-    public ApprovalGate(IApprovalChannel channel, TimeProvider clock, ApprovalLimits limits, PromptTurns? turns = null)
+    /// <param name="clock">The clock every window and refusal is measured on.</param>
+    /// <param name="turns">The line this gate shares with the other gates asking the same person, whose limits it goes by.</param>
+    /// <exception cref="ArgumentNullException">Any argument is null.</exception>
+    public ApprovalGate(IApprovalChannel channel, TimeProvider clock, PromptTurns turns)
     {
         ArgumentNullException.ThrowIfNull(channel);
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(limits);
+        ArgumentNullException.ThrowIfNull(turns);
 
         _channel = channel;
         _clock = clock;
-        Limits = limits;
-        _turns = turns ?? new PromptTurns();
+        _turns = turns;
+        _history = new AskHistory(clock, () => turns.Limits);
     }
 
-    /// <summary>The window and cooldown in force.</summary>
-    public ApprovalLimits Limits { get; }
+    /// <summary>The limits in force for a new request.</summary>
+    public ApprovalLimits Limits => _turns.Limits;
 
-    /// <summary>The cooldown key for one field of one entry, the same whether a credential request or a run asked for it.</summary>
+    /// <summary>What a refusal of a request holds back: the same use in the same window, whatever its reason or the value it supplies.</summary>
+    /// <param name="window">The window that asks, from <see cref="AskingAgent.Window"/>.</param>
+    /// <param name="action">What it does.</param>
+    /// <param name="about">What it is about, where it goes and the command it runs.</param>
+    /// <returns>The key.</returns>
+    internal static string UseOf(string window, string action, params IEnumerable<string> about) => string.Join('\n', [window, action, .. about]);
+
+    /// <summary>One field of one entry, as <see cref="UseOf"/> names it.</summary>
     /// <param name="handle">The entry's <see cref="EntryHandle"/>.</param>
     /// <param name="field">The field.</param>
-    /// <returns>The key.</returns>
+    /// <returns>Its name there.</returns>
     internal static string FieldKey(string handle, RequestSubject field) => $"{handle}|{field.Key}";
 
     /// <summary>How many requests wait for the person in the line this gate asks through, every vault's that shares it.</summary>
@@ -106,85 +119,82 @@ public sealed partial class ApprovalGate : IDisposable
     /// <returns>The sentence.</returns>
     internal string CoolingDown(string otherwise) =>
         "a request from a terminal to change the vault was refused or went unanswered a moment ago, so this one was not put to the person; "
-            + $"try again in {CooldownLeft([AskedForMore])}, or {otherwise}";
+            + $"try again in {LeftOf(AskedForMore)}, or {otherwise}";
 
     /// <summary>Why an agent's request was not put to the person, and when it can be asked again.</summary>
-    /// <param name="cooldownKeys">What counts as "the same request".</param>
+    /// <param name="use">What counts as "the same request".</param>
     /// <param name="what">What was refused.</param>
     /// <returns>The sentence, in keypaste's own words.</returns>
-    internal string RefusedLately(IEnumerable<string> cooldownKeys, string what = "the same request") =>
-        $"{what} was refused a moment ago and can be asked again in {CooldownLeft(cooldownKeys)}";
+    internal string RefusedLately(string use, string what = "the same request") =>
+        _history.HeldFor(use) > TimeSpan.FromDays(1) ? $"{what} was refused and can't be asked again until keypaste has been locked"
+            : $"{what} was refused a moment ago and can be asked again in {LeftOf(use)}";
 
-    private string CooldownLeft(IEnumerable<string> cooldownKeys) =>
-        ApprovalLimits.Describe(Math.Max((int)Math.Ceiling(cooldownKeys.Max(CooldownLeft).TotalSeconds), 1));
+    private string LeftOf(string use) => ApprovalLimits.Describe(Math.Max((int)Math.Ceiling(_history.HeldFor(use).TotalSeconds), 1));
 
     /// <summary>Asks a human about an agent's request, and answers for them when they cannot be asked.</summary>
-    /// <param name="cooldownKeys">
-    /// What counts as "the same request" after a refusal, which only the caller knows: one cooling under any of them is refused unasked, and
-    /// a refusal cools all of them.
-    /// </param>
+    /// <param name="use">What counts as "the same request" after a refusal, which only the caller knows, from <see cref="UseOf"/>.</param>
     /// <param name="question">The request.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
-    /// <param name="asker">The agent asking, from <see cref="AskingAgent.Key"/>, whose request waits its turn; null takes the turn now or is busy.</param>
+    /// <param name="waits">Whether the request waits its turn; one that doesn't takes the turn now or is busy.</param>
     /// <returns>The answer; an allow that lacks what was asked for, or gives more than was offered, is a refusal.</returns>
     /// <exception cref="ArgumentException">The request is about no key and no switch, so nobody could say what an answer does.</exception>
-    public ValueTask<CardAnswer> AskAsync(IReadOnlyList<string> cooldownKeys, AgentQuestion question, CancellationToken cancellationToken, string? asker = null)
+    public ValueTask<CardAnswer> AskAsync(string use, AgentQuestion question, CancellationToken cancellationToken, bool waits = true)
     {
-        ArgumentNullException.ThrowIfNull(cooldownKeys);
+        ArgumentNullException.ThrowIfNull(use);
         ArgumentNullException.ThrowIfNull(question);
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         return question.Ask is { Keys.Count: 0, SwitchesOff.Count: 0 }
             ? throw new ArgumentException("a request about no key and no switch is never put to a person", nameof(question))
-            : AskThroughAsync(cooldownKeys, token => AskedAsync(question, token), cancellationToken, asker: asker, question: question);
+            : KeepsUnanswered && LateAsk.Current is { } late ? AskListedAsync(use, question, late, cancellationToken)
+            : AskThroughAsync(use, token => AskedAsync(question, token), cancellationToken, waits: waits, question: question);
     }
 
     private async ValueTask<CardAnswer> AskedAsync(AgentQuestion question, CancellationToken cancellationToken) =>
         (await _channel.AskAsync(question, cancellationToken).ConfigureAwait(false)).For(question);
 
     /// <summary>Asks a human whether an agent is still their tool, under the same window and line as every other question.</summary>
-    /// <param name="cooldownKey">What a window closed without an answer holds back for a minute, so the question isn't put up again at once.</param>
+    /// <param name="use">What a window closed without an answer holds back for a minute, so the question isn't put up again at once.</param>
     /// <param name="question">The question.</param>
-    /// <param name="asker">The agent asking, from <see cref="AskingAgent.Key"/>.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>What they said, and where they said nothing, why.</returns>
-    internal async ValueTask<(ToolAnswer Said, ApprovalAnswer Why)> AskAsync(string cooldownKey, ToolQuestion question, string asker, CancellationToken cancellationToken)
+    internal async ValueTask<(ToolAnswer Said, ApprovalAnswer Why)> AskAsync(string use, ToolQuestion question, CancellationToken cancellationToken)
     {
         var said = ToolAnswer.Unanswered;
         var answer = await AskPlainlyAsync(
-            [cooldownKey],
+            use,
             async token =>
             {
                 said = await _channel.AskAsync(question, token).ConfigureAwait(false);
                 return said switch { ToolAnswer.Yes => ApprovalAnswer.ApprovedOnce, ToolAnswer.No => ApprovalAnswer.Denied, _ => ApprovalAnswer.Cancelled };
             },
-            cancellationToken,
-            asker: asker).ConfigureAwait(false);
+            cancellationToken).ConfigureAwait(false);
 
         if (answer == ApprovalAnswer.Cancelled && !cancellationToken.IsCancellationRequested)
         {
-            CoolDown(cooldownKey);
+            CoolDown(use);
         }
 
         return (answer == ApprovalAnswer.ApprovedOnce ? ToolAnswer.Yes : answer == ApprovalAnswer.Denied && said == ToolAnswer.No ? ToolAnswer.No : ToolAnswer.Unanswered, answer);
     }
 
     /// <summary>Asks a human to allow a terminal's edit, under the same window and slot, cooling down unanswered requests too.</summary>
-    /// <param name="cooldownKeys">Each identity under which a refusal holds the next edit back.</param>
+    /// <param name="use">What a refusal holds back.</param>
     /// <param name="prompt">Reads what the human is shown, called only once its turn has come; null withdraws the request.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>The answer, which allows nothing unless <see cref="ApprovalAnswers.Releases"/> says otherwise.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="cooldownKeys"/> or <paramref name="prompt"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="use"/> or <paramref name="prompt"/> is null.</exception>
     /// <remarks>Refuse busy or repeated terminal edits before reading the vault so the response cannot reveal its contents.</remarks>
     public ValueTask<ApprovalAnswer> AskAsync(
-        IReadOnlyList<string> cooldownKeys,
+        string use,
         Func<TerminalEditPrompt?> prompt,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(cooldownKeys);
+        ArgumentNullException.ThrowIfNull(use);
         ArgumentNullException.ThrowIfNull(prompt);
 
         TerminalEditPrompt? shown = null;
-        return AskPlainlyAsync(cooldownKeys, token => _channel.AskAsync(shown!, token), cancellationToken, coolUnanswered: true, asker: TerminalEdits, edit: () => shown = prompt());
+        return AskPlainlyAsync(use, token => _channel.AskAsync(shown!, token), cancellationToken, coolUnanswered: true, edit: () => shown = prompt());
     }
 
     /// <summary>Asks a human to pair a browser whose code they compare, under the same window and slot as every other question.</summary>
@@ -202,7 +212,7 @@ public sealed partial class ApprovalGate : IDisposable
 
         string? name = null;
         var answer = await AskPlainlyAsync(
-            [],
+            use: null,
             async token =>
             {
                 var said = await _channel.AskAsync(prompt, token).ConfigureAwait(false);
@@ -210,7 +220,6 @@ public sealed partial class ApprovalGate : IDisposable
                 return said.Answer;
             },
             cancellationToken,
-            asker: Browsers,
             front: true).ConfigureAwait(false);
 
         return answer == ApprovalAnswer.ApprovedOnce && name is not null && prompt.NameProblem(name) is null
@@ -230,14 +239,13 @@ public sealed partial class ApprovalGate : IDisposable
 
         var chosen = LoginChoiceAnswer.NoChannel;
         var answer = await AskPlainlyAsync(
-            [],
+            use: null,
             async token =>
             {
                 chosen = await _channel.AskAsync(prompt, token).ConfigureAwait(false);
                 return chosen.Answer;
             },
             cancellationToken,
-            asker: Browsers,
             front: true).ConfigureAwait(false);
 
         var offered = chosen.Action switch
@@ -263,66 +271,41 @@ public sealed partial class ApprovalGate : IDisposable
         ArgumentNullException.ThrowIfNull(prompt);
 
         return AskPlainlyAsync(
-            [$"browser-frame\n{prompt.Pairing}\n{prompt.Top}\n{prompt.Frame}"],
+            $"browser-frame\n{prompt.Pairing}\n{prompt.Top}\n{prompt.Frame}",
             token => _channel.AskAsync(prompt, token),
             cancellationToken,
             coolUnanswered: true,
-            asker: Browsers,
             front: true);
     }
 
     private async ValueTask<ApprovalAnswer> AskPlainlyAsync(
-        IReadOnlyList<string> cooldownKeys,
+        string? use,
         Func<CancellationToken, ValueTask<ApprovalAnswer>> ask,
         CancellationToken cancellationToken,
         bool coolUnanswered = false,
-        string? asker = null,
         bool front = false,
         Func<TerminalEditPrompt?>? edit = null) =>
-        (await AskThroughAsync(cooldownKeys, async token => new CardAnswer(await ask(token).ConfigureAwait(false)), cancellationToken, coolUnanswered, asker, front, edit: edit).ConfigureAwait(false)).Answer;
+        (await AskThroughAsync(use, async token => new CardAnswer(await ask(token).ConfigureAwait(false)), cancellationToken, coolUnanswered, front: front, edit: edit).ConfigureAwait(false)).Answer;
 
+    // A question that ends with its card: one that is no agent's, or an agent's where no list keeps it.
     private async ValueTask<CardAnswer> AskThroughAsync(
-        IReadOnlyList<string> cooldownKeys,
+        string? use,
         Func<CancellationToken, ValueTask<CardAnswer>> ask,
         CancellationToken cancellationToken,
         bool coolUnanswered = false,
-        string? asker = null,
+        bool waits = true,
         bool front = false,
         AgentQuestion? question = null,
         Func<TerminalEditPrompt?>? edit = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var late = question is not null && asker is not null ? LateAsk.Current : null;
-        var same = late is null ? null : late.Request + "\0" + question!.Same;
-        var earlier = late?.First;
-        var hasWaited = late?.HasWaited ?? false;
+        var late = question is null ? null : LateAsk.Current;
+        var cardLeft = late?.Card;
 
         if (late is not null)
         {
-            (late.HasWaited, late.First) = (true, null);
-        }
-
-        if (late is { Finishes: false })
-        {
-            try
-            {
-                if (await AwaitsItsCardAsync(late, same!, cancellationToken).ConfigureAwait(false) is { } awaited)
-                {
-                    return new(awaited);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                return new(ApprovalAnswer.Cancelled);
-            }
-
-            earlier = TakeOpen(late, same!, out var answered)?.First ?? earlier;
-
-            if (answered is { } said && (said.Answer == ApprovalAnswer.Denied || !cooldownKeys.Any(InCooldown)))
-            {
-                return said;
-            }
+            late.Card = null;
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -330,46 +313,18 @@ public sealed partial class ApprovalGate : IDisposable
             return new(ApprovalAnswer.Cancelled);
         }
 
-        if (cooldownKeys.Any(InCooldown))
+        if (IsHeldBack())
         {
             return new(ApprovalAnswer.Cooldown);
         }
 
-        // Nobody waits on this call, so its card is asked for beside it. Where nothing more can stay open, the call waits after all.
-        if (late is { AgentWaits: false } && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier, isAskedForAgent: true) is { } unawaited)
-        {
-            if (IsSettledAlready(unawaited, late))
-            {
-                return new(ApprovalAnswer.SettingsChanged);
-            }
-
-            // Told as any place in the line is, so a reload meanwhile doesn't ask the person twice.
-            LinePlaces.Told?.Invoke(0);
-            _ = AskedForAgentAsync(unawaited, told: null, CancellationToken.None);
-
-            if (!late.Finishes)
-            {
-                return new(ApprovalAnswer.AskedOnly);
-            }
-
-            late.Leave(unawaited);
-            return await AnsweredLaterAsync(unawaited, cancellationToken).ConfigureAwait(false);
-        }
-
-        // Its card can outlast the agent's call, so the question is kept from the start and the call answered in time.
-        if (late is { AgentWaits: true, Question: null } && (hasWaited || _turns.TakesMore(asker!)) && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier, isAskedForAgent: true, isCallWaiting: true) is { } queued)
-        {
-            return IsSettledAlready(queued, late) ? new(ApprovalAnswer.SettingsChanged) : await AskedInTimeAsync(queued, late, isShown: true, cancellationToken).ConfigureAwait(false);
-        }
-
-        // Every request but one that never waits joins the one line, up to its bounds; one that never waits takes the turn now or is busy.
-        if (_turns.Join(asker, front) is not { } entry)
+        // A browser asks under a pairing the person made or is making, so it is as well known as a tool they connected.
+        if (_turns.Join(waits, front, isConfirmed: front || question?.IsConfirmed == true, isTerminal: edit is not null) is not { } entry)
         {
             return new(ApprovalAnswer.Busy);
         }
 
-        var inCall = Called(LateAsk.Current);
-        using var live = question is null ? null : new LiveAsk(question, earlier ?? new FirstAsked(_clock.GetUtcNow(), Deadline.Starting(_clock, OpenQuestion.KeptFor)), cancellationToken);
+        using var live = question is null ? null : new LiveAsk(question, cancellationToken);
         Watch(live);
 
         try
@@ -385,17 +340,18 @@ public sealed partial class ApprovalGate : IDisposable
             }
             catch (OperationCanceledException)
             {
-                return await EndedEarlyAsync().ConfigureAwait(false);
+                return EndedEarly();
             }
 
             // Asked again once its turn comes, since a person may have refused the same request while it waited.
-            if (cooldownKeys.Any(InCooldown))
+            if (IsHeldBack())
             {
                 return new(ApprovalAnswer.Cooldown);
             }
 
             // The window starts on its turn, when its card is first shown, never while it waits.
-            var deadline = earlier?.Card ?? Deadline.Starting(_clock, Limits.Window);
+            var window = question is null ? ApprovalLimits.Default.Window : Limits.Window;
+            var deadline = cardLeft ?? Deadline.Starting(_clock, window);
             var change = edit?.Invoke();
 
             if (edit is not null && change is null)
@@ -405,40 +361,39 @@ public sealed partial class ApprovalGate : IDisposable
 
             _asking = new Asking(question, change, deadline, entry);
 
-            var outlook = new CardOutlook(question, () => late is not null && StaysOpen(asker!, earlier));
+            var outlook = new CardOutlook(question, () => false) { Window = window, LastAnswer = use is null ? null : _history.LastAnswer(use) };
             live?.Shows(deadline, outlook);
-            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, entry, late is null ? null : outlook, live?.Token ?? cancellationToken).ConfigureAwait(false);
+            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, entry, card: null, live?.Token ?? cancellationToken).ConfigureAwait(false);
 
-            // Whichever came first decides it: what the person said, a changed setting, or the person putting it back.
+            // Whichever came first decides it: what the person said or a changed setting.
             if (live?.TryEnd(EndedBy.Card) == false)
             {
-                return await EndedEarlyAsync().ConfigureAwait(false);
+                return EndedEarly();
             }
 
-            if (answer.Answer == ApprovalAnswer.TimedOut && late is not null && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier) is { } open)
+            if (use is null)
             {
-                if (IsSettledAlready(open, late))
-                {
-                    return new(ApprovalAnswer.SettingsChanged);
-                }
-
-                if (!late.Finishes)
-                {
-                    return answer;
-                }
-
-                // The turn goes to the next request; the question goes on without it, and without the agent's call.
-                Finished(entry);
-                Uncalled(inCall);
-                late.Leave(open);
-                return await AnsweredLaterAsync(open, cancellationToken).ConfigureAwait(false);
+                return answer;
             }
 
             // One the owner withdrew, by a lock or a reload, went unanswered by nobody's choice, so it holds nothing back.
-            if (answer.Answer == ApprovalAnswer.Denied
+            if (question is not null && answer.Answer == ApprovalAnswer.Denied)
+            {
+                _history.Denied(use, question);
+                _history.Lift();
+            }
+            else if (answer.Allows && question is not null)
+            {
+                _history.Allowed(use);
+            }
+            else if (answer.Allows)
+            {
+                _history.Lift(use);
+            }
+            else if (answer.Answer == ApprovalAnswer.Denied
                 || (coolUnanswered && (answer.Answer == ApprovalAnswer.TimedOut || (answer.Answer == ApprovalAnswer.Cancelled && !Withdrawals.ByOwner))))
             {
-                CoolDown(cooldownKeys, question);
+                _history.HoldBack(use);
             }
 
             return answer;
@@ -447,53 +402,12 @@ public sealed partial class ApprovalGate : IDisposable
         {
             Unwatch(live);
             Finished(entry);
-            Uncalled(inCall);
         }
 
-        async ValueTask<CardAnswer> EndedEarlyAsync()
-        {
-            if (cancellationToken.IsCancellationRequested || live is null or { By: EndedBy.Nothing or EndedBy.Card })
-            {
-                return new(ApprovalAnswer.Cancelled);
-            }
+        bool IsHeldBack() => use is not null && _history.HoldsBack(use);
 
-            if (live.By == EndedBy.Settings)
-            {
-                return Settled(live, late);
-            }
-
-            // Put back by the person: the call waits on without its card, and the next request has the turn.
-            Finished(entry);
-            Uncalled(inCall);
-
-            return late is null || KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier ?? live.First, isCallWaiting: true) is not { } back ? new(ApprovalAnswer.TimedOut)
-                : IsSettledAlready(back, late) ? new(ApprovalAnswer.SettingsChanged)
-                : await AskedInTimeAsync(back, late, isShown: false, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private LateAsk? Called(LateAsk? inCall)
-    {
-        if (inCall is not null)
-        {
-            lock (_openLock)
-            {
-                _inCall.Add(inCall);
-            }
-        }
-
-        return inCall;
-    }
-
-    private void Uncalled(LateAsk? inCall)
-    {
-        if (inCall is not null)
-        {
-            lock (_openLock)
-            {
-                _inCall.Remove(inCall);
-            }
-        }
+        CardAnswer EndedEarly() =>
+            !cancellationToken.IsCancellationRequested && live?.By == EndedBy.Settings ? Settled(live, late) : new(ApprovalAnswer.Cancelled);
     }
 
     private void Finished(PromptTurns.Entry entry)
@@ -599,94 +513,37 @@ public sealed partial class ApprovalGate : IDisposable
     }
 
     /// <summary>Whether the same request was refused recently enough that asking again is refused.</summary>
-    /// <param name="cooldownKey">What counts as "the same request".</param>
+    /// <param name="use">What counts as "the same request".</param>
     /// <returns><see langword="true"/> if a refusal is still in force.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="cooldownKey"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="use"/> is null.</exception>
     /// <remarks>
     /// Public so the approver can consult it before releasing under a rule, so a person's explicit no
-    /// outranks an Allow and a rule never resurrects it. <see cref="AskAsync(IReadOnlyList{string}, AgentQuestion, CancellationToken, string)"/> keeps its own check, so removing this one narrows nothing.
+    /// outranks an Allow and a rule never resurrects it. <see cref="AskAsync(string, AgentQuestion, CancellationToken, bool)"/> keeps its own check, so removing this one narrows nothing.
     /// </remarks>
-    public bool IsInCooldown(string cooldownKey)
+    public bool IsInCooldown(string use)
     {
-        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(use);
 
-        return InCooldown(cooldownKey) && !IsToldItsRefusal(cooldownKey);
+        return _history.HoldsBack(use) && !IsToldItsRefusal(use);
     }
 
-    /// <summary>Holds the same request back as a person's refusal does, for one that was authorized and that keypaste then refused because asking again ends the same way.</summary>
-    /// <param name="cooldownKey">What counts as "the same request".</param>
-    internal void CoolDown(string cooldownKey) => CoolDown([cooldownKey], question: null);
+    /// <summary>Holds the same request back for a minute, for one that was authorized and that keypaste then refused because asking again ends the same way.</summary>
+    /// <param name="use">What counts as "the same request".</param>
+    internal void CoolDown(string use) => _history.HoldBack(use);
 
-    // Kept with what was refused, so a setting that lets that very request through ends it.
-    private void CoolDown(IReadOnlyList<string> cooldownKeys, AgentQuestion? question)
-    {
-        Refusal refusal = new(Deadline.Starting(_clock, Limits.DenialCooldown), question);
+    /// <summary>Ends every refusal a rule change answers, so its request is decided again by the new rule.</summary>
+    /// <param name="answered">Which the change answers.</param>
+    internal void ClearCooldowns(Func<string, bool> answered) => _history.Forget(answered);
 
-        foreach (var cooldownKey in cooldownKeys)
-        {
-            _cooldowns[cooldownKey] = refusal;
-        }
-
-        // The setting may have changed between the answer and now.
-        if (refusal.IsLifted)
-        {
-            Lift();
-        }
-    }
-
-    private void Lift()
-    {
-        foreach (var lifted in _cooldowns.Where(held => held.Value.IsLifted))
-        {
-            _cooldowns.TryRemove(lifted);
-        }
-    }
-
-    /// <summary>Ends every refusal whose key a rule change answers, so its request is decided again by the new rule.</summary>
-    /// <param name="answered">Which keys the change answers.</param>
-    internal void ClearCooldowns(Func<string, bool> answered)
-    {
-        foreach (var key in _cooldowns.Keys.Where(answered))
-        {
-            _cooldowns.TryRemove(key, out _);
-        }
-    }
-
-    /// <summary>How long a refusal under this key still holds the same request back, or nothing when none does.</summary>
-    /// <param name="cooldownKey">What counts as "the same request".</param>
+    /// <summary>How long a refusal still holds the same request back, or nothing when none does.</summary>
+    /// <param name="use">What counts as "the same request".</param>
     /// <returns>The time left, measured as <see cref="IsInCooldown"/> measures it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="cooldownKey"/> is null.</exception>
-    public TimeSpan CooldownLeft(string cooldownKey)
+    /// <exception cref="ArgumentNullException"><paramref name="use"/> is null.</exception>
+    public TimeSpan CooldownLeft(string use)
     {
-        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(use);
 
-        return _cooldowns.TryGetValue(cooldownKey, out var refusal) ? refusal.Until.Standing(_clock) : TimeSpan.Zero;
-    }
-
-    /// <summary>
-    /// Whether a refusal still stands, on whichever clock has run <em>least</em>.
-    /// </summary>
-    /// <remarks>
-    /// The opposite of the rule a prompt's window uses, and deliberately. A window closes on whichever
-    /// clock ran furthest, because both kinds of clock error should cost at most another prompt. A
-    /// cooldown is a person's "no", so the failure to avoid is ending it early: a wall clock nudged
-    /// forward, or a machine that suspended, must not become a way to ask the same question again.
-    /// <see cref="Deadline"/> holds both readings so each side can pick its own direction.
-    /// </remarks>
-    private bool InCooldown(string cooldownKey)
-    {
-        if (!_cooldowns.TryGetValue(cooldownKey, out var refusal))
-        {
-            return false;
-        }
-
-        if (refusal.Until.StillInForce(_clock))
-        {
-            return true;
-        }
-
-        _cooldowns.TryRemove(cooldownKey, out _);
-        return false;
+        return _history.HeldFor(use);
     }
 
     /// <inheritdoc/>
@@ -699,11 +556,6 @@ public sealed partial class ApprovalGate : IDisposable
 
         _disposed = true;
         EndAllOpen();
-    }
-
-    private sealed record Refusal(Deadline Until, AgentQuestion? Question)
-    {
-        internal bool IsLifted => Question?.Standing().As == StandsAs.GoesThrough;
     }
 
     private sealed record Asking(AgentQuestion? Question, TerminalEditPrompt? Edit, Deadline Window, PromptTurns.Entry Entry);

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -22,7 +23,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
 
     private static readonly TimeSpan _lifetime = WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld;
     // Space for a full list ending every poll throughout the time results are kept.
-    internal static readonly int MostPending = WaitingToUnlock.MostWaiting * (int)(WaitingToUnlock.UnlockedHeld / UnlockHold.Poll);
+    internal static readonly int MostPending = WaitingRequests.MaximumInLine * (int)(WaitingToUnlock.UnlockedHeld / UnlockHold.Poll);
     private readonly Lock _gate = new();
     private readonly List<Watch> _pending = [];
     private readonly Queue<(string Token, string VaultKey, bool Recorded, long? WithoutReceipt)> _history = [];

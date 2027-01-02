@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -246,7 +247,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             LastRequestAt = before?.LastRequestAt ?? now,
             HasAsked = before?.HasAsked ?? false,
             Exposure = request.Exposure ?? [],
-            Bridge = request.Bridge,
             Asking = AskingOn(request, connectionId),
             Waited = request.Waited,
             Browser = browser,
@@ -371,7 +371,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Ended);
 
         // What a search raises ends with the connection it came on.
-        LateAsk.Current = Late(connectionId, finishes: false, string.Empty, string.Empty, waits: false);
+        LateAsk.Current = Late(asker, finishes: false, [], string.Empty, waits: false);
         static FindReply Refused(AuditMethod method, string reason) => new(false, [], reason, true) { Refusal = method };
 
         ValueTask<FindReply> Judge() => Decided(token => _inner.FindAsync(request, asker, token), lifetime, Refused, lifetime.Ended, withdrawn.Token);
@@ -395,28 +395,13 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <inheritdoc/>
-    public async ValueTask<CredentialReply> RequestAsync(
-        CredentialRequest request,
-        string connectionId,
-        CancellationToken cancellationToken)
+    public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
+        RequestInCallAsync(request, connectionId, call: null, cancellationToken);
+
+    private async ValueTask<CredentialReply> RequestInCallAsync(CredentialRequest request, string connectionId, Deadline? call, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return await RequestThroughAsync(request, connectionId, (asker, token) => ReadAsync(request, asker, token), waits: true, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Admits, decides, commits and records a request for one field as <see cref="RequestAsync"/> does, with <paramref name="decide"/>
-    /// deciding it: the owner's handler asking under the rules, or releasing a field the person already chose in a value prompt.
-    /// <paramref name="waits"/> is false for a field found while deciding another request, which is judged again whole or not at all.
-    /// </summary>
-    private async ValueTask<CredentialReply> RequestThroughAsync(
-        CredentialRequest request,
-        string connectionId,
-        Func<AskingAgent, CancellationToken, ValueTask<CredentialReply>> decide,
-        bool waits,
-        CancellationToken cancellationToken)
-    {
         var seen = request.Reason;
 
         AuditRecord LineOf(CredentialReply told)
@@ -464,7 +449,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             var release = new Release(lifetime, waiting);
 
             var reply = await Decided(
-                token => decide(asker, token),
+                token => ReadAsync(request, asker, token),
                 lifetime,
                 CredentialRefused,
                 waiting,
@@ -481,25 +466,15 @@ public sealed partial class SessionAuthority : IApproverHandler
             return reply.Decision == AuditDecision.Granted ? reply with { Release = release, HandOver = release.Id } : reply;
         }
 
-        CredentialReply judged;
+        var (judged, late) = await AnsweredLaterAsync(
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
+            request.Reason,
+            request.Waits,
+            () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
+            call).ConfigureAwait(false);
 
-        if (waits)
-        {
-            (judged, seen) = await AnsweredLaterAsync(
-                connectionId,
-                ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
-                request.Reason,
-                request.Waits,
-                () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
-                CredentialRefused).ConfigureAwait(false);
-        }
-        else
-        {
-            var late = LateAsk.Current;
-            judged = late is { Finishes: false } && IsAskedInAnotherCall(late) ? CredentialRefused(AuditMethod.TimedOut, NotAnsweredYet) : await Judge().ConfigureAwait(false);
-            seen = late?.Reason ?? seen;
-        }
-
+        seen = late.Reason;
         var delivered = Deliverable(judged with { Session = request.Session });
         var answered = Answer(delivered);
 
@@ -520,7 +495,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 },
                 unsent: (method, reason) => LineOf(CredentialRefused(method, reason) with { Entry = entry, Item = item, Session = session, Typed = typed }));
         }
-        else if (delivered.Decision == AuditDecision.Granted)
+
+        if (delivered.Decision == AuditDecision.Granted && answered.Decision != AuditDecision.Granted)
         {
             _environments?.Narrate?.Invoke($"refused {delivered.Entry} for {client}: {_unrecordedNarration}");
         }
@@ -597,9 +573,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             return judged.Decision == AuditDecision.Granted ? judged with { Release = release, HandOver = release.Id } : judged;
         }
 
-        (var reply, seen) = await AnsweredLaterAsync(
-            connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
+        var (reply, late) = await AnsweredLaterAsync(
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
             () => JudgedAsync(
@@ -608,9 +584,9 @@ public sealed partial class SessionAuthority : IApproverHandler
                 (method, reason) => SetRefused(method, reason, []),
                 judged => judged.Method == AuditMethod.VaultChanged,
                 Judge,
-                cancellationToken),
-            (method, reason) => SetRefused(method, reason, [])).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
 
+        seen = late.Reason;
         reply = reply with { Session = request.Session };
 
         if (reply.Decision == AuditDecision.Granted && !ApproverProtocol.Fits(reply with { Recorded = true }))
@@ -633,7 +609,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 given: () => given.ForEach(field => Record(lifetime, [field.Entry], client, how, field.Item)),
                 unsent: (method, reason) => RefusalOf(SetRefused(method, reason, entries) with { Items = items, Session = session }));
         }
-        else if (reply.Decision == AuditDecision.Granted)
+
+        if (reply.Decision == AuditDecision.Granted && answered.Decision != AuditDecision.Granted)
         {
             _environments?.Narrate?.Invoke($"refused a set for {client}: {_unrecordedNarration}");
         }
@@ -1028,8 +1005,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         static SaveReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 
         var finished = await FinishedLaterAsync(
-            connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
@@ -1112,8 +1089,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         static SessionItemChanger.Decided Refused(AuditMethod method, string reason) => new(new ItemChangeReply(AuditDecision.Denied, method, reason));
 
         var finished = await FinishedLaterAsync(
-            connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
@@ -1296,9 +1273,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         RunReply Unanswered(AuditMethod method, string reason) => RunRefused(request, OutcomeOf(method), method, reason);
 
-        (var decided, seen) = await AnsweredLaterAsync(
-            connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
+        var (decided, late) = await AnsweredLaterAsync(
+            asker,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
             () => JudgedAsync(
@@ -1315,16 +1292,16 @@ public sealed partial class SessionAuthority : IApproverHandler
                             reply => Lacked(request.References?.Any(reference => reference.Parsed is EntryReference) == true, reply.Method, reply.Logged),
                             Unanswered,
                             token).ConfigureAwait(false);
-                        EndPicks(run.Method);
+                        EndPicks(run);
                         return run;
                     },
                     admitted,
                     Unanswered,
                     CancellationToken.None,
                     cancellationToken),
-                cancellationToken),
-            Unanswered).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
 
+        seen = late.Reason;
         var delivered = Deliverable(asked, decided with { Session = request.Session });
         var answered = Answer(delivered);
 
@@ -1344,7 +1321,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 },
                 unsent: (method, reason) => LineOf(stopped.Stopped(method, reason)));
         }
-        else if (delivered.Set.Outcome == EnvOutcome.Resolved)
+
+        if (delivered.Set.Outcome == EnvOutcome.Resolved && answered.Set.Outcome != EnvOutcome.Resolved)
         {
             _environments?.Narrate?.Invoke($"refused a run for {client}: {_unrecordedNarration}");
         }
@@ -1582,14 +1560,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return false;
             }
 
-            // A denial cools down every run of this connection and each field it asked for, whichever
-            // connection asks next and whether a run or a credential request reaches it: another argument,
-            // another project from the same agent, or a set sharing one of these fields is not a new question (T-11).
-            string[] cooldownKeys =
-            [
-                "run\0" + asker.ConnectionId,
-                .. entries.Select(entry => _inner.CooldownKey(entry.Name, RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
-            ];
+            var use = ApprovalGate.UseOf(asker.Window, "run", [request.Directory, .. request.Command, .. entries.Select(entry => _inner.FieldOf(entry.Name, RequestSubject.Parse(entry.Field))).Order(StringComparer.Ordinal)]);
 
             var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
             question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Exposure = exposure, Folder = HomeFolder.Shorten(request.Directory), TimeLimit = request.TimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null }, Standing = _inner.StandingOf(access, now => Stands(now, PlaceOf(now))), DecidedBy = AgentQuestion.SettingsOf(deciding), IsReadingOff = deciding.Exists(each => each.IsReadingOff) };
@@ -1602,16 +1573,16 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             yes = null;
 
-            // Another run refused a moment ago holds this one back, whatever is allowed since.
-            if (decisions.TrueForAll(each => each.Decided.Rule == AccessRule.Allow) && !cooldownKeys.Any(environments.Gate.IsInCooldown))
+            // The same run refused a moment ago is held back, whatever is allowed since.
+            if (decisions.TrueForAll(each => each.Decided.Rule == AccessRule.Allow) && !environments.Gate.IsInCooldown(use))
             {
                 allowedBy = decisions[0].Decided;
                 return true;
             }
 
-            var said = await environments.Gate.AskAsync(cooldownKeys, question, withdrawn, asker.Key).ConfigureAwait(false);
+            var said = await environments.Gate.AskAsync(use, question, withdrawn).ConfigureAwait(false);
             answer = said.Answer;
-            refusedLately = answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately(cooldownKeys) : string.Empty;
+            refusedLately = answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately(use) : string.Empty;
 
             // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up. The lock may end the card before it reaches this wait.
             if (withdrawn.IsCancellationRequested || Withdrawals.ByOwner)
@@ -1778,8 +1749,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 picks,
                 request,
                 access,
-                "run\0" + asker.ConnectionId,
-                asker.Key,
+                asker.Window,
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 admitted,
                 environments,
@@ -2415,12 +2385,10 @@ public sealed partial class SessionAuthority : IApproverHandler
         _attached.TryRemove(connectionId, out var gone);
         _handingOver.TryRemove(connectionId, out _);
 
-        // A bridge's questions end with the last of its connections.
-        var askedBy = gone?.AskedBy ?? connectionId;
-
-        if (!_attached.Values.Any(attached => attached.AskedBy == askedBy))
+        // A window's questions end with the last of its connections.
+        if (gone?.Asking.Window is { } window && !_attached.Values.Any(attached => attached.Asking.Window == window))
         {
-            _environments?.Gate.EndOpen(askedBy);
+            _environments?.Gate.EndOpen(window);
         }
 
         DiscardStaged(connectionId);
@@ -2460,6 +2428,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ApprovalAnswer.AskedOnly => NotAnsweredYet,
         ApprovalAnswer.Busy => "another request is waiting for an answer; ask again once it has one",
         ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
+        ApprovalAnswer.Repeated => ApprovalAnswers.UsedAlready,
         _ => "the prompt could not be shown, so nobody was asked",
     };
 
@@ -2572,6 +2541,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             Run = run,
             Program = asker?.Path,
             Folder = request.Client?.Folder,
+
+            // The process is the system's word, and beside it the bridge's own ID tells its run from a later one under the same process number.
+            Bridge = PipeCaller.CurrentBridge is { Pid: { } pid } peer && request.Bridge is { } bridge ? string.Create(CultureInfo.InvariantCulture, $"{pid} {peer.Token?.ToHex()} {bridge}") : null,
         };
     }
 
@@ -2631,14 +2603,8 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         internal IReadOnlyList<string> Exposure { get; init; } = [];
 
-        /// <summary>What the connections of its bridge have in common, or null when it said nothing.</summary>
-        internal string? Bridge { get; init; }
-
         /// <summary>Who its requests are decided as.</summary>
         internal required AskingAgent Asking { get; init; }
-
-        /// <summary>What the questions it leaves open are kept under: its bridge, whose other connections may collect the answer while the same program asks, or itself.</summary>
-        internal string AskedBy => Bridge is { } bridge ? $"{OfBridge(bridge)}\0{Asking.Proof}" : Asking.ConnectionId;
 
         /// <summary>How long the call it attached for had already waited for the unlock.</summary>
         internal TimeSpan Waited { get; init; }

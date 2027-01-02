@@ -186,6 +186,27 @@ public sealed class SwitchedOffTests : IDisposable
         await Eventually.HoldsAsync(() => _owner.Writes == 1, _wait, "the save was never made");
     }
 
+    /// <summary>A value asked for while it couldn't be found turns out to be stored once the switch is on, after the call ended: nothing is read for it, and the next same call asks for that field.</summary>
+    [Fact]
+    public async Task A_value_found_after_its_call_is_asked_about_by_the_next_one()
+    {
+        Turn(ScopeKind.ReadValues, isOn: true);
+        Assert.Equal(AuditMethod.TimedOut, (await ValueAsync(waits: false)).Method);
+        await _owner.Person.NextAsync();
+
+        Turn(ScopeKind.Logins, isOn: true);
+        var asked = ValueAsync(waits: true);
+
+        var card = await _owner.Person.NextAsync();
+        Assert.Equal(AskedFor.Read, card.Question.Ask.For);
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+        Assert.NotNull((await asked).Release);
+        Assert.Equal(2, _owner.Person.Shown);
+
+        Task<ValueReply> ValueAsync(bool waits) =>
+            _owner.ValueAsync(string.Empty, string.Empty, waits: waits, with: request => request with { Stage = string.Empty, Item = "Work/Northwind", Field = "password" }).WaitAsync(_wait, DecidingOwner.Token);
+    }
+
     /// <summary>A field of a login the tool finds reads as one it doesn't have while it is a private key, so both ask about private keys.</summary>
     [Theory]
     [InlineData("deploy key")]

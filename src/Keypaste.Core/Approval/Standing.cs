@@ -36,9 +36,3 @@ internal readonly record struct Standing(StandsAs As, LoggedAs? Stops = null)
             ? Refused(new LoggedAs(never.IsOutOfSight ? AuditMethod.OutOfScope : AuditMethod.Blocked, ApproverHandler.Blocked(never)) { Decided = AuditDeciders.Of(never) })
             : mayGoThrough && decisions.All(each => each.Rule == AccessRule.Allow) ? new(StandsAs.GoesThrough) : Asked;
 }
-
-/// <summary>When a request was first asked about, which a question asked again in its place keeps.</summary>
-/// <param name="Asked">When.</param>
-/// <param name="Window">How long it can wait from then.</param>
-/// <param name="Card">How long its card had from then where it was up in the agent's own call, or null.</param>
-internal sealed record FirstAsked(DateTimeOffset Asked, Deadline Window, Deadline? Card = null);

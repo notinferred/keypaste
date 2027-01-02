@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
@@ -118,6 +119,15 @@ public sealed record AppSettings
     internal const string ClearCopiedKey = "clear_copied_seconds";
     internal const string HideRevealedKey = "hide_revealed_seconds";
 
+    internal const string RequestsSectionName = "requests";
+    internal const string CardShownKey = "card_seconds";
+    internal const string RequestKeptKey = "keep_minutes";
+    internal const string DenialCooldownKey = "after_deny_minutes";
+    internal const string QuietAfterDenialsKey = "quiet_after_denials";
+    internal const string QuietAfterCardsKey = "quiet_after_cards";
+    internal const string MostWaitingKey = "most_waiting";
+    internal const string UntilLockedText = "until-locked";
+
     /// <summary>The shortest a copied or revealed value may be set to stay, in seconds: long enough to paste or read it.</summary>
     public const int MinimumExposureSeconds = 5;
 
@@ -143,6 +153,7 @@ public sealed record AppSettings
     public const int DefaultCertificateWarningDays = 30;
 
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
+    private const string _denialCooldownComment = "how long a denied request is refused: 0, 1, 5 or 30, or until-locked";
     private const string _accountVaultComment = "a vault the local account holds";
     private const string _hiddenSuggestionComment = "a suggestion hidden in the desktop app";
     private const string _quickUnlockOnComment = "the vaults Settings turned Windows Hello or Touch ID on for, on this computer; one not listed is off";
@@ -150,6 +161,7 @@ public sealed record AppSettings
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
     private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, Upgrades.AppSettingsUpgrade.LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
+    private static readonly string[] _requestsKeys = [CardShownKey, RequestKeptKey, DenialCooldownKey, QuietAfterDenialsKey, QuietAfterCardsKey, MostWaitingKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, RetiredTableWidthsKey];
 
     private static readonly string[] _header =
@@ -295,6 +307,10 @@ public sealed record AppSettings
     /// <summary>Whether a request's card appears without taking the keyboard from the app in use; on until turned off, and only a 0 in the file turns it off.</summary>
     /// <remarks>In its own section, <c>[[cards]]</c>, written only once turned off. The unlock card, which asks for the master password, always takes the keyboard.</remarks>
     public bool KeepTyping { get; init; } = true;
+
+    /// <summary>How long and how often agents' requests may ask for the person's attention, on this computer and for every vault.</summary>
+    /// <remarks>In its own section, <c>[[requests]]</c>, written only once one differs. A value that can't be read, or is none of its choices, is its default.</remarks>
+    public ApprovalLimits Requests { get; init; } = ApprovalLimits.Default;
 
     /// <summary>Whether keypaste sends nothing over the internet, whatever its other settings say, which it leaves as they are; off until turned on.</summary>
     /// <remarks>
@@ -510,6 +526,11 @@ public sealed record AppSettings
             settings = settings with { KeepTyping = NumberOf(cards, KeepTypingKey) != 0 };
         }
 
+        if (document.Tables.FirstOrDefault(IsRequestsSection) is { } requests)
+        {
+            settings = settings with { Requests = RequestsIn(requests) };
+        }
+
         if (document.Tables.FirstOrDefault(IsProtectionSection) is { } protection)
         {
             settings = settings with
@@ -697,6 +718,7 @@ public sealed record AppSettings
         var tray = existing.Tables.FirstOrDefault(IsTraySection);
         var screen = existing.Tables.FirstOrDefault(IsScreenSection);
         var cards = existing.Tables.FirstOrDefault(IsCardsSection);
+        var requests = existing.Tables.FirstOrDefault(IsRequestsSection);
         var internet = existing.Tables.FirstOrDefault(IsInternetSection);
         var protection = existing.Tables.FirstOrDefault(IsProtectionSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
@@ -848,6 +870,16 @@ public sealed record AppSettings
                 }
             }
 
+            if (requests is not null || settings.Requests != ApprovalLimits.Default)
+            {
+                Write(writer, settings.Requests);
+
+                if (requests is not null && !TryWrite(writer, requests.Pairs.Where(pair => !_requestsKeys.Contains(pair.Key, StringComparer.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             if (protection is not null || !settings.LockOnSleep || !settings.LockWithScreen
                 || settings.ClearCopiedSeconds != DefaultClearCopiedSeconds || settings.HideRevealedSeconds != DefaultHideRevealedSeconds)
             {
@@ -888,7 +920,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(HiddenSuggestionSectionName).Text(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !ReferenceEquals(other, cards) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !ReferenceEquals(other, cards) && !ReferenceEquals(other, requests) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockSection(other)))
             {
                 var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
 
@@ -911,6 +943,28 @@ public sealed record AppSettings
         }
 
         return true;
+    }
+
+    private static void Write(TomlWriter writer, ApprovalLimits requests)
+    {
+        writer.BlankLine().Table(RequestsSectionName)
+            .Number(CardShownKey, (int)requests.Window.TotalSeconds, "how long a request's card is shown: 15, 30, 45 or 55")
+            .Number(RequestKeptKey, (int)requests.KeptFor.TotalMinutes, "how long a request waits: 15, 30, 60 or 240");
+
+        if (requests.DenialCooldown == ApprovalLimits.UntilLocked)
+        {
+            writer.Text(DenialCooldownKey, UntilLockedText, _denialCooldownComment);
+        }
+        else
+        {
+            writer.Number(DenialCooldownKey, (int)requests.DenialCooldown.TotalMinutes, _denialCooldownComment);
+        }
+
+        writer.Number(QuietAfterDenialsKey, CountOf(requests.QuietAfterDenials), "denials before the same request shows no card: 1, 2, 3 or 5, or 0 for never")
+            .Number(QuietAfterCardsKey, CountOf(requests.QuietAfterCards), "cards denied or left in 10 minutes before an agent's next show none: 3, 5 or 10, or 0 for never")
+            .Number(MostWaitingKey, requests.MostWaiting, "how many requests may wait: 3, 6 or 12");
+
+        static int CountOf(int count) => count == ApprovalLimits.Never ? 0 : count;
     }
 
     private static void Write(TomlWriter writer, WindowLayout layout)
@@ -1021,6 +1075,31 @@ public sealed record AppSettings
 
     private static int? NumberOf(TomlTable table, string key) =>
         table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Number ? pair.Value.Number : null;
+
+    private static bool IsRequestsSection(TomlTable table) => string.Equals(table.Name, RequestsSectionName, StringComparison.Ordinal);
+
+    // Each missing or unreadable value is read as one that is no choice, which the limits turn into their default.
+    private static ApprovalLimits RequestsIn(TomlTable table)
+    {
+        const int none = -1;
+
+        return new ApprovalLimits
+        {
+            Window = TimeSpan.FromSeconds(NumberOf(table, CardShownKey) ?? none),
+            KeptFor = TimeSpan.FromMinutes(NumberOf(table, RequestKeptKey) ?? none),
+            DenialCooldown = TextOf(table, DenialCooldownKey) == UntilLockedText ? ApprovalLimits.UntilLocked : TimeSpan.FromMinutes(NumberOf(table, DenialCooldownKey) ?? none),
+            QuietAfterDenials = CountIn(QuietAfterDenialsKey),
+            QuietAfterCards = CountIn(QuietAfterCardsKey),
+            MostWaiting = NumberOf(table, MostWaitingKey) ?? none,
+        };
+
+        int CountIn(string key) => NumberOf(table, key) switch
+        {
+            0 => ApprovalLimits.Never,
+            { } count and not ApprovalLimits.Never => count,
+            _ => none,
+        };
+    }
 
     private static bool IsCardsSection(TomlTable table) => string.Equals(table.Name, CardsSectionName, StringComparison.Ordinal);
 

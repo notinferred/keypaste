@@ -6,6 +6,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -14,6 +15,9 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class LockedAppEndpointTests : IDisposable
 {
+    // Agents and terminals, which keypaste can't recognize, have all places but the last quarter.
+    private const int _agentPlaces = 9;
+
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-locked-app-tests-").FullName;
@@ -351,16 +355,15 @@ public sealed class LockedAppEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task EachBridgeAtTheWaitingLimit_GetsItsOwnReceiptAndOnlyOneLine()
+    public async Task EachWaitUpToTheLimit_GetsItsOwnReceiptAndOnlyOneLine()
     {
         using var log = new OwnerLog(_home);
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
         using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
         var calls = new List<(string Token, string Receipts)>();
-        for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+        for (var i = 0; i < _agentPlaces; i++)
         {
-            var requester = $"editor {i / WaitingToUnlock.MostPerRequester}";
-            var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, requester, "a value", AgentWaitReceipts.NewReference(), Token);
+            var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", $"value {i}", AgentWaitReceipts.NewReference(), Token);
             Assert.NotNull(token);
             Assert.NotNull(receipts);
             calls.Add((token, receipts));
@@ -374,7 +377,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.All(confirmations, receipt => Assert.True(receipt.Recorded));
         Assert.Empty(waiting.Waiting);
         _clock.Advance(WaitingToUnlock.Expiry);
-        Assert.Equal(WaitingToUnlock.MostWaiting, log.Lines().Count);
+        Assert.Equal(_agentPlaces, log.Lines().Count);
         Assert.All(log.Lines(), line => Assert.Equal("cancelled", line.GetProperty("method").GetString()));
     }
 
@@ -385,7 +388,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
         using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
         var previous = new List<string>();
-        for (var i = 0; i < WaitingToUnlock.MostWaiting * 2; i++)
+        for (var i = 0; i < WaitingRequests.MaximumInLine * 2; i++)
         {
             var earlier = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
             Assert.NotNull(earlier.Token);
@@ -452,31 +455,22 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.False(await LockedAppEndpoint.LockAsync(_name, Token));
     }
 
-    /// <summary>A bridge without a label says which it is, so an agent that calls itself something else each time holds no more places.</summary>
-    [Fact]
-    public void AnAgentsPlacesAreCountedUnderItsBridge_WhateverItCallsItself()
+    /// <summary>The line counts no name, since an agent writes its own: whatever they call themselves, agents leave the last places to a browser.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AgentsLeaveABrowserAPlace_WhateverTheyCallThemselves(bool changes)
     {
-        JsonObject Ask(string from, string name, string? bridge)
+        for (var i = 0; i < _agentPlaces; i++)
         {
-            JsonObject line = new() { ["kind"] = "wait", ["from"] = from, ["requester"] = name, ["asked"] = "a value" };
-
-            if (bridge is not null)
-            {
-                line["bridge"] = bridge;
-            }
-
-            return LockedAppEndpoint.Answer(line, _vault, _waiting);
+            Assert.NotNull(Ask("agent", changes ? $"tool-{i}" : "tool", $"value {i}")["token"]);
         }
 
-        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
-        {
-            Assert.NotNull(Ask("agent", $"tool-{i}", "one")["token"]);
-        }
+        Assert.NotNull(Ask("agent", "one-more")["refusal"]);
+        Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out _, isConfirmed: true));
 
-        Assert.NotNull(Ask("agent", "one-more", "one")["refusal"]);
-        Assert.NotNull(Ask("agent", "tool-0", "two")["token"]);
-        Assert.NotNull(Ask("agent", "one-more", null)["token"]);
-        Assert.Equal(["tool-0", "tool-1", "tool-2", "tool-0", "one-more"], _waiting.Waiting.Select(row => row.Requester));
+        JsonObject Ask(string from, string name, string asked = "a value") =>
+            LockedAppEndpoint.Answer(new JsonObject { ["kind"] = "wait", ["from"] = from, ["requester"] = name, ["asked"] = asked }, _vault, _waiting);
     }
 
     [Theory]
@@ -661,17 +655,17 @@ public sealed class LockedAppEndpointTests : IDisposable
         using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock);
         List<string?> tokens = [];
 
-        for (var i = 0; i <= WaitingToUnlock.MostPerRequester; i++)
+        for (var i = 0; i <= _agentPlaces; i++)
         {
-            tokens.Add((await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token)).Token);
+            tokens.Add((await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", $"value {i}", Token)).Token);
         }
 
         var (_, refusal) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token);
         _clock.Advance(WaitingToUnlock.Expiry);
 
-        Assert.All(tokens.Take(WaitingToUnlock.MostPerRequester), token => Assert.NotNull(token));
+        Assert.All(tokens.Take(_agentPlaces), token => Assert.NotNull(token));
         Assert.Null(tokens[^1]);
-        Assert.Contains("ask again once it is unlocked", refusal, StringComparison.Ordinal);
+        Assert.Contains("ask again once it is", refusal, StringComparison.Ordinal);
         Assert.Equal(UnlockWaitState.Gone, await LockedAppEndpoint.StateAsync(_name, tokens[0]!, Token));
     }
 

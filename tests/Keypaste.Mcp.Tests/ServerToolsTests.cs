@@ -338,7 +338,7 @@ public sealed class ServerToolsTests
         var text = TextOf(result);
 
         Assert.NotEqual(true, result.IsError);
-        Assert.Contains("Make the same call again once they're back", text, StringComparison.Ordinal);
+        Assert.Contains("Make the same call again, with the same reason, once they're back", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Don't ask again", text, StringComparison.Ordinal);
     }
 

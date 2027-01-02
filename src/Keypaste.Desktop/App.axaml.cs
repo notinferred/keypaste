@@ -218,7 +218,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
-        var turns = new PromptTurns();
+        var turns = new PromptTurns { Limits = preferences.Current.Requests };
+        preferences.Changed += (_, _) => turns.Limits = preferences.Current.Requests;
         var prompts = new SharedPromptScreen(TimeProvider.System, turns)
         {
             CaptureWarning = _captureWarning,
@@ -231,7 +232,7 @@ internal sealed partial class App : Application, IDisposable
         var saves = new SaveNotices(TimeProvider.System, prompts, OpenWindow);
         _saves = saves;
         _unanswered = new UnansweredRequests { BringForward = () => _ = prompts.BringForward() };
-        var waiting = new WaitingToUnlock(Clock, () => _vaults is { } open ? OpenWaitingLog(open.Home) : null);
+        var waiting = new WaitingToUnlock(Clock, () => _vaults is { } open ? OpenWaitingLog(open.Home) : null, turns);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
