@@ -65,14 +65,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly Dictionary<AppVaultSession, DateTimeOffset> _updatedAt = [];
 
     // The vaults changed since the sidebar last counted them. A save marks its own on the thread pool.
-    private readonly ConcurrentDictionary<AppVaultSession, byte> _uncounted = [];
-    private readonly ConcurrentDictionary<AppVaultSession, ReadAhead<VaultSection.Counted>> _countedAhead = [];
+    private readonly ConcurrentDictionary<AppVaultSession, long> _uncounted = [];
+    private readonly ReadsAhead<VaultSection.Counted> _countedAhead = new();
 
     // Saved since Security last checked them, while more is being written.
     private readonly ConcurrentDictionary<AppVaultSession, byte> _unchecked = [];
 
     // Changed from outside the window since the screen in view last read them.
-    private readonly ConcurrentDictionary<AppVaultSession, byte> _unshown = [];
+    private readonly ConcurrentDictionary<AppVaultSession, long> _unshown = [];
+
+    // Tells one change marked in those from the next.
+    private long _marks;
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
@@ -2369,7 +2372,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         _updatedAt.Remove(session);
         _uncounted.TryRemove(session, out _);
-        _countedAhead.TryRemove(session, out _);
+        _countedAhead.Drop(session);
         _unchecked.TryRemove(session, out _);
         _unshown.TryRemove(session, out _);
     }
@@ -2592,7 +2595,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         // Asked again, since one that began since has put out the readings, and its own show both.
-        if (!session.IsReadingDue && _unshown.TryRemove(session, out _) && ReadsVault(session))
+        if (!session.IsReadingDue && ReadsVault(session) && Content is EntriesViewModel entries)
+        {
+            entries.ShowChangeFromElsewhere(session, _unshown);
+        }
+        else if (!session.IsReadingDue && _unshown.TryRemove(session, out _) && ReadsVault(session))
         {
             ShowChangeInView();
         }
@@ -2617,7 +2624,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             if (merged.Merged)
             {
-                _uncounted[session] = 0;
+                _uncounted[session] = Interlocked.Increment(ref _marks);
             }
 
             Post(() => ShowMerged(session, merged));
@@ -3005,7 +3012,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (sender is AppVaultSession session)
         {
-            _unshown[session] = 0;
+            _unshown[session] = Interlocked.Increment(ref _marks);
         }
     }
 
@@ -3032,7 +3039,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         // Marked before the window's thread looks, so an edit made as a save ends is counted by that end or by its own turn.
-        _uncounted[session] = 0;
+        _uncounted[session] = Interlocked.Increment(ref _marks);
         Post(() =>
         {
             _updatedAt.Remove(session);
@@ -3052,12 +3059,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <returns>Whether it was counted.</returns>
     private bool CountChanged(AppVaultSession session)
     {
-        if (session.IsReadingDue || !_uncounted.TryRemove(session, out _))
+        if (!_countedAhead.TryTake(session, _uncounted, out var ahead))
         {
             return false;
         }
 
-        _countedAhead.TryRemove(session, out var ahead);
         Count(session, ahead);
         return true;
     }
@@ -3066,10 +3072,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void OnWriteEnded(object? sender, bool saved)
     {
         // A refused write changed the vault too, until it was taken back.
-        if (sender is AppVaultSession session && _uncounted.ContainsKey(session)
-            && session.Read<ReadAhead<VaultSection.Counted>?>(vault => ReadAhead<VaultSection.Counted>.Of(vault, now => VaultSection.Read(now, session.Clock)), null) is { } ahead)
+        if (sender is AppVaultSession session && _uncounted.ContainsKey(session))
         {
-            _countedAhead[session] = ahead;
+            _countedAhead.Read(session, vault => VaultSection.Read(vault, session.Clock));
         }
     }
 

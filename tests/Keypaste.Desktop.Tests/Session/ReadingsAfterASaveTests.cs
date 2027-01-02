@@ -61,6 +61,47 @@ public sealed class ReadingsAfterASaveTests
         Assert.Contains(window.Items.Rows, row => row.Title == "from outside 0");
     });
 
+    /// <summary>The second save lands between the window finding the first one read and taking what it read, and has ended by then or is still read.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    public Task A_save_that_lands_as_the_window_takes_the_last_ones_reading_leaves_it_nothing_to_read(int taking, bool hasEnded) => On(async window =>
+    {
+        window.ShowItems();
+        window.WatchReads();
+        var lifetime = window.Session.Lifetime!;
+        Task<WriteOutcome> Write(string title) => Task.Run(() => window.Session.WriteFromOutside(lifetime, vault => { vault.AddEntry(new VaultEntry { Title = title }); return true; }).Outcome, Token);
+        Held? held = null;
+        var second = Task.FromResult(WriteOutcome.Failed);
+        window.Session.BeforeTaking = () =>
+        {
+            if (--taking != 0)
+            {
+                return;
+            }
+
+            held = hasEnded ? null : window.HoldReadings();
+            second = Write("two");
+            Assert.True(SpinWait.SpinUntil(() => held?.Reached.IsSet ?? second.IsCompleted, _wait));
+        };
+
+        Assert.Equal(WriteOutcome.Saved, await Write("one"));
+        await Until(() => taking <= 0);
+        using (held)
+        {
+            Assert.Equal(!hasEnded, window.Session.IsReadingDue);
+        }
+
+        Assert.Equal(WriteOutcome.Saved, await second);
+        await window.DrainAsync();
+
+        Assert.DoesNotContain(Environment.CurrentManagedThreadId, window.ReadOn);
+        Assert.Equal(3, window.Shell.Account.Vaults.Single().CountOf(ItemPlace.All));
+        Assert.Equal(["Login", "one", "two"], window.Items.Rows.Select(row => row.Title).Order(StringComparer.Ordinal));
+    });
+
     [Fact]
     public Task Two_writes_that_end_before_the_window_sees_either_leave_it_nothing_to_read() => On(async window =>
     {

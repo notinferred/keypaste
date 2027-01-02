@@ -9,10 +9,14 @@ internal sealed class ReadAhead<T>
 {
     // Weak, so what was read never keeps a locked vault's copy alive.
     private readonly WeakReference<Vault> _vault;
-    private readonly long _at;
-    private readonly T _read;
 
-    private ReadAhead(Vault vault, long at, T read) => (_vault, _at, _read) = (new WeakReference<Vault>(vault), at, read);
+    private ReadAhead(Vault vault, long at, T read) => (_vault, At, Read) = (new WeakReference<Vault>(vault), at, read);
+
+    /// <summary>The vault's <see cref="Vault.ChangeNumber"/> as it was read.</summary>
+    internal long At { get; }
+
+    /// <summary>What was read, whatever changed since.</summary>
+    internal T Read { get; }
 
     /// <summary>Reads the vault now; null when it was changed or saved meanwhile, so a later reading already kept is never put out by an earlier one.</summary>
     internal static ReadAhead<T>? Of(Vault vault, Func<Vault, T> read)
@@ -23,5 +27,5 @@ internal sealed class ReadAhead<T>
     }
 
     /// <summary>What was read, or null once <paramref name="vault"/>, the copy open now, is another or was changed or saved since.</summary>
-    internal T? For(Vault vault) => _vault.TryGetTarget(out var read) && ReferenceEquals(read, vault) && vault.ChangeNumber == _at ? _read : null;
+    internal T? For(Vault vault) => _vault.TryGetTarget(out var read) && ReferenceEquals(read, vault) && vault.ChangeNumber == At ? Read : null;
 }

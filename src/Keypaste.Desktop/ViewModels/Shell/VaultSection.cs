@@ -98,7 +98,7 @@ internal sealed class VaultSection
         IReadOnlyList<(SmartGroup Group, int Count)> SmartGroups);
 
     /// <summary>Counts each place from the vault's items and projects, dropping each item once counted, unless nothing in the vault changed since the last count; a locked vault counts nothing.</summary>
-    /// <param name="ahead">What a write counted off the window's thread as it ended, taken only while the vault is still as it was read.</param>
+    /// <param name="ahead">What a write counted off the window's thread as it ended. A change since is counted for itself.</param>
     internal void Count(ReadAhead<Counted>? ahead = null)
     {
         if (StillHolds)
@@ -119,8 +119,8 @@ internal sealed class VaultSection
         try
         {
             // Before the reading, so a change that lands while it runs is counted next time.
-            var changes = vault.ChangeNumber;
-            Take(ahead?.For(vault) ?? Read(vault, Session.Clock));
+            var changes = ahead?.At ?? vault.ChangeNumber;
+            Take(ahead?.Read ?? Read(vault, Session.Clock));
             _countedAt = changes;
             _counted = new WeakReference<Vault>(vault);
         }
