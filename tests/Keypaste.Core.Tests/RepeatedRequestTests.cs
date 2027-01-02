@@ -143,6 +143,80 @@ public sealed class RepeatedRequestTests : IDisposable
         }
     }
 
+    /// <summary>The call's time runs out while the gate records the allow it waited for: the call has the allow, which is used up.</summary>
+    [Fact]
+    public async Task An_allow_given_as_its_call_runs_out_of_time_is_not_lost()
+    {
+        WatchedClock watched = new(_clock);
+        using ApprovalGate gate = new(_person, watched, new PromptTurns()) { KeepsUnanswered = true };
+        var waited = AskAsync("KEY", waits: true, gate: gate);
+        var card = await _person.NextAsync();
+
+        // The next time the gate reads is as it records the answer, since it counts no time for a card the person has begun.
+        _person.Outlooks.Last().IsBegun = true;
+        var isContended = false;
+        watched.AtNextRead = () =>
+        {
+            var before = Monitor.LockContentionCount;
+
+            // On another thread, as a timer runs, since this one holds the gate's lock.
+            _ = Task.Run(() => _clock.Advance(ApprovalLimits.Default.Window), Token);
+            isContended = SpinWait.SpinUntil(() => Monitor.LockContentionCount > before, _patience);
+        };
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await waited.WaitAsync(_patience, Token));
+        Assert.True(isContended, "the call never came for its answer while it was recorded");
+        Assert.Equal(ApprovalAnswer.AskedOnly, await AskAsync("KEY", gate: gate));
+    }
+
+    /// <summary>The call that gave the reason the person read has gone: one that waited with another reason goes on to its own card, and the allow waits for the first reason again.</summary>
+    [Fact]
+    public async Task An_allow_whose_reason_no_waiting_call_gave_is_kept_while_they_go_on()
+    {
+        using var left = new CancellationTokenSource();
+        var deploy = AskAsync("KEY", waits: true, token: left.Token);
+        var card = await _person.NextAsync();
+        var mail = Call("mail it out");
+        var second = AskAsync(mail, question => question);
+        await left.CancelAsync();
+        Assert.Equal(ApprovalAnswer.Cancelled, await deploy.WaitAsync(_patience, Token));
+
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+        Assert.Equal(ApprovalAnswer.SettingsChanged, await second.WaitAsync(_patience, Token));
+        second = AskAsync(mail, question => question);
+        card = await _person.NextAsync();
+
+        Assert.Equal("mail it out", card.Question.Ask.Reason);
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(Call("deploy"), question => question).WaitAsync(_patience, Token));
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await second.WaitAsync(_patience, Token));
+    }
+
+    /// <summary>A setting that changes before a call has come for its allow takes nothing from it: what is released is judged by the new setting on its own.</summary>
+    [Fact]
+    public async Task A_setting_changed_just_after_an_allow_leaves_it_with_its_call()
+    {
+        for (var round = 0; round < 50; round++)
+        {
+            var standing = Standing.Asked;
+            var asked = AskAsync(Call("deploy"), question => question with { Standing = () => standing });
+            var card = await _person.NextAsync();
+            _gate.OpenChanged += Change;
+            card.Answer(ApprovalAnswer.ApprovedOnce);
+
+            Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_patience, Token));
+            await AnsweredAsync();
+
+            void Change(object? sender, EventArgs e)
+            {
+                _gate.OpenChanged -= Change;
+                standing = new(StandsAs.GoesThrough);
+                _gate.SettingsChanged();
+            }
+        }
+    }
+
     // Acts on the thread that has just kept the person's allow, mostly before the call that waited for it goes on.
     private async Task<(ApprovalAnswer Waited, ApprovalAnswer Meanwhile)> AsItIsAllowedAsync(string item, Func<Task<ApprovalAnswer>> act, CancellationToken call)
     {
@@ -691,11 +765,11 @@ public sealed class RepeatedRequestTests : IDisposable
 
     private static string ItemOf(AgentQuestion question) => question.Ask.Keys[0].Title;
 
-    private async Task<ApprovalAnswer> AskAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy", bool waits = false, CancellationToken? token = null, string folder = "")
+    private async Task<ApprovalAnswer> AskAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy", bool waits = false, CancellationToken? token = null, string folder = "", ApprovalGate? gate = null)
     {
         LateAsk.Current = new LateAsk(window, finishes: false, $"read {item}", reason) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window), AgentWaits = waits };
         var question = CardAnswers.Question(new EntryName("env/dev", item), agent: tool);
-        return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
+        return (await (gate ?? _gate).AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
     }
 
     /// <summary>One call of the agent's for one item, which asks again itself when it is told to be judged again.</summary>
@@ -752,4 +826,27 @@ public sealed class RepeatedRequestTests : IDisposable
 
     /// <summary>What the person said has reached the gate, which leaves <paramref name="inLine"/> cards in the line.</summary>
     private Task AnsweredAsync(int inLine = 0) => Eventually.HoldsAsync(() => _gate.InLine == inLine, _patience, "the answer never came");
+
+    /// <summary>The test's clock, which acts once as the gate next reads it.</summary>
+    private sealed class WatchedClock(ManualClock clock) : TimeProvider
+    {
+        private Action? _atNextRead;
+
+        internal Action AtNextRead
+        {
+            set => _atNextRead = value;
+        }
+
+        public override long TimestampFrequency => clock.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            Interlocked.Exchange(ref _atNextRead, null)?.Invoke();
+            return clock.GetUtcNow();
+        }
+
+        public override long GetTimestamp() => clock.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => clock.CreateTimer(callback, state, dueTime, period);
+    }
 }

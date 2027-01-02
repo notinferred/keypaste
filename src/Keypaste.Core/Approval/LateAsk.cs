@@ -15,6 +15,8 @@ internal sealed class LateAsk(string window, bool finishes, string request, stri
     private static readonly AsyncLocal<LateAsk?> _current = new();
 
     private TaskCompletionSource<OpenQuestion> _left = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource _told = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private CardAnswer? _answer;
     private TaskCompletionSource _asking = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>The calling flow's request, or null for one whose question ends with its call.</summary>
@@ -48,35 +50,48 @@ internal sealed class LateAsk(string window, bool finishes, string request, stri
     /// <summary>When the time of a card that a changed setting took down is up, where no list keeps its question; null when none was.</summary>
     internal Deadline? Card { get; set; }
 
-    /// <summary>The question it waits on or was last left with, or null before one is asked.</summary>
+    /// <summary>The question whose answer is for it, or null before one is asked.</summary>
     internal OpenQuestion? Waiting { get; private set; }
 
-    /// <summary>The question that answers it now: the one it waited on, or what that one went on as while it was judged again.</summary>
-    internal OpenQuestion? AnsweredBy
+    /// <summary>Completes once it is told how its question ended, or that it is judged again.</summary>
+    internal Task Told => _told.Task;
+
+    /// <summary>Whether it waits for the person now.</summary>
+    internal bool IsWaiting => !_told.Task.IsCompleted;
+
+    /// <summary>Whether it was given an allow it hasn't come for yet.</summary>
+    internal bool IsAllowed => _answer?.Allows == true;
+
+    /// <summary>Leaves the question it was on, since it is never told of two.</summary>
+    internal void GoOnWith(OpenQuestion question)
     {
-        get
-        {
-            var question = Waiting;
+        Waiting?.Calls.Remove(this);
+        Waiting = question;
+    }
 
-            while (question?.GoesOnAs is { } next)
-            {
-                question = next;
-            }
+    internal void Wait() => _told = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            return question;
-        }
+    /// <summary>Gives it its answer, kept until it comes for it where it is being judged again.</summary>
+    internal void Tell(CardAnswer answer)
+    {
+        _answer = answer;
+        _told.TrySetResult();
+    }
+
+    /// <summary>What it was told since it last asked, once; null where it was told nothing.</summary>
+    internal CardAnswer? TakeAnswer()
+    {
+        var answer = _answer;
+        _answer = null;
+        return answer;
     }
 
     /// <summary>Completes the next time it waits for the person.</summary>
     internal Task NextAsking => Volatile.Read(ref _asking).Task;
 
     /// <summary>It waits for the person from now, so a repeat that doesn't wait can be told so.</summary>
-    /// <param name="question">The question of its own, or null where another request's answers it.</param>
-    internal void Asking(OpenQuestion? question = null)
-    {
-        Waiting = question ?? Waiting;
+    internal void Asking() =>
         Interlocked.Exchange(ref _asking, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
-    }
 
     /// <summary>The question a request that <see cref="Finishes"/> was last left with, or null while its call still waits. It can ask a second one.</summary>
     internal OpenQuestion? Question { get; private set; }

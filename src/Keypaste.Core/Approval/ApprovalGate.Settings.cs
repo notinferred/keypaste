@@ -113,6 +113,7 @@ public sealed partial class ApprovalGate
     private bool? Settle(OpenQuestion question)
     {
         bool goesOn;
+        bool isAnswered;
 
         lock (_openLock)
         {
@@ -121,38 +122,22 @@ public sealed partial class ApprovalGate
                 return null;
             }
 
-            goesOn = question.Finishes || question.Calls.Count > 0;
+            (goesOn, isAnswered) = (question.Finishes || question.HasCall, question.Answered.Task.IsCompleted);
 
-            // An answer no call came for is given up too: what is set since says more than it did.
-            if (question.Answered.Task.IsCompleted)
+            if (isAnswered && (goesOn || question.IsTaken))
             {
-                if (goesOn)
-                {
-                    return null;
-                }
-
-                _open.Remove(question);
+                return null;
             }
-            else if (goesOn)
+
+            if (goesOn)
             {
-                question.Answered.TrySetResult(new(ApprovalAnswer.SettingsChanged));
+                question.Answer(new(ApprovalAnswer.SettingsChanged));
             }
         }
 
-        if (question.Answered.Task.IsCompleted && !goesOn)
-        {
-            question.End();
-            return null;
-        }
-
-        question.TakeCardDown();
-
-        if (!goesOn)
-        {
-            Forget(question);
-        }
-
-        return goesOn;
+        // An answer no call came for is given up too: what is set since says more than it did.
+        Forget(question);
+        return isAnswered ? null : goesOn;
     }
 
     private static CardAnswer Settled(LiveAsk live, LateAsk? late)

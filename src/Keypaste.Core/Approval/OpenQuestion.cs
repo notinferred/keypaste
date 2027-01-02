@@ -106,7 +106,7 @@ public sealed class OpenQuestion
     /// <summary>Whether its card is up or in the line because its agent asked, so it isn't one that waits without a card.</summary>
     internal bool IsAskedForAgent { get; set; }
 
-    /// <summary>The calls of its agent that wait for the answer now.</summary>
+    /// <summary>The calls of its agent that its answer is for: those that wait, and those judged again meanwhile.</summary>
     internal List<LateAsk> Calls { get; } = [];
 
     /// <summary>Whether a call of its agent was told that it stays open, so it waits on without one.</summary>
@@ -118,26 +118,70 @@ public sealed class OpenQuestion
     /// <summary>Whether its agent took it back, asked anew in its place or is gone, and no lock or reload ended it first.</summary>
     internal bool IsWithdrawn { get; private set; }
 
-    /// <summary>The one request its allow went to, which ended it, or null while none has used it.</summary>
-    internal LateAsk? TakenBy { get; set; }
+    /// <summary>Whether a call of its agent waits for the answer now.</summary>
+    internal bool HasCall => Calls.Exists(call => call.IsWaiting);
 
-    /// <summary>Whether a call that can use its allow waited as it was given, so it goes to one that waited and to no request that came after.</summary>
-    internal bool IsForACall { get; set; }
+    /// <summary>Whether its allow is one call's, which hasn't come for it yet.</summary>
+    internal bool IsTaken => Calls.Exists(call => call.IsAllowed);
 
-    /// <summary>The question its calls go on with, where it ended without giving any of them an answer that holds; null while there is none.</summary>
-    internal OpenQuestion? GoesOnAs { get; set; }
-
-    /// <summary>Whether its allow is for another call than this one, which waited for it too. One for items that have changed since is for none.</summary>
-    /// <param name="call">The call.</param>
-    /// <param name="versions">The items as they are now.</param>
-    internal bool WentPast(LateAsk call, string versions) => TakenBy is { } taker ? !ReferenceEquals(taker, call) : IsForACall && Versions == versions && Reason != call.Asked;
-
-    /// <summary>Counts a call that waits for the answer.</summary>
+    /// <summary>Has a call's answer come from this question and no other, and counts it where it waits for that.</summary>
     internal void Join(LateAsk call)
     {
+        call.GoOnWith(this);
+
         if (call.AgentWaits)
         {
+            call.Wait();
             Calls.Add(call);
+        }
+    }
+
+    /// <summary>Has the calls of a question that is over, which are judged again, go on with this one.</summary>
+    internal void TakeOver(OpenQuestion earlier)
+    {
+        foreach (var call in earlier.Calls.ToList())
+        {
+            call.GoOnWith(this);
+            Calls.Add(call);
+        }
+    }
+
+    /// <summary>
+    /// Records its answer, and in the same step gives an allow to one call that waits and gave the reason the person read, and tells each other call
+    /// how it stands. With none waiting the answer is kept for the next same request.
+    /// </summary>
+    /// <param name="answer">The answer.</param>
+    /// <param name="isCurrent">Whether its items are still as the card found them. An allow for others is no call's.</param>
+    internal void Answer(CardAnswer answer, bool isCurrent = true)
+    {
+        Answered.TrySetResult(answer);
+
+        if (!HasCall)
+        {
+            return;
+        }
+
+        if (answer.Allows && isCurrent && Calls.Find(call => call.IsWaiting && call.Asked == Reason) is { } taker)
+        {
+            Calls.Remove(taker);
+            TellAll(new(ApprovalAnswer.Repeated));
+            Calls.Add(taker);
+            taker.Tell(answer);
+            return;
+        }
+
+        // An allow that none of them can use sends them on to their next card.
+        TellAll(answer.Allows ? new(ApprovalAnswer.SettingsChanged) : answer);
+    }
+
+    /// <summary>Tells each of its calls the same. One judged again stays, since it goes on with what this question goes on as.</summary>
+    internal void TellAll(CardAnswer answer)
+    {
+        Calls.ForEach(call => call.Tell(answer));
+
+        if (answer.Answer != ApprovalAnswer.SettingsChanged)
+        {
+            Calls.Clear();
         }
     }
 
