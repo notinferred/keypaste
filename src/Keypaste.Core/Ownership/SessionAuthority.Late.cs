@@ -22,10 +22,11 @@ public sealed partial class SessionAuthority
     /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides it.</param>
+    /// <param name="call">When the agent's call is answered at the latest, where an earlier step of it started that time; null for a whole call from now.</param>
     /// <returns>The reply, and the request, with the reason the person saw.</returns>
-    private async ValueTask<(T Reply, LateAsk Late)> AnsweredLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide)
+    private async ValueTask<(T Reply, LateAsk Late)> AnsweredLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide, Deadline? call = null)
     {
-        var late = Late(asker, finishes: false, request, reason, waits);
+        var late = Late(asker, finishes: false, request, reason, waits, call);
         LateAsk.Current = late;
         return (await decide().ConfigureAwait(false), late);
     }
@@ -42,10 +43,11 @@ public sealed partial class SessionAuthority
     /// <param name="decide">Decides, makes and records it.</param>
     /// <param name="waiting">The reply that nobody has answered yet, recorded with why and with the reason the person saw.</param>
     /// <param name="cancellationToken">Cancelled when the agent stops waiting, which withdraws the question only while a call waits for it.</param>
-    private async ValueTask<T> FinishedLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<string, string, T> waiting, CancellationToken cancellationToken)
+    /// <param name="call">When the agent's call is answered at the latest, where a later step of it goes on with that time; null for a whole call from now.</param>
+    private async ValueTask<T> FinishedLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<string, string, T> waiting, CancellationToken cancellationToken, Deadline? call = null)
         where T : class
     {
-        var late = Late(asker, finishes: true, request, reason, waits);
+        var late = Late(asker, finishes: true, request, reason, waits, call);
         var key = $"{late.Window}\0{late.Request}";
 #pragma warning disable CA2000 // Never disposed: a lock may cancel it as this call ends, and it holds no timer.
         Finishing mine = new(late, new CancellationTokenSource());
@@ -180,15 +182,21 @@ public sealed partial class SessionAuthority
     }
 
     // The unlock an agent's call waited for is part of the time its tool gives it, and of the time its request is kept.
-    private LateAsk Late(AskingAgent asker, bool finishes, byte[] request, string reason, bool waits)
+    private TimeSpan WaitedToUnlock(AskingAgent asker) => _attached.TryGetValue(asker.ConnectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
+
+    /// <summary>When a call that starts now is answered at the latest.</summary>
+    private Deadline CallOf(AskingAgent asker) =>
+        Deadline.Starting(_clock, WaitedToUnlock(asker) is var waited && waited < _inner.Window ? _inner.Window - waited : TimeSpan.Zero);
+
+    private LateAsk Late(AskingAgent asker, bool finishes, byte[] request, string reason, bool waits, Deadline? call = null)
     {
-        var waited = _attached.TryGetValue(asker.ConnectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
+        var waited = WaitedToUnlock(asker);
 
         // A name counts only where keypaste recognizes who gives it.
         return new LateAsk(asker.Window, finishes, $"{(IsRecognized(asker) ? asker.Name : null)}\0{Hashed(request)}", reason)
         {
             AgentWaits = waits,
-            Call = Deadline.Starting(_clock, waited < _inner.Window ? _inner.Window - waited : TimeSpan.Zero),
+            Call = call ?? CallOf(asker),
             Until = waited > TimeSpan.Zero && _environments is { } environments ? Deadline.Started(_clock, waited, environments.Gate.Limits.KeptFor) : null,
         };
     }

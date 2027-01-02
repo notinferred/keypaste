@@ -395,10 +395,10 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <inheritdoc/>
-    public async ValueTask<CredentialReply> RequestAsync(
-        CredentialRequest request,
-        string connectionId,
-        CancellationToken cancellationToken)
+    public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
+        RequestInCallAsync(request, connectionId, call: null, cancellationToken);
+
+    private async ValueTask<CredentialReply> RequestInCallAsync(CredentialRequest request, string connectionId, Deadline? call, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -471,7 +471,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
             request.Reason,
             request.Waits,
-            () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken)).ConfigureAwait(false);
+            () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
+            call).ConfigureAwait(false);
 
         seen = late.Reason;
         var delivered = Deliverable(judged with { Session = request.Session });

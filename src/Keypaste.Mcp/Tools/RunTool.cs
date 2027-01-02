@@ -258,10 +258,10 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 return answered with { Method = AuditMethod.Failed, Reason = "the app gave values with no way to ask about them again", AppOwnsLine = false };
             }
 
-            // Two that an Allow rule let through at once still run one at a time.
+            // Two let through at once still run one at a time. The owner's line says this one was released, so this bridge's says it never ran.
             if (!_tool.TryStart(going))
             {
-                return Busy with { Session = reply.Session, AppOwnsLine = true };
+                return Busy with { Session = reply.Session };
             }
 
             return await LaunchAsync(reply, handOver, answered, cancellationToken).ConfigureAwait(false);

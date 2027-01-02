@@ -102,7 +102,14 @@ public sealed partial class ApprovalGate
         // A setting may have changed after the request was judged and before its question was kept.
         if (isNew && question.Standing().As != StandsAs.Asked)
         {
-            Forget(open!);
+            lock (_openLock)
+            {
+                // Told to each call that joined it meanwhile; this one returns it here.
+                open!.Answer(new(ApprovalAnswer.SettingsChanged));
+                late.TakeAnswer();
+            }
+
+            Forget(open);
             return new(ApprovalAnswer.SettingsChanged);
         }
 
@@ -139,6 +146,7 @@ public sealed partial class ApprovalGate
             // Said while it was judged again.
             if (late.TakeAnswer() is { } said)
             {
+                late.Reason = ReasonOf(late, late.Waiting!, said);
                 return said;
             }
 
@@ -214,6 +222,9 @@ public sealed partial class ApprovalGate
         }
     }
 
+    // The reason its card showed, unless a changed setting has the call judged on its own.
+    private static string ReasonOf(LateAsk late, OpenQuestion question, CardAnswer? said) => said?.Answer == ApprovalAnswer.SettingsChanged ? late.Asked : question.Reason;
+
     private static CardAnswer? AnswerOf(OpenQuestion question) => question.Answered.Task is { IsCompletedSuccessfully: true, Result: var answer } ? answer : null;
 
     // What a call is answered with by the time its tool gives it. A request keypaste completes itself waits on for the person after that.
@@ -261,7 +272,7 @@ public sealed partial class ApprovalGate
             isAbandoned = cancellationToken.IsCancellationRequested && !open.HasCall && !open.IsLeft && !open.Answered.Task.IsCompleted;
         }
 
-        late.Reason = open.Reason;
+        late.Reason = ReasonOf(late, open, said);
 
         // Every agent's call that waited gave up, so its card goes and nothing is kept.
         if (isAbandoned)

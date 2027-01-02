@@ -113,6 +113,41 @@ public sealed class RepeatedReleaseTests : IDisposable
         }
     }
 
+    /// <summary>Tools end a call on their own after a while, so finding that a value is stored and asking for it take one call's time together.</summary>
+    [Fact]
+    public async Task A_call_for_a_stored_variable_is_answered_within_one_cards_time()
+    {
+        var spent = TimeSpan.FromSeconds(40);
+
+        // The first read tells who asks, and the second judges the call, before it is known that the variable has a value.
+        _owner.Rules.NextRead = () => _owner.Rules.NextRead = () => _owner.Clock.Advance(spent);
+        var asked = _owner.ValueAsync("shop", "STRIPE_KEY");
+        await _owner.Person.NextAsync();
+
+        _owner.Clock.Advance(ApprovalLimits.Default.Window - spent);
+
+        Assert.Equal(AuditMethod.TimedOut, (await asked.WaitAsync(_patience, DecidingOwner.Token)).Method);
+    }
+
+    /// <summary>Two calls with different reasons wait on one card until a setting lets both through: each line has the reason its own call gave.</summary>
+    [Fact]
+    public async Task What_a_changed_setting_releases_is_logged_with_each_calls_own_reason()
+    {
+        var first = _owner.ValueAsync("shop", "STRIPE_KEY", with: request => request with { Reason = "first reason" });
+        await _owner.Person.NextAsync();
+        TaskCompletionSource joined = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _owner.Gate.OpenChanged += (_, _) => joined.TrySetResult();
+        var second = _owner.ValueAsync("shop", "STRIPE_KEY", with: request => request with { Reason = "second reason" });
+        await joined.Task.WaitAsync(_patience, DecidingOwner.Token);
+
+        _owner.Say(AgentAccessTree.Every, AccessRule.Allow);
+
+        Assert.All(await Task.WhenAll(first, second).WaitAsync(_patience, DecidingOwner.Token), reply => Assert.Equal(AuditMethod.Allowed, reply.Method));
+        Assert.Equal(
+            ["first reason", "second reason"],
+            _owner.Log.Lines().Where(line => line.GetProperty("decision").GetString() == "granted").Select(line => line.GetProperty("args").GetProperty("reason_excerpt").GetString()).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A value a setting stopped before it left was never given, so the same request is asked about again.</summary>
     [Theory]
     [InlineData("read")]

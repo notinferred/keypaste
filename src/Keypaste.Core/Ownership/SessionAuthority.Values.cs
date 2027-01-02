@@ -61,6 +61,8 @@ public sealed partial class SessionAuthority
 
         bool Record(ValueReply reply, string? origin) => _recorder.Recorded(LineOf(reply, origin));
 
+        // Finding what holds it and asking for that are one call of the agent's, whose tool counts one time for both.
+        var call = CallOf(asker);
         var found = await FinishedLaterAsync(
             asker,
             ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, ClientLabel = null, Waits = true }),
@@ -68,7 +70,8 @@ public sealed partial class SessionAuthority
             request.Waits,
             DecidedAsync,
             (reason, seen) => new ValueFound(Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen)),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            call).ConfigureAwait(false);
 
         // Each call that learns what holds it asks for that field itself, so its value goes to one of them and waits in memory for none.
         var finished = found.Reply ?? await HeldAsync(found.Held!.Value).ConfigureAwait(false);
@@ -80,7 +83,7 @@ public sealed partial class SessionAuthority
         // As a request for that field, under its rules: the reply carries the stored value, and its line is the field's.
         async ValueTask<ValueReply> HeldAsync((string Entry, string Field) held)
         {
-            var released = await RequestAsync(
+            var released = await RequestInCallAsync(
                 new CredentialRequest
                 {
                     Entry = held.Entry,
@@ -95,6 +98,7 @@ public sealed partial class SessionAuthority
                     Session = request.Session,
                 },
                 connectionId,
+                call,
                 cancellationToken).ConfigureAwait(false);
 
             return new ValueReply(released.Decision, released.Method, released.Reason)

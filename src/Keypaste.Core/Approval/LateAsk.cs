@@ -35,7 +35,7 @@ internal sealed class LateAsk(string window, bool finishes, string request, stri
     /// <summary>This request's own reason. An allow is for the reason the person read, so only a request that gives the same one collects it.</summary>
     internal string Asked { get; } = reason;
 
-    /// <summary>The reason the person saw: this request's own, or that of an earlier identical one it joined.</summary>
+    /// <summary>The reason its line gives: this request's own, or that of an earlier identical one it joined, which is the one the person saw.</summary>
     internal string Reason { get; set; } = reason;
 
     /// <summary>Whether the agent's own call waits for the answer. One that doesn't is answered only when the agent asks again.</summary>

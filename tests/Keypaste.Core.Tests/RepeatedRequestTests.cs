@@ -217,6 +217,49 @@ public sealed class RepeatedRequestTests : IDisposable
         }
     }
 
+    /// <summary>A setting changes as a request arrives, and an identical call has joined it by then: both are judged again, and neither is told its agent stopped waiting.</summary>
+    [Fact]
+    public async Task A_setting_changed_as_a_request_arrives_is_told_to_each_call_that_joined_it()
+    {
+        Task<ApprovalAnswer>? second = null;
+        var first = AskAsync(Call("deploy"), question => question with
+        {
+            Standing = () =>
+            {
+                second ??= AskAsync(Call("deploy"), same => same);
+                return new(StandsAs.GoesThrough);
+            },
+        });
+
+        Assert.Equal(ApprovalAnswer.SettingsChanged, await first.WaitAsync(_patience, Token));
+        Assert.Equal(ApprovalAnswer.SettingsChanged, await second!.WaitAsync(_patience, Token));
+        Assert.Equal((0, 0), (_person.Shown, _gate.InLine));
+    }
+
+    /// <summary>A call's line gives the reason the person read where they answered it, and its own where a changed setting did.</summary>
+    [Fact]
+    public async Task A_call_has_the_cards_reason_only_from_the_persons_answer()
+    {
+        var standing = Standing.Asked;
+        AgentQuestion Watched(AgentQuestion question) => question with { Standing = () => standing };
+        var (deploy, mail) = (Call("deploy"), Call("mail it out"));
+        var first = AskAsync(deploy, Watched);
+        await _person.NextAsync();
+        var second = AskAsync(mail, Watched);
+
+        standing = new(StandsAs.AskedOtherwise);
+        _gate.SettingsChanged();
+        standing = Standing.Asked;
+        Assert.Equal([ApprovalAnswer.SettingsChanged, ApprovalAnswer.SettingsChanged], await Task.WhenAll(first, second).WaitAsync(_patience, Token));
+        Assert.Equal("mail it out", mail.Reason);
+
+        first = AskAsync(deploy, Watched);
+        (await _person.NextAsync()).Answer(ApprovalAnswer.Denied);
+        Assert.Equal(ApprovalAnswer.Denied, await first.WaitAsync(_patience, Token));
+        Assert.Equal(ApprovalAnswer.Denied, await AskAsync(mail, Watched).WaitAsync(_patience, Token));
+        Assert.Equal("deploy", mail.Reason);
+    }
+
     // Acts on the thread that has just kept the person's allow, mostly before the call that waited for it goes on.
     private async Task<(ApprovalAnswer Waited, ApprovalAnswer Meanwhile)> AsItIsAllowedAsync(string item, Func<Task<ApprovalAnswer>> act, CancellationToken call)
     {
