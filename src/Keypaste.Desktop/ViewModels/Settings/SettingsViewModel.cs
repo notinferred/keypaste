@@ -83,6 +83,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         CertificateWarningChoices = ChoicesOf(OfferedCertificateWarnings, _settings.CertificateWarningDays);
         _certificateWarning = CertificateWarningChoices.Single(choice => choice.Days == _settings.CertificateWarningDays);
 
+        RequestLimits = new RequestLimitsViewModel(() => _settings.Requests, change => Persist(settings => settings with { Requests = change(settings.Requests) }));
+
         UseThisVaultCommand = new RelayCommand(() => ChooseAgentVault(_session.VaultPath!), () => !IsThisVaultChosen && _session.VaultPath is not null);
         ExportCommand = new AsyncRelayCommand(ExportAsync, () => !_exporting && _picker is not null);
         Access = new VaultAccessViewModel(session, home, picker, paste) { Toast = Tell };
@@ -394,6 +396,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             Take(ref _certificateWarning, value, settings => settings with { CertificateWarningDays = value.Days });
         }
     }
+
+    /// <summary>How long and how often agents may ask.</summary>
+    internal RequestLimitsViewModel RequestLimits { get; }
 
     /// <summary>Whether Windows supports the request to hide keypaste from screen capture.</summary>
     internal bool OffersHideFromCapture { get; init; } = CaptureExclusion.IsOffered;

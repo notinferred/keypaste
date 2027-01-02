@@ -186,6 +186,32 @@
                 </ctl:Card>
               </StackPanel>
 
+              <StackPanel Classes="section" Name="RequestLimits" DataContext="{Binding RequestLimits}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.RequestsFromAgents}" />
+                <ctl:BoxedTable>
+                  <ItemsControl Name="RequestLimitRows" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="settingsvm:RequestLimitRow">
+                        <ctl:FieldRow Classes="boxed tall" Label="{Binding Label}">
+                          <TextBlock Classes="cell muted wraps" Text="{Binding Follows}" />
+                          <ctl:FieldRow.Actions>
+                            <ComboBox Classes="quiet" ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}"
+                                      AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Follows}" />
+                          </ctl:FieldRow.Actions>
+                        </ctl:FieldRow>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ctl:BoxedTable>
+                <WrapPanel Classes="note-and-link">
+                  <TextBlock Classes="table-note" Text="{x:Static res:Strings.AChangeCountsForNewRequests}" />
+                  <Button Name="ResetRequestLimits" Classes="link label" Content="{x:Static res:Strings.ResetToKeypastesChoices}" Command="{Binding ResetCommand}" Click="OnResettingRequestLimits" IsVisible="{Binding IsChanged}" />
+                </WrapPanel>
+              </StackPanel>
+
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Reminders}" />
                 <ctl:BoxedTable>
