@@ -29,7 +29,7 @@ The pipe name is derived per user and per vault, so the bridge must name the vau
 
 ## Answer a request
 
-One card shows at a time. Every request that asks you waits its turn in one line: agents' requests, terminal edits and a paired browser's. At most twelve wait in all, and an agent's repeat of a waiting request takes no place. Past that, a request gets `BUSY`. A browser's request goes ahead of the requests that haven't had their turn, since a page is waiting on it.
+One card shows at a time. Every request that asks you waits its turn in one line: agents' requests, terminal edits and a paired browser's. At most twelve wait in all, and an agent's repeat of a waiting request takes no place. Tools keypaste doesn't recognize, and every tool while the vault is locked, share three quarters of the places, nine of twelve, so they can't keep out a connected tool or your browser. A command you type can take one more. Past that, a request gets `BUSY`. A browser's request goes ahead of the requests that haven't had their turn, since a page is waiting on it.
 
 <a id="approving-in-the-desktop-app"></a>
 
@@ -114,7 +114,7 @@ The app logs requests before releasing names or values. [Interrupted waits or fa
 
 ## Limits
 
-- After another program saves the vault, requests wait until the app merges that save, or until you reload it when the app cannot merge it. Each is then decided afresh from the reloaded vault. They show no card while they wait and take no place in the line of cards: they wait where requests to a locked vault do, and the two kinds share the limit of twelve, past which one is refused as `busy`. One that has waited 45 seconds in all is refused as `vault-changed`, even when the file was saved again meanwhile. A request whose card you were already shown is refused instead, and so is a browser's fill or one-time code that a reload overtakes; pick the login again.
+- After another program saves the vault, requests wait until the app merges that save, or until you reload it when the app cannot merge it. Each is then decided afresh from the reloaded vault. They show no card while they wait and take no place in the line of cards: they wait where requests to a locked vault do, and the two kinds share [the same places](#the-prompt), past which one is refused as `busy`. One that has waited 45 seconds in all is refused as `vault-changed`, even when the file was saved again meanwhile. A request whose card you were already shown is refused instead, and so is a browser's fill or one-time code that a reload overtakes; pick the login again.
 - The name an AI tool gives itself is read once, when it connects. A tool that changes its name while it runs keeps the first one in the log and on the card.
 - keypaste keeps no released value, but cannot erase what the client or a launched process kept, and locking the vault revokes nothing at the provider.
 

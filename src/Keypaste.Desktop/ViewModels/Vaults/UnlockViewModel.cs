@@ -739,7 +739,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     private void ListWaiting()
     {
-        var mine = _selectedPath is { } selected ? _waitingEverywhere.Where(request => PathIdentity.SameFile(request.Vault, selected)).ToList() : [];
+        // Asked again, the same thing is one line.
+        var sentences = _waitingEverywhere.DistinctBy(request => (request.Kind, request.Requester, request.Asked, request.Vault)).ToList();
+        var mine = _selectedPath is { } selected ? sentences.Where(request => PathIdentity.SameFile(request.Vault, selected)).ToList() : [];
 
         foreach (var gone in Waiting.Where(row => !mine.Any(request => request.Token == row.Token)).ToList())
         {
@@ -755,9 +757,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         {
             row.Tick(_waitingAt);
         }
-
-        // Asked again, the same thing is one sentence on the card.
-        var sentences = _waitingEverywhere.DistinctBy(request => (request.Kind, request.Requester, request.Asked, request.Vault)).ToList();
 
         foreach (var gone in WaitingAnywhere.Where(row => !sentences.Any(request => request.Token == row.Token)).ToList())
         {

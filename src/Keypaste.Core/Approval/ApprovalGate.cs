@@ -319,7 +319,7 @@ public sealed partial class ApprovalGate : IDisposable
         }
 
         // A browser asks under a pairing the person made or is making, so it is as well known as a tool they connected.
-        if (_turns.Join(waits, front, isRecognized: front || question?.IsRecognized == true) is not { } entry)
+        if (_turns.Join(waits, front, isRecognized: front || question?.IsRecognized == true, isTerminal: edit is not null) is not { } entry)
         {
             return new(ApprovalAnswer.Busy);
         }

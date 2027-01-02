@@ -103,7 +103,7 @@ public sealed class WaitingLineTests
     /// <summary>Twelve wait in all. Callers keypaste can't recognize share nine of those places, so none of them, however many names they take, keeps a recognized tool or a browser out.</summary>
     [Theory]
     [InlineData(12, 9)]
-    [InlineData(6, 5)]
+    [InlineData(6, 4)]
     [InlineData(3, 2)]
     public void Callers_it_cannot_recognize_leave_places_for_the_ones_it_can(int most, int unrecognized)
     {

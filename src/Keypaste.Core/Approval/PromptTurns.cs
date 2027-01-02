@@ -28,7 +28,8 @@ namespace Keypaste.Core.Approval;
 /// </para>
 /// <para>
 /// Any program can start as often as it likes and name itself anything, so the callers keypaste can't recognize share all places but the
-/// last quarter: no number of them keeps a recognized tool or a browser out.
+/// last quarter, rounded up: no number of them keeps a recognized tool or a browser out. A command in a terminal is one of them, since any
+/// program can run one, and one such command may take a kept place, so agents don't keep the person's own command out.
 /// </para>
 /// </remarks>
 public sealed class PromptTurns
@@ -38,8 +39,7 @@ public sealed class PromptTurns
     private readonly object _lock = new();
     private readonly List<Entry> _line = [];
     private Entry? _current;
-    private int _aside;
-    private int _asideUnrecognized;
+    private (int All, int Unrecognized, int Terminals) _aside;
 
     /// <summary>The limits every request that asks through this line goes by; one that waits keeps those it started with.</summary>
     public ApprovalLimits Limits { get; set; } = ApprovalLimits.Default;
@@ -79,32 +79,35 @@ public sealed class PromptTurns
 
     /// <summary>Takes one of the places requests wait in, for one that waits whether or not its card is in the line.</summary>
     /// <param name="isRecognized">Whether keypaste proved who asks.</param>
+    /// <param name="isTerminal">Whether it is a command in a terminal.</param>
     /// <returns>Whether there was one; <see cref="LeavePlace"/> gives it back.</returns>
-    internal bool TryTakePlace(bool isRecognized)
+    internal bool TryTakePlace(bool isRecognized, bool isTerminal = false)
     {
         lock (_lock)
         {
-            if (!HasRoom(isRecognized))
+            if (!HasRoom(isRecognized, isTerminal))
             {
                 return false;
             }
 
-            _aside++;
-            _asideUnrecognized += isRecognized ? 0 : 1;
+            CountAside(1, isRecognized, isTerminal);
             return true;
         }
     }
 
     /// <summary>Gives back what <see cref="TryTakePlace"/> took.</summary>
     /// <param name="isRecognized">What it was taken with.</param>
-    internal void LeavePlace(bool isRecognized)
+    /// <param name="isTerminal">What it was taken with.</param>
+    internal void LeavePlace(bool isRecognized, bool isTerminal = false)
     {
         lock (_lock)
         {
-            _aside--;
-            _asideUnrecognized -= isRecognized ? 0 : 1;
+            CountAside(-1, isRecognized, isTerminal);
         }
     }
+
+    private void CountAside(int by, bool isRecognized, bool isTerminal) =>
+        _aside = (_aside.All + by, _aside.Unrecognized + (isRecognized ? 0 : by), _aside.Terminals + (isTerminal ? by : 0));
 
     /// <summary>Completes once <paramref name="card"/> may step aside: the person hasn't begun to answer it, and it counts time or another request waits.</summary>
     internal async Task MayStepAsideAsync(Entry entry, CardOutlook card, CancellationToken cancellationToken)
@@ -166,14 +169,15 @@ public sealed class PromptTurns
     /// <param name="front">Whether it goes ahead of the requests that have not had their turn, as a browser's does.</param>
     /// <param name="isRecognized">Whether keypaste proved who asks.</param>
     /// <param name="hasPlace">Whether its request already took a place, which this card then doesn't.</param>
+    /// <param name="isTerminal">Whether it is a command in a terminal.</param>
     /// <returns>Its place in the line, or null when refused as busy.</returns>
-    internal Entry? Join(bool waits = true, bool front = false, bool isRecognized = false, bool hasPlace = false)
+    internal Entry? Join(bool waits = true, bool front = false, bool isRecognized = false, bool hasPlace = false, bool isTerminal = false)
     {
-        var entry = new Entry(front, isRecognized, hasPlace, LinePlaces.Told, Withdrawals.Owners);
+        var entry = new Entry(front, isRecognized, hasPlace, isTerminal, LinePlaces.Told, Withdrawals.Owners);
 
         lock (_lock)
         {
-            if (waits ? !hasPlace && !HasRoom(isRecognized) : _line.Count > 0)
+            if (waits ? !hasPlace && !HasRoom(isRecognized, isTerminal) : _line.Count > 0)
             {
                 return null;
             }
@@ -195,13 +199,16 @@ public sealed class PromptTurns
         return entry;
     }
 
-    private bool HasRoom(bool isRecognized)
+    private bool HasRoom(bool isRecognized, bool isTerminal)
     {
         var most = Limits.MostWaiting;
+        var kept = (most + 3) / 4;
         var counted = _line.Where(entry => !entry.IsHeld && !entry.HasPlace).ToList();
 
-        return _aside + counted.Count < most
-            && (isRecognized || _asideUnrecognized + counted.Count(entry => !entry.IsRecognized) < most - Math.Max(1, most / 4));
+        return _aside.All + counted.Count < most
+            && (isRecognized
+                || _aside.Unrecognized + counted.Count(entry => !entry.IsRecognized) < most - kept
+                || (isTerminal && _aside.Terminals + counted.Count(entry => entry.IsTerminal) == 0));
     }
 
     /// <summary>Waits for <paramref name="entry"/>'s turn: the first time its card is the one shown.</summary>
@@ -396,11 +403,12 @@ public sealed class PromptTurns
         private readonly IReadOnlyList<CancellationToken> _owners;
         private int _told = -1;
 
-        internal Entry(bool front, bool isRecognized, bool hasPlace, Action<int>? placed, IReadOnlyList<CancellationToken> owners)
+        internal Entry(bool front, bool isRecognized, bool hasPlace, bool isTerminal, Action<int>? placed, IReadOnlyList<CancellationToken> owners)
         {
             Front = front;
             IsRecognized = isRecognized;
             HasPlace = hasPlace;
+            IsTerminal = isTerminal;
             _placed = placed;
             _owners = owners;
         }
@@ -410,6 +418,8 @@ public sealed class PromptTurns
         internal bool IsRecognized { get; }
 
         internal bool HasPlace { get; }
+
+        internal bool IsTerminal { get; }
 
         internal TaskCompletionSource Turn { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

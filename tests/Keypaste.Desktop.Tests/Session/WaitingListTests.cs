@@ -670,19 +670,16 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task The_same_request_made_again_is_one_sentence_on_the_card() =>
+    public Task The_same_request_made_again_is_one_line_on_the_screen_and_the_card() =>
         WithList(async (_, _, screen, home, vault, clock, _, _) =>
         {
-            for (var i = 1; i <= 2; i++)
-            {
-                await AskAsync(home, vault, "claude-code", "a value");
-                await Until(() => screen.Waiting.Count == i);
-            }
-
-            Assert.Single(screen.WaitingAnywhere);
+            await AskAsync(home, vault, "claude-code", "a value");
+            await AskAsync(home, vault, "claude-code", "a value");
             await AskAsync(home, vault, "claude-code", "run npm test");
             await AskAsync(home, vault, "codex", "a value");
-            await Until(() => screen.WaitingAnywhere.Count > 1);
+            await Until(() => screen.WaitingAnywhere.Count >= 3 && screen.Waiting.Count >= 3);
+
+            Assert.Equal(3, screen.Waiting.Count);
             Assert.Equal(screen.WaitingAnywhere.Select(row => row.CardSentence).Distinct().Count(), screen.WaitingAnywhere.Count);
         });
 

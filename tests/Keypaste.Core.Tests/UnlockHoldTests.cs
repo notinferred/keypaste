@@ -90,7 +90,7 @@ public sealed class UnlockHoldTests : IDisposable
 
         for (var i = 0; i < 9; i++)
         {
-            Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
+            Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, $"value {i}", out _));
         }
 
         var (outcome, refusal) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, null, Token);

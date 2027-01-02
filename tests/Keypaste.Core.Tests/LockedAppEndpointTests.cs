@@ -363,7 +363,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         var calls = new List<(string Token, string Receipts)>();
         for (var i = 0; i < _agentPlaces; i++)
         {
-            var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+            var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", $"value {i}", AgentWaitReceipts.NewReference(), Token);
             Assert.NotNull(token);
             Assert.NotNull(receipts);
             calls.Add((token, receipts));
@@ -463,14 +463,14 @@ public sealed class LockedAppEndpointTests : IDisposable
     {
         for (var i = 0; i < _agentPlaces; i++)
         {
-            Assert.NotNull(Ask("agent", changes ? $"tool-{i}" : "tool")["token"]);
+            Assert.NotNull(Ask("agent", changes ? $"tool-{i}" : "tool", $"value {i}")["token"]);
         }
 
         Assert.NotNull(Ask("agent", "one-more")["refusal"]);
         Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _vault, "logins", null, out _, isRecognized: true));
 
-        JsonObject Ask(string from, string name) =>
-            LockedAppEndpoint.Answer(new JsonObject { ["kind"] = "wait", ["from"] = from, ["requester"] = name, ["asked"] = "a value" }, _vault, _waiting);
+        JsonObject Ask(string from, string name, string asked = "a value") =>
+            LockedAppEndpoint.Answer(new JsonObject { ["kind"] = "wait", ["from"] = from, ["requester"] = name, ["asked"] = asked }, _vault, _waiting);
     }
 
     [Theory]
@@ -657,7 +657,7 @@ public sealed class LockedAppEndpointTests : IDisposable
 
         for (var i = 0; i <= _agentPlaces; i++)
         {
-            tokens.Add((await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token)).Token);
+            tokens.Add((await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", $"value {i}", Token)).Token);
         }
 
         var (_, refusal) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token);

@@ -294,7 +294,7 @@ public sealed class LockedAppTests
 
         for (var i = 0; i < _places; i++)
         {
-            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, McpHarness.ClientLabel, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), "a value", out _));
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, McpHarness.ClientLabel, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), $"value {i}", out _));
         }
 
         var result = await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token);

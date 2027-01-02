@@ -5,6 +5,7 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -87,6 +88,10 @@ public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Reques
     /// <summary>How the wait of a request to an unlocked vault that another program saved ends; null for a request to a locked vault.</summary>
     internal TaskCompletionSource<UnlockWaitEnd>? Reload { get; init; }
 
+    /// <summary>Whether another request reads the same to the person, so both are one line and take one place. Nothing proves that one program sent them, and neither is given anything for the other.</summary>
+    internal bool IsRepeatOf(UnlockWait other) =>
+        Kind != UnlockWaitKind.Browser && Reload is null && other.Reload is null && (Kind, Requester, VaultKey, Asked) == (other.Kind, other.Requester, other.VaultKey, other.Asked);
+
     /// <summary>Whether its row wakes the unlock at once: only a browser's, which the person's own click made (THREATS.md T-7, T-69).</summary>
     public bool WakesTheUnlock => Kind == UnlockWaitKind.Browser;
 }
@@ -117,7 +122,7 @@ public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 /// What a requester says of itself and of what it asked is untrusted text that goes on the unlock screen, so it is sanitized as an
 /// item's title is (THREATS.md T-1) and capped at <see cref="LongestRequester"/> and <see cref="LongestAsked"/>. A row asks nothing:
 /// it only says who waits, so a same-user program can at most put rows of its own words there. Each takes one of the places every request
-/// waits in (<see cref="Approval.PromptTurns"/>), past which it is refused as the prompt gate's busy refuses.
+/// waits in (<see cref="Approval.PromptTurns"/>), shared by an agent's or a terminal's repeats of the same words, past which it is refused as the prompt gate's busy refuses.
 /// </para>
 /// <para>
 /// An unlock ends the requests waiting for that vault, and one a browser's relay holds whichever vault opens, since the relay attaches to
@@ -138,6 +143,9 @@ public sealed class WaitingToUnlock
 
     /// <summary>The longest description of what was asked shown.</summary>
     public const int LongestAsked = 128;
+
+    /// <summary>How many requests of the same words share one place, so repeats fill neither the line nor the log.</summary>
+    internal const int MostRepeats = WaitingRequests.MaximumInLine;
 
     // Each try holds the log only for its write, so an owed line delays no other.
     internal static readonly TimeSpan WriteAgain = TimeSpan.FromMilliseconds(100);
@@ -276,12 +284,6 @@ public sealed class WaitingToUnlock
             // At a locked vault nothing proves who a tool is, but a browser's request is the person's own click.
             isRecognized |= kind == UnlockWaitKind.Browser;
 
-            if (!_places.TryTakePlace(isRecognized))
-            {
-                refusal = $"too many requests are waiting for {(reloadBy is null ? "keypaste to be unlocked" : "the vault to be reloaded")}; ask again once it is";
-                return null;
-            }
-
             var token = forBrowser?.Token ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             var now = _clock.GetUtcNow();
             var expires = reloadBy is { } by && by < now + Expiry ? by : now + Expiry;
@@ -292,11 +294,18 @@ public sealed class WaitingToUnlock
                 IsNotice = notice,
                 Reload = reloadBy is null ? null : new(TaskCreationOptions.RunContinuationsAsynchronously),
             };
+            var repeats = _waiting.Count(held.IsRepeatOf);
+
+            if (repeats >= MostRepeats || (repeats == 0 && !_places.TryTakePlace(isRecognized, kind == UnlockWaitKind.Terminal)))
+            {
+                refusal = $"too many requests are waiting for {(reloadBy is null ? "keypaste to be unlocked" : "the vault to be reloaded")}; ask again once it is";
+                return null;
+            }
 
             // Never display or acknowledge a wait whose bridge would lose the result on a change of vault.
             if (reserve is not null && !reserve(held))
             {
-                _places.LeavePlace(isRecognized);
+                LeavePlaceOf(held);
                 refusal = "keypaste cannot confirm this request right now";
                 return null;
             }
@@ -665,6 +674,15 @@ public sealed class WaitingToUnlock
         }
     }
 
+    // Under the gate, once it isn't among those that wait.
+    private void LeavePlaceOf(UnlockWait request)
+    {
+        if (!_waiting.Exists(request.IsRepeatOf))
+        {
+            _places.LeavePlace(request.IsRecognized, request.Kind == UnlockWaitKind.Terminal);
+        }
+    }
+
     private UnlockWaitEnded Finish(UnlockWait request, UnlockWaitEnd outcome, bool? recorded)
     {
         // A reader must see the write result as soon as the row is gone.
@@ -677,7 +695,7 @@ public sealed class WaitingToUnlock
 
             if (_waiting.Remove(request))
             {
-                _places.LeavePlace(request.IsRecognized);
+                LeavePlaceOf(request);
             }
 
             _ending.Remove(request.Token);
