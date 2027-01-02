@@ -1,0 +1,507 @@
+name: probe
+
+# Says what to fix, after a merge and in nobody's way: every test on every system, the browsers, the AI tools and the real
+# packages installed and opened. Its last job keeps one issue listing what failed and the merge that brought it; when that
+# job passes, its commit has nothing to fix, which is what release.yml asks for (scripts/require-ready.sh).
+# require-ready.sh passes over the runs that only retry a job by this title.
+on:
+  push:
+    branches: ['probe/**']
+
+permissions:
+  contents: read
+
+# While one run goes, GitHub keeps only the newest waiting, so one run covers the merges that landed meanwhile and
+# the list names every change since the last pass. main
+# never has two at once, which would double the machines below.
+concurrency:
+  group: test-${{ github.ref }}-${{ inputs.rerun }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  NUGET_XMLDOC_MODE: skip
+  # Reused MSBuild nodes retain artifact handles and can block later Windows builds.
+  MSBUILDDISABLENODEREUSE: '1'
+
+# GitHub gives the account 20 machines at once. A test run takes at most 8 (desktop 3; backend, extension, tools, packages and
+# the jobs that follow aot 1 each), a release 6 and a build 3, so a release and two builds, main's own among them, still find
+# theirs. max-parallel and the order in needs hold it there: a job added here takes a turn, not a machine.
+jobs:
+  # One build per system: the backend's tests, KeePassXC's namespace among them, then real CLI, agent and bridge processes
+  # and the demo pages, then what KeePassXC reads of what the built CLI and app write (docs/security-model.md law 14).
+  backend:
+    name: backend (${{ matrix.os }})
+    if: ${{ !inputs.rerun }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          nuget-cache: save
+          pinned-assets: ${{ runner.os != 'Linux' && 'keepassxc' || '' }}
+          native-libraries: save
+
+      - name: Install GNU timeout
+        if: runner.os == 'macOS'
+        run: &gnu-timeout command -v gtimeout >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install coreutils
+
+      # A stalled apt mirror otherwise holds the job for its whole limit.
+      - name: Install keepassxc-cli
+        shell: bash
+        timeout-minutes: 10
+        run: cli="$(bash scripts/install-keepassxc.sh "$RUNNER_TEMP/keepassxc")"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
+
+      - name: Build and test the backend solution
+        shell: bash
+        env:
+          KEYPASTE_KEEPASSXC: required
+        run: bash scripts/verify.sh backend
+
+      - name: Run the integration gate
+        shell: bash
+        run: bash scripts/verify.sh integration --test-only
+
+      - name: Verify what keypaste writes against real KeePassXC
+        shell: bash
+        run: bash scripts/verify.sh compat --test-only
+
+      - name: Verify the Windows PowerShell launcher selects Git Bash
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/verify.ps1 --list
+
+      - &keep-reports
+        name: Keep the test reports and logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ github.job }}-${{ strategy.job-index }}
+          path: |
+            artifacts/test-results/**/*.trx
+            artifacts/test-logs/app-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # .NET reads culture data from ICU on every system, so Linux's answers stand for Windows' and macOS'.
+  cultures:
+    name: cultures (${{ matrix.culture }})
+    needs: aot-musl
+    if: ${{ !cancelled() && !inputs.rerun }}
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        culture: [tr-TR, de-DE, ar-SA]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+
+      - name: Run Core's tests under ${{ matrix.culture }}
+        shell: bash
+        env:
+          KEYPASTE_TEST_CULTURE: ${{ matrix.culture }}
+        run: bash scripts/verify.sh cultures
+
+      - *keep-reports
+
+  # The app's tests, then the app, the CLI and an agent as real processes. Linux and Windows draw the screens on machines of
+  # their own, since both sets on one take about 90 minutes; macOS machines are scarce, so one runs both.
+  desktop:
+    if: false
+    name: desktop (${{ matrix.os }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      # Longest first.
+      matrix:
+        include:
+          - { os: macos-15, part: '' }
+          - { os: ubuntu-24.04, part: app }
+          - { os: ubuntu-24.04, part: screens }
+          - { os: windows-2025, part: app }
+          - { os: windows-2025, part: screens }
+    runs-on: ${{ matrix.os }}
+    # About twice its slowest green, 56 minutes on macOS over the runs to 2026-12-26.
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          native-libraries: restore
+
+      - name: Install GNU timeout
+        if: runner.os == 'macOS'
+        run: *gnu-timeout
+
+      - name: Build and test the app
+        shell: bash
+        run: bash scripts/verify.sh desktop${{ matrix.part && format('-{0}', matrix.part) || '' }}
+
+      - name: Drive the desktop gates
+        if: matrix.part != 'screens'
+        shell: bash
+        run: bash scripts/verify.sh desktop-gates
+
+      - *keep-reports
+
+  # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them. KeePassXC's
+  # gates read the same binary in aot-keepassxc. Both run on Linux alone.
+  aot:
+    if: false
+    name: aot publish (linux-x64)
+    # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
+    runs-on: ubuntu-22.04
+    # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, plus the app driver's build and the app gates it serves.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          native-libraries: save
+
+      - name: Install the native toolchain
+        run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev
+
+      - name: Publish the CLI with NativeAOT and verify the binary
+        shell: bash
+        env:
+          KEYPASTE_RID: linux-x64
+        run: bash scripts/verify.sh aot --prepare-only
+
+      - name: Keep the binary for aot-keepassxc
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aot-linux-x64
+          path: artifacts/release/linux-x64/keypaste
+          if-no-files-found: error
+          retention-days: 1
+
+  # What KeePassXC reads of what the AOT binary writes (docs/security-model.md law 14), on ubuntu-24.04 because ubuntu-22.04, where
+  # aot builds for its glibc floor, packages KeePassXC 2.6, below the law's 2.7.
+  aot-keepassxc:
+    if: false
+    name: aot KeePassXC (linux-x64)
+    needs: aot
+    runs-on: ubuntu-24.04
+    # Unmeasured: above the install step's own limit and the gates, until its green runs give a slowest time to double.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aot-linux-x64
+          path: artifacts/release/linux-x64
+
+      # A stalled apt mirror otherwise holds the job for its whole limit.
+      - name: Install KeePassXC
+        timeout-minutes: 10
+        run: cli="$(bash scripts/install-keepassxc.sh)"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
+
+      # An artifact keeps no file modes.
+      - name: Verify what the AOT binary writes against real KeePassXC
+        shell: bash
+        env:
+          KEYPASTE_RID: linux-x64
+        run: |
+          chmod +x artifacts/release/linux-x64/keypaste
+          bash scripts/verify.sh aot --test-only
+
+  # The musl CLI as release.yml builds it: published in .NET's Alpine SDK image, then run on a clean Alpine 3.23, its floor,
+  # where Alpine's own KeePassXC reads what it writes (docs/security-model.md law 14). GitHub's own steps don't run in Alpine, so
+  # scripts/musl-cli.sh runs both in containers.
+  aot-musl:
+    if: false
+    name: aot publish and KeePassXC (linux-musl-x64)
+    needs: aot-keepassxc
+    runs-on: ubuntu-24.04
+    # Unmeasured: aot's limit, plus the KeePassXC check, until its green runs give a slowest time to double.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Publish the musl CLI in Alpine and verify it on Alpine 3.23
+        shell: bash
+        run: |
+          bash scripts/musl-cli.sh publish
+          bash scripts/musl-cli.sh check
+
+  # The extension runs Playwright with one worker. Split its suite as it does on main, leaving a separate
+  # runner for the two builds against a held vault. The zips' bytes depend on Node's zlib, so Node is pinned exactly.
+  extension:
+    if: false
+    name: extension (${{ matrix.browser }} ${{ matrix.shard || 'and Firefox with keypaste' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.shard && 25 || 40 }}
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, shard: '1/2' }
+          - { browser: chromium, shard: '2/2' }
+          - { browser: firefox, shard: '1/3' }
+          - { browser: firefox, shard: '2/3' }
+          - { browser: firefox, shard: '3/3' }
+          - { browser: chromium, shard: '' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+
+      - uses: ./.github/actions/setup
+        if: matrix.shard == ''
+        with:
+          pinned-assets: browsers
+          native-libraries: restore
+
+      # The browsers' system packages are kept too, as the extension's own ci.yml keeps them: the runner's apt mirror has
+      # taken eighteen minutes to serve them. apt checks each kept .deb against its index before installing it.
+      - name: Keep apt's downloads where the cache reads them
+        shell: bash
+        run: |
+          mkdir -p ~/apt-archives/partial
+          echo "Dir::Cache::Archives \"$HOME/apt-archives/\";" | sudo tee /etc/apt/apt.conf.d/90-cached-archives
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/apt-archives/*.deb
+          key: playwright-apt-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('extension/package-lock.json') }}
+
+      - name: Run the extension's tests without retries
+        if: matrix.shard != ''
+        working-directory: extension
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps "$BROWSER"
+          npx playwright test --retries=0 --project="$BROWSER" --shard="$SHARD"
+
+      - name: Build and lint the extension, then load, pair and fill with both builds in real browsers
+        if: matrix.shard == ''
+        shell: bash
+        run: bash scripts/verify.sh extension-browsers
+
+  packages:
+    if: false
+    name: packages
+    uses: ./.github/workflows/package.yml
+    with:
+      # The weekly run proves between releases that signing still works.
+      signed: ${{ github.event_name == 'schedule' }}
+    # What package-signed may ask for; every other job there narrows it to reading.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    secrets:
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+
+  # The bundle this run packaged, on the first macOS whose AppKit puts a class of its own on the windows of an app that names
+  # its SDK. The package jobs run on macOS 15, where a card that this keeps from becoming a panel still becomes one.
+  macos-card:
+    if: false
+    name: macos-card (macos-26)
+    needs: [packages, installed]
+    runs-on: macos-26
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-macos-card.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-bundle-osx-arm64
+          path: ${{ runner.temp }}/bundle
+
+      - name: Make the bundle's unlock card and hold it to being a panel
+        shell: bash
+        run: |
+          set -euo pipefail
+          ditto -x -k "$RUNNER_TEMP/bundle/keypaste.app.zip" "$RUNNER_TEMP/app"
+          scripts/check-macos-card.sh "$RUNNER_TEMP/app/keypaste.app"
+
+  # This run's Linux and Windows packages installed on fresh runners, then the install exercise and the desktop acts.
+  installed:
+    if: false
+    needs: packages
+    uses: ./.github/workflows/install-desktop.yml
+    with:
+      ci_run_id: ${{ github.run_id }}
+      rehearsal: true
+      dev: true
+      runner: windows-and-linux
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+
+  # The AI tools keypaste connects, at the versions install-real-tools.sh pins, connected by keypaste setup, read back
+  # with each tool's own command where it has one (VS Code's, Claude Desktop's and Windows Cursor's at the file level)
+  # and removed again; on Linux and macOS, Codex's sandbox refuses an agent's write to keypaste's home.
+  tools:
+    if: false
+    name: tools (${{ matrix.os }})
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          pinned-assets: ai-tools
+
+      - name: Install GNU timeout
+        if: runner.os == 'macOS'
+        run: *gnu-timeout
+
+      - name: Install the real AI tools at their pinned versions
+        shell: bash
+        timeout-minutes: 15
+        run: bash scripts/install-real-tools.sh "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+
+      - name: Connect keypaste to every tool, read it back with the tool and remove it
+        shell: bash
+        run: bash scripts/verify.sh tools
+
+  # Logins filled in each runner's own Chrome, Edge and Firefox, and a pinned Brave and LibreWolf. The preinstalled
+  # browsers change with the runner's image and not with a commit, so this runs weekly, and
+  # its failure joins the list as any other.
+  branded-browsers:
+    if: false
+    name: branded-browsers (${{ matrix.os }})
+    needs: extension
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+
+      - uses: ./.github/actions/setup
+        with:
+          pinned-assets: branded-browsers
+
+      - name: Install the extension's locked dependencies and build it
+        shell: bash
+        working-directory: extension
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          node build.js
+
+      - name: Fill logins in the runner's Chrome, Edge and Firefox, and Brave and LibreWolf
+        shell: bash
+        run: bash scripts/verify-browser-fill.sh --branded
+
+      # Only a real screen can say whether the generator takes the keyboard from a browser and gives it back.
+      - name: Bring the generator's window over a browser, and give the page its keyboard back
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd extension && npx playwright install chromium)
+          chromium="$(cd extension && node -p 'require("@playwright/test").chromium.executablePath()')"
+          driver=artifacts/bin/Keypaste.AppDriver/release/Keypaste.AppDriver
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash scripts/apt-install.sh --no-install-recommends xvfb openbox
+            xvfb-run -a bash -c 'openbox & sleep 1; exec node scripts/check-generator-window.js "$@"' check "$driver" "$chromium"
+          else
+            if [ "$RUNNER_OS" = Windows ]; then driver="$driver.exe"; fi
+            node scripts/check-generator-window.js "$driver" "$chromium"
+          fi
+
+  # The repeated tests at four times their counts, too long for every run.
+  scaled-tests:
+    if: false
+    name: scaled-tests (${{ matrix.os }})
+    needs: cultures
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+
+      - name: Run the repeated tests at four times their counts
+        shell: bash
+        env:
+          KEYPASTE_TEST_SCALE: '4'
+        run: bash scripts/verify.sh scaled
+
