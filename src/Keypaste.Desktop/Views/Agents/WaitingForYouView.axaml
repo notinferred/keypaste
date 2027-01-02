@@ -9,28 +9,51 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Waiting.axaml" />
   </UserControl.Styles>
 
-  <!-- Requests nobody answered in time, over the agents: a line for each, oldest first, that opens its card again. Each is one Tab stop
+  <!-- One request. Its names are cut before when it was asked is. -->
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:UnansweredRow">
+      <Button Name="WaitingRequest" Classes="ghost place-row waiting-row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Spoken}">
+        <Grid ColumnDefinitions="Auto,*">
+          <ctl:KpIcon Icon="cpu" Mark="{Binding Mark}" />
+          <StackPanel Grid.Column="1">
+            <ctl:WordsText x:Name="WaitingAsks" Words="{Binding Words}" />
+            <DockPanel Classes="waiting-line">
+              <TextBlock Name="WaitingWhen" DockPanel.Dock="Right" Text="{Binding When, StringFormat=' · {0}'}" />
+              <TextBlock Name="WaitingFrom" Text="{Binding From}" />
+            </DockPanel>
+          </StackPanel>
+        </Grid>
+      </Button>
+    </DataTemplate>
+    <!-- Several of one tool that had no card: a line that opens to each of them. -->
+    <DataTemplate x:DataType="vm:WaitingGroup">
+      <StackPanel>
+        <ctl:OpeningButton Name="WaitingGroup" Classes="ghost place-row waiting-row opener" Classes.open="{Binding IsOpen}" IsOpen="{Binding IsOpen}" Command="{Binding TurnCommand}" AutomationProperties.Name="{Binding Spoken}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Icon="cpu" Mark="{Binding Mark}" />
+            <StackPanel Grid.Column="1">
+              <TextBlock Text="{Binding Asks}" />
+              <DockPanel Classes="waiting-line">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding When, StringFormat=' · {0}'}" />
+                <TextBlock Text="{Binding From}" />
+              </DockPanel>
+            </StackPanel>
+            <ctl:KpIcon Grid.Column="2" Classes="waiting-turn" />
+          </Grid>
+        </ctl:OpeningButton>
+        <ItemsControl Classes="waiting-members" ItemsSource="{Binding Rows}" IsVisible="{Binding IsOpen}" AutomationProperties.Name="{Binding Asks}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <!-- Requests that wait without a card, over the agents: a line for each, oldest first, that opens its card. Each is one Tab stop
        and says itself once. Names are what agents say about themselves: display only (THREATS.md T-3). -->
   <StackPanel Classes="waiting-list" IsVisible="{Binding HasRows}">
     <StackPanel Classes="waiting-head">
       <TextBlock Name="WaitingHeading" Classes="section-heading" Text="{Binding Heading}" />
       <TextBlock Name="WaitingCount" Classes="section-heading count" Text="{Binding CountText}" />
     </StackPanel>
-    <ItemsControl Name="WaitingRequests" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Heading}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:UnansweredRow">
-          <Button Name="WaitingRequest" Classes="ghost place-row waiting-row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Spoken}">
-            <Grid ColumnDefinitions="Auto,*">
-              <ctl:KpIcon Icon="cpu" Mark="{Binding Mark}" />
-              <StackPanel Grid.Column="1">
-                <ctl:WordsText x:Name="WaitingAsks" Words="{Binding Words}" />
-                <TextBlock Name="WaitingLine" Classes="waiting-line" Text="{Binding Line}" />
-              </StackPanel>
-            </Grid>
-          </Button>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <ItemsControl Name="WaitingRequests" ItemsSource="{Binding Lines}" AutomationProperties.Name="{Binding Heading}" />
   </StackPanel>
 
 </UserControl>

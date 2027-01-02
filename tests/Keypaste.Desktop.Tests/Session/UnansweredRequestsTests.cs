@@ -79,15 +79,15 @@ public sealed class UnansweredRequestsTests
 
         var row = Assert.Single(list.Rows);
         Assert.Equal("Show DEPLOY_KEY password in env/ci", row.Asks);
-        Assert.StartsWith("ci-probe · ", row.Line, StringComparison.Ordinal);
+        Assert.Equal("ci-probe", row.From);
         Assert.Null(row.Mark);
         Assert.Equal(["DEPLOY_KEY", "env/ci"], row.Words.Where(word => word.IsName).Select(word => word.Text));
-        Assert.EndsWith("just now", row.Line, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("just now", row.When);
         Assert.DoesNotContain(Sentinel, row.Spoken, StringComparison.Ordinal);
 
         app.Clock.Advance(TimeSpan.FromMinutes(12));
         WindowInput.Drain();
-        Assert.EndsWith("12 min ago", row.Line, StringComparison.Ordinal);
+        Assert.Equal("12 min ago", row.When);
         Assert.EndsWith("12 minutes ago", row.Spoken, StringComparison.Ordinal);
 
         var answered = row.OpenCommand.ExecuteAsync(null);
@@ -430,7 +430,7 @@ public sealed class UnansweredRequestsTests
     private static WaitingForYouViewModel List(PromptedApp app) => new(app.Unanswered, app.Clock, Keypaste.Desktop.Platform.UiThread.Post);
 
     // Lets a card's time run out with nobody answering, and waits for it to step aside.
-    private static async Task<Window> LeftUnansweredAsync(PromptedApp app, Task asked, int count = 1)
+    internal static async Task<Window> LeftUnansweredAsync(PromptedApp app, Task asked, int count = 1)
     {
         var card = await app.PromptAsync(count);
         app.Clock.Advance(ApprovalLimits.Default.Window);

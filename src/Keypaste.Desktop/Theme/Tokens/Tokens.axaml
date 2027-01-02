@@ -1064,6 +1064,7 @@
   <x:Double x:Key="KpWaitingHeadGap">8</x:Double>
   <Thickness x:Key="KpWaitingRowPadding">12,9</Thickness>
   <Thickness x:Key="KpWaitingRowIconMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpWaitingMembersMargin">24,0,0,0</Thickness>
   <!-- How a save ended: its icon beside its words. -->
   <x:Double x:Key="KpSaveEndGap">12</x:Double>
   <Thickness x:Key="KpSaveEndMargin">0,14,0,0</Thickness>

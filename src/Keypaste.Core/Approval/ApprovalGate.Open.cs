@@ -392,6 +392,7 @@ public sealed partial class ApprovalGate
                 return false;
             }
 
+            question.HadCard |= !isByPerson;
             var deadline = Deadline.Starting(_clock, question.CardFor);
             _asking = new Asking(question.Question, Edit: null, deadline, entry);
             var card = question.Card = new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && question.Calls == 0, followsCall: false, reopened: isByPerson ? question : null)

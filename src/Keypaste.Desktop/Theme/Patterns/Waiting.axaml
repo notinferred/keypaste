@@ -5,7 +5,8 @@
   <!-- Requests waiting for the person, listed over the agents, and the notice of how a save ended.
     Classes:
       StackPanel.waiting-list    the list; waiting-head its label with the count beside it
-      Button.waiting-row         one request, on two lines: what is asked, then who asks and when (waiting-line)
+      Button.waiting-row         one request, on two lines: what is asked, then who asks and when (waiting-line); opener for the line of
+                                 several, whose requests stand in under it (waiting-members)
       Grid.save-end              how a save ended: its icon, then a title (save-end-title) over where it is or why it isn't (save-end-detail);
                                  save-end-answers the buttons under one that stays
   -->
@@ -37,9 +38,28 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Button.waiting-row TextBlock.waiting-line">
+  <Style Selector="Button.waiting-row DockPanel.waiting-line">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="ctl|KpIcon.waiting-turn">
+    <Setter Property="Icon" Value="chevron-right" />
+  </Style>
+  <Style Selector="Button.waiting-row ctl|KpIcon.waiting-turn">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.waiting-row.open ctl|KpIcon.waiting-turn">
+    <Setter Property="Icon" Value="chevron-down" />
+  </Style>
+  <Style Selector="ItemsControl.waiting-members">
+    <Setter Property="Margin" Value="{StaticResource KpWaitingMembersMargin}" />
+  </Style>
+  <Style Selector="Button.waiting-row DockPanel.waiting-line > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
   </Style>
 
   <Style Selector="Grid.save-end">

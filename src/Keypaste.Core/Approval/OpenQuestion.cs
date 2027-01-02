@@ -64,6 +64,12 @@ public sealed class OpenQuestion
     /// <summary>When the person last denied the same request, or null when they haven't since the vault was unlocked or since they allowed it.</summary>
     public DateTimeOffset? LastDenied { get; internal init; }
 
+    /// <summary>Who it counts for in its vault: one recognized tool across its windows, or every caller keypaste can't recognize together.</summary>
+    public string Caller => AskHistory.CallerOf(Question);
+
+    /// <summary>Whether keypaste put a card up for it. One that had none waits in the list alone, as after enough refusals.</summary>
+    public bool HadCard { get; internal set; }
+
     internal ApprovalGate Gate { get; }
 
     /// <summary>When it ends, on both clocks, from when it first arrived.</summary>

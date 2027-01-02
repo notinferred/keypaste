@@ -29,6 +29,8 @@ internal sealed partial class AgentsView : UserControl
         _split = this.FindControl<ListDetail>("Split")!;
         _split.CarryKeyboardTo(this.FindControl<Button>("BackToList")!, _rows);
         this.FindControl<WindowSheet>("ConnectSheet")!.Instead = NextForKeyboard;
+        var waiting = this.FindControl<ScrollViewer>("Waiting")!;
+        this.FindControl<Border>("ListColumn")!.SizeChanged += (_, e) => waiting.MaxHeight = e.NewSize.Height / 2;
         DataContextChanged += (_, _) =>
         {
             _screen?.RefusedGoes -= OnRefusedGoes;

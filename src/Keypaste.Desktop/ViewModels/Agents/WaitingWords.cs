@@ -1,5 +1,6 @@
 using Keypaste.Access;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -81,12 +82,27 @@ internal static class WaitingWords
         _ => string.Empty,
     };
 
-    /// <summary>How long ago a request was asked, on its line, which lasts an hour.</summary>
-    /// <param name="elapsed">The time since.</param>
-    internal static string Age(TimeSpan elapsed) =>
-        elapsed < TimeSpan.FromMinutes(1) ? Strings.TimeJustNow : $"{UseText.Count((int)elapsed.TotalMinutes)} min ago";
+    /// <summary>When a request was asked, on its line: how long ago, and how often and when last once its agent repeated it.</summary>
+    /// <param name="question">The request.</param>
+    /// <param name="now">The time to count to.</param>
+    internal static string When(OpenQuestion question, DateTimeOffset now) =>
+        question.Attempts > 1 ? $"{UseText.Count(question.Attempts)} times, last {Age(question.LastAttempted, now)}" : Age(question.Asked, now);
 
-    /// <summary>When a request was asked, on its card.</summary>
-    /// <param name="ago">How long ago, as "12 minutes ago".</param>
-    internal static string Asked(string ago) => $"Asked {ago}";
+    /// <summary>The same as a screen reader says it.</summary>
+    internal static string WhenSpoken(OpenQuestion question, DateTimeOffset now) =>
+        question.Attempts > 1 ? $"asked {UseText.Count(question.Attempts)} times, last {UseText.AgoInWords(question.LastAttempted, now)}" : UseText.AgoInWords(question.Asked, now);
+
+    /// <summary>When a request opened again was asked, on its card.</summary>
+    internal static string Asked(OpenQuestion question, DateTimeOffset now) =>
+        question.Attempts > 1 ? $"Asked {UseText.Count(question.Attempts)} times, last {UseText.AgoInWords(question.LastAttempted, now)}" : $"Asked {UseText.AgoInWords(question.Asked, now)}";
+
+    /// <summary>What several requests of one tool ask, on the one line that opens to each.</summary>
+    internal static string Different(int count) => $"{UseText.Count(count)} different requests";
+
+    /// <summary>Who asks on that line, where the tools keypaste can't recognize go by several names.</summary>
+    internal const string NotConnected = "Tools that aren’t connected";
+
+    /// <summary>How long ago, short for a line: in minutes for the first hour, which is as long as a request waits unless the person set more.</summary>
+    internal static string Age(DateTimeOffset at, DateTimeOffset now) =>
+        now - at is var elapsed && (elapsed < TimeSpan.FromMinutes(1) || elapsed >= TimeSpan.FromHours(1)) ? UseText.AgoInWords(at, now) : $"{UseText.Count((int)elapsed.TotalMinutes)} min ago";
 }

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -255,7 +254,7 @@ internal sealed class WindowApprovalChannel(
         if (outlook is { Question.Ask: { } asks } && (outlook.Reopened is not null || outlook.AgentAsksAgain))
         {
             request.NobodyWaits(
-                outlook.Reopened is { } again ? WaitingWords.Asked(UseText.AgoInWords(again.Asked, _clock.GetUtcNow())) : string.Empty,
+                outlook.Reopened is { } again ? WaitingWords.Asked(again, _clock.GetUtcNow()) : string.Empty,
                 WaitingWords.Afterwards(asks, Keypaste.Core.Agents.AskWords.AgentInSentence(asks), outlook.AgentAsksAgain));
         }
 
