@@ -73,6 +73,38 @@ public sealed class SeenTypesAcrossLockTests : IDisposable
         Assert.Equal(edited, File.ReadAllText(rules.Path));
     }
 
+    /// <summary>What a tool may do until keypaste locks outlasts a type set on a field, and ends at the lock.</summary>
+    [Fact]
+    public async Task A_type_set_on_a_field_leaves_what_is_allowed_until_lock()
+    {
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _home);
+        using var authority = new AppAuthority(session, null, () => new UnlockedScreens.NobodyAnswers());
+        Unlock();
+        var linked = session.ReadAccess(session.Unlocked!)!;
+        AccessSentence untilLock = new(AccessStatement.NewId(), Who.Agent(TempVault.Agent), AccessActions.Use, new AccessPlace { Vault = linked.Vault }, null, AccessRule.Allow) { End = AccessEnd.AtLock };
+        var said = authority.ChangeRules(TempVault.Agent, rules => rules with { Agents = [TestRules.Theirs(TempVault.Agent)], Sentences = linked.With(untilLock) });
+        Assert.True(said.Changed, said.Reason);
+
+        Assert.Null(session.ConfirmTypes(_item, [("TOKEN", FieldType.Secret)]));
+
+        Assert.Equal([TempVault.Agent], Holders());
+        Assert.Null(session.ConfirmTypes(_item, [("OTHER", FieldType.Date)]));
+        Assert.Equal([TempVault.Agent], Holders());
+
+        session.Lock(VaultLockReason.Manual);
+        await session.LockFinished.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        Unlock();
+        Assert.Empty(Holders());
+
+        void Unlock()
+        {
+            using var secret = TempVault.Secret(_master);
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, secret.Value));
+        }
+
+        IReadOnlyList<string> Holders() => Core.Agents.AccessUntilLock.Holders(authority.TryRules(out var rules, out _) ? rules : Core.Agents.AgentRules.Defaults);
+    }
+
     /// <summary>A screen that reads the agent rules while the app saves a change to them gets the rules last kept, not the defaults of a file and a count that don't belong together.</summary>
     [Fact]
     public void A_screen_reading_during_a_change_gets_the_rules_last_kept()

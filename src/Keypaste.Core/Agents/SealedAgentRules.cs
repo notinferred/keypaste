@@ -113,7 +113,6 @@ public sealed class SealedAgentRules(
     private readonly RulesWrite _writing = writing ?? throw new ArgumentNullException(nameof(writing));
     private readonly Func<Func<Vault, bool>, AgentSave> _save = save ?? throw new ArgumentNullException(nameof(save));
     private readonly AgentRuns _runs = runs ?? AgentRuns.OfThisProcess;
-    private volatile IReadOnlySet<string> _saidSinceUnlock = new HashSet<string>(StringComparer.Ordinal);
     private volatile string? _ignored;
     private volatile Found? _found;
     private volatile string? _from;
@@ -233,7 +232,7 @@ public sealed class SealedAgentRules(
                 _writing.Remember(open, _file.VaultKey, reason is null && holds && read is { Earlier: null } ? read.Rules.Sentences : null, stamp, ended);
             }
 
-            rules = rules with { Sentences = rules.Sentences.SinceUnlock(_saidSinceUnlock) };
+            rules = rules with { Sentences = rules.Sentences.SinceUnlock(_writing.SaidSinceUnlock(_file.VaultKey)) };
 
             rules = _runs.Of(_file.VaultKey, _connections.Without(WithSeen(open, rules)));
             (_from, _ignored) = (decision.From?.Key, reason);
@@ -766,7 +765,7 @@ public sealed class SealedAgentRules(
                 return false;
             }
 
-            fresh = trusted with { Sentences = trusted.Sentences.SinceUnlock(_saidSinceUnlock).AlsoRefusing(fresh.Sentences) };
+            fresh = trusted with { Sentences = trusted.Sentences.SinceUnlock(_writing.SaidSinceUnlock(_file.VaultKey)).AlsoRefusing(fresh.Sentences) };
             fresh = fresh.WithStrictestTypes(decision.Sources);
         }
         else
@@ -1039,7 +1038,7 @@ public sealed class SealedAgentRules(
                 written.Types.Written(prepared.Rules.Records, prepared.Rules.RecordsFull);
             }
 
-            _saidSinceUnlock = next.Sentences.UntilLock;
+            _writing.Say(_file.VaultKey, next.Sentences.UntilLock);
             _runs.Keep(_file.VaultKey, next);
             _ignored = null;
             // The owner that installs a conversion is the one that reports it, including on a later unlock.
