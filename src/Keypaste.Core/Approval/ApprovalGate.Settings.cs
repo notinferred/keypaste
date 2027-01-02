@@ -116,12 +116,12 @@ public sealed partial class ApprovalGate
 
         lock (_openLock)
         {
-            if (!_open.Contains(question) || question.HasExpired(_clock) || question.Ended.IsCancellationRequested || question.TakenBy is not null)
+            if (!_open.Contains(question) || question.HasExpired(_clock) || question.Ended.IsCancellationRequested)
             {
                 return null;
             }
 
-            goesOn = question.Finishes || question.Calls > 0;
+            goesOn = question.Finishes || question.Calls.Count > 0;
 
             // An answer no call came for is given up too: what is set since says more than it did.
             if (question.Answered.Task.IsCompleted)

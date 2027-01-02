@@ -46,7 +46,7 @@ public sealed class WaitingScreensExport
             vault.AddTag(new EntryName("logins", "old mail login"), "env:shopfront:dev");
         });
         using var sample = new AgentsSample("shopfront").WithThree();
-        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock, post: UiThread.Post) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
         var window = new MainWindow { Width = 1280, Height = 800 };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
@@ -123,7 +123,7 @@ public sealed class WaitingScreensExport
 
         await using var app = await RepeatedRequestsInTheListTests.StartBusyAsync(4, leaves: true);
         using var sample = new AgentsSample("shopfront").WithThree();
-        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock, post: UiThread.Post) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
         var window = new MainWindow { Width = 1280, Height = 800 };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
@@ -167,7 +167,23 @@ public sealed class WaitingScreensExport
         app.Clock.Advance(ApprovalLimits.Default.Window);
         await opened;
 
-        using var after = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
+        await RepeatedRequestsInTheListTests.AnsweredAsync(app, app.Ask(field: "DEPLOY_KEY"), app.Windows.Count + 1, "AllowOnce");
+
+        foreach (var (percent, suffix) in new[] { (100, string.Empty), (200, "-200") })
+        {
+            app.Clock.Advance(TimeSpan.FromMinutes(1));
+            InterfaceZoom.Set(percent);
+            var again = app.Ask(field: "DEPLOY_KEY");
+            card = await app.PromptAsync(app.Windows.Count + 1);
+            ScreenDrawing.Save(card, output!, $"9-card-allowed-before{suffix}", sheet: true);
+            InterfaceZoom.Set(100);
+            await app.ArmAsync();
+            DesktopApprovalTests.Click(card, "AllowOnce");
+            await again;
+            await PromptedApp.WithdrawnAsync(card);
+        }
+
+        using var after = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock, post: UiThread.Post) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = after };
         Draw("10-ended-at-lock");
         after.Current = Destinations.Of(DestinationKind.AgentActivity);

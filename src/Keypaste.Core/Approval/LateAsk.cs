@@ -48,12 +48,6 @@ internal sealed class LateAsk(string window, bool finishes, string request, stri
     /// <summary>When the time of a card that a changed setting took down is up, where no list keeps its question; null when none was.</summary>
     internal Deadline? Card { get; set; }
 
-    /// <summary>Whether the person allowed it, so it is never made or given again for a repeat.</summary>
-    internal bool IsAllowed { get; set; }
-
-    /// <summary>The question whose allow it collected, or null.</summary>
-    internal OpenQuestion? Taken { get; set; }
-
     /// <summary>The question it waits on or was last left with, or null before one is asked.</summary>
     internal OpenQuestion? Waiting { get; private set; }
 
@@ -78,15 +72,5 @@ internal sealed class LateAsk(string window, bool finishes, string request, stri
     {
         Question = question;
         Interlocked.Exchange(ref _left, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult(question);
-    }
-
-    /// <summary>Forgets the allow it collected, since nothing was given, so a repeat is asked about rather than told it was given.</summary>
-    internal void GiveBack()
-    {
-        if (Taken is { } taken)
-        {
-            Taken = null;
-            taken.Gate.Forget(taken);
-        }
     }
 }

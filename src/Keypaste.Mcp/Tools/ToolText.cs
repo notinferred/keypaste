@@ -101,7 +101,7 @@ internal static class ToolText
 
     internal const string Busy = "As many requests wait for the person as keypaste allows, so nothing was given. Wait for one to finish.";
 
-    internal const string Repeated = "The person allowed this same request and it was answered then, so nothing was given or run again. Use that answer. If it was lost, or you need it again, ask with a reason that says so.";
+    internal const string Repeated = "The person allowed this once, and another of your calls that waited for it used that, so nothing was given or run here. Use that call's answer. To do it again, ask again.";
 
     internal const string RunBusy = "Another run is still going, and keypaste runs one at a time. Nothing was started. Wait for it to finish.";
 

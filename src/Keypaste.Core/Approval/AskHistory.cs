@@ -1,6 +1,6 @@
 namespace Keypaste.Core.Approval;
 
-/// <summary>What the person refused or left since the vault was unlocked, which decides whether a request is refused, waits without a card or has one (THREATS.md T-11).</summary>
+/// <summary>What the person refused or left since the vault was unlocked, which decides whether a request is refused, waits without a card or has one (THREATS.md T-11), and what they last said, for its card.</summary>
 /// <remarks>
 /// It lives as long as its gate, so a lock forgets all of it. A refusal's time is measured on whichever clock has run least, since ending a
 /// person's no early is the failure to avoid (<see cref="Deadline"/>).
@@ -14,6 +14,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Refusal> _refusals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _allowed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Caller> _callers = new(StringComparer.Ordinal);
 
     /// <summary>Who a question's cards count for: one recognized tool across its windows, or every caller keypaste can't recognize together.</summary>
@@ -47,6 +48,16 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         lock (_lock)
         {
             _refusals.Remove(use);
+            _allowed[use] = clock.GetUtcNow();
+        }
+    }
+
+    /// <summary>Ends what a request's denials started, for one no agent asks or that a setting answers.</summary>
+    internal void Lift(string use)
+    {
+        lock (_lock)
+        {
+            _refusals.Remove(use);
         }
     }
 
@@ -62,12 +73,14 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         }
     }
 
-    /// <summary>When the person last denied the request, or null when they haven't since it was last allowed.</summary>
-    internal DateTimeOffset? LastDenied(string use)
+    /// <summary>What the person last said of the request, or null when they haven't.</summary>
+    internal PastAnswer? LastAnswer(string use)
     {
         lock (_lock)
         {
-            return _refusals.GetValueOrDefault(use)?.At;
+            return _refusals.GetValueOrDefault(use)?.At is { } denied ? new(IsAllow: false, denied)
+                : _allowed.TryGetValue(use, out var allowed) ? new(IsAllow: true, allowed)
+                : null;
         }
     }
 
@@ -152,7 +165,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
 
         foreach (var use in held.Where(answered))
         {
-            Allowed(use);
+            Lift(use);
         }
     }
 

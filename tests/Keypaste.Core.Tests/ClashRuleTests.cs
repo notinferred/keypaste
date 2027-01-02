@@ -165,9 +165,8 @@ public sealed class ClashRuleTests : IDisposable
         var second = await RunAsync(connection);
         Assert.Equal((_other, 1), (Assert.Single(second.Set.Variables).Value, _channel.PickersAsked));
 
-        // That run is over, so the same one again is told so, and one for another reason is asked which item anew.
-        Assert.Equal(AuditMethod.Repeated, (await RunAsync(connection)).Method);
-        var next = await RunAsync(connection, "seed it once more");
+        // That run is over, so the same one again is asked which item anew.
+        var next = await RunAsync(connection);
         Assert.Equal((_other, 2), (Assert.Single(next.Set.Variables).Value, _channel.PickersAsked));
     }
 

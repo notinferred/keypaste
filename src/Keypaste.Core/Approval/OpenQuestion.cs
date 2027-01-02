@@ -62,9 +62,6 @@ public sealed class OpenQuestion
     /// <summary>When its agent last asked.</summary>
     public DateTimeOffset LastAttempted { get; private set; }
 
-    /// <summary>When the person last denied the same request, or null when they haven't since the vault was unlocked or since they allowed it.</summary>
-    public DateTimeOffset? LastDenied { get; internal init; }
-
     /// <summary>Who it counts for in its vault: one recognized tool across its windows, or every caller keypaste can't recognize together.</summary>
     public string Caller => AskHistory.CallerOf(Question);
 
@@ -109,8 +106,8 @@ public sealed class OpenQuestion
     /// <summary>Whether its card is up or in the line because its agent asked, so it isn't one that waits without a card.</summary>
     internal bool IsAskedForAgent { get; set; }
 
-    /// <summary>How many calls of its agent wait for the answer now.</summary>
-    internal int Calls { get; set; }
+    /// <summary>The calls of its agent that wait for the answer now.</summary>
+    internal List<LateAsk> Calls { get; } = [];
 
     /// <summary>Whether a call of its agent was told that it stays open, so it waits on without one.</summary>
     internal bool IsLeft { get; set; }
@@ -121,8 +118,23 @@ public sealed class OpenQuestion
     /// <summary>Whether its agent took it back, asked anew in its place or is gone, and no lock or reload ended it first.</summary>
     internal bool IsWithdrawn { get; private set; }
 
-    /// <summary>The one request an allow went to, or null while none has used it.</summary>
+    /// <summary>The one request its allow went to, which ended it, or null while none has used it.</summary>
     internal LateAsk? TakenBy { get; set; }
+
+    /// <summary>Whether a call that can use its allow waited as it was given, so it goes to one that waited and to no request that came after.</summary>
+    internal bool IsForACall { get; set; }
+
+    /// <summary>Whether its allow is for another call than this one, which waited for it too.</summary>
+    internal bool WentPast(LateAsk call) => TakenBy is { } taker ? !ReferenceEquals(taker, call) : IsForACall && Reason != call.Asked;
+
+    /// <summary>Counts a call that waits for the answer.</summary>
+    internal void Join(LateAsk call)
+    {
+        if (call.AgentWaits)
+        {
+            Calls.Add(call);
+        }
+    }
 
     internal void Attempted(DateTimeOffset at) => (Attempts, LastAttempted) = (Attempts + 1, at);
 

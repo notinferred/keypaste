@@ -47,6 +47,6 @@ public enum ApprovalAnswer
     /// <summary>For a question about switches that are off (<see cref="Agents.AgentAsk.SwitchesOff"/>), a human keeps them off, which is saved, so nobody is asked about them again until they are turned on. It allows nothing.</summary>
     KeptOff = 12,
 
-    /// <summary>The person allowed this same request before, and one request already used that. It gives nothing: the agent is told only that it was used.</summary>
+    /// <summary>The person allowed this, and another call that waited for the same answer used it. It gives nothing: the agent is told only that.</summary>
     Repeated = 13,
 }

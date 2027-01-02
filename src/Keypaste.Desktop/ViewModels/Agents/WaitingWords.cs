@@ -96,8 +96,8 @@ internal static class WaitingWords
     internal static string Asked(OpenQuestion question, DateTimeOffset now) =>
         question.Attempts > 1 ? $"Asked {UseText.Count(question.Attempts)} times, last {UseText.AgoInWords(question.LastAttempted, now)}" : $"Asked {UseText.AgoInWords(question.Asked, now)}";
 
-    /// <summary>That the person denied the same request before, on its card.</summary>
-    internal static string Denied(DateTimeOffset at, DateTimeOffset now) => $"You denied this {UseText.AgoInWords(at, now)}";
+    /// <summary>What the person last said of the same request, on its card. After an allow they see that it may be done a second time.</summary>
+    internal static string Answered(PastAnswer earlier, DateTimeOffset now) => $"You {(earlier.IsAllow ? "allowed" : "denied")} this {UseText.AgoInWords(earlier.At, now)}";
 
     /// <summary>What several requests of one tool ask, on the one line that opens to each.</summary>
     internal static string Different(int count) => $"{UseText.Count(count)} different requests";

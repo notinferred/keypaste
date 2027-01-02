@@ -1,5 +1,10 @@
 namespace Keypaste.Core.Approval;
 
+/// <summary>What the person last said of a request that is asked about again.</summary>
+/// <param name="IsAllow">Whether they allowed it rather than denied it.</param>
+/// <param name="At">When.</param>
+public sealed record PastAnswer(bool IsAllow, DateTimeOffset At);
+
 /// <summary>What a channel can say of the card it is about to show beyond the question: what becomes of it unanswered, and that it was asked before.</summary>
 /// <remarks>Passed along the flow that asks, as <see cref="PromptTurns.Asking"/> is, and read by the channel before it waits.</remarks>
 public sealed class CardOutlook
@@ -28,8 +33,8 @@ public sealed class CardOutlook
     /// <summary>How long the card is shown, as set when its request arrived.</summary>
     public TimeSpan Window { get; internal init; } = ApprovalLimits.Default.Window;
 
-    /// <summary>When the person last denied this same request, which its card says; null when they haven't.</summary>
-    public DateTimeOffset? LastDenied { get; internal init; }
+    /// <summary>What the person last said of this same request, which its card says and which decides nothing; null when they haven't since the vault was unlocked.</summary>
+    public PastAnswer? LastAnswer { get; internal init; }
 
     /// <summary>The agent's request the card shows, or null for another question, which nothing keeps.</summary>
     public AgentQuestion? Question { get; }

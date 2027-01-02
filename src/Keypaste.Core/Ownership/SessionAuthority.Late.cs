@@ -32,17 +32,17 @@ public sealed partial class SessionAuthority
 
     /// <summary>
     /// Runs a request that gives the agent no value, and lets the agent's call end while its question stays open. Once the person answers,
-    /// keypaste completes and records it. Its repeats join it, and once it was made each is told only how it ended.
+    /// keypaste completes and records it. Its repeats join it while it waits, and how it ended is told to every call that waits for it then, or else
+    /// to the next one. Then it is over, as an allow is once it is used, and the same request is a new one.
     /// </summary>
     /// <param name="asker">Who asks.</param>
     /// <param name="request">The request's frame without its session, its reason or any name its agent gives itself, which tells an identical one.</param>
     /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides, makes and records it.</param>
-    /// <param name="isMade">Whether a reply says it was made.</param>
     /// <param name="waiting">The reply that nobody has answered yet, recorded with why and with the reason the person saw.</param>
     /// <param name="cancellationToken">Cancelled when the agent stops waiting, which withdraws the question only while a call waits for it.</param>
-    private async ValueTask<T> FinishedLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<T, bool> isMade, Func<string, string, T> waiting, CancellationToken cancellationToken)
+    private async ValueTask<T> FinishedLaterAsync<T>(AskingAgent asker, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<string, string, T> waiting, CancellationToken cancellationToken)
         where T : class
     {
         var late = Late(asker, finishes: true, request, reason, waits);
@@ -57,12 +57,7 @@ public sealed partial class SessionAuthority
 
             if (!ReferenceEquals(kept, mine))
             {
-                // Another reason is another question once this one was made and somebody was told.
-                if (kept.IsTold && late.Asked != kept.Late.Asked)
-                {
-                    _finishing.TryRemove(KeyValuePair.Create(key, kept));
-                }
-                else if (await JoinedAsync(kept).ConfigureAwait(false) is { } told)
+                if (await JoinedAsync(kept).ConfigureAwait(false) is { } told)
                 {
                     return told;
                 }
@@ -71,8 +66,7 @@ public sealed partial class SessionAuthority
             }
 
             var left = late.NextLeft;
-            var work = StartedAsync(late, () => decide(kept.Stopped));
-            _ = EndedAsync(key, kept, work, isMade);
+            _ = EndedAsync(key, kept, StartedAsync(late, () => decide(kept.Stopped)));
             TaskCompletionSource gaveUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
             await using (cancellationToken.Register(() =>
@@ -84,25 +78,23 @@ public sealed partial class SessionAuthority
                 }
             }).ConfigureAwait(false))
             {
-                await Task.WhenAny(work, left, gaveUp.Task).ConfigureAwait(false);
+                await Task.WhenAny(kept.Work, left, gaveUp.Task).ConfigureAwait(false);
             }
 
-            if (work.IsCompleted)
-            {
-                kept.IsTold = true;
-                return await work.ConfigureAwait(false);
-            }
-
-            if (gaveUp.Task.IsCompleted)
+            if (!kept.Work.IsCompleted && gaveUp.Task.IsCompleted)
             {
                 return waiting(NotAnsweredYet, reason);
             }
 
-            kept.Leave(isLeft: true);
-            return waiting(waits ? StaysOpen : NotAnsweredYet, reason);
+            if (!kept.Work.IsCompleted)
+            {
+                kept.Leave(isLeft: true);
+            }
+
+            return kept.Work.IsCompleted ? (T)await kept.ToldAsync().ConfigureAwait(false) : waiting(waits ? StaysOpen : NotAnsweredYet, reason);
         }
 
-        // Null for one that decides itself: what this one waited for asked nobody, was answered and told, or is a value's, which goes to one request.
+        // Null for one that decides itself: what this one found is over, asked nobody, or is a value's, which goes to one request.
         async ValueTask<T?> JoinedAsync(Finishing kept)
         {
             if (!kept.TryEnter())
@@ -112,7 +104,6 @@ public sealed partial class SessionAuthority
             }
 
             var isLeft = true;
-            var isOver = kept.Work.IsCompleted;
 
             try
             {
@@ -162,34 +153,30 @@ public sealed partial class SessionAuthority
                 return waiting(waits && isLeft ? StaysOpen : NotAnsweredYet, kept.Late.Reason);
             }
 
-            // A refusal is told to every call that waited for it, and otherwise once.
-            if (kept.Question is null || (isOver && kept.IsTold && !kept.IsMade))
+            if (kept.Question is null)
             {
                 _finishing.TryRemove(KeyValuePair.Create(key, kept));
                 return null;
             }
 
-            kept.IsTold = true;
-            return (T)await kept.Work.ConfigureAwait(false);
+            return (T)await kept.ToldAsync().ConfigureAwait(false);
         }
     }
 
-    // Kept for its repeats until its own time ends where it was made, and otherwise until one is told.
-    private async Task EndedAsync<T>(string key, Finishing kept, Task<T> work, Func<T, bool> isMade)
+    // Where no call waited for how it ended, that is kept until one is told or its own time ends.
+    private async Task EndedAsync<T>(string key, Finishing kept, Task<T> work)
         where T : class
     {
         try
         {
-            var reply = await work.ConfigureAwait(false);
-            kept.IsMade = kept.Late.IsAllowed && isMade(reply);
-            kept.Ended(reply);
+            kept.Ended(await work.ConfigureAwait(false));
         }
         catch (Exception failed)
         {
             kept.Failed(failed);
         }
 
-        if (kept.Question is { } question && (kept.IsMade || kept.IsLeft) && question.Until.Remaining(_clock) is { Ticks: > 0 } left)
+        if (kept.Question is { } question && kept.IsLeft && !kept.IsTold && question.Until.Remaining(_clock) is { Ticks: > 0 } left)
         {
             await Task.Delay(left, _clock, _lifetime()?.Ended ?? CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
@@ -261,30 +248,52 @@ public sealed partial class SessionAuthority
 
         internal bool IsLeft { get; private set; }
 
-        internal bool IsMade { get; set; }
+        /// <summary>Whether a call was told how it ended, or waits to be, so it is over for every request after it.</summary>
+        internal bool IsTold { get; private set; }
 
-        internal bool IsTold { get; set; }
-
-        internal void Ended(object reply) => _work.TrySetResult(reply);
+        internal void Ended(object reply)
+        {
+            lock (_lock)
+            {
+                IsTold = _calls > 0;
+                _work.TrySetResult(reply);
+            }
+        }
 
         internal void Failed(Exception failed)
         {
-            _work.TrySetException(failed);
+            lock (_lock)
+            {
+                IsTold = _calls > 0;
+                _work.TrySetException(failed);
+            }
+
             _ = _work.Task.Exception;
+        }
+
+        /// <summary>How it ended, for a call that is told.</summary>
+        internal Task<object> ToldAsync()
+        {
+            lock (_lock)
+            {
+                IsTold = true;
+                return _work.Task;
+            }
         }
 
         internal void PassOn() => _passedOn.TrySetResult();
 
-        /// <summary>Counts one more call, unless it has been stopped.</summary>
+        /// <summary>Counts one more call, unless it has been stopped or is over. One that comes after it ended is the one that is told.</summary>
         internal bool TryEnter()
         {
             lock (_lock)
             {
-                if (stop.IsCancellationRequested)
+                if (stop.IsCancellationRequested || IsTold)
                 {
                     return false;
                 }
 
+                IsTold = _work.Task.IsCompleted;
                 _calls++;
                 return true;
             }

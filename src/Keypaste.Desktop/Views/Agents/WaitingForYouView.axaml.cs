@@ -9,7 +9,7 @@ using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.Views.Agents;
 
-/// <summary>Waiting for you. A line that goes while it holds the keyboard gives it to the one that takes its place.</summary>
+/// <summary>Waiting for you. A line that goes while it holds the keyboard gives it to the one that takes its place, and the last one to <see cref="Instead"/>.</summary>
 internal sealed partial class WaitingForYouView : UserControl
 {
     private readonly KeyboardTurn _turn;
@@ -32,6 +32,9 @@ internal sealed partial class WaitingForYouView : UserControl
             _turn.Forget();
         };
     }
+
+    /// <summary>What has the keyboard once the last line that held it is gone.</summary>
+    internal Func<Control?>? Instead { get; set; }
 
     private void Follow(WaitingForYouViewModel? list)
     {
@@ -68,6 +71,7 @@ internal sealed partial class WaitingForYouView : UserControl
                 if (stops.Count == 0)
                 {
                     _held = null;
+                    _turn.Take(() => held.GiveTo(Instead?.Invoke()));
                 }
                 else if (!stops.Contains(held.Control))
                 {

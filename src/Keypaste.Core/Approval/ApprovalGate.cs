@@ -32,8 +32,8 @@ public sealed record WaitingEdit(TerminalEditPrompt Prompt, TimeSpan Remaining);
 /// waits its turn in one line, at most <see cref="ApprovalLimits.MostWaiting"/> in all.
 /// </para>
 /// <para>
-/// <b>A repeat never asks twice.</b> A request that waits is joined by the same one of its agent's window, an allow answers one request
-/// once, and what the person denies or leaves waits without a card after a while (<see cref="AskHistory"/>, THREATS.md T-11).
+/// <b>A request has one answer.</b> While it waits, the same one of its agent's window joins it. Its allow is used once, and then it is
+/// over, so the same one again is a new request. What the person denies or leaves waits without a card after a while (<see cref="AskHistory"/>, THREATS.md T-11).
 /// </para>
 /// <para>
 /// <b>Nothing here throws for an answer it does not like.</b> Cancellation comes back as
@@ -361,7 +361,7 @@ public sealed partial class ApprovalGate : IDisposable
 
             _asking = new Asking(question, change, deadline, entry);
 
-            var outlook = new CardOutlook(question, () => false) { Window = window, LastDenied = use is null ? null : _history.LastDenied(use) };
+            var outlook = new CardOutlook(question, () => false) { Window = window, LastAnswer = use is null ? null : _history.LastAnswer(use) };
             live?.Shows(deadline, outlook);
             var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, entry, card: null, live?.Token ?? cancellationToken).ConfigureAwait(false);
 
@@ -382,9 +382,13 @@ public sealed partial class ApprovalGate : IDisposable
                 _history.Denied(use, question);
                 _history.Lift();
             }
-            else if (answer.Allows)
+            else if (answer.Allows && question is not null)
             {
                 _history.Allowed(use);
+            }
+            else if (answer.Allows)
+            {
+                _history.Lift(use);
             }
             else if (answer.Answer == ApprovalAnswer.Denied
                 || (coolUnanswered && (answer.Answer == ApprovalAnswer.TimedOut || (answer.Answer == ApprovalAnswer.Cancelled && !Withdrawals.ByOwner))))

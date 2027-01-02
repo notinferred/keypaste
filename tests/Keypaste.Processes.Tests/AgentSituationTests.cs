@@ -83,6 +83,32 @@ public sealed class AgentSituationTests : IDisposable
         app.Waiting(0);
     }
 
+    /// <summary>An agent loses a result, or wants the command run a second time: the same call is a new request, and its card says the person allowed it before.</summary>
+    [Fact]
+    public async Task The_same_command_again_has_its_own_card_and_runs_once_for_each_allow()
+    {
+        _home.Set("acme-shop", $"STRIPE_KEY={_value}");
+        using var app = Connected();
+        await using var tool = await ToolSession.StartAsync(_home);
+        var runs = Path.Combine(_home.Project, "runs");
+
+        var first = RunAsync(tool, "echo ran >> runs");
+        app.Card("Use your acme-shop dev keys?");
+        app.Do("once");
+        Assert.Equal(0, (await first).Ran.Exit);
+        app.NoCard();
+        app.Do("clock 61");
+
+        var second = RunAsync(tool, "echo ran >> runs");
+        var card = app.Card("Use your acme-shop dev keys?");
+        Assert.Contains("You allowed this 1 minute ago", card);
+        Assert.Single(File.ReadAllLines(runs));
+        app.Do("once");
+        Assert.Equal(0, (await second).Ran.Exit);
+        Assert.Equal(2, File.ReadAllLines(runs).Length);
+        app.NoCard();
+    }
+
     [Fact]
     public async Task A_lock_ends_what_waits_and_the_agent_asks_again_once_the_vault_is_open()
     {

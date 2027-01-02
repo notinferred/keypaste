@@ -67,10 +67,10 @@ Each answer is sent once, as text, since some AI tools give their agent only an 
 
 `ask`, `run`, `save` and `change` wait for you. With `wait` set to `false`, the agent is told at once that you were asked and goes on with other work. It makes the same call again for the result, and may wait then or not. The same request never has a second card while its first is up, and one that needs no question is answered straight away.
 
-- A value or a command: only your answer is kept. An allow is used once, by the same agent's identical call, and the value is read, or the command runs, only then. Another reason needs its own answer. If the item changed since you answered, keypaste asks you again.
-- A save or a change: keypaste makes it when you answer, and the same call says how it ended. If the value it would replace has changed since the card was made, keypaste shows you a new card first.
+- A value or a command: only your answer is kept. It is used once, by the same agent's identical call, and the value is read, or the command runs, only then. Another reason needs its own answer. If the item changed since you answered, keypaste asks you again.
+- A save or a change: keypaste makes it when you answer, and the next same call says how it ended. If the value it would replace has changed since the card was made, keypaste shows you a new card first.
 
-A repeat from the same window of the AI tool joins the request already waiting; another window's is its own. After an allow is used, a repeat is told so and gets nothing. A card you open from the list comes first.
+A repeat from the same window of the AI tool joins the one that waits; another window's is its own. One call uses your allow, which ends the request: a repeat then is new. A card you open from the list comes first.
 
 A question whose card runs out of time stays open for an hour from when it was first asked. Your answer goes unused if the agent hasn't come back by then, or if the vault locks, keypaste quits or the AI tool closes first. A value the agent handed over to be saved, is held in memory only until the request is done, you refuse it or the question ends. The audit log records the reason you saw, not one the agent gave when it asked again. Twelve wait in all, [nine from tools keypaste doesn't recognize](approvals.md#the-prompt); past that, the call is told keypaste is busy. While the vault is locked, a call waits for the unlock either way.
 

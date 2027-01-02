@@ -109,9 +109,10 @@ public sealed class WholeSessionTests : IDisposable
         Assert.Equal(0, JsonOf(ran).GetProperty("exit").GetInt32());
         Assert.Equal("STRIPE_KEY=[keypaste:STRIPE_KEY]", StdoutOf(ran).Trim());
 
-        // The same call again runs nothing and says what to do, and one for its own reason is asked about.
-        var repeated = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
-        Assert.Equal(ToolText.Repeated, TextOf(repeated));
+        // The same call again is a new request, which is asked about and then runs.
+        asked = _person.Asked;
+        Assert.Equal(0, JsonOf(await RunAsync(client, id, "--stdout", "STRIPE_KEY")).GetProperty("exit").GetInt32());
+        Assert.Equal(asked + 1, _person.Asked);
 
         // It asks without waiting, looks something up meanwhile, and comes back for the command, which runs only then.
         var card = _person.LeavesTheCardUp();
@@ -139,7 +140,7 @@ public sealed class WholeSessionTests : IDisposable
             Assert.DoesNotContain(value, _log.Text(), StringComparison.Ordinal);
         }
 
-        Assert.Equal(["granted", "granted", "granted"], Decisions(AuditTools.Value).Concat(Decisions(AuditTools.Run).Where(decision => decision == "granted")));
+        Assert.Equal(["granted", "granted", "granted", "granted"], Decisions(AuditTools.Value).Concat(Decisions(AuditTools.Run).Where(decision => decision == "granted")));
         Assert.Equal(["denied"], Decisions(AuditTools.Credential));
     }
 

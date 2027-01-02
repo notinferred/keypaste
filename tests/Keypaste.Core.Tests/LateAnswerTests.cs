@@ -98,11 +98,8 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal((AuditDecision.Granted, "first-password"), (collected.Decision, collected.Value));
         Assert.Equal(["denied", "granted"], _log.Lines().Select(line => line.GetProperty("decision").GetString()));
 
-        // The value went out once, so the same request is told that, and one for another reason is asked about.
-        var repeated = await AskAsync("deploy");
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Repeated, null), (repeated.Decision, repeated.Method, repeated.Value));
-        Assert.Equal("repeated", _log.LastMethod);
-        Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("again"))).Method);
+        // The value went out once and the request is over, so the same one again is asked about.
+        Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("deploy"))).Method);
     }
 
     /// <summary>A yes is for the reason the person read, so a request that gives another one is asked about and never takes it.</summary>
@@ -426,8 +423,8 @@ public sealed class LateAnswerTests : IDisposable
 
         if (allowed)
         {
-            Assert.Equal(AuditMethod.Repeated, (await AskAsync("deploy", waits: false)).Method);
-            Assert.Equal(1, _person.Shown);
+            Assert.Equal(AuditMethod.TimedOut, (await AskAsync("deploy", waits: false)).Method);
+            await _person.NextAsync();
         }
     }
 

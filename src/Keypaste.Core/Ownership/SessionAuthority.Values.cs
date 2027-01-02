@@ -67,7 +67,6 @@ public sealed partial class SessionAuthority
             request.Reason,
             request.Waits,
             DecidedAsync,
-            reply => reply.Decision == AuditDecision.Granted,
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 

@@ -11,7 +11,7 @@
 - **Tools keypaste doesn't recognize** see no names and ask for each use, now also to run a command. [Connect or refuse them](docs/policy.md#a-tool-keypaste-doesnt-recognize) from the card.
 - **Commands that could reveal a secret** ask with [that part marked](docs/policy.md#running-commands). A command's card also says how long it may run.
 - **Something off in Scope** asks once when a connected tool tries it.
-- **Fewer interruptions.** A repeated request joins the one already waiting, and a second Deny ends its cards. After three cards denied or unanswered in ten minutes, a tool's requests wait under Agents, on one line. A card says when you denied it before, a notice says what a lock ended, and Settings has the limits.
+- **Fewer interruptions.** A repeated request joins the one waiting, and a second Deny ends its cards. After three cards denied or unanswered in ten minutes, a tool's requests share a line under Agents. A card says when you last allowed or denied it, a notice says what a lock ended, and Settings has the limits.
 - **One refusal.** A tool can't tell what you denied or hid from what you don't have.
 - **Less in memory.** When an AI tool asks for a value, keypaste no longer makes readable copies of all your passwords and notes.
 - **The password generator** is smaller. A long password or passphrase takes two lines, and the length slider is easier to set. Copy and Apply no longer wait for the vault to save, except for a website or an AI tool's request.

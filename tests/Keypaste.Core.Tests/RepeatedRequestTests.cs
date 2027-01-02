@@ -55,10 +55,12 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.Equal(ApprovalAnswer.Busy, await AskAsync("OTHER12"));
     }
 
-    /// <summary>Two repeats that come for one allow at the same moment: one has it, and the other is told it was given.</summary>
+    /// <summary>Two repeats that come for one allow at the same moment: one has it, which ends the request, so the other is a new one with its own card.</summary>
     [Fact]
     public async Task An_allow_goes_to_one_of_two_repeats_that_claim_it_at_once()
     {
+        _turns.Limits = ApprovalLimits.Default with { QuietAfterCards = ApprovalLimits.Never };
+
         for (var round = 0; round < 50; round++)
         {
             var item = $"KEY{round}";
@@ -75,23 +77,97 @@ public sealed class RepeatedRequestTests : IDisposable
                 },
                 Token)));
 
-            Assert.Equal([ApprovalAnswer.ApprovedOnce, ApprovalAnswer.Repeated], claims.Order());
-            Assert.Equal(ApprovalAnswer.Repeated, await AskAsync(item));
+            Assert.Equal([ApprovalAnswer.ApprovedOnce, ApprovalAnswer.AskedOnly], claims.Order());
+            (await _person.NextAsync()).Answer(ApprovalAnswer.Denied);
+            await AnsweredAsync();
         }
     }
 
-    /// <summary>Two calls wait on one card: its allow answers one of them, and the other is told it was given.</summary>
-    [Fact]
-    public async Task An_allow_goes_to_one_of_two_calls_that_wait_for_it()
+    /// <summary>Calls that wait on one card: its allow answers one of them, the others are told so without a card, and the same request after them is a new one.</summary>
+    [Theory]
+    [InlineData("deploy")]
+    [InlineData("mail it out")]
+    public async Task An_allow_goes_to_one_of_the_calls_that_wait_for_it(string reason)
     {
-        var first = AskAsync("KEY", waits: true);
+        for (var round = 1; round <= 20; round++)
+        {
+            var item = $"KEY{round}";
+            var first = AskAsync(item, waits: true);
+            var card = await _person.NextAsync();
+            Task<ApprovalAnswer>[] others = [AskAsync(item, waits: true, reason: reason), AskAsync(item, waits: true, reason: reason)];
+
+            card.Answer(ApprovalAnswer.ApprovedOnce);
+
+            Assert.Equal([ApprovalAnswer.ApprovedOnce, ApprovalAnswer.Repeated, ApprovalAnswer.Repeated], (await Task.WhenAll([first, .. others]).WaitAsync(_patience, Token)).Order());
+            await AnsweredAsync();
+            Assert.Equal((2 * round) - 1, _person.Shown);
+
+            Assert.Equal(ApprovalAnswer.AskedOnly, await AskAsync(item));
+            (await _person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+            await AnsweredAsync();
+        }
+    }
+
+    /// <summary>The one call that waited gives up just as the person allows it: it has the allow, or the agent's next same request does, and never both.</summary>
+    [Fact]
+    public async Task An_allow_whose_call_gives_up_is_used_once_all_the_same()
+    {
+        for (var round = 0; round < 50; round++)
+        {
+            var item = $"KEY{round}";
+            using var call = new CancellationTokenSource();
+            var (waited, _) = await AsItIsAllowedAsync(
+                item,
+                () =>
+                {
+                    call.Cancel();
+                    return Task.FromResult(ApprovalAnswer.Cancelled);
+                },
+                call.Token);
+
+            Assert.Equal(waited == ApprovalAnswer.ApprovedOnce ? ApprovalAnswer.AskedOnly : ApprovalAnswer.ApprovedOnce, await AskAsync(item));
+            await ClearedAsync(waited == ApprovalAnswer.ApprovedOnce);
+        }
+    }
+
+    /// <summary>An allow given while a call waits is for that call, so the same request that comes a moment later is a new one.</summary>
+    [Fact]
+    public async Task A_request_that_comes_as_another_is_allowed_takes_nothing_from_it()
+    {
+        for (var round = 0; round < 50; round++)
+        {
+            var item = $"KEY{round}";
+
+            Assert.Equal((ApprovalAnswer.ApprovedOnce, ApprovalAnswer.AskedOnly), await AsItIsAllowedAsync(item, () => AskAsync(item), Token));
+            await ClearedAsync(hasCard: true);
+        }
+    }
+
+    // Acts on the thread that has just kept the person's allow, mostly before the call that waited for it goes on.
+    private async Task<(ApprovalAnswer Waited, ApprovalAnswer Meanwhile)> AsItIsAllowedAsync(string item, Func<Task<ApprovalAnswer>> act, CancellationToken call)
+    {
+        var asked = AskAsync(item, waits: true, token: call);
         var card = await _person.NextAsync();
-        var second = AskAsync("KEY", waits: true);
-
+        TaskCompletionSource<Task<ApprovalAnswer>> meanwhile = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _gate.OpenChanged += Act;
         card.Answer(ApprovalAnswer.ApprovedOnce);
+        return (await asked.WaitAsync(_patience, Token), await (await meanwhile.Task.WaitAsync(_patience, Token)));
 
-        Assert.Equal([ApprovalAnswer.ApprovedOnce, ApprovalAnswer.Repeated], (await Task.WhenAll(first, second).WaitAsync(_patience, Token)).Order());
-        Assert.Equal(1, _person.Shown);
+        void Act(object? sender, EventArgs e)
+        {
+            _gate.OpenChanged -= Act;
+            meanwhile.SetResult(act());
+        }
+    }
+
+    private async Task ClearedAsync(bool hasCard)
+    {
+        if (hasCard)
+        {
+            (await _person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+        }
+
+        await AnsweredAsync();
     }
 
     /// <summary>An allow is for the reason the person read: a call that joined with another one never takes it, and asks for itself.</summary>
@@ -161,9 +237,7 @@ public sealed class RepeatedRequestTests : IDisposable
         _clock.Advance(_moment);
         Assert.Equal(ApprovalAnswer.AskedOnly, await AskAsync("KEY", reason: "please"));
         await _person.NextAsync();
-        Assert.Equal(denied, CardsDenied.Last());
-        await CardLeftAsync();
-        Assert.Equal(denied, Assert.Single(_gate.Open).LastDenied);
+        Assert.Equal(new PastAnswer(IsAllow: false, denied), CardsSaid.Last());
     }
 
     [Theory]
@@ -190,7 +264,7 @@ public sealed class RepeatedRequestTests : IDisposable
         await ReopenedAsync(_gate.Open.Single(question => ItemOf(question.Question) == "KEY"), ApprovalAnswer.ApprovedOnce);
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync("KEY"));
         Assert.True(await HasCardAsync("KEY", reason: "once more"));
-        Assert.Null(CardsDenied.Last());
+        Assert.True(CardsSaid.Last()!.IsAllow);
     }
 
     /// <summary>Three cards of one recognized tool, denied or left, end its cards for ten minutes in every window of it, and no other tool's.</summary>
@@ -405,19 +479,51 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.Equal(2, _person.Shown);
     }
 
-    /// <summary>A claim is known for the hour its request was given, and after it the same request is a new one.</summary>
+    /// <summary>An allow nobody has used is kept for the hour of its request. Once used, the same request with the same reason is a new one: its own card, hour and allow.</summary>
     [Fact]
-    public async Task What_was_given_is_told_until_the_hour_ends()
+    public async Task A_used_allow_ends_its_request_and_the_same_one_again_is_new()
     {
         await AskAsync("KEY");
         (await _person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
         await AnsweredAsync();
+        _clock.Advance(TimeSpan.FromHours(1) - _moment);
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync("KEY"));
 
-        _clock.Advance(TimeSpan.FromHours(1) - _moment);
-        Assert.Equal(ApprovalAnswer.Repeated, await AskAsync("KEY"));
-        _clock.Advance(_moment);
+        await LeaveAsync("KEY");
+        var again = Assert.Single(_gate.Open);
+        Assert.Equal((1, TimeSpan.FromHours(1), _clock.GetUtcNow() - ApprovalLimits.Default.Window), (again.Attempts, again.Ends - again.Asked, again.Asked));
+        await ReopenedAsync(again, ApprovalAnswer.ApprovedOnce);
+        _clock.Advance(TimeSpan.FromHours(1) - ApprovalLimits.Default.Window);
         Assert.True(await HasCardAsync("KEY"));
+    }
+
+    /// <summary>A card says what the person last said of the same request, whatever reason it gives now; another window's answer isn't this one's.</summary>
+    [Fact]
+    public async Task A_card_says_the_latest_of_what_the_person_said_before()
+    {
+        _turns.Limits = ApprovalLimits.Default with { QuietAfterCards = ApprovalLimits.Never };
+
+        Assert.True(await HasCardAsync("KEY"));
+        Assert.Null(CardsSaid.Last());
+        await CardLeftAsync();
+        await ReopenedAsync(_gate.Open[0], ApprovalAnswer.ApprovedOnce);
+        var allowed = _clock.GetUtcNow();
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync("KEY"));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.True(await HasCardAsync("KEY", "two"));
+        Assert.Null(CardsSaid.Last());
+        await CardLeftAsync();
+
+        await DenyAsync("KEY", reason: "once more");
+        Assert.Equal(new PastAnswer(IsAllow: true, allowed), CardsSaid.Last());
+        var denied = _clock.GetUtcNow();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(ApprovalAnswer.AskedOnly, await AskAsync("KEY"));
+        (await _person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+        await AnsweredAsync();
+        Assert.Equal(new PastAnswer(IsAllow: false, denied), CardsSaid.Last());
     }
 
     /// <summary>A changed setting is for what comes after it: what waits keeps its place, its card's time and its hour.</summary>
@@ -505,8 +611,8 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.Equal(cards == ApprovalLimits.Never, await HasCardAsync("G"));
     }
 
-    /// <summary>When each card shown said its request was last denied.</summary>
-    private IEnumerable<DateTimeOffset?> CardsDenied => _person.Outlooks.Select(card => card.LastDenied);
+    /// <summary>What each card shown said of the same request before.</summary>
+    private IEnumerable<PastAnswer?> CardsSaid => _person.Outlooks.Select(card => card.LastAnswer);
 
     private static string UseOf(string window, string item) => ApprovalGate.UseOf(window, "read", item);
 
@@ -519,9 +625,9 @@ public sealed class RepeatedRequestTests : IDisposable
         return (await _gate.AskAsync(UseOf(window, item), question with { IsRecognized = isRecognized, Ask = question.Ask with { Reason = reason, Folder = folder } }, token ?? Token)).Answer;
     }
 
-    private async Task DenyAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true)
+    private async Task DenyAsync(string item, string window = "one", string tool = _claude, bool isRecognized = true, string reason = "deploy")
     {
-        var asked = AskAsync(item, window, tool, isRecognized, waits: true);
+        var asked = AskAsync(item, window, tool, isRecognized, reason, waits: true);
         (await _person.NextAsync()).Answer(ApprovalAnswer.Denied);
         Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_patience, Token));
     }

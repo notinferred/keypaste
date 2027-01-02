@@ -1,11 +1,12 @@
 using Keypaste.Core.Approval;
+using Keypaste.Core.Editing;
 using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// What the person allowed once is given, run, saved or changed once, however often the agent repeats it: a real vault, the owner's own
+/// What the person allowed once is given, run, saved or changed once, and the same request after that is a new one of every kind: a real vault, the owner's own
 /// authority and log, and only the person and the clock are fakes (THREATS.md T-11).
 /// </summary>
 [Trait("Level", "Integration")]
@@ -15,21 +16,54 @@ public sealed class RepeatedReleaseTests : IDisposable
 
     public void Dispose() => _owner.Dispose();
 
-    /// <summary>A value that started on its way counts as given even if no receipt comes, since nobody can tell it didn't arrive.</summary>
+    /// <summary>Once it was done the request is over, so the same one again has its own card, which says the person allowed it before, and only its own allow does it again.</summary>
     [Theory]
     [InlineData("read")]
+    [InlineData("set")]
     [InlineData("run")]
-    public async Task A_repeat_after_a_lost_receipt_gets_the_status_only(string request)
+    [InlineData("save")]
+    [InlineData("change")]
+    public async Task The_same_request_again_has_its_own_card_and_is_done_only_by_its_own_allow(string request)
     {
-        _owner.Person.Says = ApprovalAnswer.ApprovedOnce;
-        var (decision, method, release) = await AskAsync(request);
+        var first = AskAsync(request);
+        (await _owner.Person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+        var (decision, method, release) = await first;
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (decision, method));
-        Assert.Null(release!.Start());
+        Assert.Null(release?.Start());
+        var allowed = _owner.Clock.GetUtcNow();
+        var writes = _owner.Writes;
+        PutBack();
+        _owner.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        var repeated = await AskAsync(request);
+        var again = AskAsync(request);
+        var card = await _owner.Person.NextAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Repeated, null), repeated);
-        Assert.Equal(("repeated", 1), (_owner.Log.LastMethod, _owner.Person.Shown));
+        Assert.False(again.IsCompleted);
+        Assert.Equal([null, new PastAnswer(IsAllow: true, allowed)], _owner.Person.Outlooks.Select(outlook => outlook.LastAnswer));
+        card.Answer(ApprovalAnswer.Denied);
+        Assert.Equal((AuditDecision.Denied, writes), ((await again).Decision, _owner.Writes));
+    }
+
+    /// <summary>Two calls that wait on one card: one gets what it asked for, and the other the status alone.</summary>
+    [Theory]
+    [InlineData("read")]
+    [InlineData("set")]
+    [InlineData("run")]
+    public async Task Of_two_calls_that_wait_on_one_card_one_is_given_it(string request)
+    {
+        var first = AskAsync(request);
+        var card = await _owner.Person.NextAsync();
+        TaskCompletionSource joined = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _owner.Gate.OpenChanged += (_, _) => joined.TrySetResult();
+        var second = AskAsync(request);
+        await joined.Task.WaitAsync(TimeSpan.FromSeconds(10), DecidingOwner.Token);
+        card.Answer(ApprovalAnswer.ApprovedOnce);
+
+        var replies = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10), DecidingOwner.Token);
+
+        Assert.Equal([AuditMethod.Prompt, AuditMethod.Repeated], replies.Select(reply => reply.Method).Order());
+        Assert.Single(replies, reply => reply.Release is not null);
+        Assert.Equal(1, _owner.Person.Shown);
     }
 
     /// <summary>A value a setting stopped before it left was never given, so the same request is asked about again.</summary>
@@ -49,20 +83,23 @@ public sealed class RepeatedReleaseTests : IDisposable
         Assert.Equal(2, _owner.Person.Shown);
     }
 
+    /// <summary>A save or a change made once the agent's call had ended: its next same call is told how it ended, which ends the request, and the one after it is new.</summary>
     [Theory]
     [InlineData("save")]
     [InlineData("change")]
-    public async Task A_repeat_after_a_save_or_a_change_is_told_how_it_ended_and_makes_nothing(string request)
+    public async Task What_was_made_without_a_call_is_told_to_the_next_one_alone(string request)
     {
-        _owner.Person.Says = ApprovalAnswer.ApprovedOnce;
-        var first = await AskAsync(request);
+        Assert.Equal(AuditMethod.TimedOut, (await AskAsync(request, waits: false)).Method);
+        (await _owner.Person.NextAsync()).Answer(ApprovalAnswer.ApprovedOnce);
+        await Eventually.HoldsAsync(() => _owner.Writes == 1, TimeSpan.FromSeconds(10), "it was never made");
 
-        for (var repeat = 0; repeat < 3; repeat++)
-        {
-            Assert.Equal(first, await AskAsync(request));
-        }
+        Assert.Equal(AuditDecision.Granted, (await AskAsync(request)).Decision);
+        Assert.Equal((1, 1), (_owner.Writes, _owner.Person.Shown));
+        PutBack();
 
-        Assert.Equal((AuditDecision.Granted, 1, 1), (first.Decision, _owner.Writes, _owner.Person.Shown));
+        Assert.Equal(AuditMethod.TimedOut, (await AskAsync(request, waits: false)).Method);
+        (await _owner.Person.NextAsync()).Answer(ApprovalAnswer.Denied);
+        Assert.Equal((1, 2), (_owner.Writes, _owner.Person.Shown));
     }
 
     /// <summary>Two identical saves that arrive together are one: one card, one write, and both are told.</summary>
@@ -135,7 +172,14 @@ public sealed class RepeatedReleaseTests : IDisposable
         Assert.Empty(_owner.Gate.Open);
     }
 
-    private async Task<(AuditDecision Decision, AuditMethod Method, IRelease? Release)> AskAsync(string request)
+    // An item marked as expired has nothing to change, so the person takes the mark off first.
+    private void PutBack()
+    {
+        Assert.True(_owner.Vault.SetExpiry(new EntryName("Work", "Northwind"), _owner.Clock.GetUtcNow().AddYears(1)));
+        _owner.Vault.Save();
+    }
+
+    private async Task<(AuditDecision Decision, AuditMethod Method, IRelease? Release)> AskAsync(string request, bool waits = true)
     {
         switch (request)
         {
@@ -145,11 +189,14 @@ public sealed class RepeatedReleaseTests : IDisposable
             case "run":
                 var run = await _owner.RunAsync("shop", ["STRIPE_KEY"]);
                 return (run.Release is null ? AuditDecision.Denied : AuditDecision.Granted, run.Method, run.Release);
+            case "set":
+                var set = await _owner.SetAsync("Work/Northwind", "password", "username");
+                return (set.Decision, set.Method, set.Release);
             case "save":
-                var saved = await _owner.SaveItemAsync("Work/Northwind");
+                var saved = await _owner.SaveItemAsync("Work/Northwind", waits: waits);
                 return (saved.Decision, saved.Method, null);
             default:
-                var changed = await _owner.ChangeItemAsync("Work/Northwind");
+                var changed = await _owner.ChangeItemAsync("Work/Northwind", ItemChangeRules.MarkExpired, waits: waits);
                 return (changed.Decision, changed.Method, null);
         }
     }

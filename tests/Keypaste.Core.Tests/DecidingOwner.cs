@@ -124,6 +124,12 @@ internal sealed class DecidingOwner : IDisposable
         return await _authority.RequestAsync(new CredentialRequest { Entry = entry, Field = field, Reason = "deploy", Waits = waits, Exposure = ["**"], ClientName = NameOf(label), ClientLabel = label, Vault = VaultPath, Session = session }, ConnectionOf(label), Token);
     }
 
+    internal async Task<SetReply> SetAsync(string entry, params string[] fields)
+    {
+        var session = await AttachAsync(Claude);
+        return await _authority.RequestSetAsync(new SetRequest { Items = [.. fields.Select(field => new SetItem(entry, field))], Reason = "sign in", Exposure = ["**"], ClientName = NameOf(Claude), ClientLabel = Claude, Vault = VaultPath, Session = session }, ConnectionOf(Claude), Token);
+    }
+
     internal async Task<SaveReply> SaveAsync(string project, string key, string? value = Supplied, string? label = Claude, bool waits = true)
     {
         var session = await AttachAsync(label);

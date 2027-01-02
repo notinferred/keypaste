@@ -147,9 +147,9 @@
             <ctl:KpIcon Icon="clock" />
             <ctl:WordsText x:Name="ExpiryText" Words="{Binding ExpiryWords}" />
           </Grid>
-          <Grid Name="DeniedBefore" Classes="agent-card-tell" ColumnDefinitions="Auto,*" IsVisible="{Binding WasDenied}">
+          <Grid Name="AnsweredBefore" Classes="agent-card-tell" ColumnDefinitions="Auto,*" IsVisible="{Binding WasAnswered}">
             <ctl:KpIcon Icon="history" />
-            <TextBlock Name="DeniedBeforeText" Text="{Binding DeniedAgo}" />
+            <TextBlock Name="AnsweredBeforeText" Text="{Binding AnsweredAgo}" />
           </Grid>
           <!-- On a card no agent's call waits on, as one opened again from the waiting list: when it was asked and what follows an allow. -->
           <Grid Name="NobodyWaits" Classes="agent-card-tell" ColumnDefinitions="Auto,*" IsVisible="{Binding HasNobodyWaiting}">

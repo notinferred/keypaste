@@ -510,7 +510,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             Leaves(
                 granted,
                 connectionId,
-                late,
                 given: () =>
                 {
                     if (entry is not null)
@@ -519,10 +518,6 @@ public sealed partial class SessionAuthority : IApproverHandler
                     }
                 },
                 unsent: (method, reason) => LineOf(CredentialRefused(method, reason) with { Entry = entry, Item = item, Session = session, Typed = typed }));
-        }
-        else
-        {
-            late?.GiveBack();
         }
 
         if (delivered.Decision == AuditDecision.Granted && answered.Decision != AuditDecision.Granted)
@@ -635,13 +630,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             Leaves(
                 granted,
                 connectionId,
-                late,
                 given: () => given.ForEach(field => Record(lifetime, [field.Entry], client, how, field.Item)),
                 unsent: (method, reason) => RefusalOf(SetRefused(method, reason, entries) with { Items = items, Session = session }));
-        }
-        else
-        {
-            late.GiveBack();
         }
 
         if (reply.Decision == AuditDecision.Granted && answered.Decision != AuditDecision.Granted)
@@ -1044,7 +1034,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             request.Reason,
             request.Waits,
             DecidedAsync,
-            reply => reply.Decision == AuditDecision.Granted,
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
@@ -1129,7 +1118,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             request.Reason,
             request.Waits,
             DecidedAsync,
-            reply => reply.Decision == AuditDecision.Granted,
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Reply = Refused(AuditMethod.TimedOut, reason).Reply with { Session = lifetime.Id } }, seen),
             cancellationToken).ConfigureAwait(false);
 
@@ -1350,17 +1338,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             Leaves(
                 granted,
                 connectionId,
-                late,
                 given: () =>
                 {
                     Record(admitted, stopped.Entries, client, "run");
                     _environments?.Narrate?.Invoke(released);
                 },
                 unsent: (method, reason) => LineOf(stopped.Stopped(method, reason)));
-        }
-        else
-        {
-            late.GiveBack();
         }
 
         if (delivered.Set.Outcome == EnvOutcome.Resolved && answered.Set.Outcome != EnvOutcome.Resolved)

@@ -19,7 +19,7 @@
         <DockPanel>
           <!-- It scrolls from half the column's height on, so the agents under it stay in reach. -->
           <ScrollViewer x:Name="Waiting" DockPanel.Dock="Top" HorizontalScrollBarVisibility="Disabled" DataContext="{Binding WaitingForYou}" IsVisible="{Binding HasRows, FallbackValue=False, TargetNullValue=False}">
-            <agents:WaitingForYouView />
+            <agents:WaitingForYouView x:Name="WaitingForYou" />
           </ScrollViewer>
           <StackPanel DockPanel.Dock="Top" Classes="list-head">
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">

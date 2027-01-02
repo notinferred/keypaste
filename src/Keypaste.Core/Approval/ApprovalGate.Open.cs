@@ -46,7 +46,7 @@ public sealed partial class ApprovalGate
 
     internal void OnWithdrawn() => Withdrawn?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Ends a question that is over, or an allow its one request collected and then gave nothing for.</summary>
+    /// <summary>Ends a question that is over.</summary>
     internal void Forget(OpenQuestion question)
     {
         question.End();
@@ -74,20 +74,20 @@ public sealed partial class ApprovalGate
     {
         var same = late.Request + "\0" + question.Same;
 
-        // An allow goes to one of the calls that wait for it, so each looks again once it is given.
+        // An allow goes to one of the calls that wait for it, so each looks again once it is given, and the others find it gone.
         while (true)
         {
             if (cancellationToken.IsCancellationRequested)
             {
-                return new(ApprovalAnswer.Cancelled);
+                return GaveUp();
             }
 
             if (Entered(use, same, question, late, out var open, out var isNew, out var outdated) is { } answer)
             {
-                // A no is told once; the pause it started answers what comes after.
-                if (answer.Answer == ApprovalAnswer.Denied)
+                // An answer is used once, and its request is then over: the next same one is new, or is refused by the pause a no started.
+                if (open is not null)
                 {
-                    Forget(open!);
+                    Forget(open);
                 }
 
                 return answer;
@@ -131,7 +131,7 @@ public sealed partial class ApprovalGate
 
             if (await AnsweredInCallAsync(open!, late, cancellationToken).ConfigureAwait(false) is { } said)
             {
-                return said;
+                return said.Answer == ApprovalAnswer.Cancelled ? GaveUp() : said;
             }
 
             // The allow is for the items as its card found them, so a request judged before they changed is judged again to take it.
@@ -139,6 +139,20 @@ public sealed partial class ApprovalGate
             {
                 return new(ApprovalAnswer.SettingsChanged);
             }
+        }
+
+        // An allow meant for this call alone is kept for the next same request.
+        CardAnswer GaveUp()
+        {
+            lock (_openLock)
+            {
+                if (late.Waiting is { Calls.Count: 0 } left)
+                {
+                    left.IsForACall = false;
+                }
+            }
+
+            return new(ApprovalAnswer.Cancelled);
         }
     }
 
@@ -149,27 +163,25 @@ public sealed partial class ApprovalGate
 
         lock (_openLock)
         {
+            if (late.Waiting?.WentPast(late) == true)
+            {
+                return new(ApprovalAnswer.Repeated);
+            }
+
             var asked = late.Finishes ? [] : _open.Where(each => !each.Finishes && each.Window == late.Window && each.Request == late.Request && !each.HasExpired(_clock) && !each.Ended.IsCancellationRequested).ToList();
             var before = asked.Where(each => each.Same == same).ToList();
 
-            if (before.Find(each => AnswerOf(each) == ApprovalAnswer.ApprovedOnce && each.Reason == late.Asked && each.Versions == question.Versions && !ReferenceEquals(each.TakenBy, late)) is { } allowed)
+            if (!_history.HoldsBack(use) && before.Find(each => AnswerOf(each) == ApprovalAnswer.ApprovedOnce && each.Reason == late.Asked && each.Versions == question.Versions && (!each.IsForACall || ReferenceEquals(each, late.Waiting))) is { } allowed)
             {
-                if (allowed.TakenBy is not null)
-                {
-                    return new(ApprovalAnswer.Repeated);
-                }
-
-                if (!_history.HoldsBack(use))
-                {
-                    (allowed.TakenBy, late.Taken, late.IsAllowed) = (late, allowed, true);
-                    return allowed.Answered.Task.Result;
-                }
+                (open, allowed.TakenBy) = (allowed, late);
+                _open.Remove(allowed);
+                return allowed.Answered.Task.Result;
             }
 
             if (before.Find(each => !each.Answered.Task.IsCompleted) is { } waiting)
             {
                 waiting.Attempted(Now);
-                waiting.Calls += late.AgentWaits ? 1 : 0;
+                waiting.Join(late);
                 open = waiting;
                 return null;
             }
@@ -205,12 +217,11 @@ public sealed partial class ApprovalGate
             open = new OpenQuestion(this, question, late, use, same, token => AskedAsync(question, token), until)
             {
                 CardFor = outdated?.CardFor ?? Limits.Window,
-                LastDenied = _history.LastDenied(use),
                 IsAskedForAgent = outdated?.IsAskedForAgent != false && !_history.IsQuiet(use, AskHistory.CallerOf(question)),
-
-                // Counted before its card goes up, which says whether anything waits for the answer.
-                Calls = late.AgentWaits ? 1 : 0,
             };
+
+            // Counted before its card goes up, which says whether anything waits for the answer.
+            open.Join(late);
 
             if (outdated is not null)
             {
@@ -261,9 +272,9 @@ public sealed partial class ApprovalGate
 
             lock (_openLock)
             {
-                open.Calls -= late.AgentWaits ? 1 : 0;
+                open.Calls.Remove(late);
                 open.IsLeft |= !isInTime && !cancellationToken.IsCancellationRequested;
-                isAbandoned = cancellationToken.IsCancellationRequested && open.Calls == 0 && !open.IsLeft && !open.Answered.Task.IsCompleted;
+                isAbandoned = cancellationToken.IsCancellationRequested && open.Calls.Count == 0 && !open.IsLeft && !open.Answered.Task.IsCompleted;
             }
 
             // Every agent's call that waited gave up, so its card goes and nothing is kept.
@@ -317,8 +328,6 @@ public sealed partial class ApprovalGate
             return null;
         }
 
-        late.IsAllowed = said.Allows;
-
         if (said.Answer == ApprovalAnswer.SettingsChanged)
         {
             late.Until = open.Until;
@@ -359,14 +368,14 @@ public sealed partial class ApprovalGate
         }
     }
 
-    /// <summary>Ends every question of a window that is gone. What it was given stays known, so a program that connects again is not given it twice.</summary>
+    /// <summary>Ends every question of a window that is gone.</summary>
     internal void EndOpen(string window)
     {
         List<OpenQuestion> gone;
 
         lock (_openLock)
         {
-            gone = [.. _open.Where(question => question.Window == window && question.TakenBy is null)];
+            gone = [.. _open.Where(question => question.Window == window)];
         }
 
         gone.ForEach(question => question.Withdraw());
@@ -420,10 +429,10 @@ public sealed partial class ApprovalGate
             question.Versions = question.Question.ReadVersions();
             var deadline = Deadline.Starting(_clock, question.CardFor);
             _asking = new Asking(question.Question, Edit: null, deadline, entry);
-            var card = question.Card = new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && question.Calls == 0, followsCall: false, reopened: isByPerson ? question : null)
+            var card = question.Card = new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && question.Calls.Count == 0, followsCall: false, reopened: isByPerson ? question : null)
             {
                 Window = question.CardFor,
-                LastDenied = question.LastDenied,
+                LastAnswer = _history.LastAnswer(question.Use),
             };
             var answer = await AskOnceAsync(
                 token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(card, () => question.Ask(token))), deadline, entry, card, withdrawn.Token).ConfigureAwait(false);
@@ -436,7 +445,7 @@ public sealed partial class ApprovalGate
                     _history.CardRefused(caller);
                 }
 
-                if (question.Calls > 0 && answer.Answer != ApprovalAnswer.TimedOut && !withdrawn.IsCancellationRequested)
+                if (question.Calls.Count > 0 && answer.Answer != ApprovalAnswer.TimedOut && !withdrawn.IsCancellationRequested)
                 {
                     question.Answered.TrySetResult(answer);
                 }
@@ -459,6 +468,7 @@ public sealed partial class ApprovalGate
                 else if (answer.Allows)
                 {
                     _history.Allowed(question.Use);
+                    question.IsForACall = question.Calls.Exists(call => call.Asked == question.Reason);
                 }
 
                 if (isByPerson)

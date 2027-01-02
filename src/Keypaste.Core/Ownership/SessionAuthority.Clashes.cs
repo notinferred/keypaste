@@ -13,13 +13,10 @@ public sealed partial class SessionAuthority
 {
     private readonly ConcurrentDictionary<string, RunPicks> _runPicks = new(StringComparer.Ordinal);
 
-    /// <summary>What the person picked for one run, kept while its agent repeats it, so no repeat shows the pick again.</summary>
+    /// <summary>What the person picked for one run, kept until it is made, so no repeat of one that waits shows the pick again.</summary>
     private sealed class RunPicks(SessionLifetime lifetime, Deadline until)
     {
         private volatile (EnvClash Clash, EnvHolder Holder)[] _picks = [];
-
-        /// <summary>The reason of the run that was made with these picks, or null while none was.</summary>
-        internal string? MadeFor { get; set; }
 
         internal bool IsFor(SessionLifetime asked, TimeProvider clock) => ReferenceEquals(lifetime, asked) && !until.HasExpired(clock);
 
@@ -43,14 +40,10 @@ public sealed partial class SessionAuthority
         }
 
         RunPicks fresh = new(lifetime, Deadline.Starting(_clock, _environments?.Gate.Limits.KeptFor ?? TimeSpan.Zero));
-
-        // A run made with them was for its own reason, so another reason is another pick.
-        return LateAsk.Current is { } late && RunOf(late) is { } asked
-            ? _runPicks.AddOrUpdate(asked, fresh, (_, kept) => kept.MadeFor is { } made && made != late.Asked ? fresh : kept)
-            : fresh;
+        return RunOf(LateAsk.Current) is { } asked ? _runPicks.GetOrAdd(asked, fresh) : fresh;
     }
 
-    // A repeat of a run the person decided, or has yet to, finds its picks. One that needed no card of its own asks anew.
+    // A repeat of a run that wasn't made yet finds its picks. Once made it is over, so the same one again asks anew.
     private void EndPicks(RunReply run)
     {
         if (RunOf(LateAsk.Current) is not { } asked)
@@ -58,13 +51,9 @@ public sealed partial class SessionAuthority
             return;
         }
 
-        if (run.Method is not (AuditMethod.TimedOut or AuditMethod.VaultChanged or AuditMethod.Prompt or AuditMethod.Cooldown or AuditMethod.Repeated))
+        if (run.Set.Outcome == EnvOutcome.Resolved || run.Method is not (AuditMethod.TimedOut or AuditMethod.VaultChanged or AuditMethod.Prompt or AuditMethod.Cooldown or AuditMethod.Repeated))
         {
             _runPicks.TryRemove(asked, out _);
-        }
-        else if (run.Set.Outcome == EnvOutcome.Resolved && _runPicks.TryGetValue(asked, out var picks))
-        {
-            picks.MadeFor = LateAsk.Current!.Asked;
         }
     }
 
