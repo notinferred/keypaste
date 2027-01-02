@@ -634,6 +634,21 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.Equal(ApprovalAnswer.Busy, await AskAsync("KEY14"));
     }
 
+    /// <summary>A program confirmed while its request waits, or no longer, leaves the line as it found it once that request, which its card says otherwise by then, is over.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_request_gives_its_place_back_as_it_took_it(bool isConfirmedFirst)
+    {
+        var first = AskAsync(Call("deploy"), question => question with { IsConfirmed = isConfirmedFirst });
+        await _person.NextAsync();
+        var second = AskAsync(Call("deploy"), question => question with { IsConfirmed = !isConfirmedFirst, Ask = question.Ask with { Folder = "moved" } });
+        (await _person.NextAsync()).Answer(ApprovalAnswer.Denied);
+        Assert.Equal((ApprovalAnswer.SettingsChanged, ApprovalAnswer.Denied), (await first.WaitAsync(_patience, Token), await second.WaitAsync(_patience, Token)));
+
+        Assert.Equal((9, 3), (Enumerable.Range(0, 12).Count(_ => _turns.TryTakePlace(isConfirmed: false)), Enumerable.Range(0, 12).Count(_ => _turns.TryTakePlace(isConfirmed: true))));
+    }
+
     [Fact]
     public async Task A_request_waits_one_hour_from_its_first_arrival()
     {

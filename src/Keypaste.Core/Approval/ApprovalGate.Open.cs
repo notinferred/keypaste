@@ -187,7 +187,9 @@ public sealed partial class ApprovalGate
                 return new(_disposed ? ApprovalAnswer.Cancelled : ApprovalAnswer.TimedOut);
             }
 
-            if (outdated?.TryLeavePlace() != true && !_turns.TryTakePlace(question.IsConfirmed))
+            var hasItsPlace = outdated?.TryLeavePlace() == true;
+
+            if (!hasItsPlace && !_turns.TryTakePlace(question.IsConfirmed))
             {
                 outdated = null;
                 return new(ApprovalAnswer.Busy);
@@ -196,6 +198,7 @@ public sealed partial class ApprovalGate
             open = new OpenQuestion(this, question, late, use, same, token => AskedAsync(question, token), until)
             {
                 CardFor = outdated?.CardFor ?? Limits.Window,
+                IsPlaceConfirmed = hasItsPlace ? outdated!.IsPlaceConfirmed : question.IsConfirmed,
                 IsAskedForAgent = outdated?.IsAskedForAgent != false && !_history.IsQuiet(use, AskHistory.CallerOf(question)),
             };
 
@@ -581,7 +584,7 @@ public sealed partial class ApprovalGate
     {
         if (question.TryLeavePlace())
         {
-            _turns.LeavePlace(question.Question.IsConfirmed);
+            _turns.LeavePlace(question.IsPlaceConfirmed);
         }
     }
 }

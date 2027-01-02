@@ -76,6 +76,9 @@ public sealed class OpenQuestion
     /// <summary>How long its card is shown, as set when it arrived.</summary>
     internal TimeSpan CardFor { get; init; }
 
+    /// <summary>Whether its place was taken as a confirmed program's, which it is given back as, even where the person confirmed the program meanwhile.</summary>
+    internal bool IsPlaceConfirmed { get; init; }
+
     /// <summary>The card up for it now, or null.</summary>
     internal CardOutlook? Card { get; set; }
 
