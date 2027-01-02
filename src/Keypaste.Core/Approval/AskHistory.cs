@@ -77,11 +77,14 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         lock (_lock)
         {
             return (_refusals.TryGetValue(use, out var refusal) && refusal.Denials >= limits().QuietAfterDenials)
-                || (_callers.TryGetValue(caller, out var cards) && cards.QuietUntil?.StillInForce(clock) == true);
+                || (_callers.TryGetValue(caller, out var cards) && IsQuiet(cards));
         }
     }
 
-    /// <summary>A card keypaste put up for a caller was denied or left unanswered.</summary>
+    // More cards allowed since than it was stopped after bring them back.
+    private bool IsQuiet(Caller cards) => cards.QuietUntil?.StillInForce(clock) == true && cards.StoppedAfter >= limits().QuietAfterCards;
+
+    /// <summary>A card keypaste put up for a caller was denied, left unanswered or taken back by its agent.</summary>
     internal void CardRefused(string caller)
     {
         lock (_lock)
@@ -94,10 +97,9 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
             cards.Refused.RemoveAll(each => !each.StillInForce(clock));
             cards.Refused.Add(Deadline.Starting(clock, ApprovalLimits.BusyFor));
 
-            if (cards.Refused.Count >= limits().QuietAfterCards)
+            if (!IsQuiet(cards) && cards.Refused.Count >= limits().QuietAfterCards)
             {
-                cards.Refused.Clear();
-                cards.QuietUntil = Deadline.Starting(clock, ApprovalLimits.BusyFor);
+                (cards.StoppedAfter, cards.QuietUntil) = (cards.Refused.Count, Deadline.Starting(clock, ApprovalLimits.BusyFor));
             }
         }
     }
@@ -107,7 +109,7 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
     {
         lock (_lock)
         {
-            if (_callers.TryGetValue(caller, out var cards) && cards.QuietUntil?.StillInForce(clock) == true)
+            if (_callers.TryGetValue(caller, out var cards) && IsQuiet(cards))
             {
                 _callers.Remove(caller);
             }
@@ -161,5 +163,8 @@ internal sealed class AskHistory(TimeProvider clock, Func<ApprovalLimits> limits
         internal List<Deadline> Refused { get; } = [];
 
         internal Deadline? QuietUntil { get; set; }
+
+        /// <summary>How many refused cards <see cref="QuietUntil"/> was set after.</summary>
+        internal int StoppedAfter { get; set; }
     }
 }

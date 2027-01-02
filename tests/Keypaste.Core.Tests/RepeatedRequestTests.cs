@@ -471,6 +471,24 @@ public sealed class RepeatedRequestTests : IDisposable
         Assert.True(await HasCardAsync("KEY"));
     }
 
+    /// <summary>A tool whose cards stopped has them again for its next request once the person lets it have more, and the ones they refused still count.</summary>
+    [Theory]
+    [InlineData(ApprovalLimits.Never)]
+    [InlineData(5)]
+    public async Task More_cards_allowed_bring_a_quiet_tools_cards_back_at_once(int cards)
+    {
+        await DenyAsync("A");
+        await DenyAsync("B");
+        await DenyAsync("C");
+        Assert.False(await HasCardAsync("D"));
+
+        _turns.Limits = ApprovalLimits.Default with { QuietAfterCards = cards };
+
+        await DenyAsync("E");
+        await DenyAsync("F");
+        Assert.Equal(cards == ApprovalLimits.Never, await HasCardAsync("G"));
+    }
+
     /// <summary>When each card shown said its request was last denied.</summary>
     private IEnumerable<DateTimeOffset?> CardsDenied => _person.Outlooks.Select(card => card.LastDenied);
 
